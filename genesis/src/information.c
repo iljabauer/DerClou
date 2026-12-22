@@ -144,11 +144,11 @@ static void player(const Campaign *c)
 // InitToolPresent: all Profi requirements fit below the three basic fields.
 // Repeat the tool name and time heading on each page of break targets.
 enum { USES_PER_PAGE = PAGE - 2 };
-static void toolDetails(const Campaign *c, unsigned id, const MarketTool *tool, unsigned page)
+static void toolDetails(unsigned id, const MarketTool *tool, unsigned page, uint32_t draw)
 {
     if (!page)
     {
-        field(3, "Wert", marketToolOffer(id, c->day + c->minute), '$');
+        field(3, "Wert", marketToolOffer(id, draw), '$');
         field(4, "Verletzungsgefahr", tool->danger, 0);
         field(5, "Lautst" AE "rke", tool->volume, 0);
         unsigned row = 6;
@@ -293,23 +293,26 @@ static void loot(const Campaign *c, unsigned page)
     field(8, "Gesamtwert", total, '$');
 }
 
-static void details(const Campaign *c, unsigned category, unsigned index)
+// A null campaign is shop stock: no ownership or forced crew adjustments.
+static void details(const Campaign *c, unsigned category, unsigned index, uint32_t draw)
 {
     // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
     int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
     const MarketTool *tool = category == TOOLS ? marketTool(MARKET_TOOL + index) : 0;
+    const char *title = c ? categories[category] : tool ? "Mary / Werkzeuge" : "Marc / Autos";
     unsigned pages = category == GENERAL ? 3 : private ? 1 : 2;
     if (tool) pages = 1 + (tool->useCount + USES_PER_PAGE - 1) / USES_PER_PAGE;
     unsigned page = 0;
     for (;;)
     {
-        heading(categories[category], page, pages);
+        heading(title, page, pages);
         if (category != LOOT) nameAt(category, index, 2, GOLD);
         if (private) label(3, 4, "Mehr weiss ich noch nicht.", PAPER);
         else if (category == GENERAL && !page) player(c);
         else if (category == BUILDINGS) building(c, index, page);
         else if (category == LOOT) loot(c, page);
-        else if (tool) toolDetails(c, MARKET_TOOL + index, tool, page);
+        else if (tool) toolDetails(MARKET_TOOL + index, tool, page, draw);
+        else if (!c) car(index, marketCar(MARKET_CAR + index), page);
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
         unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
                               PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
@@ -320,6 +323,12 @@ static void details(const Campaign *c, unsigned category, unsigned index)
     }
 }
 
+void informationShop(uint16_t id, uint32_t draw)
+{
+    if (marketCar(id)) details(0, CARS, id - MARKET_CAR, draw);
+    else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, draw);
+}
+
 void information(const Campaign *c)
 {
     uint8_t items[MARKET_PEOPLE];
@@ -328,13 +337,14 @@ void information(const Campaign *c)
     {
         category = selectEntry(CATEGORIES, 0, CATEGORIES, category);
         if (category < 0) return;
-        if (category == GENERAL || category == LOOT) details(c, category, 0);
+        uint32_t draw = c->day + c->minute;
+        if (category == GENERAL || category == LOOT) details(c, category, 0, draw);
         else
         {
             unsigned count = entries(c, category, items);
             int cursor = 0;
             while ((cursor = selectEntry(category, items, count, cursor)) >= 0)
-                details(c, category, items[cursor]);
+                details(c, category, items[cursor], draw);
         }
     }
 }

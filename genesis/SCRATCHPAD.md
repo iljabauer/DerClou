@@ -2,6 +2,18 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Inspect before buying — 2026-12-22
+
+- On purchase lists press Start for information. Finish Mary's explanation
+  for the item's requirements and times, or cancel with B. Marc shows the
+  car specifications and condition. B returns to the same selection; A on
+  the list buys. Reading costs no extra time. Both shops support this before
+  the kiosk and in the continuing campaign.
+- Isolated `c5fc04d5` passed host and SDL checks, GX 50/60 Hz and BlastEm
+  50 Hz. The controller checks cover the crowbar, lock picking skill 100,
+  20 seconds for a gate, the £2 hammer and the £1,010 Jeep's condition.
+  Next: verify original artwork over these menus.
+
 ## London exteriors — 2026-12-22
 
 - All 38 animated London locations use the 207 original poses. This restores

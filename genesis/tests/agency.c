@@ -1,4 +1,4 @@
-// Host panel driver. Link agency, campaign, narrative and market.
+// Host panel driver for continuing London trade and organization.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,7 +11,7 @@ static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat;
 static int seats, jaguar, abbey, declined, empty, result;
-static int pages;
+static int pages, toolPages, carPages;
 extern unsigned short shownPortrait;
 
 // Chapter tests cover the actual destinations after Gludo's visits.
@@ -45,6 +45,20 @@ void panelShow(void)
     {
         assert(shownPortrait == 136 && rows[1][1] != ' ');
         ++pages;
+    }
+    if (strstr(rows[0], "Mary / Werkzeuge"))
+    {
+        assert(strstr(rows[2], "Dietrich"));
+        if (!toolPages) assert(strstr(rows[3], "$16") && strstr(rows[6], "Schl" OE "sser") && strstr(rows[6], "100"));
+        else assert(strstr(rows[4], "Mauertor") && strstr(rows[4], "00:20"));
+        ++toolPages;
+    }
+    if (strstr(rows[0], "Marc / Autos"))
+    {
+        assert(strstr(rows[2], "Fiat Topolino 1936"));
+        if (!carPages) assert(strstr(rows[3], "$260") && strstr(rows[7], "2250000"));
+        else assert(strstr(rows[3], "Gesamtzustand") && strstr(rows[3], "40"));
+        ++carPages;
     }
     if (strstr(rows[8], "Zu wenige")) ++seats;
     if (strstr(rows[8], "Jaguar")) ++jaguar;
@@ -166,10 +180,17 @@ static void explanations(void)
     c.shop.stock.tools = 3u << 1;
     uint16_t before = c.minute;
     pages = 0;
-    script = "DSBU" "SABAA" "AB";
+    script = "DSBU" "SABAA" "AS" "AB";
     agencyVisit(&c, LONDON_TOOLS);
-    assert(!*script && pages == 5 && c.minute == before + 9);
+    assert(!*script && pages == 5 && toolPages == 2 && c.minute == before + 9);
     assert(marketHas(&c.shop.owned, 9502) && c.wallet.money == 9983);
+
+    // Both car pages return to the same entry. Only A buys and costs seven minutes.
+    before = c.minute;
+    script = "DDD" "SAS" "AB";
+    agencyVisit(&c, LONDON_PARKING);
+    assert(!*script && carPages == 2 && c.minute == before + 9 + 7);
+    assert(marketHas(&c.shop.owned, 14) && c.wallet.money == 9983 - 260);
 }
 
 static void shops(void)

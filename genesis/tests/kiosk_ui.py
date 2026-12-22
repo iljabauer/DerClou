@@ -160,7 +160,19 @@ def organize(game, purchases='A', *, preview=None):
             preview.text(80, 160, 'Darüber gibt es nicht viel zu sagen.', preview.paper, 6)
             taps(game, 'B')
             check(game.screen().endswith(shop), 'crowbar explanation changed the purchase list')
-        taps(game, purchases + 'BA4S')  # Mary, Justin White, Fiat, start planning
+            taps(game, 'SAA')
+            preview.capture(game, 'crowbar before purchase')
+            preview.text(52, 188, 'Holztür', preview.paper, 6)
+            preview.text(238, 188, '00:15', preview.gold, 6)
+            taps(game, 'B')
+            check(game.screen().endswith(shop), 'crowbar inspection changed the purchase list')
+        taps(game, purchases + 'BA3')  # finish shopping, hire Justin, pick a car
+        if preview:
+            taps(game, 'CS')
+            preview.capture(game, 'Marc before the kiosk')
+            preview.text(52, 157, 'Jeep 1940', preview.gold, 6)
+            taps(game, 'BCC')  # back through the sale list to the Fiat
+        taps(game, 'AS')  # select Fiat and start planning
     else:
         taps(game, 'DA2D2A2S2')  # Justin, Fiat, confirm missing tools
 

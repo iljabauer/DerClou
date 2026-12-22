@@ -1,8 +1,8 @@
 #include "organize.h"
+#include "information.h"
 #include "investigate.h"
 #include "london.h"
 #include "market.h"
-#include "narrative.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -180,8 +180,8 @@ static void shopMenu(Preparation *job, int cars)
             label(1, 1, "Seite", PAPER);
             number(7, 1, first / LIST_ROWS + 1, 0, GOLD);
         }
-        int explain = id && !cars && mode == BUY;
-        unsigned key = input(explain ? "A Kauf  C Verk.  S Info  B Ende" :
+        int inspect = id && mode == BUY;
+        unsigned key = input(inspect ? "A Kauf  C Verk.  S Info  B Ende" :
                              !cars && mode == SELL ? "A Verkaufen   C Kaufen   B Zur" UE "ck" : hints[mode]);
         message = 0;
         if (key & PAD_B) return;
@@ -192,9 +192,9 @@ static void shopMenu(Preparation *job, int cars)
             count = items(&job->shop, cars, mode, ids);
             continue;
         }
-        if (explain && (key & PAD_START))
+        if (inspect && (key & PAD_START))
         {
-            explainTool(id);
+            informationShop(id, draw);
             continue;
         }
         if (!(key & (PAD_A | PAD_START)) || !id)

@@ -1,4 +1,4 @@
-// Host pad/panel harness. Link with organize, game, market, narrative and the portrait stub.
+// Host pad/panel harness for kiosk organization.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +14,7 @@ static unsigned short held, repeat, scene;
 static int inspected, soldOut, broke, refused, result, soldCar, boughtCar;
 static int axeOnly, hammerOnly, pair, reset, toolHint, warnings;
 static int crowbarInfo, axeInfo;
+static int toolPages, carPages;
 extern unsigned short shownPortrait;
 
 void travelScene(unsigned short location) { scene = location; }
@@ -49,7 +50,22 @@ void panelShow(void)
         if (strstr(rows[2], "Brecheisen")) ++crowbarInfo;
         if (strstr(rows[1], "Axt")) ++axeInfo;
     }
-    if (strstr(rows[0], "MARY / WERKZEUGE")) assert(strstr(rows[9], "S Info"));
+    if (strstr(rows[0], "Mary / Werkzeuge"))
+    {
+        assert(scene == LONDON_TOOLS);
+        if (strstr(rows[2], "Batterie"))
+            assert(strstr(rows[3], "$19") && !strstr(rows[1], "/")); // draw 159, not the £20 purchase price
+        if (strstr(rows[1], "4/4")) assert(strstr(rows[6], "Holzkiste"));
+        ++toolPages;
+    }
+    if (strstr(rows[0], "Marc / Autos"))
+    {
+        assert(scene == LONDON_PARKING && strstr(rows[2], "Fiat Topolino 1936"));
+        if (!carPages) assert(strstr(rows[3], "$260"));
+        else assert(strstr(rows[6], "Motor") && strstr(rows[6], "40"));
+        ++carPages;
+    }
+    if (strstr(rows[0], "MARY / WERKZEUGE") || strstr(rows[0], "AUTOKAUF")) assert(strstr(rows[9], "S Info"));
     else assert(!strstr(rows[9], "S Info"));
     if (strstr(rows[7], "Ausverkauft")) ++soldOut;
     if (strstr(rows[7], "Nicht genug")) ++broke;
@@ -152,10 +168,16 @@ int main(void)
 
     // Cancel crowbar info, finish axe info with Start, buy the axe. Switch
     // with C, sell with Start, then read the crowbar text to the end with A.
-    game = prepare("ASB" "UUSSA" "CSC" "DDDSAAB" "AA" "AS" "S", 1);
-    assert(crowbarInfo == 2 && axeInfo == 1 && !soldOut);
+    game = prepare("ASB" "UUSSABA" "CSC" "DDDSALBAB" "AA" "AS" "S", 1);
+    assert(crowbarInfo == 2 && axeInfo == 1 && toolPages == 4 && !soldOut);
     assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && !gameRelation(&game, GAME_HAS, 9504));
     assert(game.money == 12 && game.minute == 819 + 18);
+
+    // After buying the crowbar, inspect a battery and an unaffordable Fiat.
+    // B returns to stock. Start still selects the gifted car in the owned list.
+    game = prepare("AADSABB" "AA" "ACDDDSAB" "CCS" "S", 1);
+    assert(toolPages == 5 && carPages == 2 && !broke);
+    assert(game.minute == 819 && game.money == 12 && gameRelation(&game, GAME_HAS, GAME_FIAT));
 
     // Duplicate and unaffordable purchases; sell and rebuy the crowbar.
     game = prepare("AAADACACDDDAB" "ADA" "AA" "A", 1);

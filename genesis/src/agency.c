@@ -1,6 +1,6 @@
 #include "agency.h"
 #include "chapters.h"
-#include "narrative.h"
+#include "information.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -124,10 +124,10 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
         }
         uint16_t id = count ? ids[cursor] : 0;
         const MarketCar *car = marketCar(id);
-        int explain = id && !cars && mode == BUY;
+        int inspect = id && mode == BUY;
         if (car) carDetails(car);
         if (message) label(1, 8, message, PAPER);
-        unsigned key = readKey(explain ? "A Kauf  C Verk.  S Info  B Ende" :
+        unsigned key = readKey(inspect ? "A Kauf  C Verk.  S Info  B Ende" :
                                mode == CHOOSE ? "A W" AE "hlen    B Zur" UE "ck" :
                                mode == BUY ? "A Kaufen    C Verkaufen    B Zur" UE "ck" :
                                              "A Verkaufen    C Kaufen    B Zur" UE "ck");
@@ -138,7 +138,7 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
             mode = mode == BUY ? SELL : BUY;
             cursor = 0;
         }
-        else if (explain && (key & PAD_START)) explainTool(id);
+        else if (inspect && (key & PAD_START)) informationShop(id, draw);
         else if (id && (key & CONFIRM))
         {
             if (mode == CHOOSE) return id;
