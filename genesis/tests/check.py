@@ -25,6 +25,7 @@ def run(test, *modules, flags=()):
 
 if __name__ == '__main__':
     run('kiosk', 'plan')
+    run('kiosk_plan', 'kiosk_plan', 'plan', 'editor', 'game', 'job', 'market', 'crew', 'buildings')
     run('game', 'game', 'market')
     run('london')
     run('observation_data')

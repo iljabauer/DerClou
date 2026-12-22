@@ -2,6 +2,16 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Importing the kiosk plan — 2026-12-22
+
+- `tests/kiosk_plan.c` passed on Linux arm64 with the generated cartridge
+  tables. Each prefix of the 133-step route, including an empty plan, ran
+  through the shared job simulation solo and with Justin. Checked positions,
+  door and register, cash and undo. Both full routes reached the Fiat on tick
+  215. The worst-case alternating 1,024-step walk used 4,096 editor bytes.
+- The shortcut loans the crowbar. Adventure passes the purchased tool set
+  and hired driver's ID. Next: connect the editor and settle actual tracks.
+
 ## Restoring a full watch — 2026-12-22
 
 - On `b19eeb2d` at 50/60 Hz, GX restored `CJAE8BJ7YEBH2ASFEZACD999SA2`

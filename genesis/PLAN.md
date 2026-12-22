@@ -47,6 +47,16 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 4. Measure peak work RAM, pattern VRAM and transfer sizes during planning and
    playback. Check the same replay at 50 and 60 Hz before adding more actors.
 
+## Kiosk action parity
+
+1. Check the original Profi object's actions and tools. Keep the zoomed
+   route and import it into the campaign editor at any step.
+2. Allow separate Matt and driver tracks, waiting, tool choice, closing,
+   dropping and recovering loot. Use actual replay evidence at settlement.
+3. Exercise both entry paths, cancellation, sale and password restoration
+   with the three-button controller in GX at 50 and 60 Hz. Repeat the
+   software and local packaging checks below.
+
 ## Remaining exit tests
 
 1. Run the [physical checklist](HARDWARE.md) on NTSC and PAL consoles.
