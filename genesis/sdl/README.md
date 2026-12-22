@@ -26,7 +26,23 @@ Use the arrows, Space (A), B, C and Return (Start), or an SDL controller's
 D-pad, A, B, X and Start. Escape quits. For the checked route, go to Holland
 Street, claim the hotel reservation as Mark Goldberg, call home, then visit Fat
 Man's Pub. Accept Briggs's offer. Buy the crowbar, back out of the shop, hire
-Justin White, choose the Fiat and press Start. Sell to Maloya (£104 balance).
+Justin White, choose the Fiat and press Start. The driver plays the kiosk
+fixture and enters `aftermath` directly with the resulting game and plan.
+
+`--check` plays from Victoria twice. From the police report (on cartridge,
+press A at the result first), release between taps:
+
+- **A ×9, Down, A ×5**: first job, Briggs's call, sailor response 1
+  ("Ich weiss nicht, wovon Sie sprechen."), narration, Maloya sale, receipt,
+  hotel, exit. The last A exits the hotel.
+- **Start, A ×3**: skip dialogue, sell, dismiss receipt and exit hotel.
+
+Justin's initial quote leaves Matt 53% at 13:39 with £12. On day 712897
+at 10:22, the police report shows Matt 26, Justin 15, Fiat 90 and Matt's
+revised share of 62%. Both routes finish at 14:52 with £190 sold (£73 to
+Justin, £117 to Matt), £129 cash and no loot. The clock comes from game
+state; the diagnostic checks evidence and payouts against the text plane.
+
 In Starford hold C for ×32 and call Ken once and Herbert twice **when prompted**
 with A. B exits.
 

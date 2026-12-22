@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 out=build/genesis/sdl
 mkdir -p "$out"
-for name in kiosk london market streets; do
+for name in kiosk london market streets buildings; do
     python3 -B "tools/genesis/convert_$name.py" "$out"
 done
 python3 -B tools/genesis/convert_story.py "$out/narrative_data.h"
@@ -18,6 +18,7 @@ set -- sh -ec '
     "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -I"$src" -I"$out" \
         $(sdl2-config --cflags) genesis/sdl/*.c "$src"/game.c "$src"/market.c \
         "$src"/london.c "$src"/travel.c "$src"/narrative.c "$src"/organize.c \
+        "$src"/aftermath.c "$src"/police.c "$src"/buildings.c \
         "$src"/plan.c "$src"/starford.c "$src"/crew.c $(sdl2-config --libs) -o "$out/preview"
     exec "$out/preview" "$@"
 ' preview "$@"

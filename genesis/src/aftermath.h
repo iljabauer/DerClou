@@ -3,6 +3,6 @@
 
 #include "save.h"
 
-void aftermath(GameState *game, Plan *plan);
+int aftermath(GameState *game, Plan *plan);
 
 #endif

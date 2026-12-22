@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "preview.h"
+#include "aftermath.h"
 #include "investigate.h"
 #include "london.h"
 #include "narrative.h"
@@ -17,10 +18,43 @@ static void check(int ok, const char *what)
     if (!ok) { fprintf(stderr, "Preview failed: %s\n", what); exit(EXIT_FAILURE); }
 }
 
-static const char *route = "AAADA" "AUUA" /* Goldberg, then pub */
-                           "A" /* accept */ "AAB" "AA" "AA" "S" /* Mary, Justin, Fiat */
-                           "A"; /* Maloya */
+static const char *route, *post;
 static int synchronized;
+
+// One tap per screen, from the police report through the hotel. Check the
+// actual text handed to the SDL backend, including the selected sailor reply.
+static unsigned short postJob(const char rows[10][41])
+{
+    static const char *const speech[] = {
+        "Napoleon", "Ben Riggley spricht", "Hi Matt!", "Ok, ich habe", "Melde Dich",
+        "Seeteufel", "Mein Herr", "Mon cher", "Ich zeige Ihnen", "Ich weiss nicht", "Der gute Mann"
+    };
+    check(*post != 0, rows[0]);
+    char key = *post++;
+    unsigned left = strlen(post);
+    enum { PAGES = sizeof speech / sizeof *speech, SALE_TAPS = 3 };
+    check(left <= PAGES + SALE_TAPS, "unexpected post-job input");
+    if (key == 'S' || left == PAGES + SALE_TAPS)
+    {
+        check(strstr(rows[0], "FAHNDUNG") && strstr(rows[3], "Matt") && strstr(rows[3], "26") &&
+              strstr(rows[4], "Justin White") && strstr(rows[4], "15") && strstr(rows[5], "90") &&
+              strstr(rows[7], "62%"), "police evidence");
+    }
+    else if (left >= SALE_TAPS)
+    {
+        int y = left == SALE_TAPS + 1 ? 3 : 1; // second reply follows a two-line first reply
+        check(strstr(rows[y], speech[PAGES + SALE_TAPS - 1 - left]) != NULL, rows[y]);
+        if (key == 'D' || y == 3) check(rows[y][1] == '>', "sailor selection");
+    }
+    else if (left == 2)
+        check(strstr(rows[0], "HEHLER") && strstr(rows[2], "Maloya") && strstr(rows[6], "$190") &&
+              strstr(rows[7], "62%") && strstr(rows[7], "$117"), "dealer quote");
+    else if (left == 1)
+        check(strstr(rows[0], "ABRECHNUNG") && strstr(rows[4], "$190") && strstr(rows[5], "$73") &&
+              strstr(rows[6], "$117"), "payout");
+    else check(strstr(rows[0], "HOTELZIMMER") && strstr(rows[2], "$129") && strstr(rows[3], "$0"), "hotel");
+    return key == 'S' ? PAD_START : key == 'D' ? PAD_DOWN : PAD_A;
+}
 
 static unsigned short controller(const char rows[10][41])
 {
@@ -35,6 +69,7 @@ static unsigned short controller(const char rows[10][41])
         return PAD_B;
     }
     if (padRead()) return 0; // release between taps, including across screens
+    if (post) return postJob(rows);
     if (strstr(rows[9], "A Weiter")) return PAD_A;
     check(*route != 0, rows[0]);
     switch (*route++)
@@ -55,24 +90,34 @@ void investigate(unsigned long buildingId)
     puts("Investigation requires the cartridge.");
 }
 
-static void kiosk(GameState *game)
+int slotMenu(GameState *game, Plan *plan, int writing)
+{
+    check(writing && gameValid(game) && plan->count, "save request");
+    puts("Saving requires the cartridge.");
+    return 0;
+}
+
+static void kiosk(GameState *game, Plan *plan)
 {
     static const unsigned char steps[][2] = {
         {GO_RIGHT,23}, {GO_UP,5}, {OPEN_DOOR,1}, {GO_UP,32}, {GO_RIGHT,5},
         {OPEN_TILL,1}, {TAKE_CASH,1}, {GO_LEFT,5}, {GO_DOWN,37}, {GO_LEFT,23}
     };
-    Plan plan;
     Replay replay;
-    planReset(&plan);
+    planReset(plan);
     for (unsigned i = 0; i < sizeof steps / sizeof *steps; ++i)
-        for (int j = 0; j < steps[i][1]; ++j) check(planRecord(&plan, steps[i][0]), "kiosk route");
+        for (int j = 0; j < steps[i][1]; ++j) check(planRecord(plan, steps[i][0]), "kiosk route");
     replayStart(&replay);
-    while (!replayFrame(&replay, &plan, 60)) check(replay.actor.ticks <= 215, "replay timeout");
+    while (!replayFrame(&replay, plan, 60)) check(replay.actor.ticks <= 215, "replay timeout");
     check(atCar(&replay.actor) && gameFinish(game, replay.actor.loot, replay.actor.ticks), "escape");
 }
 
-static int adventure(int test)
+static int adventure(const char *buttons)
 {
+    int test = buttons != NULL;
+    route = "AAADA" "AUUA" /* Goldberg, then pub */
+            "A" /* accept */ "AAB" "AA" "AA" "S"; /* Mary, Justin, Fiat */
+    Plan plan;
     GameState game;
     gameNew(&game);
     if (!travel(&game)) return 0;
@@ -83,10 +128,19 @@ static int adventure(int test)
     if (!organize(&game)) return 0;
     if (test) check(game.driver == 9840 && game.share == 53 && game.money == 12 && game.minute == 819,
                     "Justin White, 53%, GBP 12 at 13:39");
-    kiosk(&game);
-    if (test) check(game.ticks == 215 && game.loot == 190, "kiosk replay");
-    settle(&game);
-    if (test) check(!*route && gameValid(&game) && !game.loot && game.money == 104, "settlement");
+    kiosk(&game, &plan);
+    if (test) check(!*route && game.ticks == 215 && game.loot == 190 && game.day == 712897 &&
+                    game.minute == 622, "kiosk replay at 10:22");
+    post = buttons;
+    aftermath(&game, &plan);
+    if (test)
+    {
+        check(!*post && gameValid(&game) && (game.events & GAME_CLEARED) && (game.events & GAME_SETTLED) &&
+              game.day == 712897 && game.minute == 892 && game.share == 62 && !game.loot && game.money == 129,
+              "settlement at 14:52");
+        printf("Police %s: 10:22 Matt 26, Justin 15, Fiat 90; 14:52 GBP 117 (62%%), balance GBP 129\n", buttons);
+    }
+    post = NULL;
     return 1;
 }
 
@@ -96,13 +150,18 @@ int main(int argc, char **argv)
     int radio = argc == 2 && !strcmp(argv[1], "--starford");
     check(argc == 1 || test || radio, "usage: preview [--check | --starford]");
     previewInit(test ? controller : NULL);
-    if (!radio && !adventure(test)) check(!test, "unexpected cancellation");
+    if (test)
+    {
+        check(adventure("AAAAAAAAA" "D" "AAAAA"), "full adventure");
+        check(adventure("SAAA"), "Start shortcut");
+    }
+    else if (!radio) adventure(NULL);
     if (radio || test)
     {
         travelScene(LONDON_NONE);
         starfordPractice();
         if (test) check(synchronized, "Starford radio");
     }
-    if (test) puts("SDL2: travel, Briggs, organization, kiosk (215 ticks), settlement (GBP 104), Starford 3/3 passed");
+    if (test) puts("SDL2: travel, Briggs, organization, kiosk (215 ticks), aftermath, Starford 3/3 passed");
     return 0;
 }

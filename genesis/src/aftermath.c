@@ -69,16 +69,21 @@ static int inquiry(GameState *game)
     if (!(key & PAD_START))
     {
         travelScene(LONDON_HOLLAND);
-        if (narrativePlay(25165824UL, 0, 0, 0) == NARRATIVE_NEW_GAME) return 0;
+        unsigned long next = narrativePlay(25165824UL, 0, 0, 0);
+        if (!next || next == NARRATIVE_NEW_GAME) return 0;
     }
-    minutes += narrativeScene(25165824UL)->minutes;
+    minutes += narrativeLocation(LONDON_ROOM)->minutes + narrativeScene(25165824UL)->minutes;
     return gameClear(game, share, minutes);
 }
 
-void aftermath(GameState *game, Plan *plan)
+int aftermath(GameState *game, Plan *plan)
 {
-    if (!(game->events & (GAME_CLEARED | GAME_SETTLED)) && !inquiry(game)) return;
-    if (game->loot) settle(game);
+    if (!(game->events & (GAME_CLEARED | GAME_SETTLED)) && !inquiry(game)) return 0;
+    if (game->loot)
+    {
+        gameAdvance(game, narrativeLocation(LONDON_HOLLAND)->minutes);
+        settle(game);
+    }
     travelScene(LONDON_ROOM);
     int saved = 0;
     for (;;)
@@ -92,7 +97,7 @@ void aftermath(GameState *game, Plan *plan)
         label(2, 5, "Fahrer:", PAPER);
         label(11, 5, marketPerson(game->driver)->name, PAPER);
         if (saved) label(2, 7, "Spielstand gespeichert.", GOLD);
-        label(2, 9, game->loot ? "A Hehler   C Sichern   B Titel" : "A Titel   C Sichern", GOLD);
+        label(2, 9, game->loot ? "A Hehler   C Sichern   B Titel" : "START London   C Sichern   A Titel", GOLD);
         unsigned short key = readKey();
         if (key & PAD_C) saved = slotMenu(game, plan, 1);
         else if (game->loot && (key & PAD_A))
@@ -101,6 +106,6 @@ void aftermath(GameState *game, Plan *plan)
             travelScene(LONDON_ROOM);
             saved = 0;
         }
-        else return;
+        else return !game->loot && (key & PAD_START);
     }
 }
