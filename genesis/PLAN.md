@@ -4,21 +4,38 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
+**Current status:** Phase 1 passed in Genesis Plus GX. The ROM and Apple Silicon
+launcher play the Briggs conversation with two replies, music and menu cues.
+The demo returns to the title after either reply. Physical hardware and PAL
+timing still need testing. **Next: Phase 2, the kiosk.**
+
 ## Milestones
 
 | Phase | Deliverable and exit test | Initial effort |
 | --- | --- | --- |
-| 1. Hardware proof | Reproducible ROM, original backdrop and portraits, German text, controller navigation. Play both branches of the Briggs conversation in an emulator. **First demo: stop here.** | 1–2 weeks |
+| 1. Cartridge demo — complete | Build the ROM and play both branches of the German Briggs conversation on a three-button pad in an emulator. | 1–2 weeks |
 | 2. Kiosk prototype | Convert a building, scroll the viewport, move a sprite with collision, record and replay a plan, open a door, take loot and escape. Compare a fixed plan with PC results. | 3–5 weeks |
 | 3. Gameplay foundation | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
 | 4. Adventure | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
 | 5. Full simulation | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
-| 6. Presentation | FM arrangements, PCM effects, animation, fades, controller polish, intro and ending. | 3–5 weeks |
+| 6. Presentation | Extend music beyond the two demo tracks, add PCM effects, animation, fades, controller polish, intro and ending. | 3–5 weeks |
 | 7. Release | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
 
 The 22–36 week total is a planning estimate for one full-time developer. Revisit
 after profiling the kiosk. The first end-to-end slice is Briggs's offer → kiosk
 plan → burglary → escape (`src/story/story.c`, `src/planing/`).
+
+## Phase 2 exit criteria
+
+1. In the SDL build, capture a successful `Building_Kiosk` route. Record the
+   start position, tools, actions, durations, loot and escape result.
+2. Convert the kiosk floor, doors, objects and collision data. Show the building
+   after accepting the job; preserve the decline and replay paths.
+3. Use the three-button pad to move, undo and record a solo plan. Replay it
+   without input, checking positions, door state, loot and elapsed simulation
+   ticks against the PC route. Include a blocked move and an incomplete escape.
+4. Measure peak work RAM, pattern VRAM and transfer sizes during planning and
+   playback. Check the same replay at 50 and 60 Hz before adding more actors.
 
 ## Architecture and budgets
 
@@ -59,8 +76,10 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   of video refresh. Preserve third-of-a-second action units. Replace the 25 KiB
   linked action pool with compact variable records (type, duration, target and
   parameters). Compare timing and outcomes against the desktop game.
-- Revoice HSC/BK music for YM2612 + PSG, export XGM/XGM2, convert VOC effects to
-  PCM. Keep written dialogue. Full speech and animated intro are CD candidates.
+- The demo converts HSC/BK scores offline and plays rows directly on the YM2612
+  and PSG. Check cue selection, opening patterns, tempo and loop points against
+  a running PC scene. Assess XGM/XGM2 if driver or PCM needs change. Keep written
+  dialogue; full speech and animated intro are CD candidates.
 
 ## Release checks
 

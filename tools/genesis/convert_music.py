@@ -9,12 +9,10 @@ OPL_NOTES = (363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647, 686)
 
 
 def rows(name):
-    # HSC layout and effect timing: src/sound/mxr_hsc.c. Skip the bass-only
-    # opening of BAR2 so the full band comes in during the short conversation.
+    # HSC layout and effect timing: src/sound/mxr_hsc.c. Keep the original
+    # pattern order, including the three opening bass patterns of BAR2.
     data = (SOUNDS / (name + '.BK')).read_bytes()
     order = data[1536:1587].split(b'\xff', 1)[0]
-    if name == 'BAR2':
-        order = order[3:]
     speed = 2
     for pattern in order:
         start = 1587 + pattern * 1152
