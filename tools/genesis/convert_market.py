@@ -83,6 +83,8 @@ def generate(path):
         out.write('};\nstatic const MarketLoot marketLoots[MARKET_LOOTS] = {\n')
         for n in range(9600, 9649):
             kind, special, volume, weight, pic = struct.unpack('<HHIHH', main[n])
+            if kind >= 10:  # MARKET_TYPES, including items with a special name
+                raise ValueError(f'Invalid dealer category {kind} for loot {n}')
             name = enums['enum_LootNameE'][special] if special else enums['enum_LootE'][kind]
             row(name, volume, weight, pic, kind, special)
         out.write('};\nstatic const MarketPerson marketPeople[MARKET_PEOPLE] = {\n')

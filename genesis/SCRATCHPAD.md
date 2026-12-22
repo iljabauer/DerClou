@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Dealer category bounds — 2026-12-22
+
+- SGDK warned about possible writes beyond both ten-category arrays in
+  `marketVisitQuote`. All 49 original records have valid categories. Reject
+  invalid data during conversion and check bounds before quoting or selling.
+  Host tests passed for the full inventory, including the last category,
+  and rejected mismatched quotes. Next: check the integrated SGDK build.
+
 ## Desktop observation comparison — 2026-12-22
 
 - [Profi SDL playback](tests/desktop/README.md#building-observation) with

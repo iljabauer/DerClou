@@ -241,6 +241,7 @@ MarketQuote marketVisitQuote(MarketVisit *visit, const MarketContacts *contacts,
 {
     if (lootIndex >= MARKET_LOOTS) return (MarketQuote){0};
     uint8_t type = marketLoots[lootIndex].type;
+    if (type >= MARKET_TYPES) return (MarketQuote){0};
     // tcDealerSays applies sympathy once per category, before any sales in it.
     if (visit->draws[type] != UINT8_MAX) {
         visit->rates[type] = marketQuote(contacts, visit->location, type, visit->draws[type]).rate;
@@ -272,7 +273,8 @@ int marketSellLoot(MarketContacts *contacts, MarketWallet *wallet, MarketQuote q
 {
     const MarketLoot *loot = marketLoot(id);
     const MarketDealer *dealer = marketDealer(quote.location);
-    if (!loot || !dealer || loot->type != quote.type || !dealer->base[loot->type]) return 0;
+    if (!loot || !dealer || loot->type >= MARKET_TYPES ||
+        loot->type != quote.type || !dealer->base[loot->type]) return 0;
     uint32_t offer = marketLootOffer(*value, quote.rate);
     uint32_t payout = marketPayout(offer, mattShare);
     if (!payout || wallet->money > UINT32_MAX - payout || wallet->myStolen > UINT32_MAX - payout ||

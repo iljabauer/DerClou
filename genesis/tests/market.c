@@ -124,6 +124,34 @@ static void dealers(void)
     assert(marketLootOffer(UINT32_MAX, 255) == UINT32_MAX);
 }
 
+static void dealerBounds(void)
+{
+    MarketContacts contacts;
+    marketInitContacts(&contacts);
+    MarketVisit visit;
+    MarketWallet wallet = {0};
+    uint32_t loot[MARKET_LOOTS];
+    for (unsigned i = 0; i < MARKET_LOOTS; ++i) {
+        assert(marketLoot(MARKET_LOOT + i)->type < MARKET_TYPES);
+        loot[i] = 255;
+    }
+    assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094) == MARKET_LOOTS);
+    assert(!marketVisitQuote(&visit, &contacts, MARKET_LOOTS).rate);
+    assert(!marketQuote(&contacts, 53, MARKET_TYPES, 0).rate);
+
+    // The vase is the sole item in the last category. A bogus quote must
+    // leave it available for the real offer.
+    unsigned index = visit.ids[MARKET_LOOTS - 1];
+    assert(index == 9);
+    MarketQuote q = {53, MARKET_TYPES, 255};
+    assert(!marketSellLoot(&contacts, &wallet, q, 9609, &loot[index], 100));
+    assert(loot[index] == 255 && !wallet.money && !wallet.stolen && !wallet.myStolen);
+    q = marketVisitQuote(&visit, &contacts, index);
+    assert(q.type == MARKET_TYPES - 1 && q.rate);
+    assert(marketSellLoot(&contacts, &wallet, q, 9609, &loot[index], 100));
+    assert(!loot[index] && wallet.money == q.rate);
+}
+
 static void visits(void)
 {
     MarketContacts contacts;
@@ -185,6 +213,7 @@ int main(void)
     shops();
     recruitment();
     dealers();
+    dealerBounds();
     visits();
     puts("Market: shops, recruitment and dealer visits passed");
     return 0;
