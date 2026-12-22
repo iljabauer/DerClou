@@ -85,6 +85,7 @@ fi
 
 if [ "$mode" = --check ]; then
     shasum -a 256 "$contents/Resources/DerClou.bin" "$bundled"
+    "$player" --check-bundle
     compile genesis/tests/launcher.m "$work/check" "@executable_path/../Der Clou.app/Contents/Frameworks/$core"
     codesign --force --sign - "$work/check"
     mkdir "$work/game"

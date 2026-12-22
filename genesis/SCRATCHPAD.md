@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Bundled launcher boot check — 2026-12-22
+
+- `./Play\ Genesis.command --check` now also runs the signed app executable
+  before the callback tests. It loads the ROM through `NSBundle` and checks
+  for a 320×224 frame after 120 GX calls. The normal window uses the older
+  activation API before macOS 14 or when built with an older SDK.
+- Linux shell syntax and a simulated packaging run passed, including failure
+  propagation from the new check and rejection of a corrupt core. The test
+  substituted the Mac tools and executables. Next: compile and run on Apple
+  Silicon, then check window focus, sound, mute and quit manually.
+
 ## Campaign information — 2026-12-22
 
 - **Information** at the hotel or Left/Right on a single street menu costs

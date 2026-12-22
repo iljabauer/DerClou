@@ -1,5 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
+#include <stdio.h>
+#include <string.h>
 
 // Libretro callbacks used by the three-button Genesis demo.
 struct Game { const char *path; const void *data; size_t size; const char *meta; };
@@ -188,17 +190,31 @@ static bool loadGame(NSString *rom)
     return true;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     @autoreleasepool {
+        bool checkBundle = argc == 2 && !strcmp(argv[1], "--check-bundle");
         [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        if (!checkBundle) [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         NSString *rom = [NSBundle.mainBundle pathForResource:@"DerClou" ofType:@"bin"];
         if (!loadGame(rom)) {
+            if (checkBundle) {
+                fputs("Could not load bundled DerClou.bin\n", stderr);
+                return 1;
+            }
             NSAlert *alert = [NSAlert new];
             alert.messageText = @"Could not load DerClou.bin. Rebuild the Genesis app.";
             [alert runModal];
             return 1;
+        }
+        if (checkBundle) {
+            // Exercise the signed executable's own GX link and bundle lookup.
+            for (int i = 0; i < 120; ++i) retro_run();
+            bool ready = frame.pixelsWide == 320 && frame.pixelsHigh == 224;
+            retro_unload_game();
+            retro_deinit();
+            if (!ready) fputs("Expected a 320x224 intro frame from bundled GX\n", stderr);
+            return ready ? 0 : 1;
         }
         NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 960, 672)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
@@ -213,7 +229,11 @@ int main(void)
         [window makeFirstResponder:screen];
         [window center];
         [window makeKeyAndOrderFront:nil];
-        [NSApp activate];
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+        if (@available(macOS 14.0, *)) [NSApp activate];
+        else
+#endif
+            [NSApp activateIgnoringOtherApps:YES];
         struct AVInfo av;
         retro_get_system_av_info(&av);
         // Let the audio device pace emulation to avoid drift and underruns.
