@@ -84,8 +84,16 @@ and the Mafia briefing including `KEN_PLAN`.
 
 **Difference:** at tick 1718, `CheckSurrounding` issued a false
 `PLAYER_WATCHDOG` warning for Matt. `Search.WarningCount` reached 1 and
-`Search.DeriTime` reached 63. The cartridge scheduler omits this warning
-and mood adjustment. No alarm or delay resulted in this run.
+`Search.DeriTime` reached 63. The original fixture predates cartridge
+lookout checks. No alarm or delay resulted in this run.
+
+On glibc, run `python3 -B genesis/tests/desktop/lookout_trace.py` with the
+same development libraries and absolute paths in any compiler flags. It
+builds two copies of the desktop player in `build/genesis/lookout-reference/`,
+checks that tracing leaves playback unchanged, then compares the warning,
+draw stream and mood samples to [the fixture](../reference/tower_lookout.json).
+`lookout.json` there contains the full sequence. Other C libraries can
+produce different draws from the same seed.
 
 ## Tower with the Crown
 

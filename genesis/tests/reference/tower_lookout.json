@@ -1,0 +1,33 @@
+{
+  "seed": 1,
+  "crew_fields": ["id", "mood", "lookout"],
+  "crew": [[9801, 210, 50], [9805, 140, 200], [9812, 140, null], [9832, 70, null]],
+  "span_fields": ["person", "first_tick", "last_tick", "lookout_index"],
+  "spans": [[9801, 1, 495, 0], [9801, 1101, 1820, 889]],
+  "checks": 1215,
+  "lookout_draws": 2178,
+  "draw_fields": ["tick", "scene_index", "lo", "hi_exclusive", "value", "rand"],
+  "draws_sha256": "da93bf448df68f2ef5c30d3ae2e70fe655ee51e96e06433e84a59c99fb7f61d2",
+  "messages": ["1718 PLAYER_WATCHDOG 0"],
+  "warnings": [{
+    "tick": 1718, "person": 9801, "check_index": 1112, "lookout_index": 1995,
+    "draws": [
+      [1718, 3875, 0, 255, 161, 2066612981],
+      [1718, 3876, 0, 2500, 1, 465550001],
+      [1718, 3877, 6, 10, 9, 1563918751]
+    ]
+  }],
+  "state_fields": ["tick", "WarningCount", "DeriTime", "mood"],
+  "checkpoints": [
+    [0, 0, 0, 158],
+    [1717, 0, 0, 158],
+    [1718, 1, 63, 158],
+    [1724, 1, 63, 158],
+    [1725, 1, 63, 121],
+    [1934, 1, 63, 121],
+    [1935, 1, 63, 122],
+    [2009, 1, 63, 122],
+    [2010, 1, 63, 124],
+    [2120, 1, 63, 124]
+  ]
+}

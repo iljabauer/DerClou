@@ -1,5 +1,14 @@
 # Genesis port scratchpad
 
+## SDL lookout reference — 2026-12-22
+
+- `desktop/lookout_trace.py` reproduced the no-Crown route on glibc with
+  and without instrumentation. Matt's 1,215 checks consumed 2,178 draws.
+  At tick 1718, 161 > skill 50 and a second draw of 1 caused a false warning.
+  The divisor 9 added 63 deviation seconds. Mood changed 158 → 121 at
+  tick 1725, 122 at 1935 and 124 at 2010. No alarm. Next: exercise these
+  draws through the cartridge rules, separately from the patrol sequence.
+
 ## Crown desktop match — 2026-12-22
 
 - The first return walk hit the case's alarm icon in SDL. Route around it
