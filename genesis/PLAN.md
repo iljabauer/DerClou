@@ -4,11 +4,15 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** Three-button campaigns from Victoria Station to the solo
-and Sabien credits pass in Genesis Plus GX at 50 and 60 Hz. They include
-password entry, nine London burglaries, the Tower and Starford's mandatory
-plan. Both Tower outcomes pass, including the £850,000 Crown pickup. Release is
-pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
+**Current status:** On `e631bce1`, three-button campaigns from Victoria
+Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
+60 Hz. The routes include passwords, nine London burglaries, the Tower and
+Starford's mandatory plan. Both Tower outcomes match the desktop replay
+checks, including the £850,000 Crown pickup. BlastEm passes through Tante
+Emma in both regions. The local developer archive rebuilds the cartridge
+byte for byte. Release still requires [hardware tests](HARDWARE.md) and
+[distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
+for the tested scope and gameplay differences.
 
 ## Milestones
 
@@ -20,7 +24,7 @@ pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
 | 4. Adventure — kiosk exit passed | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
 | 5. Full simulation — Starford exit passed | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
 | 6. Presentation — main ending passed | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
-| 7. Release — validation in progress | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
+| 7. Release — emulator and package checks passed; hardware and rights pending | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
 
 The 22–36 week total is a planning estimate for one full-time developer. Revisit
 after profiling the kiosk. The first end-to-end slice is Briggs's offer → kiosk
@@ -40,16 +44,14 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Re-run the [desktop comparisons](tests/desktop/README.md) for London
-   and both Tower outcomes on any replacement ROM. Recheck `genesis/tests/crown.py`
-   and Sabien's epilogue with `genesis/tests/sabien.py`
-   at both rates when changing the campaign or ending. See the
-   [work log](SCRATCHPAD.md) for approximations and coverage limits.
-2. Verify timing, effects, controller edges, text legibility and the compiled
-   memory budget on hardware. Re-run `genesis/tests/longplay.py` with `--hz 50`
-   and `--hz 60` on any replacement ROM, then `genesis/tests/profile_rom.py`.
-3. Check [flash-cartridge startup, controls, passwords and power cycles](HARDWARE.md). Complete
-   the review in [DISTRIBUTION.md](DISTRIBUTION.md) before publication.
+1. Run the [physical checklist](HARDWARE.md) on NTSC and PAL consoles.
+   Verify timing, sound, controller edges, overscan, memory stability,
+   flash-cartridge startup and password restoration across power cycles.
+2. Verify the optional launcher on Apple Silicon. Complete the rights,
+   publication and delivery review in [DISTRIBUTION.md](DISTRIBUTION.md).
+3. If the ROM changes, repeat the [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22)
+   and [desktop comparisons](tests/desktop/README.md), rebuild the packages
+   and identify the replacement image by its SHA-256 before hardware testing.
 
 ## Architecture and budgets
 
@@ -87,9 +89,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   moving actors and cursor. Start with two background palettes, one portrait
   palette and one UI palette. Scroll the up-to-640×256 landscape and update
   changed objects only. Budget VRAM and per-frame transfers separately.
-- D-pad navigates/moves; A confirms, B backs out/undoes, C opens actions, Start
-  pauses or shows the plan. Optional X/Y change burglar, Z accelerates, Mode
-  shows details. Favor contextual selection over mouse emulation.
+- D-pad navigates/moves; A confirms, B backs out/undoes, C opens crew
+  commands, Start replays. In crew playback A changes burglar, B reopens
+  the plan, C accelerates and Start pauses for emergency flight confirmation.
 - Keep `planer.c`, `player.c`, `system.c`, `guards.c`, `sync.c` rules independent
   of video refresh. Preserve third-of-a-second action units. Replace the 25 KiB
   linked action pool with compact variable records (type, duration, target and

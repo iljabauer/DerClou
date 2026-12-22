@@ -1,5 +1,48 @@
 # Genesis port scratchpad
 
+## Cartridge validation — 2026-12-22
+
+`build/genesis/DerClou.bin` SHA-256
+`e631bce1e3cd0f913a163da4a6182d1cf980728475d1d316980da2eb437acc2a`,
+header checksum `203E`. SGDK 2.11 linked 2,128,888 bytes and padded to
+2,228,224. Local Linux arm64 tests, using the patched image:
+
+- `python3 -B genesis/tests/check.py`, `sh genesis/sdl/run.sh --check` and
+  `python3 -B genesis/tests/music.py` passed. The SDL panel test runs the
+  portable cartridge logic. The separate [desktop comparisons](tests/desktop/README.md)
+  use the original Profi SDL executable and data.
+- In `genesis/tests/`, run `cartridge.py`, `profile_rom.py` and `blastem.py`
+  with Python 3. Each covers both regions. Run `desktop/capture.py` with
+  and without `--crown`, `cues.py`, `alternate.py`, `lookout.py` and
+  `password_ui.py` with `--hz 50` and `--hz 60` separately. The captures
+  exercise `longplay.py` and `crown.py`; the cue test runs `sabien.py`.
+  GX passed both victories, alternate exits and the extended hardware
+  checklist below. BlastEm passed the split routes through Tante Emma.
+- GX 50/60 Hz produced identical job records and campaign passwords.
+  The checked-in GX records match the 60 Hz captures. `desktop/compare.py`
+  matched all 24 interactions across the main nine scenes and 31 on the
+  separate Crown route. The revised return walk clears the alarm icon;
+  `tests/buildings.c` checks its restored pixels. The SDL lookout report
+  depends on its random stream; use
+  `desktop/lookout_trace.py --verify-port` to reproduce those draws.
+- GX frame-end samples: 29,306 bytes static work RAM, minimum free heap
+  21,110 bytes, estimated stack 2,080 NTSC / 2,076 PAL of 2,560 bytes.
+  Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
+  VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
+  and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
+  Kiosk replay took 4,300 NTSC / 3,584 PAL frames to tick 215. Fast mode
+  requests 32×; complex scenes can take multiple VBlanks per update.
+- `tools/genesis/package.py` and `genesis/tests/distribution.py` verified
+  local drafts, indexed files, notices and a byte-identical fresh developer
+  rebuild. Both packages stay under `build/genesis/packages/`. No release
+  uploaded or licensor contacted.
+
+The hotel condenses London travel. Some skill, fatigue, evidence and sale
+rules are approximations. The kiosk uses a fixed driver track. The reduced
+FM arrangements omit some notes and detuning; full speech is absent.
+Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
+and [release-owner review](DISTRIBUTION.md#outstanding-release-checks).
+
 ## Tower warning on the cartridge — 2026-12-22
 
 - `python3 -B genesis/tests/lookout.py --hz 50` and `--hz 60` passed in

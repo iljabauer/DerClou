@@ -3,6 +3,27 @@
 
 Based on V0.8 (2019-11-26) of http://sourceforge.net/projects/cosp
 
+## Genesis / Mega Drive
+
+Build the German cartridge from the repository root with Python 3.9+ and
+Docker:
+
+```sh
+./build-genesis.sh
+```
+
+Open `build/genesis/DerClou.bin` in a Genesis emulator with a three-button
+pad in port 1. On Apple Silicon with Command Line Tools, `./Play\ Genesis.command`
+packages the existing ROM and opens it locally. Rebuild after source changes.
+
+Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
+practice the kiosk. Press **C** at the hotel to see your password and at
+the title to enter it. Leaving a mission discards its plan.
+
+See the [controls and opening route](genesis/SCRATCHPAD.md#current-build--2026-12-22),
+[port status](genesis/PLAN.md) and [distribution review](genesis/DISTRIBUTION.md).
+The local review packages are unpublished.
+
 ## Roadmap
 The overall goal is to make the game accessible for more people either for gaming or for modding.
 

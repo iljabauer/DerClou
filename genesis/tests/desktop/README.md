@@ -58,7 +58,7 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
-with ROM `885340a7…` and the matching longplay at `3f8d604` gave identical
+with ROM `e631bce1…` and the matching longplay at `e027684` gave identical
 job records at 50 and 60 Hz. All 24 desktop object checks were in reach and
 matched the recorded timings. All nine scenes returned `2`, `0x80` (standard
 escape), zero alarm time and zero calls. Start/end positions, burglar time
@@ -84,8 +84,8 @@ and the Mafia briefing including `KEN_PLAN`.
 
 **Difference:** at tick 1718, `CheckSurrounding` issued a false
 `PLAYER_WATCHDOG` warning for Matt. `Search.WarningCount` reached 1 and
-`Search.DeriTime` reached 63. The original fixture predates cartridge
-lookout checks. No alarm or delay resulted in this run.
+`Search.DeriTime` reached 63. The cartridge uses a separate random stream
+and does not warn on this particular plan. No alarm or delay resulted.
 
 On glibc, run `python3 -B genesis/tests/desktop/lookout_trace.py` with the
 same development libraries and absolute paths in any compiler flags. It
@@ -94,8 +94,11 @@ checks that tracing leaves playback unchanged, then compares the warning,
 draw stream and mood samples to [the fixture](../reference/tower_lookout.json).
 `lookout.json` there contains the full sequence. After building the host
 tests with `genesis/tests/check.py`, add `--verify-port` to feed every
-lookout draw into the same plan in `check-tower`. Other C libraries can
-produce different draws from the same seed.
+lookout draw into the same plan in `check-tower` at 50 and 60 Hz. Both
+reproduce the warning, deviation and final mood of 124 with these draws.
+Other C libraries can produce different draws from the same seed.
+[lookout.py](../lookout.py) tests the on-screen message and subsequent
+forced escape in GX using a different plan and the cartridge generator.
 
 ## Tower with the Crown
 
@@ -105,8 +108,8 @@ python3 -B genesis/tests/desktop/compare.py --crown
 
 This separate comparison uses [the Crown capture](../reference/crown_gx.json)
 and defaults to seed 3 to reach the pickup on glibc. The nine-job command
-uses seed 1. Logs for this
-route go to `build/genesis/desktop/crown-<seed>/` and `crown-<seed>.json`.
+uses seed 1. Logs for this route go to `build/genesis/desktop/crown-<seed>/`
+and `crown-<seed>.json`.
 To recapture from the unsurveyed Southampton password with [crown.py](../crown.py):
 
 ```sh

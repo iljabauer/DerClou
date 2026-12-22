@@ -109,27 +109,28 @@ and overscan separately on a television.
 
 ## Outstanding release checks
 
-1. Reconcile all changes and raw materials with the index. Extract the developer
-   ZIP into an empty directory and rebuild there with `./build-genesis.sh`
-   (preload its pinned SGDK image for offline work). Compare the new ROM's
-   SHA-256 to `INSTALL.txt`. Account for any missing inputs or differences.
-2. Complete the [release checks](PLAN.md#release-checks), including playthrough,
-   memory and timing, password entry, PAL/NTSC, both emulators and physical hardware.
-   Check these lines for legibility in installation and on screen after startup,
+The `e631bce1` cartridge passed the local [rebuild check](#rebuild-check),
+including the indexed file comparison and `INSTALL.txt` digest. The linked
+runtime components listed above were still present. Re-run these checks
+for every new image or archive. See [the work log](SCRATCHPAD.md) for the
+two emulators, memory profile and password tests.
+
+1. Complete [physical verification](HARDWARE.md) on both regions and
+   check these lines for legibility in installation and on screen after startup,
    including when skipping the intro (`tools/genesis/convert_dialogue.py`):
 
    > basierend auf der Originalversion von neo Software
    >
    > Details darüber finden Sie unter www.neo.at
 
-3. Confirm the contract's scope and current rights holder: section I still
+2. Confirm the contract's scope and current rights holder: section I still
    says `Xxxxxx` and names Windows platforms. Resolve the component rights
    above, verify that the ROM with instructions qualifies as an installable
    master and account for all required source and raw materials, including
    any external runtime sources needed beyond the pinned build environment.
    Retain `Der Clou!` with additions only and credit neo Software Produktions
    GmbH. Use the neo mark only as permitted by section III.
-4. Section II requires both versions to be publicly accessible free of charge;
+3. Section II requires both versions to be publicly accessible free of charge;
    distribution must be noncommercial. It also requires delivery of a runnable
    master and **all** changed or newly created materials, including source and
    raw graphics, to the licensor within **14 calendar days of completion**.
