@@ -1,0 +1,205 @@
+// Host panel driver. Link agency, campaign, narrative and market.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "agency.h"
+#include "panel.h"
+#include "travel.h"
+
+static const char *script;
+static char rows[10][41];
+static unsigned short held, repeat;
+static int seats, jaguar, abbey, declined, empty, result;
+
+void travelScene(unsigned short location) { assert(location < LONDON_COUNT); }
+void panelClear(void)
+{
+    for (unsigned y = 0; y < 10; ++y) memset(rows[y], ' ', 40);
+}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    assert(y < 10 && x + strlen(text) <= 40);
+    assert(color == GOLD || color == PAPER);
+    while (*text)
+    {
+        unsigned char glyph = *text++;
+        assert(glyph >= 32 && glyph < PANEL_FONT_COUNT + 32);
+        assert(rows[y][x] == ' ');
+        rows[y][x++] = glyph;
+    }
+}
+void panelShow(void)
+{
+    if (strstr(rows[8], "Zu wenige")) ++seats;
+    if (strstr(rows[8], "Jaguar")) ++jaguar;
+    if (strstr(rows[8], "Fiat 634")) ++abbey;
+    if (strstr(rows[7], "Kein Interesse")) ++declined;
+    if (strstr(rows[4], "Keine Beute")) ++empty;
+    if (strstr(rows[8], "Ausgezahlt")) ++result;
+}
+unsigned short padRead(void) { return held; }
+unsigned short nextFrame(void)
+{
+    if (repeat) { --repeat; return held; }
+    if (held) return held = 0;
+    repeat = 2;
+    switch (*script++)
+    {
+        case 'U': return held = PAD_UP;
+        case 'D': return held = PAD_DOWN;
+        case 'L': return held = PAD_LEFT;
+        case 'R': return held = PAD_RIGHT;
+        case 'A': return held = PAD_A;
+        case 'B': return held = PAD_B;
+        case 'C': return held = PAD_C;
+        case 'S': return held = PAD_START;
+        default: fprintf(stderr, "Unexpected prompt: %s\n", rows[0]); assert(0); return 0;
+    }
+}
+
+static void trade(Campaign *c, const char *keys)
+{
+    script = keys;
+    agencyTrade(c);
+    assert(!*script);
+}
+
+static CampaignCrew choose(Campaign *c, uint32_t building, const char *keys, int ok)
+{
+    CampaignCrew crew = {.building = 42};
+    Campaign before = *c;
+    script = keys;
+    assert(agencyCrew(c, building, &crew) == ok && !*script);
+    if (!ok) assert(crew.building == 42 && !memcmp(c, &before, sizeof(before)));
+    else
+    {
+        assert(crew.building == building && !crew.mandatoryPlan && crew.people[0] == MARKET_MATT);
+        assert(campaignCheck(c, building, crew.car, crew.driver) == CAMPAIGN_READY);
+        assert(campaignResident(c, crew.driver) && marketPerson(crew.driver)->ability[0]);
+        assert(c->share == before.share);
+        int n = 0, driving = 0;
+        for (int i = 0; i < MARKET_PEOPLE; ++i)
+        {
+            if (!(c->contacts.people[i].flags & MARKET_CREW)) continue;
+            assert(n < 4 && crew.people[n] == MARKET_MATT + i);
+            if (crew.people[n] == crew.driver) driving = 1;
+            ++n;
+        }
+        assert(driving && n <= marketCar(crew.car)->seats);
+        while (n < 4) assert(!crew.people[n++]);
+    }
+    return crew;
+}
+
+static void commerce(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    c.wallet.money = 18;
+    marketSet(&c.shop.owned, 15, 1);
+    trade(&c, "ADDD" "AADA" "BB"); // crowbar, duplicate, unaffordable battery
+    assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
+    trade(&c, "ACABB");
+    assert(c.wallet.money == 18 && !marketHas(&c.shop.owned, 9510));
+    trade(&c, "DA" "CA" "CDDDABB"); // sell 1940 Fiat for 421 and buy 1936 Fiat for 260
+    assert(c.wallet.money == 179 && marketHas(&c.shop.owned, 14) && marketHas(&c.shop.stock, 15));
+    assert(c.minute == 543 + 18 + 108 + 7 + 9);
+    c.share = 53;
+    campaignRetain(&c, 9602, 190);
+    trade(&c, "UAABB"); // Parker refuses cash
+    assert(declined && c.loot[2] == 190);
+    trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press
+    assert(!c.loot[2] && c.wallet.stolen == 175 && c.wallet.myStolen == 92 && result == 1);
+    assert(c.wallet.money == 271 && empty);
+    campaignRetain(&c, 9633, 255);
+    campaignRetain(&c, 9603, 255);
+    trade(&c, "DDDAAABB"); // Pooly: common and named jewels at one frozen rate
+    assert(c.wallet.stolen == 175 + 2 * 236 && c.wallet.myStolen == 92 + 2 * 125);
+    assert(marketContact(&c.contacts, MARKET_POOLY)->known == 40);
+    campaignRetain(&c, 9607, 100000);
+    trade(&c, "UAABB"); // Parker buys historical art
+    assert(!c.loot[7] && c.wallet.money > 40000);
+    campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
+    trade(&c, "DDABB");
+    assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
+}
+
+static void teams(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    const uint32_t id = 509000UL;
+    marketSet(&c.shop.owned, 15, 1);
+    c.buildings[0] = (CampaignBuilding){127, 0, 1, 0};
+    choose(&c, id, "", 0); // insufficient knowledge
+    ++c.buildings[0].exactlyness;
+    choose(&c, id, "AAAAB", 0); // return after choosing driver
+    choose(&c, id, "AAAA" "DAA" "SB", 0);
+    assert(seats); // no third seat in the Topolino
+    marketSet(&c.shop.owned, 1, 1);
+    CampaignCrew crew = choose(&c, id, "AA" "ADA" "DAA" "DAA" "S", 1);
+    assert(crew.driver == 9840 && crew.people[1] == MARKET_MALOYA && crew.people[3]);
+    assert(c.contacts.jobOffers == 3 && crew.car == 1);
+    // Exclude a former recruit after leaving London, and clear stale crew bits.
+    campaignOpening(&c, &(NarrativeEvent){.kind = NARRATIVE_RESIDENT, .value = MARKET_MALOYA});
+    crew = choose(&c, id, "AAAA" "DAA" "AC" "S", 1);
+    assert(crew.driver == 9840 && !crew.people[2] && c.contacts.jobOffers == 3);
+    c.buildings[22] = (CampaignBuilding){255, 0, 1, 0};
+    marketSet(&c.shop.owned, 26, 1);
+    crew = choose(&c, 509103UL, "AAAAS" "AUA" "S", 1);
+    assert(abbey && crew.car == 26);
+    c.phase = CAMPAIGN_FLIGHT;
+    choose(&c, id, "", 0);
+    trade(&c, "");
+}
+
+static int opening(void *context, const NarrativeEvent *event)
+{
+    campaignOpening(context, event);
+    return 0;
+}
+
+static void nine(void)
+{
+    // Real campaign unlocks; substitute only the investigation gain and the
+    // police result. Every driver, vehicle and purchase uses controller input.
+    static const uint32_t stops[] = {
+        509000, 509006, 509002, 509104, 509107, 509008, 509013, 509017, 509007
+    };
+    Campaign c;
+    campaignInit(&c);
+    assert(narrativePlay(NARRATIVE_BRIGGS, 0, opening, &c));
+    trade(&c, "ADDDABB");
+    assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
+    const PoliceReport report = {.escape = POLICE_ESCAPED, .minutes = 90};
+    for (int i = 0; i < 9; ++i)
+    {
+        uint32_t id = stops[i];
+        if (i == 4) assert(campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
+        else if (i) assert(campaignInvestigate(&c, id, 255, 0));
+        if (i == 8)
+        {
+            assert(campaignScene(&c, 39321600UL, LONDON_ROOM, 0) == LONDON_ROOM);
+            assert(c.wallet.money >= 15000);
+            trade(&c, "DA" "RDDDA" "BB");
+            assert(marketHas(&c.shop.owned, 10));
+        }
+        CampaignCrew crew = choose(&c, id, i == 8 ? "ADA" "AA" "S" "AUA" "S" : "AAAAS", 1);
+        assert(crew.car == (i == 8 ? 10 : 15));
+        if (i == 3) campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
+        uint8_t next = campaignFinish(&c, id, crew.car, crew.driver, &report, 0);
+        assert(next != LONDON_NONE && campaignPending(&c));
+        assert(campaignScene(&c, campaignPending(&c), next, 0) != LONDON_NONE);
+        assert(c.milestone == i + 1);
+    }
+    assert(jaguar && c.phase == CAMPAIGN_FLIGHT && c.burglaries == 9);
+}
+
+int main(void)
+{
+    commerce();
+    teams();
+    nine();
+    puts("Agency: trades, crew validation and nine campaign organizations passed");
+    return 0;
+}
