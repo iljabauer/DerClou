@@ -13,12 +13,27 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / 'build/genesis'
-CONTRACT = 'PublicLicenceContract.doc'
-CONTRACT_SHA256 = '7d57fbba6b46cea4e371160c17aa4561013324f57f29e800338a9e90c6ec1028'
-NOTICES = (CONTRACT, 'PublicLicenceContract.txt', 'cosp-0.8.txt', 'mame.txt',
-           'genesis/licenses/README.md', 'genesis/licenses/SGDK.txt',
-           'genesis/licenses/MD-Debugger.txt', 'genesis/licenses/Sozobon.txt',
-           'genesis/licenses/COPYING3', 'genesis/licenses/COPYING.RUNTIME')
+# Reviewed copies, including original line endings. Recheck provenance before
+# updating a digest. The project's own explanatory README can change separately.
+NOTICE_SHA256 = {
+    'PublicLicenceContract.doc': '7d57fbba6b46cea4e371160c17aa4561013324f57f29e800338a9e90c6ec1028',
+    'PublicLicenceContract.txt': 'ed7d2e12c631649826af5cf1ecd589f6f6d82a210c83fc10edb55fe123ef12af',
+    'cosp-0.8.txt': '6ee6a6dd6c7edecb53cc47c92e90e4adb6e3b5e85d21687cd4db7175ff6802ae',
+    'mame.txt': '7f496e419e20eec2434f15e53d079a123f9a971c8e5c6784aec3b1097b052aae',
+    'genesis/licenses/SGDK.txt': '991fa8411c28f7aa81d522dc44ad5dec40a5d84ee158f3455d5f09e33c04a8d6',
+    'genesis/licenses/MD-Debugger.txt': '0ba819d3d65f9173d9fb9b6814f14afc56fc81989f0c549ecc8a24d1e0d54425',
+    'genesis/licenses/Sozobon.txt': '1729208ff2be712af7d081d10bc3dca7e5cb2ae3151ed154876703347710bb00',
+    'genesis/licenses/COPYING3': '8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903',
+    'genesis/licenses/COPYING.RUNTIME': '9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74',
+}
+NOTICES = (*NOTICE_SHA256, 'genesis/licenses/README.md')
+MXR = ('src/sound/mxr.c', 'src/sound/mxr.h', 'src/sound/mxr_hsc.c',
+       'src/sound/mxr_voc.c', 'src/sound/mxr_wav.c')
+MXR_NOTICE = b"""** Copyright (c) 2017 by Oliver Gantert.
+**
+** Permission is given by the author to use this version of MXR freely,
+** provided that the message "Copyright (c) 2017 by Oliver Gantert" in this
+** and associated files is not changed or removed."""
 LAUNCHER = ('Play Genesis.command', 'tools/genesis/macos/player.m', 'tools/genesis/macos/Info.plist')
 SOURCES = (*NOTICES, *LAUNCHER, 'README.md', 'build-genesis.sh', 'genesis/', 'tools/genesis/*.py',
            'gamedata/', 'src/', 'CMakeLists.txt', 'build-pc.sh', 'build-web.sh',
@@ -83,7 +98,8 @@ def sources():
         if Path(name).suffix.lower() in ('.bin', '.so', '.dylib', '.dll', '.exe', '.zip', '.srm'):
             raise ValueError(f'unexpected binary in source set: {name}')
         files[name] = (int(mode, 8), oid)
-    required = (*NOTICES, *LAUNCHER, 'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
+    required = (*NOTICES, *LAUNCHER, *MXR, 'src/sound/fmopl.c', 'src/sound/fmopl.h',
+                'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
                 'genesis/src/password.c', 'genesis/src/password.h', 'genesis/src/password_ui.c',
                 'tools/genesis/convert_dialogue.py', 'gamedata/PICTURES/MENU.FNT', 'gamedata/SOUNDS/TITLE.BK')
     for name in required:
@@ -103,6 +119,8 @@ def sources():
                 raise ValueError(f'incomplete source data: {name}')
             if not data and name in required:
                 raise ValueError(f'empty indexed file: {name}')
+            if name in MXR and MXR_NOTICE not in data.replace(b'\r\n', b'\n'):
+                raise ValueError(f'missing or changed MXR notice: {name}')
             yield name, data, mode
         git.stdin.close()
         if git.wait():
@@ -124,8 +142,9 @@ def validate_notices(path):
         for name in NOTICES:
             if names.count(name) != 1 or not archive.getinfo(name).file_size:
                 raise ValueError(f'{path.name}: missing, empty or duplicate notice: {name}')
-        if hashlib.sha256(archive.read(CONTRACT)).hexdigest() != CONTRACT_SHA256:
-            raise ValueError(f'{path.name}: {CONTRACT} does not match the original DOC (SHA-256)')
+        for name, digest in NOTICE_SHA256.items():
+            if hashlib.sha256(archive.read(name)).hexdigest() != digest:
+                raise ValueError(f'{path.name}: {name} differs from the reviewed copy (SHA-256)')
 
 
 def package():

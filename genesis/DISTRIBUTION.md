@@ -27,6 +27,7 @@ existing final `build/genesis/DerClou.bin`:
 
 ```sh
 python3 -B tools/genesis/package.py
+python3 -B genesis/tests/distribution.py --archives-only
 (cd build/genesis/packages && shasum -a 256 -c SHA256SUMS)
 for zip in build/genesis/packages/DerClou-Genesis-*.zip; do
     unzip -p "$zip" PublicLicenceContract.doc | shasum -a 256
@@ -38,9 +39,14 @@ build, fetch, publish or contact the licensor. Only use results after a
 successful run: older files may remain after an error. The packager checks
 the cartridge size, identity and attribution, reset vector, inclusive ROM range,
 4 MiB unbanked limit, absence of backup RAM and big-endian word checksum. Before
-replacing the drafts it reopens both ZIPs, requires one nonempty copy of each
-notice and checks the archived DOC against the SHA-256 above. It cannot prove
-the ROM boots, displays the notices or matches the supplied source.
+replacing the drafts it reopens both ZIPs and requires one nonempty copy of
+each notice. `NOTICE_SHA256` pins the DOC, text copy, COSP credits, MAME terms
+and five third-party license texts, including their line endings. Recheck
+sources before changing a digest. The packager also requires the desktop
+`fmopl.c`/`.h` and the copyright and permission block in all five MXR files.
+`--archives-only` compares the archives, index, complete installation text,
+manifest and local ROM without extracting or executing the ZIP. These checks
+cannot prove the ROM boots, displays the notices or matches the supplied source.
 
 The ignored `build/genesis/packages/` directory contains:
 
@@ -73,17 +79,42 @@ and no compression. Run twice and compare `SHA256SUMS` to check this.
 
 ## Runtime and source review
 
-The pinned `build-genesis.sh` image contains SGDK 2.11 and GCC 16.2.0.
-SGDK's `license.txt`, `COPYING.RUNTIME`, `src/boot/sega.s`, `src/error_a.s`
-and `src/tools_a.s` matched the [v2.11 sources](https://github.com/Stephane-D/SGDK/tree/ef9292c03fe33a2f8af3a2589ab856a53dcef35c).
-Check `build/genesis/project/out/symbol.txt` again for each release build.
-The review build includes `ldiv`/`lmul`, `MDDBG__ErrorHandler`, `aplib_unpack`,
-`lz4w_unpack`, Z80 `drv_*` data, `font_default`, `sgdk_logo`, and libgcc
-helpers including `__mulsi3` and `__udivsi3`. Unused gameplay features can
-still ship linked data. Retain the SGDK and MD Debugger MIT notices, Sozobon
-restrictions, GCC GPLv3 and Runtime Library Exception texts. Verify eligible
-compilation and the rights for contributed unpackers and embedded assets;
-the credits in source comments alone do not grant rights.
+The pinned `build-genesis.sh` image (Linux arm64) uses SGDK 2.11 and
+`m68k-elf-gcc` 16.2.0. Its `/opt/sgdk` license, runtime exception,
+`src/boot/sega.s`, `src/error_a.s`, `src/task.s`, `src/tools_a.s`, six Z80
+driver `.s80` files and the inputs in `res/libres.res` matched the
+[v2.11 sources](https://github.com/Stephane-D/SGDK/tree/ef9292c03fe33a2f8af3a2589ab856a53dcef35c).
+The [notice index](licenses/README.md) links to the original texts. The
+Sozobon text is from `sega.s:165–173` with comment markers removed.
+
+Check `build/genesis/project/out/symbol.txt` and the ROM for each release.
+For this review the following sections matched the pinned library objects
+at their linked addresses, after applying `R_68K_32` relocations:
+
+- `libmd.a`: `tools_a.o` contains separate sections for `aplib_unpack`
+  (168 bytes), `lz4w_unpack` (5,056 bytes) and `qsort`. Both unpackers are
+  present. The `qsort` section and the separate MiniMusic driver were absent.
+  The ROM also contains the `error_a.o` debugger with its 760-byte font,
+  all six `drv_*` payloads, `smp_null`, `smp_null_dpcm` and the `libres.o`
+  resource data. Both `font_default` and `sgdk_logo` carry compression value
+  1 (`COMPRESSION_APLIB` in `inc/tools.h`). `src/vdp.c` loads the default
+  font during initialization. Disabling the logo leaves its bytes in ROM.
+- `libgcc.a`: `__mulsi3`, `__divsi3`, `__udivsi3`, `__modsi3`, `__umodsi3`
+  resolve to `libgcc/config/m68k/lb1sf68.S`. The GCC 16.2.0 file specifies
+  GPLv3 or later with Runtime Library Exception 3.1. SGDK's release rules
+  use GCC LTO and link `sega.o` (including Sozobon's `ldiv`/`lmul`),
+  `libmd.a` and `-lgcc` with `-nostdlib`. Verify eligible compilation
+  for all target code before relying on the exception.
+
+SGDK imported the [aPLib routine](https://github.com/Stephane-D/SGDK/commit/0e408d37b87e65c74902d4224656b41255743ab7)
+in 2014 and [LZ4W](https://github.com/Stephane-D/SGDK/commit/5cef923d6833450aa40b14a93be37ce6cab75590)
+in 2016, before its [switch to MIT](https://github.com/Stephane-D/SGDK/commit/5f9a73905e262356e4c1b16846f541c8fb7ff0b8).
+Later LZ4W changes credit [HpMan](https://github.com/Stephane-D/SGDK/commit/1a73692136756000613eb459eabba834cea3f00f)
+and [Malachi](https://github.com/Stephane-D/SGDK/commit/847c9cc34cb04db9eabc08dc5ddf7f711663cf3b).
+`tools_a.s` gives credits but no separate terms for these contributions.
+Confirm coverage under SGDK's license or obtain applicable terms for the
+assembly contributions and artwork. The Java packer documentation alone
+cannot establish rights for the linked code.
 
 The developer archive includes the desktop reference, not compiled SDL
 libraries. Keep the MXR copyright messages unchanged. Follow `mame.txt`

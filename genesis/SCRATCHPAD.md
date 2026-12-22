@@ -1,5 +1,19 @@
 # Genesis port scratchpad
 
+## Linked runtime and package notices — 2026-12-22
+
+- Compared the pinned arm64 toolchain with upstream SGDK 2.11 and the
+  `e631bce1` cartridge. [Runtime review](DISTRIBUTION.md#runtime-and-source-review)
+  covers both unpackers, the debugger and fonts, six Z80 drivers, library
+  resources and five GCC arithmetic helpers.
+- Verified nine indexed document hashes and the MXR notices in five files.
+  Isolated package tests rejected altered notices, missing sound sources
+  and changed installation instructions. `distribution.py --archives-only`
+  checks the local ZIPs without executing the archived build.
+- Next: verify the replacement ROM and rebuild the final developer ZIP.
+  Contributed code and artwork rights and GCC exception eligibility still
+  require review. Access to the original aPLib site required host approval.
+
 ## HSC detuning and slides — 2026-12-22
 
 - The converter stores each song's pitches in regional YM2612 tables.
