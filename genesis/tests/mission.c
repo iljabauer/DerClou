@@ -20,6 +20,25 @@ static Campaign c;
 static Job world;
 static PoliceReport report;
 
+static void fullInventoryFits(void)
+{
+    // plPlayer merges old and new loot by ID. tcMakeLootList adds each
+    // volume once, even for the zero-value document, regardless of pounds.
+    uint64_t volume = 0;
+    for (unsigned i = 0; i < MARKET_LOOTS; ++i)
+        volume += marketLoot(MARKET_LOOT + i)->volume;
+    assert(volume == 536614);
+
+    uint32_t smallest = UINT32_MAX;
+    for (unsigned i = 0; i < MARKET_CARS; ++i)
+    {
+        uint32_t capacity = marketCar(MARKET_CAR + i)->capacity;
+        if (capacity < smallest) smallest = capacity;
+    }
+    assert(smallest == 900000);
+    assert(volume <= smallest); // plCarTooFull cannot trigger with the Profi data.
+}
+
 static void setup(uint32_t id)
 {
     campaignInit(&c);
@@ -148,6 +167,7 @@ static void radio(void)
 
 int main(void)
 {
+    fullInventoryFits();
     setup(509000);
     replay(kiosk, sizeof kiosk / sizeof *kiosk, 215, 190);
     assert(m.retained == 190);

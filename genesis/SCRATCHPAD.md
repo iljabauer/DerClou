@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Escape car capacity — 2026-12-22
+
+- In `player.c` the desktop game combines loot by ID before `tcMakeLootList`
+  sums the volumes. All 49 Profi records together occupy 536,614 units. Even
+  the smallest car holds 900,000, so no combination can trigger the desktop
+  discard prompt. The host mission test now checks these limits and passed
+  with ASan/UBSan. Its 999-unit car is a synthetic overflow case.
+
 ## Kiosk controller comparison — 2026-12-22
 
 - On `7c1ae904`, `kiosk_ui.py` at 50/60 Hz in GX matched the end ticks
