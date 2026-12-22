@@ -6,6 +6,12 @@
 #include "portrait.h"
 #include "skin.h"
 
+typedef struct {
+    const u16 *tiles, *palette, *map;
+    u16 x, y, width, height, count;
+} CarArt;
+#include "car_art.h"
+
 _Static_assert(sizeof(hud_tiles) == PANEL_FONT_COUNT * 32, "Wrong font size");
 _Static_assert(PAD_UP == BUTTON_UP && PAD_DOWN == BUTTON_DOWN && PAD_LEFT == BUTTON_LEFT &&
                PAD_RIGHT == BUTTON_RIGHT && PAD_B == BUTTON_B && PAD_C == BUTTON_C &&
@@ -16,6 +22,8 @@ static u16 font, rows;
 static bool dialogue, styled, speechBank, hud;
 static const Portrait *pendingInset;
 static bool insetVisible;
+static const CarArt *car;
+static bool carVisible;
 static const u16 goldPalette[16] = {0, 0x222, 0x4ae};
 static const u16 paper[16] = {0, 0x222, 0xcee};
 PanelBatch panelBatch;
@@ -32,6 +40,8 @@ _Static_assert((FACE_TILES + FOOT) * 32 <= sizeof(PanelBatch), "Dialogue DMA ful
 void panelInit(u16 firstTile, u16 height)
 {
     pendingInset = 0;
+    car = 0;
+    carVisible = FALSE;
     insetVisible = hud = dialogue = FALSE;
     font = firstTile;
     rows = min(height, 10);
@@ -75,6 +85,8 @@ void hudInit(u16 firstTile, u16 height)
     static const u16 tab[] = {0x226,0x6ce};
     hud = TRUE;
     pendingInset = 0;
+    car = 0;
+    carVisible = FALSE;
     insetVisible = dialogue = FALSE;
     font = firstTile;
     rows = height;
@@ -419,6 +431,59 @@ void panelInset(u16 picture)
     }
 }
 
+// tcBuyCar overlays the vehicle on PARKING. The two detail pages share
+// one visible text bank. All models except the Fiat truck fit in the
+// other bank alone. Overflow uses the plain font and the unused 32 tiles
+// between the menu footer and the first text bank.
+enum { GLYPHS = PANEL_FONT_COUNT - BORROW, SPARE = FACE_TILES + FOOT - 2*MENU_WIDTH };
+_Static_assert(BANK + GLYPHS + SPARE >= 375, "Car artwork exceeds menu VRAM");
+_Static_assert(40 * 18 <= sizeof panelBatch.words / sizeof(u16), "Car map too large");
+
+static void showCar(void)
+{
+    const u16 extra = font + GLYPHS + 2*MENU_WIDTH;
+    const u16 hidden = extra + SPARE + (speechBank ? 0 : BANK);
+    nextFrame(); // flush the footer before borrowing the hidden bank
+    for (u16 i = 0; i < car->count; )
+    {
+        u16 dest, limit;
+        if (i < BANK) { dest = hidden + i; limit = BANK; }
+        else if (i < BANK + GLYPHS) { dest = font + i - BANK; limit = BANK + GLYPHS; }
+        else { dest = extra + i - BANK - GLYPHS; limit = BANK + GLYPHS + SPARE; }
+        u16 count = min(96, min(car->count, limit) - i);
+        VDP_loadTileData((const u32 *)(car->tiles + i*16), dest, count, DMA_QUEUE);
+        nextFrame();
+        i += count;
+    }
+    for (u16 i = 0; i < car->width * car->height; ++i)
+    {
+        u16 index = car->map[i];
+        u16 tile = index < BANK ? hidden + index : index < BANK + GLYPHS ?
+                   font + index - BANK : extra + index - BANK - GLYPHS;
+        panelBatch.words[i] = TILE_ATTR_FULL(PAL1, 1, 0, 0, tile);
+    }
+    PAL_setPalette(PAL1, car->palette, DMA_QUEUE);
+    VDP_setTileMapDataRect(BG_A, panelBatch.words, car->x, car->y, car->width,
+                           car->height, car->width, DMA_QUEUE);
+    carVisible = TRUE;
+}
+
+void panelCar(u16 id)
+{
+    if (hud || rows != 10) return;
+    if (carVisible)
+    {
+        for (u16 i = 0; i < car->width * car->height; ++i) panelBatch.words[i] = 0;
+        VDP_setTileMapDataRect(BG_A, panelBatch.words, car->x, car->y, car->width,
+                               car->height, car->width, DMA_QUEUE);
+        PAL_setPalette(PAL1, goldPalette, DMA_QUEUE);
+        if (car->count > BANK) VDP_loadTileData((const u32 *)hud_tiles, font, GLYPHS, DMA_QUEUE);
+        nextFrame();
+        carVisible = FALSE;
+    }
+    car = id && id <= sizeof carArt / sizeof *carArt ? carArt + id - 1 : 0;
+}
+
 // Otherwise LTO emits one complete copy of the strip loop for each layout.
 __attribute__((noipa, optimize("Os")))
 void panelMenu(u16 layout, const char *keys)
@@ -447,6 +512,7 @@ void panelMenu(u16 layout, const char *keys)
         speechBank = !speechBank;
         tile = base + (2 + 8*speechBank)*MENU_WIDTH;
     }
+    else if (carVisible) tile = base + FACE_TILES + FOOT + speechBank * BANK;
     else tile = hiddenBank(base);
     for (u16 first = 0; first < rows; )
     {
@@ -480,7 +546,8 @@ void panelMenu(u16 layout, const char *keys)
             panel[40*y+x] = x < 4 || x >= 36 ? blank : TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
     }
     panelShow();
-    if (pendingInset)
+    if (car && !carVisible) showCar();
+    else if (pendingInset)
     {
         // Flush the footer and replace any live plain glyphs before reusing
         // panelBatch and the font tiles. The caller's nextFrame shows the inset.

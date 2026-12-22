@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Marc's parking lot — 2026-12-22
+
+- Start on the purchase list displays the car over the parking lot in
+  its original position and paint color. All 27 vehicles use 13 shared
+  models. The Fiat 634 N needs 365 unique tiles at native size. The
+  renderer borrows the inactive text bank, plain font and space beside
+  the footer. While a car is visible the detail text redraws in place in
+  strips. Audio ticks between uploads.
+- On `a4c7f5fe` GX and BlastEm at 50/60 Hz checked the Jeep and Fiat
+  truck against the source masks, including restoration of the whole
+  parking lot. GX also passed the kiosk purchase preview at 60 Hz. Next:
+  repeat the integrated checks and watch for tearing on a real display.
+
 ## Automated equipment comparison — 2026-12-22
 
 - `desktop/tools.py` now also checks all 28 original Profi `InitToolPresent`

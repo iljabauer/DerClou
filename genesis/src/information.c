@@ -329,7 +329,12 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
 
 void informationShop(uint16_t id, uint32_t draw)
 {
-    if (marketCar(id)) details(0, CARS, id - MARKET_CAR, draw);
+    if (marketCar(id))
+    {
+        panelCar(id);
+        details(0, CARS, id - MARKET_CAR, draw);
+        panelCar(0);
+    }
     else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, draw);
 }
 

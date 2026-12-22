@@ -1,10 +1,33 @@
 """Verify campaign information on the three-button controller in GX and BlastEm."""
 
 import struct
+import sys
 
 import cartridge as gx
 from longplay import taps
 from password_ui import Panel, read_ilbm
+
+sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
+try:
+    from convert_cars import sheet as car_sheet
+finally:
+    sys.path.pop(0)
+
+
+def vehicle(panel, parking, name, x, y):
+    # Check every pixel against the transparency mask, including the
+    # background above the car. The lot itself has no animation.
+    rows = car_sheet(name)
+    colors = {}
+    for pos, background in enumerate(parking):
+        py, px = divmod(pos, 320)
+        pixel = panel.pixels[pos]
+        index = 0
+        if 0 <= py-y < len(rows) and 0 <= px-x < len(rows[0]):
+            index = rows[py-y][px-x]
+        expected = colors.setdefault(index, pixel) if index else background
+        gx.check(expected == pixel, f'{name}: incorrect overlay at {px},{py}')
+    gx.check(len(set(colors.values())) >= 5, f'{name}: missing car colors')
 
 
 def inset(panel, sheet, left, top):
@@ -111,19 +134,31 @@ def shop(game, saved, title):
     gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 127, 'wrong purchase after reading')
     taps(game, 'BDA')  # Marc's stock
     before, catalog = gx.campaign(game), menu()
+    panel.capture(game, 'parking lot')
+    parking = panel.pixels[:320*144]
     taps(game, 'S')
     panel.capture(game, 'Jeep specifications')
+    vehicle(panel, parking, 'JEEP', 88, 52)
     panel.text(52, 157, 'Jeep 1940', panel.gold, 6)
     panel.text(238, 166, '$1010', panel.gold, 6)
     taps(game, 'A')
     panel.capture(game, 'Jeep condition')
+    vehicle(panel, parking, 'JEEP', 88, 52)
     panel.text(52, 193, 'Motor', panel.paper, 6)
     panel.text(256, 193, '90', panel.gold, 6)
     taps(game, 'B')
     gx.check(menu() == catalog and gx.campaign(game) == before, 'inspection changed car stock or cost time')
+    gx.check(game.screen().startswith(parking.tobytes()), 'Jeep remained over the parking lot')
+    taps(game, 'US')  # last car: the largest of the Profi overlays
+    panel.capture(game, 'Fiat truck')
+    panel.text(52, 157, 'Fiat 634 N 1936', panel.gold, 6)
+    vehicle(panel, parking, 'FIAT.CAR', 39, 10)
+    taps(game, 'AB')
+    gx.check(game.screen().startswith(parking.tobytes()), 'truck remained over the parking lot')
+    gx.check(gx.campaign(game) == before, 'truck preview changed the campaign')
     taps(game, 'BBB')
     gx.check(game.screen() == title, 'car shop did not return to title')
-    print(f'{game.hz} Hz: Mary, lock pick requirements, hammer purchase and Marc’s Jeep OK', flush=True)
+    print(f'{game.hz} Hz: Mary, lock pick requirements, hammer purchase, Jeep and truck OK', flush=True)
 
 
 def building_record(game, title, knowledge, strike):
