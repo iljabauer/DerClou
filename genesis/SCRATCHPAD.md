@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Restoring a full watch — 2026-12-22
+
+- On `b19eeb2d` at 50/60 Hz, GX restored `CJAE8BJ7YEBH2ASFEZACD999SA2`
+  from the hotel watch. At Tante Emma the floor showed 83 objects and 19
+  targets. Left+A then A restored the door image. Target 13 was the £128
+  register. Matt left at 16:59 with knowledge and strike still at 255.
+  Next: repeat after power cycling a console, [steps 9–10](HARDWARE.md).
+
 ## Bundled launcher boot check — 2026-12-22
 
 - `./Play\ Genesis.command --check` now also runs the signed app executable

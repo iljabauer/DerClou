@@ -7,6 +7,19 @@ from longplay import taps
 from password_ui import Panel
 
 
+def building_record(game, title, knowledge, strike):
+    street = game.screen()[-320*65*game.pixel_size:]  # exclude clock and street animation
+    taps(game, 'LU2AA', wait=25)
+    panel = Panel(title)
+    panel.capture(game, 'Tante Emma')
+    panel.text(52, 157, 'Tante Emma Laden', panel.gold, 6)
+    for row, value in enumerate((knowledge, strike, 700)):
+        text = str(value)
+        panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
+    taps(game, 'RLB3', wait=25)
+    gx.check(game.screen().endswith(street), 'building record lost the street selection')
+
+
 def london(game, saved, title):
     gx.enter(game, saved)
     panel = Panel(title)
@@ -28,13 +41,9 @@ def london(game, saved, title):
     taps(game, 'B3', wait=25)
     struct.pack_into('>H', before, 724, 893)
     gx.check(gx.campaign(game) == before, 'information must charge exactly one minute')
-    taps(game, 'UASADAD4AUABLU2AA', wait=25)  # street survey, Left → Gebäude
-    panel.capture(game, 'Tante Emma')
-    panel.text(52, 157, 'Tante Emma Laden', panel.gold, 6)
-    panel.text(250, 166, '128', panel.gold, 6)
-    panel.text(262, 175, '5', panel.gold, 6)
-    panel.text(250, 184, '700', panel.gold, 6)
-    taps(game, 'B5', wait=25)
+    taps(game, 'UASADAD4AUAB', wait=25)  # street survey
+    building_record(game, title, 128, 5)
+    taps(game, 'BB', wait=25)
     gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 992, 'street information charge')
     gx.check(game.screen() == title, 'information route did not return to title')
     print(f'{game.hz} Hz: hotel balance, contact privacy, abilities and street information OK', flush=True)

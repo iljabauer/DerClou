@@ -24,8 +24,9 @@ cores. Check the image on the flash cartridge against the ROM hash.
    Check both answers, then enter the kiosk. Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, C, Up ×32, Right ×5, C, C, Left ×5, Down ×37, Left ×23.
    Press C away from an interaction; the plan should stay on screen.
-3. Replay with Start. Expect £190, 01:11
-   and a successful escape. Listen for tool, door, till, loot and car sounds.
+3. Replay with Start. Time normal playback from the start of the replay to
+   the result: about 72 seconds in either region (215 ticks). Expect £190,
+   01:11 and a successful escape. Listen for tool, door, till, loot and car sounds.
    Repeat with Start+C. Release C while opening the door to check the progress
    bar, countdown and return to normal speed. B should return to the editor
    with all steps intact. Power off, then repeat the shortcut. Expect an empty plan.
@@ -45,7 +46,8 @@ cores. Check the image on the flash cartridge against the ROM hash.
    and sprite flicker. Right from the title
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
-   restart, B exit, ending fades, credits and return to the title.
+   restart and B exit. From the title press Right, Down, A for **Abspann
+   ansehen**. Check ending fades, credits, both notices and return to title.
 6. Enter the [Southampton password](tests/crown.py) at the title:
    `DSMC AB5G VYBZ JCSP SGTF L23B EDCN 6599 99UE QJTE JAGL CJBZ CGEY T4A9 JUAF EYAW JB96 34ZS EM`.
    Choose the Tower plan and use C → Warten to give Matt four 3-minute waits
@@ -66,7 +68,18 @@ cores. Check the image on the flash cartridge against the ROM hash.
    clock. B cancels without adding a call. Press Up, Down, A, then Up,
    Right, Down twice, A to send the Gludo remark to Herbert Briggs. If both
    calls went out before 00:05, expect two calls and mood 158 → 140 at
-   00:05. Check the recipient, long message and bottom row for clipping.
+    00:05. Check the recipient, long message and bottom row for clipping.
+9. Restore step 4 and press A, C at the hotel to observe Tante Emma. Check
+   the patrol at 15:14. A advances to Bobby at 15:50. Press C to finish,
+   A twice to close the reports and B to leave the target list. Expect
+   `CJAE 8BJ7 YEBH 2ASF EZAC D999 SA2`. Restore it after a cold boot.
+   Take the taxi as in step 7. Press A to enter and Down, A for **Umsehen**.
+   Expect 83 objects and 19 targets. Left+A then A should return to the door.
+   A ×12 selects the £128 register. B, Up, A leaves at 16:59.
+10. From the street press Left for **Information**. Up twice, A twice
+    opens the building record: knowledge 255, suspicion 255, police 700 s.
+    Check page changes with Right and Left. Press B three times to return
+    to the street at 17:00. Check that the selected exit has not changed.
 
 ## Run record
 
@@ -87,5 +100,7 @@ Controller:
 6. Tower warning, alarm, flight and briefing:
 7. Street travel, taxi, survey, closing time and restore:
 8. Live radio pause, cancel, recipient, calls and mood:
+9. Timed observation, full knowledge password, register and exit time:
+10. Building information, page changes, time and return to street:
 Issues and evidence:
 ```
