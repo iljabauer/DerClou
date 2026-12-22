@@ -520,6 +520,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
     if (!restart(&p, 0)) return 0;
     unsigned held = padRead(), repeat = 0;
+    uint32_t lastDraw = 0;
     draw(&p, 0);
     for (;;)
     {
@@ -547,7 +548,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         else if (p.mode == PLAY)
         {
             p.phase += keys & PAD_C ? 96 : 3;
-            if (p.phase < hz) continue;
+            if (p.phase < hz && world->crew.ticks == lastDraw) continue;
             while (p.phase >= hz)
             {
                 p.phase -= hz;
@@ -565,6 +566,11 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                     break;
                 }
             }
+            // At x32, scrolling and repainting on every walking step can
+            // cost several VBlanks. Coalesce movement for up to one game
+            // second, still polling the pad and simulating every tick.
+            if (p.mode == PLAY && (keys & PAD_C) && !(pressed & PAD_C) &&
+                world->crew.actors[p.slot].action.type == CREW_GO && world->crew.ticks - lastDraw < 3) continue;
         }
         else if (pressed & PAD_START)
         {
@@ -591,5 +597,6 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         else if (p.mode != SEEK) continue;
         if (p.mode == SEEK && !p.menu) seek(&p);
         draw(&p, keys & PAD_C);
+        lastDraw = world->crew.ticks;
     }
 }
