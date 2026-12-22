@@ -11,6 +11,7 @@
 
 typedef struct {
     const unsigned short *data;
+    const unsigned char *codes;
     unsigned short count;
     unsigned char picture, animation, frames, x, y, width, height;
 } Street;
@@ -74,23 +75,63 @@ static void tile(int x, int y, const Uint16 *words, const Uint16 *palette)
     }
 }
 
+// Expand the pattern bank; the packed map follows the last literal row.
+static const Uint16 *patterns(const Street *s, Uint16 tiles[][16])
+{
+    const Uint8 *codes = s->codes;
+    const Uint16 *src = s->data + (codes ? 32 + 512 : 16);
+    for (unsigned i = 0; i < s->count; ++i)
+    {
+        Uint16 *out = tiles[i];
+        if (!codes) // 4x4 survey tile: double each pixel and row.
+        {
+            for (int j = 0; j < 16; j += 4)
+            {
+                Uint16 line = *src++;
+                out[j] = out[j + 2] = widePixels[line >> 8];
+                out[j + 1] = out[j + 3] = widePixels[line & 255];
+            }
+            continue;
+        }
+        unsigned mask = *codes++;
+        for (int j = 0; j < 8; ++j)
+        {
+            const Uint16 *row = src;
+            if (mask & (128 >> j)) row = s->data + 32 + 2 * *codes++;
+            else src += 2;
+            out[2*j] = row[0];
+            out[2*j + 1] = row[1];
+        }
+    }
+    return src;
+}
+
 void travelScene(unsigned short location)
 {
     panelInit(0, 10);
     memset(pixels, 0, sizeof pixels);
     const LondonLocation *loc = londonLocation(location);
-    for (unsigned i = 0; loc && i < SDL_arraysize(streets); ++i)
+    if (!loc) return;
+    unsigned picture = location == 64 ? 169 : loc->picture; // prison composite
+    if (!picture && loc->exitCount == 1)
+    {
+        const LondonLocation *outside = londonLocation(londonExit(location, 0));
+        if (outside) picture = outside->picture;
+    }
+    for (unsigned i = 0; i < SDL_arraysize(streets); ++i)
     {
         const Street *s = &streets[i];
-        if (s->picture != loc->picture) continue;
-        const Uint16 *tiles = s->data + 32, *map = tiles + 16 * s->count;
-        // As in streets.c, two bits per tile: reused entry or next pattern on PAL0/2.
-        Uint16 flags = 0, next = 0;
+        if (s->picture != picture) continue;
+        Uint16 tiles[40 * 18][16];
+        const Uint16 *map = patterns(s, tiles);
+        // Tags 0/1: next tile on PAL0/2, 2: explicit entry, 3: repeat last.
+        Uint16 flags = 0, next = 0, entry = 0;
         for (int j = 0; j < 40 * 18; ++j)
         {
             if (!(j % 8)) flags = *map++;
-            Uint16 entry = flags & 0x8000 ? *map++ : (flags & 0x4000) | next++;
-            tile(j % 40, j / 40, tiles + 16 * (entry & 0x7ff), s->data + (entry & 0x4000 ? 16 : 0));
+            if (!(flags & 0x8000)) entry = (flags & 0x4000) | next++;
+            else if (!(flags & 0x4000)) entry = *map++;
+            tile(j % 40, j / 40, tiles[entry & 0x7ff], s->data + (entry & 0x4000 ? 16 : 0));
             flags <<= 2;
         }
         return;
