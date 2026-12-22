@@ -66,6 +66,21 @@ lock picks (9502, 9514) after job one and radio 9527 after job two
 (`src/story/story.c`). Both signal commands return `NO_RADIO` here;
 playback offers person change and escape.
 
+## Mary's tool explanations
+
+Run `python3 -B genesis/tests/desktop/tools.py` with the SDL dependencies
+below. It generates private `market_data.h` and `tool_text.h` tables, builds
+the Profi game and writes `desktop.log` under `build/genesis/desktop/tools/`.
+No ROM or emulator is required.
+
+After new-game setup, [tools.c](tools.c) gives Mary all 26 tools with
+`TOOLSD` entries. It scripts Down and clicks in the original `tcDescTool`
+and `Bubble`, scrolls long descriptions and exits via **Gut, vielen Dank.**
+It checks Mary Bolton (portrait 136), the selected object IDs and names,
+and all 26 explanations after reflow, dehyphenation and `MENU.FNT` conversion.
+Hand and foot have no explanations; `Zange` has no tool record. The test
+bypasses story unlocks and purchases and compares text before rendering.
+
 ## London navigation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/london.py`

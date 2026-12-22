@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Original tool dialogue comparison — 2026-12-22
+
+- [The Profi SDL probe](tests/desktop/README.md#marys-tool-explanations)
+  matched Mary Bolton, portrait 136 and all 26 explanations using the
+  original bubbles with dummy video and audio. It supplies the stock;
+  purchases and unlocks are outside the comparison. The release check now
+  runs this probe alongside the desktop kiosk plans.
+
 ## Kiosk purchase list — 2026-12-22
 
 - Start opens the same explanations during kiosk organization. GX 60 Hz
