@@ -6,18 +6,120 @@ Run `./build-genesis.sh`, then `./Play\ Genesis.command` on Apple Silicon or
 open `build/genesis/DerClou.bin` in a Genesis emulator. Start (Return), A
 (Space) or B skips the intro. Choose **Neues Spiel starten** for Victoria
 Station, **Direkt zum Pub** for Briggs or **Intro ansehen** to replay the
-opening. Up/Down selects; Start or A confirms; B goes back.
+opening. Up/Down selects; Start or A confirms; B goes back. Left at the title
+opens all 28 building surveys; Right opens the Starford radio exercise and
+the ending preview (spoilers). C loads a save.
+
+**New Game:** After the arrival, choose London. From Victoria take Holland
+Street, enter the hotel, bluff as Mark Goldberg, take Mami's call and go to
+Fat Man's. From the first London panel: A ×4, Down, A ×12, Up ×2, A. Accept
+Briggs's offer. In organization: A ×2 (buy crowbar), B, A ×2 (hire Justin),
+A ×2 (select Fiat), Start. This route reaches the editor with £12. The pub
+shortcut still supplies the crowbar and bypasses the driver requirement.
 
 At the pub, accept Briggs's offer and advance through his reply. Move with the D-pad
 (arrows), face the target and use C or A (C or Space). B undoes a step or
 leaves an empty plan. Start (Return) replays; B returns to editing. At the
-result, Start repeats and A returns to the title.
+result, Start repeats. A returns to the title on the shortcut; successful
+adventure jobs go to the police report instead. A through the call and choose
+the second answer to the sailor, or Start at the police report for a shortcut
+to the dealers. A accepts Maloya's offer. At the hotel C saves, A exits and
+Start continues the campaign. C at the hotel menu saves a campaign slot.
 
 Press **C** while editing away from an action target, or on the result, to
 save. Press **C** at the title to load. Up/Down selects slot 1–3, A confirms
-(twice to overwrite), B cancels. Loading resumes the editor. The Mac launcher
+(twice to overwrite), B cancels. A completed adventure save resumes after the
+job. The Mac launcher
 persists GX's raw 64 KiB image in `~/Library/Application Support/` under
 `local.derclou.genesis/DerClou.srm` every 60 frames and on normal exit.
+
+## Phase 4 — desktop and cartridge comparisons
+
+- Ran the original SDL Profi build with dummy video/audio and scripted input
+  in isolated `build/genesis/pc-story-check/` and `pc-driver-check/`. See
+  [opening](tests/reference/pc_story.json) and [driver](tests/reference/driver.json)
+  for routes, seeds and checkpoints. No DOS or physical hardware run.
+- Matt cannot drive. Justin White (9840) can be hired in the pub when present.
+  Briggs at 10:27, £18 at 11:00, seven minutes to recruit, £6 crowbar,
+  two-seat Fiat, 13:39 organization. Justin waits at (64,174) through tick 214.
+  At 215 both are at the car. Police office day 712897, 10:22. Recognition
+  26/15; Fiat strike 90. Matt's share changes from 53% to 62%. Maloya's
+  reference £190 offer pays £117; £129 in hand at 14:52. The cartridge fixes
+  the availability and draw sequence for this case. No radio is required.
+- Genesis Plus GX: both pub branches and backtracking, travel cancellation,
+  title survey and credits, organization, saved route, result, police, dealer
+  and payout tested with `python3 -B genesis/tests/cartridge.py` at 50/60 Hz.
+  `SDL_IMAGE=localhost/clou-pc-check sh genesis/sdl/run.sh --check` runs a
+  **different** test: the cartridge's portable logic on an SDL panel driver,
+  including full and shortened post-job conversations. See [SDL](sdl/README.md).
+- Current limits: travel flags are local to the trip; Jim Danner's surplus
+  cash is not carried forward. The kiosk uses a fixed Matt route model and
+  driver wait, with no freely editable second track. Shopping and recruitment
+  use location menus and measured route charges rather than every intervening
+  street scene. The direct pub shortcut preserves the two prototype choices.
+
+## Continuing campaign
+
+- Pick a target, A to inspect, B to finish the survey, Start to organize.
+  D-pad moves the selected burglar, A interacts, B undoes or leaves an empty
+  plan. C shows commands (switch, wait, signal, receive, close, drop, clear).
+  Up/Down selects and Left/Right changes the argument. Start replays the team,
+  hold C for fast playback. After each job, visit the shops and dealers. The
+  hotel also offers London visits and saves (876-byte `CA` records).
+- The general planner uses a shared 8,064-byte command pool, preloaded guard
+  patrols and fixed Starford partners. Camera follows the selected burglar.
+  Trigger availability, evidence, sale prices and skills use approximations;
+  survey sessions grant 128 knowledge and cost 60 minutes. The continuing
+  campaign uses a hotel hub instead of the full street navigation loop.
+- GX at both rates: the original seven-minute recruitment leads to minute 819,
+  the kiosk job to minute 622 on day 712897, then to the
+  hotel with £129 after the £117 payment. Loaded slot 2 in a fresh process,
+  surveyed Tante Emma twice, hired Justin again and recorded his 30-second
+  wait. Matt forced the door and register, picked up £128, and escaped. The
+  save after the result and second milestone contained £128 unsold, minute
+  1094 and building flags `[255,10,0,1]`. Exact inputs: `cartridge.py`.
+- The initial two-job profile measured a 2,362-byte stack high-water estimate
+  against a 2,560-byte reservation. This prompted moving the roster, temporary
+  investigation actors and police reports to fixed storage and unwinding the
+  kiosk before entering career mode.
+  The updated GX replay (`723f1f60...`) measured 2,102 bytes at both rates,
+  26,500 static bytes, 12,558 peak heap bytes, 23,916 minimum free heap
+  bytes. Survey queued DMA peaked at 4,088 units (49 entries), Tante Emma
+  at 4,040 (49). Frame-end samples exclude immediate transfers. Stack depth
+  uses nonzero writes, not a proof of the worst possible depth. The title
+  screenshot from BlastEm showed both original notices under the menu.
+- Host tests exercise nine milestones and the final-job outcome branches;
+  substituted police reports and prepared end states are not a playthrough.
+  Next: verify jobs 3–9 and the Tower and Starford with real replay results.
+
+## Simulation and presentation checks
+
+- `python3 -B genesis/tests/check.py` after `./build-genesis.sh` runs portable
+  regressions including all 38 floors, collision, mutable doors, 955 survey
+  targets, 33 guard patrols, synchronized signals and the 3, 5, 7 and 11-byte
+  command formats. Survey: A cycles objects, C floors, D-pad pans, Start
+  selects the next building (Left+Start previous); B returns. Original art is
+  snapped to tiles, with markers at the source coordinates.
+- Host world simulation: kiosk £190 at tick 215 and Tante Emma £128 at tick
+  173. Starford's mandatory tracks synchronize at tick 6090 with three Matt
+  signals in a **timing exercise**; that alone does not test the objective,
+  collision, or escape. Up/Down recipient, A transmit, C held for 32×,
+  Start restart, B exit. Host campaign tests include substituted outcomes.
+- All 31 BK cues converted. Compared SDL opening pitches and loop timing;
+  the kiosk switches BRUCH1 → BRUCH2 at tick 43, then OK on success. Six FM
+  voices with PSG drums; slides omitted. Eleven original VOC cues use a Z80
+  ring at approximately 6 kHz, temporarily replacing the FM echo. 22 London
+  pictures cover 23 scenes with 12 animations. The preview ending uses the
+  successful branch without Sabien, original narration, END.BK and credits.
+- BlastEm 1.0.1-pre Libretro (macOS x86_64 via Rosetta) passed the earlier
+  save-enabled kiosk build at 50/60 Hz with matching SRAM and replay frames.
+  Also verified the 2 MiB campaign build `833ac35b...` through the sale and
+  campaign reload, plus the atlas, exercise and ending preview at both rates
+  (`build/genesis/blastem/adventure/`).
+  Local logs: `build/genesis/blastem/x86-{50,60}.log`. The ARM64 build issued
+  many callbacks in one `retro_run` in combined long runs; split runs passed.
+  `python3 -B genesis/tests/profile_rom.py` measures the local GX build.
+  See [distribution gates](DISTRIBUTION.md) before any publication.
 
 ## Phase 3 — persistent kiosk slice
 
@@ -29,15 +131,14 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
 - 32 KiB odd SRAM at $200001–20FFFF. The current mapper requires a ROM no
   larger than 2 MiB. Three 6 KiB state + 4 KiB plan pairs have separate CRCs
   and a shared generation. Interrupted overwrites may invalidate that slot.
-  The serialized state is 29 bytes; the reference route is 12 + 5 bytes.
+  The original serialized state is 29 bytes; schema 2 uses 40 and reads
+  schema 1. The reference route is 12 + 5 bytes.
 - Host tests exercise malformed commands, six full records, power cuts,
   incorrect versions, cross-generation pairing, inventory, clock and rewards.
   `genesis/tests/launcher.m` exercised isolated reload, locking and write errors.
   `python3 genesis/tests/cartridge.py` with the local core and matching symbols:
   both branches, slot wrap/cancel, incomplete escape, full route and fresh-core
   restoration passed. Tick 215, £190, 4,300 NTSC / 3,584 PAL playback frames.
-- Next: replace the station shortcut with London exploration and complete the
-  intervening story, shops and organization. No hardware verification yet.
 
 ## Opening and Victoria Station — after Phase 2
 

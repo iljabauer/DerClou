@@ -4,11 +4,11 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** Phases 1–3 passed their cartridge exit tests in Genesis Plus GX. The intro and
-start menu lead to Victoria Station, with a shortcut to Briggs at Fat Man's
-Pub. Accept his offer to plan the solo kiosk job. The fixed route matches SDL at
-50 and 60 Hz, including after a fresh boot from SRAM. Physical hardware still
-needs testing. **Next: Phase 4, adventure.**
+**Current status:** The opening adventure passes in Genesis Plus GX. Travel
+from Victoria via the hotel to Briggs, buy the crowbar, recruit a driver,
+plan the kiosk job and sell the loot. The solo pub shortcut remains available
+for comparisons. The full campaign still needs end-to-end testing, including
+the mandatory Starford plan and real cartridge saves.
 
 ## Milestones
 
@@ -17,10 +17,10 @@ needs testing. **Next: Phase 4, adventure.**
 | 1. Cartridge demo — complete | Build the ROM and play both branches of the German Briggs conversation on a three-button pad in an emulator. | 1–2 weeks |
 | 2. Kiosk prototype — complete | Convert a building, scroll the viewport, move a sprite with collision, record and replay a plan, open a door, take loot and escape. Compare a fixed plan with PC results. | 3–5 weeks |
 | 3. Gameplay foundation — kiosk slice complete | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
-| 4. Adventure | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
-| 5. Full simulation | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
-| 6. Presentation | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
-| 7. Release | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
+| 4. Adventure — kiosk exit passed | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
+| 5. Full simulation — in progress | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
+| 6. Presentation — in progress | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
+| 7. Release — validation in progress | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
 
 The 22–36 week total is a planning estimate for one full-time developer. Revisit
 after profiling the kiosk. The first end-to-end slice is Briggs's offer → kiosk
@@ -37,6 +37,17 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
    ticks against the PC route. Include a blocked move and an incomplete escape.
 4. Measure peak work RAM, pattern VRAM and transfer sizes during planning and
    playback. Check the same replay at 50 and 60 Hz before adding more actors.
+
+## Remaining exit tests
+
+1. Complete nine jobs with controller input, including a mid-campaign reload,
+   and reach Southampton. Verify the Tower and Starford against desktop runs;
+   count only real missions with collision, guards and evidence enabled.
+2. Compare music loops, sound effects, animated scenes, controller edges and
+   both successful endings. Profile the largest active building and full crew
+   at both refresh rates with `genesis/tests/profile_rom.py` and an emulator.
+3. Check flash-cartridge startup, controls, SRAM and power cycles. Complete
+   the review in [DISTRIBUTION.md](DISTRIBUTION.md) before publication.
 
 ## Architecture and budgets
 
