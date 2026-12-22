@@ -95,6 +95,18 @@ cores. Check the image on the flash cartridge against the ROM hash.
     Check the marker when Matt drops the bag and when Justin collects it.
     Repeat with the axe and hammer, skipping the crowbar. Confirm that the
     full editor opens directly and Justin can use both tools.
+13. Restore step 4. Down, A twice opens Mary's purchase list. Start, A
+    twice should show the lock pick and **Schlösser 100**. Right shows
+    **Mauertor 00:20**. B twice, Down, A opens Marc's list. Start shows
+    the £1,010 Jeep. B, Up, Start shows the Fiat truck. Turn pages, then
+    press B. Check the parking lot for leftover tiles, the bottom row for
+    clipping and the music for gaps. The balance should still be £129.
+14. Restore step 4 again. Down twice, A, Start opens street travel.
+    Hold C through 16 hours, release it at Matt's warning and press A.
+    Check 06:52, press B, C for `CJAE 8BJN 6EBH 2ASF EZAA MN` and restore
+    it after power off. Open street travel again. From the room, press A,
+    Down, A, Down three times, A to take a taxi to Baker
+    Street. Watch a full animation cycle for flicker or stray tiles.
 
 ## Run record
 
@@ -119,5 +131,7 @@ Controller:
 10. Building information, page changes, time and return to street:
 11. Safe, register, sale and cigars after cold restore:
 12. Bag markers, handoff and axe/hammer route:
+13. Mary and Marc, pictures, page changes, price and lot restoration:
+14. Overnight wait, cold restore and Baker Street animation:
 Issues and evidence:
 ```

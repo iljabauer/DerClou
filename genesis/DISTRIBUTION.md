@@ -159,7 +159,7 @@ and overscan separately on a television.
 
 ## Outstanding release checks
 
-The `7c1ae904` cartridge still includes the runtime components listed above.
+The `c0424afc` cartridge still includes the runtime components listed above.
 Repeat the local [rebuild check](#rebuild-check), indexed file comparison
 and `INSTALL.txt` digest verification for every new image or archive.
 See [the work log](SCRATCHPAD.md) for the

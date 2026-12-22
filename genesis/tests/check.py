@@ -39,8 +39,10 @@ if __name__ == '__main__':
     observation = ('observation_ui', 'observation', 'observation_data')
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
         'police', 'buildings', 'password', *observation)
-    run('walk', 'walk', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign',
-        'followup', 'police', 'buildings', 'password', *observation)
+    for pal in (0, 1):
+        run('walk', 'walk', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
+            'campaign', 'followup', 'police', 'buildings', 'password', *observation,
+            flags=[f'-DIS_PAL_SYSTEM={pal}'])
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
     run('organize', 'organize', 'information', 'game', 'market', 'narrative', 'campaign', 'london', 'buildings')

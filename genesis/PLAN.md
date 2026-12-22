@@ -4,7 +4,7 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `7c1ae904`, three-button campaigns from Victoria
+**Current status:** On `c0424afc`, three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
@@ -16,6 +16,9 @@ schedules with controlled strike draws. GX verifies both Tower visits,
 dealer refusals, sales and live crew radio calls. The full kiosk planner
 matches the loot and timings of seven original Profi routes. The £380
 safe and register route also passes in BlastEm at both refresh rates.
+The desktop comparisons cover all 38 animated London locations, 28 tool
+records, 26 shop explanations and 27 vehicle overlays. Both emulator
+cores exercise the purchase previews and overnight waiting.
 The local developer archive rebuilds the cartridge byte for byte.
 Release still requires [hardware tests](HARDWARE.md) and
 [distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
@@ -120,6 +123,8 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   Up opens the crew radio if equipped. At **London besuchen**, Start
   explores streets and taxi stops from the hotel. Left/Right opens
   **Information** on single-page street menus and changes pages in taxis.
+  Where waiting is available, tap C for an hour or hold for up to 16.
+  On purchase lists, Start previews the tool or car; A buys from the list.
   **Beobachten** follows scheduled events. **Umsehen** inside an open target
   reveals objects according to Matt's knowledge.
 - Keep `planer.c`, `player.c`, `system.c`, `guards.c`, `sync.c` rules independent

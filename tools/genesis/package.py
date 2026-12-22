@@ -53,6 +53,9 @@ Use a three-button pad in port 1. Start skips the intro; use the D-pad to
 select, A to confirm and B to go back. Press C in the campaign hotel or
 final mission menu to view your password. Press C at the title to enter it.
 Use A to type, B to erase, C to cancel and Start to continue.
+When buying tools or cars, Start previews the item. Press A to finish
+Mary's explanation and see tool requirements. Left/Right changes detail
+pages. B goes back. Press A on the purchase list to buy.
 In the zoomed kiosk, A performs the action and C copies your steps to the
 full planner. There, C opens commands, C+A selects tools or loot, B undoes
 and Start replays. Use the crowbar on the safe at X 90, Y 86 facing up.
@@ -60,6 +63,8 @@ The first dealer buys cash. Take the cigars to a dealer in London.
 Hire a driver in the campaign to edit a second track. The pub shortcut is solo.
 After the kiosk, choose London besuchen at the hotel. Start opens street
 and taxi travel. A makes a short visit instead. B returns to the hotel.
+Where the street menu allows waiting, tap C for one hour or hold for up
+to 16 hours. Release C to stop.
 Outside a target, choose Beobachten to follow events. A advances, B stops,
 C finishes the day. Besichtigen is the one-hour shortcut. Inside, Umsehen
 shows known objects. Choose Information at the hotel or press Left/Right

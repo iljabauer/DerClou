@@ -2,6 +2,26 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Final integration checks — 2026-12-22
+
+- The SDL panel diagnostic still expected doubled survey tiles. Switched
+  it to the full-resolution dictionary and updated the animation metadata.
+  The diagnostic intentionally shows stills. `sh genesis/sdl/run.sh --check`
+  passed in isolation on the two police routes, kiosk and Starford.
+- GX and BlastEm on `a4c7f5fe` dropped a two-frame B tap immediately after
+  the truck detail panel appeared. The panel now records new presses during
+  the remaining vehicle uploads. `information_ui.py` tests the tap against
+  the first changed screen and checks exact restoration of the stock list.
+  A second Start tap at the end of the upload also needs the latest pad
+  sample. Both cases passed on `c0424afc` at 50/60 Hz in both cores. GX
+  also passed all five commands at offsets 0–9 frames. A separate GX run
+  with all 27 stock bits enabled in RAM checked both pages of every car
+  against its `PICT.LST` crop and restored the lot and selection at both
+  rates. This synthetic stock test bypasses story unlocks.
+- The launcher script passed `sh -n`. Its `--check` mode requires Apple
+  Silicon macOS and refused to run on Linux arm64. Next: use the
+  [hardware checklist](HARDWARE.md) and complete the native Mac check.
+
 ## Vehicle conversion comparison — 2026-12-22
 
 - [The SDL probe](tests/desktop/README.md#marcs-parking-lot) matched
@@ -560,9 +580,9 @@
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
-`7c1ae9041d475ec192d2fcfbafe78afef4cb89e230359c708bb64d147e8d2d03`,
-header checksum `9DFA`. SGDK 2.11 linked 2,205,636 bytes and padded to
-2,228,224. Local Linux arm64 tests, using the patched image:
+`c0424afcb53b5de3022d94a19504c2acfade509362d509e217236312428d1ebe`,
+header checksum `630E`. SGDK 2.11 linked 2,614,296 bytes and padded to
+2,621,440. Local Linux arm64 tests, using the patched image:
 
 - Run `python3 -B genesis/tests/validate.py --local-release -j 6` and check
   all seven digests in the [run's manifest](DISTRIBUTION.md#prepare-and-verify-offline).
@@ -580,6 +600,8 @@ header checksum `9DFA`. SGDK 2.11 linked 2,205,636 bytes and padded to
   BlastEm passed the split routes through Tante Emma. Both emulators also
   passed the [street trips](#london-on-both-emulator-cores--2026-12-22),
   early and full-day observations, interior visits and information panels.
+  Both checked Baker Street's ten poses, the overnight wait, the lock pick's
+  requirements, the hammer purchase, and the Jeep and Fiat truck overlays.
   The Tower watch with travel restored in GX at 12:18 on day 713523.
 - Original Profi SDL matched the host simulation across 112 cases with
   5,688 events and 116,231 controlled strike draws. The desktop music test
@@ -593,8 +615,8 @@ header checksum `9DFA`. SGDK 2.11 linked 2,205,636 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,646 bytes static work RAM, minimum free heap
-  20,770 bytes, estimated stack 2,208 in both regions of 2,560 bytes.
+- GX frame-end samples: 29,670 bytes static work RAM, minimum free heap
+  20,746 bytes, estimated stack 2,220 NTSC / 2,216 PAL of 2,560 bytes.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
@@ -607,7 +629,8 @@ header checksum `9DFA`. SGDK 2.11 linked 2,205,636 bytes and padded to
 
 Hotel shortcuts coexist with street travel. One-hour surveys use fixed
 increments. Timed reports wait for input and use the cartridge's own
-sequence of strike draws. Some interiors reuse exterior art. The information
+sequence of strike draws. Some interiors reuse exterior art. Waiting omits
+the desktop's passing residents and arrival notices. The information
 screens summarize the desktop details. Skill, fatigue, evidence and sale
 rules include approximations. Only the zoomed kiosk shortcut assumes a
 waiting driver in the campaign. The reduced
@@ -1028,7 +1051,9 @@ inquiry. Unsold cigars go to London.
 **London:** In **London besuchen**, A takes a short visit. Press Start to
 [explore from the hotel](#exploring-london--2026-12-22). Left/Right opens
 [Information](#campaign-information--2026-12-22) on single-page street
-menus. Choose [Beobachten](#observation-controls--2026-12-22) outside or
+menus. Tap C to wait an hour or hold for up to 16 where offered.
+On purchase lists press Start to [inspect an item](#inspect-before-buying--2026-12-22)
+or A to buy. Choose [Beobachten](#observation-controls--2026-12-22) outside or
 [Umsehen](#looking-inside-buildings--2026-12-22) inside. During crew
 playback with a radio, Up opens the [radio menu](#live-crew-radio--2026-12-22).
 

@@ -24,6 +24,11 @@ Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
+On a purchase list, **Start** previews the selected item. Finish Mary's
+explanation with **A** to see a tool's requirements and base times. Marc
+shows the car, specifications and condition. **Left/Right** changes detail
+pages and **B** returns to the list. Press **A** on the list to buy.
+
 In the zoomed kiosk, **A** performs the action shown. **C** copies your
 steps into **Erweiterter Plan**. There, **C** opens commands to switch
 burglars, wait, close an object, drop loot or clear a track. Press **C+A**
@@ -39,7 +44,9 @@ cigars in London. A crowbar opens all three locks. An axe and hammer let
 you do the door and register and take you straight to the full planner.
 
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
-to explore on foot or by taxi, or **A** for a short visit. Outside a target,
+to explore on foot or by taxi, or **A** for a short visit. Where the
+street menu offers waiting, tap **C** for an hour or hold it for up to
+16 hours. Release it to stop. Outside a target,
 choose **Beobachten** to follow patrols and events. **A** advances, **B**
 stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
 **Umsehen** shows what Matt has learned. **Information** at the hotel
