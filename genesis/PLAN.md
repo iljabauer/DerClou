@@ -6,8 +6,8 @@ the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
 **Current status:** Three-button campaigns from Victoria Station to the solo
 and Sabien credits pass in Genesis Plus GX at 50 and 60 Hz. They include
-password entry, nine London burglaries, the Tower without the Crown and
-Starford's mandatory plan. The pub shortcut remains available. Release is
+password entry, nine London burglaries, the Tower and Starford's mandatory
+plan. Both Tower outcomes pass, including the £850,000 Crown pickup. Release is
 pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
 
 ## Milestones
@@ -40,9 +40,10 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Cover the Crown route on cartridge. The [desktop comparisons](tests/desktop/README.md)
-   cover the main route through the Tower without the Crown.
-   Recheck Sabien's epilogue with `genesis/tests/sabien.py`
+1. Compare the Crown route with the original SDL engine. The
+   [desktop comparisons](tests/desktop/README.md) cover the main route
+   through the Tower without the Crown. Recheck `genesis/tests/crown.py`
+   and Sabien's epilogue with `genesis/tests/sabien.py`
    at both rates when changing the campaign or ending. See the
    [work log](SCRATCHPAD.md) for approximations and coverage limits.
 2. Verify timing, effects, controller edges, text legibility and the compiled

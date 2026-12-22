@@ -1,5 +1,15 @@
 # Genesis port scratchpad
 
+## Crown on cartridge — 2026-12-22
+
+- `python3 -B genesis/tests/crown.py --hz 60` and `--hz 50` passed in GX on
+  `6b279acc`. Entered the unsurveyed Southampton password and recorded the
+  four-person plan with the pad. Verified the case at (292,54) at tick 4890,
+  £850,000 added to inventory, both guard states, standard escape at 5604
+  and all 15 briefing pages against the original text. Restored the same
+  Starford password in both regions, checked all mandatory tracks and
+  partner movement through tick 180. Next: compare desktop playback.
+
 ## Campaign soundtrack — 2026-12-22
 
 - On SGDK `6efd8900` (`89E7`), `python3 -B genesis/tests/cues.py --hz 50`
