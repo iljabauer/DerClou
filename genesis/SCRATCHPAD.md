@@ -1,5 +1,15 @@
 # Genesis port scratchpad
 
+## Password screen — 2026-12-22
+
+- `python3 -B genesis/tests/password_ui.py --hz 60` and `--hz 50` on GX
+  `e631bce1` checked the rendered alphabet against MENU.FNT, wrap, scrolling,
+  correction of an invalid final character and cancellation. A 470-character
+  host-encoded test inventory with all 49 loot IDs reproduced four password
+  pages and restored through the pad after restarting GX. This synthetic
+  inventory stresses the codec beyond the normal story route. Next: check
+  readability and entry on a television after a physical power cycle.
+
 ## Hardware checklist in GX — 2026-12-22
 
 - Extended `tests/profile_rom.py` at 50/60 Hz on `5afda06f`. C away from
