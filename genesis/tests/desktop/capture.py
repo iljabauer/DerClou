@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Export longplay's actual RAM plans and terminal crew states in Genesis Plus GX."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import struct
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import longplay
+from longplay import gx
+
+BUILD = gx.BUILD / 'desktop'
+TOWER = 509018
+BUILDINGS = [509001, *(job.building for job in longplay.JOBS), TOWER]
+
+
+def decode(data):
+    # crewWrite: type, ticks, direction/target, optional tool/loot.
+    formats = {1: '>BHB', 2: '>BH', 5: '>BHII', 6: '>BHII', 8: '>BHI', 9: '>BHI'}
+    while data:
+        fmt = formats[data[0]]
+        yield list(struct.unpack_from(fmt, data))
+        data = data[struct.calcsize(fmt):]
+
+
+def snapshot(ram, world, reports):
+    # SGDK two-byte alignment. GX exposes memory in native-endian words.
+    data = bytearray(ram)
+    if sys.byteorder == 'little':
+        data[::2], data[1::2] = data[1::2], data[::2]
+    clock = world + 4 + 8 * 42
+    ticks, alarm, flags, calls, status = struct.unpack_from('>IIHH5xB', data, clock)
+    scheduler = clock + 18
+    tracks, building, burglars, guards = struct.unpack_from('>I8xI6xBB', data, scheduler)
+    if status != 1 or building not in BUILDINGS:
+        return None
+    # missionFinish runs after crewTick reports FINISHED. Several functions
+    # have a local static 'report'; identify this one by its elapsed time.
+    candidates = [struct.unpack_from('>I8xH8xB', data, addr) for addr in reports]
+    matches = [(bits, result) for seconds, bits, result in candidates
+               if seconds == ticks // 3 and result]
+    if not matches:
+        return None
+    gx.check(len(matches) == 1, f'ambiguous PoliceReport: {candidates}')
+    escape_bits, escape = matches[0]
+    gx.check((burglars, guards) == (4, 2) if building == TOWER else burglars == 2 and guards <= 4,
+             f'unexpected roster at {building}: {burglars}, {guards}')
+    actors = []
+    for i in range(burglars + guards):
+        actor = world + 4 + i * 42
+        ident, area, x, y, stream, size = struct.unpack_from('>IIHHIH', data, (tracks & 65535) + i * 20)
+        floor, walk, wait, work, end_x, end_y = struct.unpack_from('>IIIIHH', data, actor + 12)
+        entry = dict(id=ident, start=[area, x, y], end=[floor, end_x, end_y])
+        if i < burglars:
+            pos = stream & 65535
+            entry.update(times=[walk, wait, work], actions=list(decode(data[pos:pos + size])))
+        actors.append(entry)
+    return dict(building=building, ticks=ticks, alarm=alarm, flags=flags, calls=calls,
+                escape_bits=escape_bits, escape=escape, actors=actors)
+
+
+def run(args):
+    BUILD.mkdir(parents=True, exist_ok=True)
+    tempfile.tempdir = str(BUILD)
+    world = longplay.world_offset(args.symbols)
+    reports = [int(f[0], 16) & 65535 for line in args.symbols.read_text().splitlines()
+               if len(f := line.split()) == 3 and f[1].lower() == 'b' and f[2].split('.')[0] == 'report']
+    jobs = {}
+
+    class Capture(gx.Console):
+        def frames(self, count, button=None):
+            if button == 'start':
+                self.before = gx.campaign(self)
+            super().frames(count, button)
+            if count >= 16 and len(jobs) < len(BUILDINGS):
+                job = snapshot(self.ram, world, reports)
+                if job:
+                    building = job['building']
+                    index = building - (509081 if building >= 509101 else 509000)
+                    job['clock'] = list(struct.unpack_from('>IH', self.before, 720))
+                    job['knowledge'] = self.before[728 + index * 4]
+                    # The cartridge carries unsold goods forward. Compare
+                    # each isolated desktop scene with this burglary's gain.
+                    old = struct.unpack_from('>49I', self.before, 524)
+                    new = struct.unpack_from('>49I', gx.campaign(self), 524)
+                    job['loot'] = {str(9600 + i): n - old[i] for i, n in enumerate(new) if n != old[i]}
+                    jobs.setdefault(building, job)
+
+    gx.Console = Capture
+    longplay.run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
+    gx.check(list(jobs) == BUILDINGS, f'incomplete capture: {list(jobs)}')
+    out = BUILD / f'gx-{args.hz}.json'
+    out.write_text(json.dumps(dict(rom=sha256(args.rom.read_bytes()).hexdigest(),
+                                   hz=args.hz, jobs=list(jobs.values())), indent=2) + '\n')
+    print(out)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
+    parser.add_argument('--core', type=Path, default=gx.CORE)
+    parser.add_argument('--rom', type=Path, default=gx.ROM)
+    parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
+    run(parser.parse_args())

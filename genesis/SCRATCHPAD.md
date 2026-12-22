@@ -1,5 +1,17 @@
 # Genesis port scratchpad
 
+## Desktop comparisons — 2026-12-22
+
+- [Reproduction and scope](tests/desktop/README.md). GX `6b279acc` PAL/NTSC
+  reproduced every job record in the `885340a7` fixture. Replayed each plan
+  with the original SDL Profi game (Linux arm64, seed 1). Tante Emma, jobs
+  3–9 and Tower without jewels matched positions, durations, escape and loot.
+  The 24 checked interactions matched desktop reach and timing.
+- SDL emitted a false `PLAYER_WATCHDOG` warning at Tower tick 1718; GX
+  omits it and its mood adjustment. No alarm or delay in either run.
+  Desktop scenes start separately, without campaign skill history or the
+  later police investigations. Next: compare the Crown route.
+
 ## BlastEm password route — 2026-12-22
 
 - `python3 -B genesis/tests/blastem.py` (build instructions in its docstring),

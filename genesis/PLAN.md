@@ -40,8 +40,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Cover the Crown route on cartridge and compare Tower and remaining jobs
-   with desktop runs. Recheck Sabien's epilogue with `genesis/tests/sabien.py`
+1. Cover the Crown route on cartridge. The [desktop comparisons](tests/desktop/README.md)
+   cover the main route through the Tower without the Crown.
+   Recheck Sabien's epilogue with `genesis/tests/sabien.py`
    at both rates when changing the campaign or ending. See the
    [work log](SCRATCHPAD.md) for approximations and coverage limits.
 2. Verify timing, effects, controller edges, text legibility and the compiled
