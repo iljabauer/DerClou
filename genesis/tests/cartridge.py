@@ -299,6 +299,31 @@ def adventure(game, route, title, sram):
     print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
 
 
+def second_job(game, sram, title):
+    # Load the continuing campaign. Two survey visits remove the knowledge
+    # penalty; choose the Fiat and Justin, then give him 30s at the car.
+    game.tap('c', 'down', 'a', wait=70)
+    check(game.screen() != title, 'campaign slot 2 did not load')
+    game.tap('a', 'a', 'b', 'a', 'b', 'start',
+             'a', 'a', 'a', 'right', 'down', 'a', 'start', wait=55)
+    game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
+    for button, count in [('right', 19), ('up', 4), ('a', 1), ('up', 2),
+                          ('right', 10), ('up', 9), ('a', 2), ('down', 1),
+                          ('left', 10), ('down', 14), ('left', 19)]:
+        game.tap(*([button] * count))
+    game.tap('start')
+    game.frames(260, 'c')
+    game.frames(60)
+    game.tap(*(['a'] * 7), 'c', 'down', 'a', 'a', 'a', 'b', wait=55)
+    check(game.screen() == title, 'Tante Emma did not return to title')
+    data = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
+    check(struct.unpack_from('>IH', data, 3) == (712897, 1094), 'second job date/time')
+    check(data[13:18] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
+    check(struct.unpack_from('>I', data, 314)[0] == 128, 'Tante Emma loot')
+    check(data[506:510] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
+    print(f'{game.hz} Hz: campaign reload, two surveys, Justin, Tante Emma £128 OK', flush=True)
+
+
 def slot_three(game):
     before = game.screen()
     game.tap('c')
@@ -333,10 +358,7 @@ def exercise(game, saved):
     title = game.screen()
     route = read_route()
     if saved is not None:
-        game.tap('c', 'down', 'a', wait=70)
-        check(game.screen() != title, 'campaign slot 2 did not load')
-        game.tap('a', 'a', 'b', 'b', 'b', wait=55)
-        check(game.screen() == title, 'campaign survey or hotel exit failed')
+        second_job(game, sram, title)
     if saved is None:
         game.tap('left', wait=40)
         check(game.screen() != title, 'building atlas did not open')
