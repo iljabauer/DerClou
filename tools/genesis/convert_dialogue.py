@@ -9,8 +9,18 @@ from convert_art import DATA, read_ilbm, write_array
 
 
 # Palette 3. VDP colors are 0x0BGR with three bits per channel.
-INK, PAPER, GOLD, MUTED, RULE = range(1, 6)
-PALETTE = [0, 0x222, 0xCEE, 0x4AE, 0xCAA, 0x668, 0x242] + [0] * 9
+BLACK, INK, PAPER, GOLD, BRASS, BRONZE, WINE, RED = range(8)
+STEEL, SILVER = 13, 15
+PALETTE = [0, 0x220, 0xCEE, 0x6CE, 0x28C, 0x248, 0x226, 0x22A,
+           0x420, 0x442, 0x642, 0x662, 0x864, 0x886, 0xAA8, 0xECA]
+
+# MENU's original skyline ramp (indices 231–245): blue-green shadows,
+# illuminated clock and a few picked-out windows in the bridge towers.
+SKYLINE = bytes([BLACK] * 231 + [8, 8, 9, 10, 11, 12, 9, 8, 13, 14, 14,
+                                BRASS, GOLD, GOLD, PAPER] + [BLACK] * 10)
+
+TITLE_KEYS = '↑↓ Wahl  A/START OK  C Laden  ← Pläne  → Extras'
+CHOICE_KEYS = '↑↓ Wahl  A/START OK  B Zurück'
 
 
 def story():
@@ -26,44 +36,113 @@ def story():
 
 
 def draw(font, heading, lines, footer, selected=None):
-    pixels = [bytearray([INK] * 320) for _ in range(80)]
+    pixels = [bytearray([INK if heading else BLACK] * 320) for _ in range(80)]
 
-    def label(x, y, text, color):
-        if x + len(text) * 6 > 320:
-            raise ValueError(f'Text too wide: {text}')
+    def bar(x, y, width, color):
+        pixels[y][x:x + width] = bytes([color]) * width
+
+    def label(x, y, text, color, bold=False):
+        advance = 7 if bold else 6
+        if x < 8 or x + len(text) * advance > 312 or not 0 <= y <= 71:
+            raise ValueError(f'Text outside panel: {text}')
         for code in text.encode('cp437'):
             row, col = divmod(code - 32, 64)
             for dy in range(9):
                 for dx in range(5):
                     if font[row * 9 + dy][col * 5 + dx]:
                         pixels[y + dy][x + dx] = color
-            x += 6
+                        if bold:
+                            pixels[y + dy][x + dx + 1] = BRONZE if color == GOLD else STEEL
+            x += advance
+
+    def ribbon(x, y, width):
+        # A clipped velvet band with a shaded gold pointer in the left gutter.
+        for dy in range(-2, 10):
+            inset = max(0, -dy, dy - 7)
+            color = RED if dy == -2 else BRONZE if dy == 9 else WINE
+            bar(x + inset, y + dy, width - 2 * inset, color)
+        shades = (PAPER, GOLD, GOLD, GOLD, GOLD, BRASS, BRASS)
+        for dy, length in enumerate((2, 4, 6, 8, 6, 4, 2)):
+            bar(x + 4, y + dy, length, shades[dy])
+
+    def button(x, y, key):
+        width = 6 * len(key) + 5
+        face = SILVER if key in '↑↓←→' else GOLD
+        bar(x + 2, y - 2, width - 4, PAPER)
+        bar(x + 1, y - 1, width - 2, face)
+        for dy in range(7):
+            bar(x, y + dy, width, face)
+        bar(x + 1, y + 7, width - 2, face)
+        if key in '↑↓←→':
+            for dy, length in enumerate((1, 3, 5, 7, 3, 3, 3)):
+                for dx in range(-(length // 2), length // 2 + 1):
+                    a = dy if key in '↑←' else 6 - dy
+                    col, row = (5 + dx, a) if key in '↑↓' else (2 + a, 3 + dx)
+                    pixels[y + row][x + col] = BLACK
+        else:
+            label(x + 3, y, key, BLACK)
+        return x + width
+
+    def controls(x, y, gap):
+        # Two spaces separate commands, including the epilogue's own hints.
+        for command in footer.split('  '):
+            key, action = command.split(' ', 1)
+            if key == '↑↓':
+                x = button(x, y, '↑') + 1
+                key = '↓'
+            elif key == 'A/START':
+                x = button(x, y, 'A')
+                label(x + 2, y, '/', PAPER)
+                x += 8
+                key = 'START'
+            x = button(x, y, key) + 4
+            label(x, y, action, PAPER)
+            x += len(action) * 6 + gap
 
     if not heading:
-        skyline = read_ilbm('MENU', indexed=True)[60:120]
-        for y, row in enumerate(skyline):
-            pixels[y] = bytearray(6 if v else 0 for v in row)
+        # Pan the landmarks apart to flank the menu without cutting either tower.
+        for y, row in enumerate(read_ilbm('MENU', indexed=True)[65:104]):
+            skyline = row.translate(SKYLINE)
+            pixels[y][:75] = skyline[14:89]
+            pixels[y][245:] = skyline[223:298]
+            for x in (76, 243):
+                pixels[y][x] = GOLD if y in (0, 1, 37, 38) else BRONZE
         for i, line in enumerate(lines):
-            active = i == selected
-            label(160 - 3 * len(line), 3 + i * 13, line, GOLD if active else PAPER)
-            if active:
-                label(148 - 3 * len(line), 3 + i * 13, '>', GOLD)
-        label(160 - 3 * len(footer), 44, footer, MUTED)
+            x = 160 - 7 * len(line) // 2
+            if x < 94:  # Leave four clear pixels beyond the pointer tip.
+                raise ValueError(f'Title option too wide: {line}')
+            y = 4 + 12 * i
+            if i == selected:
+                ribbon(78, y, 164)
+            label(x, y, line, GOLD if i == selected else PAPER, bold=True)
+        bar(0, 39, 320, BRASS)
+        for y in range(40, 54):
+            bar(0, y, 320, INK)
+        controls(11, 43, 9)
+        bar(0, 54, 320, BRONZE)
         for i, line in enumerate(('basierend auf der Originalversion von neo Software',
                                   'Details darüber finden Sie unter www.neo.at')):
-            label(160 - 3 * len(line), 59 + 9 * i, line, PAPER)
+            label(160 - 3 * len(line), 56 + 10 * i, line, PAPER)
     else:
-        label(80, 3, heading, GOLD)
-        pixels[13][80:312] = bytes([RULE] * 232)
+        # Keep the capitals, choice lines and key legends on tile rows. Even
+        # one extra scanline per label is expensive across all 24 pages.
+        label(80, 1, heading, GOLD, bold=True)
+        bar(80, 12, 232, BRONZE)
+        bar(80, 12, len(heading) * 7, BRASS)
+        bar(80, 13, 6, BRONZE)
+        for dy, width in enumerate((1, 3, 5, 3, 1)):
+            bar(304 - width // 2, 10 + dy, width, GOLD)
         if selected is None:
             for i, line in enumerate(lines):
-                label(80, 17 + 11 * i, line, PAPER)
+                label(80, 16 + 11 * i, line, PAPER)
         else:
             for i, line in enumerate(lines):
-                active = i == selected
-                label(80, 23 + 16 * i, ('> ' if active else '  ') + line,
-                      GOLD if active else MUTED)
-        label(80, 63, footer, MUTED)
+                y = 24 + 16 * i
+                if i == selected:
+                    ribbon(80, y, 232)
+                label(100, y, line, GOLD if i == selected else PAPER)
+        bar(80, 59, 232, BRONZE)
+        controls(80, 64, 14)
     return pixels
 
 
@@ -102,18 +181,18 @@ def generate(header):
         else:
             lines = textwrap.wrap(' '.join(sections[key]), width=38)
         for i in range(0, len(lines), 4):
-            action = 'A  ' + (final if i + 4 >= len(lines) else 'Weiter')
-            page(speaker, heading, lines[i:i+4], action + '    B  Zurück')
+            action = final if i + 4 >= len(lines) else 'Weiter'
+            page(speaker, heading, lines[i:i+4], f'A/START {action}  B Zurück')
 
     menu = ['Neues Spiel starten', 'Direkt zum Pub', 'Intro ansehen']
     for option in range(len(menu)):
-        page('NONE', '', menu, 'A Wählen  C Laden  Links Pläne  Rechts Extras', option)
+        page('NONE', '', menu, TITLE_KEYS, option)
     header.write(f'#define ARRIVAL {len(entries)}\n')
     speech('ST_30_OLD')
     header.write(f'#define STATION {len(entries)}\n')
     for option in range(2):
         page('MATT', 'BAHNHOF / VICTORIA STATION', ['London erkunden', 'Zurück zum Hauptmenü'],
-             'Oben/Unten    A  Wählen    B  Zurück', option)
+             CHOICE_KEYS, option)
     header.write(f'#define PUB {len(entries)}\n')
     for key in ('BRIGGS_1', 'MATT_1', 'BRIGGS_2', 'MATT_2', 'BRIGGS_3'):
         speech('BRIGGS_' + key)
@@ -123,7 +202,7 @@ def generate(header):
     if len(choices) != 2:
         raise ValueError('Expected two responses to Briggs')
     for option in range(2):
-        page('MATT', 'MATT STUVYSUNT', choices, 'Oben/Unten    A  Wählen    B  Zurück', option)
+        page('MATT', 'MATT STUVYSUNT', choices, CHOICE_KEYS, option)
     header.write(f'#define ACCEPT {len(entries)}\n')
     speech('BRIGGS_BRIGGS_4', final='Auftrag starten')
     header.write(f'#define DECLINE {len(entries)}\n')
