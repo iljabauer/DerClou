@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## Crown desktop match — 2026-12-22
+
+- The first return walk hit the case's alarm icon in SDL. Route around it
+  by walking down before turning left. SDL allows movement when the displayed
+  floor obstructs a burglar on another floor, without adding walking evidence
+  or changing noise. Applied this distinction to the scheduler.
+- On `056beb02` the two GX captures matched. `desktop/compare.py --crown`
+  on glibc seed 3 matched all 31 interactions, including the £850,000 pickup
+  at 4890, guard and clock state, positions, action times, quiet escape 5604
+  and story keys. Excluded 49 and 101 off-floor steps from walk time. Seed 1
+  produces an earlier random police patrol. Next: restore the two blocked
+  pixels and verify the revised path on the integrated cartridge.
+
 ## Campaign effects — 2026-12-22
 
 - Restored SIRENE for audible dispatch, MARTHORN on capture, FLUCHT for

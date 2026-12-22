@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export longplay's actual RAM plans and terminal crew states in Genesis Plus GX."""
+"""Export longplay or Crown RAM plans and terminal crew states in Genesis Plus GX."""
 
 import argparse
 from hashlib import sha256
@@ -27,7 +27,7 @@ def decode(data):
         data = data[struct.calcsize(fmt):]
 
 
-def snapshot(ram, world, reports):
+def snapshot(ram, world, reports, crown=False):
     # SGDK two-byte alignment. GX exposes memory in native-endian words.
     data = bytearray(ram)
     if sys.byteorder == 'little':
@@ -36,7 +36,7 @@ def snapshot(ram, world, reports):
     ticks, alarm, flags, calls, status = struct.unpack_from('>IIHH5xB', data, clock)
     scheduler = clock + 18
     tracks, building, burglars, guards = struct.unpack_from('>I8xI6xBB', data, scheduler)
-    if status != 1 or building not in BUILDINGS:
+    if status != 1 or building not in BUILDINGS or (crown and building != TOWER):
         return None
     # missionFinish runs after crewTick reports FINISHED. Several functions
     # have a local static 'report'; identify this one by its elapsed time.
@@ -59,8 +59,15 @@ def snapshot(ram, world, reports):
             pos = stream & 65535
             entry.update(times=[walk, wait, work], actions=list(decode(data[pos:pos + size])))
         actors.append(entry)
-    return dict(building=building, ticks=ticks, alarm=alarm, flags=flags, calls=calls,
-                escape_bits=escape_bits, escape=escape, actors=actors)
+    job = dict(building=building, ticks=ticks, alarm=alarm, flags=flags, calls=calls,
+               escape_bits=escape_bits, escape=escape, actors=actors)
+    if crown:
+        clocks, = struct.unpack_from('>I', data, scheduler + 8)
+        ident, _, remaining = struct.unpack_from('>IHH', data, clocks & 65535)
+        gx.check(ident == 420155, f'unexpected Tower clock {ident}')
+        states = [data[world + 4 + i * 42 + 40] for i in range(burglars, burglars + guards)]
+        job['security'] = [*states, data[clock + 16], remaining]
+    return job
 
 
 def run(args):
@@ -70,14 +77,19 @@ def run(args):
     reports = [int(f[0], 16) & 65535 for line in args.symbols.read_text().splitlines()
                if len(f := line.split()) == 3 and f[1].lower() == 'b' and f[2].split('.')[0] == 'report']
     jobs = {}
+    route = longplay
+    expected = BUILDINGS
+    if args.crown:
+        import crown as route
+        expected = [TOWER]
 
     class Capture(gx.Console):
         def frames(self, count, button=None):
             if button == 'start':
                 self.before = gx.campaign(self)
             super().frames(count, button)
-            if count >= 16 and len(jobs) < len(BUILDINGS):
-                job = snapshot(self.ram, world, reports)
+            if count >= 16 and len(jobs) < len(expected):
+                job = snapshot(self.ram, world, reports, args.crown)
                 if job:
                     building = job['building']
                     index = building - (509081 if building >= 509101 else 509000)
@@ -88,12 +100,18 @@ def run(args):
                     old = struct.unpack_from('>49I', self.before, 524)
                     new = struct.unpack_from('>49I', gx.campaign(self), 524)
                     job['loot'] = {str(9600 + i): n - old[i] for i, n in enumerate(new) if n != old[i]}
-                    jobs.setdefault(building, job)
+                    # The final replay frame can expose the police report
+                    # before the campaign has received the loot.
+                    if job['loot'] or (building == TOWER and not args.crown):
+                        jobs.setdefault(building, job)
 
     gx.Console = Capture
-    longplay.run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
-    gx.check(list(jobs) == BUILDINGS, f'incomplete capture: {list(jobs)}')
-    out = BUILD / f'gx-{args.hz}.json'
+    route.run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
+    gx.check(list(jobs) == expected, f'incomplete capture: {list(jobs)}')
+    if args.crown:
+        gx.check(jobs[TOWER]['loot'] == {'9633': 850000}, 'missing Crown in GX capture')
+    prefix = 'crown-gx' if args.crown else 'gx'
+    out = BUILD / f'{prefix}-{args.hz}.json'
     out.write_text(json.dumps(dict(rom=sha256(args.rom.read_bytes()).hexdigest(),
                                    hz=args.hz, jobs=list(jobs.values())), indent=2) + '\n')
     print(out)
@@ -101,6 +119,7 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--crown', action='store_true', help='capture crown.py instead of longplay.py')
     parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
     parser.add_argument('--core', type=Path, default=gx.CORE)
     parser.add_argument('--rom', type=Path, default=gx.ROM)

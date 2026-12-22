@@ -354,6 +354,7 @@ int crewTick(Crew *c)
         switch (a->action.type)
         {
             case CREW_GO:
+            {
                 x[i] = a->x;
                 y[i] = a->y;
                 switch (a->action.target)
@@ -363,14 +364,17 @@ int crewTick(Crew *c)
                     case CREW_UP: y[i] -= 2; break;
                     case CREW_DOWN: y[i] += 2; break;
                 }
-                if (!guard && j->blocked && j->blocked(j->context, a, x[i], y[i])) stall(a);
+                int hit = !guard && j->blocked ? j->blocked(j->context, a, x[i], y[i]) : CREW_CLEAR;
+                if (hit > 0) stall(a);
                 else
                 {
                     moving |= (uint8_t)(1u << i);
+                    if (hit == CREW_OFF_FLOOR) break;
                     a->noise = j->softShoes ? 10 : 20;
                     ++a->walkTicks;
                 }
                 break;
+            }
             case CREW_WAIT:
                 a->noise = 5;
                 ++a->waitTicks;

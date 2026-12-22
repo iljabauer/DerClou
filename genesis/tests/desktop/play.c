@@ -30,24 +30,54 @@ static ubyte openPlan(FILE **file)
 static struct Action *observe(struct System *sys, unsigned slot, unsigned tick)
 {
     struct Action *a = NextAction(sys);
-    if (slot || !a || a->Timer != 1 || a->Type < ACTION_USE) return a;
+    if (slot >= BurglarsNr || !a || a->Timer != 1 || a->Type < ACTION_USE) return a;
+    uint32_t person = OL_NR(GetNthNode(PersonsList, slot));
     uint32_t target = ActionData(a, struct ActionOpen *)->ItemId;
-    uint32_t item = ((LSObject)dbGetObject(target))->Type;
+    int guard = dbIsObject(target, Object_Police) != NULL;
+    uint32_t item = guard ? Item_Wache : ((LSObject)dbGetObject(target))->Type;
     uint32_t seconds;
     if (a->Type == ACTION_OPEN || a->Type == ACTION_CLOSE)
         seconds = opensGet(item, Tool_Hand);
     else if (a->Type == ACTION_TAKE)
         seconds = 3; // PLANING_TIME_TAKE in planer.c
-    else if (plIsStair(target))
+    else if (!guard && plIsStair(target))
         seconds = 8; // PLANING_TIME_USE_STAIRS
     else
-        seconds = tcGuyUsesTool(Person_Matt_Stuvysunt, dbGetObject(Planing_BldId),
+        seconds = tcGuyUsesTool(person, dbGetObject(Planing_BldId),
                                 ActionData(a, struct ActionUse *)->ToolId, item);
-    printf("work %u %u %u %u %u\n", tick, a->Type, target, seconds * PLANING_CORRECT_TIME,
+    printf("work %u %u %u %u %u %u\n", tick, person, a->Type, target, seconds * PLANING_CORRECT_TIME,
            plObjectInReach(slot, target));
     return a;
 }
 
+// player.c tests every burglar against the displayed bitmap, even when
+// another floor is active. Only an on-floor failure actually stalls a GO.
+static unsigned offscreen[PLANING_NR_PERSONS];
+static ubyte walk(char *name, unsigned tick, unsigned slot, unsigned direction)
+{
+    static int blocked;
+    if (livCanWalk(name)) return 1;
+    if (livWhereIs(name) != lsGetActivAreaID())
+        ++offscreen[slot];
+    else if (!blocked)
+    {
+        blocked = 1;
+        unsigned x = livGetXPos(name), y = livGetYPos(name);
+        printf("blocked %u %u %u %u %u %u\n", tick, slot, livWhereIs(name), x, y, direction);
+        // The two sample columns for a left move (scroll.c: lsIsCollision).
+        if (direction == LS_SCROLL_LEFT)
+            for (unsigned col = x - 4; col < x - 2; ++col)
+            {
+                printf("pixels %u %u", col, y - 2);
+                for (int dy = -2; dy <= 10; dy += 2)
+                    printf(" %u", gfxNCH4ReadPixel(l_wrp, col, y + dy));
+                puts("");
+            }
+    }
+    return 0;
+}
+
+#define livCanWalk(name) walk(name, PD.timer, i, ActionData(PD.action, struct ActionGo *)->Direction)
 #define NextAction(sys) observe(sys, i, PD.timer)
 #define plOpen(id, mode, file) openPlan(file)
 #define Menu(...) replay()
@@ -57,6 +87,7 @@ static struct Action *observe(struct System *sys, unsigned slot, unsigned tick)
 #undef Menu
 #undef plOpen
 #undef NextAction
+#undef livCanWalk
 
 // Acknowledge dialogue and skip wall-clock delays during flight and briefing.
 static ubyte acknowledge(const char *text)
@@ -84,16 +115,20 @@ static ubyte replay(void)
 {
     positions("start");
     uint32_t panel = 0;
+    int crown = 0;
     while (!PD.ende)
     {
-        if (PD.timer > 5000)
+        if (PD.timer > 8000)
         {
             positions("stalled");
             exit(3);
         }
         uint32_t flags = Search.EscapeBits;
         uint32_t area = lsGetActivAreaID();
+        unsigned patrols = PD.patrolCount;
         plPlayerAction();
+        if (PD.patrolCount != patrols)
+            printf("patrol %u %u %u %u\n", PD.timer, PD.patrolCount, PD.changeCount, PD.totalCount);
         if (Search.EscapeBits != flags) printf("flags %u %u\n", PD.timer, Search.EscapeBits);
         if (lsGetActivAreaID() != area) printf("floor %u %u\n", PD.timer, lsGetActivAreaID());
         if (PD.bldId == Building_Tower_of_London)
@@ -101,12 +136,28 @@ static ubyte replay(void)
             uint32_t bits = lsGetObjectState(430188) & (BIT(Const_tcON_OFF) | BIT(Const_tcOPEN_CLOSE_BIT));
             if (bits != panel) printf("panel %u %u\n", PD.timer, bits);
             panel = bits;
+            if (!crown && Ask(dbGetObject(Person_Matt_Stuvysunt), take_RelId, dbGetObject(Loot_Kronjuwelen)))
+            {
+                crown = 1;
+                printf("pickup %u %u %u %u\n", PD.timer, livWhereIs(Planing_Name[0]),
+                       livGetXPos(Planing_Name[0]), livGetYPos(Planing_Name[0]));
+            }
         }
+    }
+    if (PD.bldId == Building_Tower_of_London)
+    {
+        printf("security %u %u %u %u\n", PD.guardKO[0], PD.guardKO[1], PD.alarmTimer, ClockTimerGet(420155, 420155));
+        printf("vault %u %u %u\n", !!CHECK_STATE(lsGetObjectState(450158), Const_tcOPEN_CLOSE_BIT),
+               !!CHECK_STATE(lsGetObjectState(450167), Const_tcON_OFF),
+               !!CHECK_STATE(lsGetObjectState(450168), Const_tcON_OFF));
     }
     positions("end");
     for (unsigned i = 0; i < BurglarsNr; ++i)
+    {
+        if (offscreen[i]) printf("offscreen %u %u\n", OL_NR(GetNthNode(PersonsList, i)), offscreen[i]);
         printf("times %u %u %u %u\n", OL_NR(GetNthNode(PersonsList, i)),
                Search.WalkTime[i], Search.WaitTime[i], Search.WorkTime[i]);
+    }
     printf("ticks %u\n", PD.timer);
     printf("terminal %u\n", Search.EscapeBits);
     printf("warnings %u %u\n", Search.WarningCount, Search.DeriTime);

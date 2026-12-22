@@ -10,6 +10,8 @@ enum { CREW_LEFT = 1, CREW_RIGHT = 2, CREW_UP = 4, CREW_DOWN = 8 };
 enum { CREW_BURGLARS = 4, CREW_GUARDS = 4, CREW_RADIO_TICKS = 15 };
 enum { CREW_PATROLLING, CREW_HELD, CREW_KO, CREW_ALERT };
 enum { CREW_RUNNING, CREW_FINISHED, CREW_CAUGHT };
+// A negative collision result permits motion without walking noise or evidence.
+enum { CREW_OFF_FLOOR = -1, CREW_CLEAR = 0, CREW_BLOCKED = 1 };
 
 // Search.EscapeBits (scenes/evidence.h). Dispatch uses whole seconds.
 enum {

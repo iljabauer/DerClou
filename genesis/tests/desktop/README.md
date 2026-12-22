@@ -47,7 +47,7 @@ dialogue keys the story requested. It does not exercise planner menus, the
 preceding campaign's skill or inventory history, or subsequent investigation.
 
 `compare.py` reports differences and exits nonzero on comparison or execution
-failure. `work` rows give start tick, type, target, expected desktop duration
+failure. `work` rows give start tick, actor ID, type, target, expected desktop duration
 and `plObjectInReach`. The duration uses `tcGuyUsesTool` or `opensGet` for
 tools and lids; take and stairs use the fixed 3 and 8 seconds from `planer.c`.
 `result` rows are escape code, escape bits, elapsed seconds, alarm second
@@ -86,3 +86,43 @@ and the Mafia briefing including `KEN_PLAN`.
 `PLAYER_WATCHDOG` warning for Matt. `Search.WarningCount` reached 1 and
 `Search.DeriTime` reached 63. The cartridge scheduler omits this warning
 and mood adjustment. No alarm or delay resulted in this run.
+
+## Tower with the Crown
+
+```sh
+python3 -B genesis/tests/desktop/compare.py --crown
+```
+
+This separate comparison uses [the Crown capture](../reference/crown_gx.json)
+and defaults to seed 3 to reach the pickup on glibc. The nine-job command
+uses seed 1. Logs for this
+route go to `build/genesis/desktop/crown-<seed>/` and `crown-<seed>.json`.
+To recapture from the unsurveyed Southampton password with [crown.py](../crown.py):
+
+```sh
+python3 -B genesis/tests/desktop/capture.py --crown --hz 60
+python3 -B genesis/tests/desktop/compare.py --crown --gx build/genesis/desktop/crown-gx-60.json
+```
+
+GX 50 and 60 Hz gave identical tracks and results. The
+second guard was knocked out, Briggs opened the vault, both panels were
+disabled and Matt took £850,000 at tick 4890 (508043, 292,54). GX returned
+all four to (104,232) at tick 5604 with a standard escape. `security` records
+both guard states, alarm minutes and clock 420155 seconds: `[0,2,7,37]`.
+
+The first route on `6b279acc` stalled on desktop. At tick 4909
+Matt tried left from (290,84). `lsIsCollision` reads color 65 at (286,84)
+and (287,84). `hardware.c:lsShowOneObject` redraws the alarm icon over the
+opened case 450163. That cartridge covered the icon with the open frame.
+Repeated failed steps raise `DeriTime` to 1383; the mood check forces
+`PLAYER_FLUCHT` at tick 5370 (result 2, `0x20`, no alarm). Seed 2 also
+blocks at 4909. With `--seed 1` a random patrol instead finds 10 changes
+among 159 objects at tick 1665; police surround the crew at 1935.
+
+The [current route](../crown.c) takes three left steps after the nine
+down steps to clear the icon. `player.c` samples the displayed floor for
+all actors. A failed off-floor test still allows movement but skips
+`Search.WalkTime` and the walking noise update. The cartridge now skips
+those updates too: 49 steps for Briggs and 101 for Mohammed, recorded
+as `offscreen` rows in the desktop log. Compare all 31 interactions,
+security, movement, loot and the `ST_25_OLD_0` and `KEN_PLAN` dialogue.

@@ -98,10 +98,12 @@ static int blocked(void *ctx, const CrewActor *a, uint16_t x, uint16_t y)
 {
     const Job *j = ctx;
     if (x >= 640 || y >= 256) return 1;
-    // SDL calls UnableToWork for a failed step only in the active area.
-    if (a->area != activeArea(j)) return 0;
-    const BuildingFloor *f = area(j, a->area);
-    return buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, a->action.target);
+    // livCanWalk samples the displayed bitmap, even for an actor elsewhere.
+    // Only a failed step on that same floor invokes UnableToWork.
+    uint32_t visible = activeArea(j);
+    const BuildingFloor *f = area(j, visible);
+    if (!buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, a->action.target)) return CREW_CLEAR;
+    return a->area == visible ? CREW_BLOCKED : CREW_OFF_FLOOR;
 }
 
 static uint8_t microphone(void *ctx, const CrewActor *a)

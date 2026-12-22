@@ -40,9 +40,8 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Compare the Crown route with the original SDL engine. The
-   [desktop comparisons](tests/desktop/README.md) cover the main route
-   through the Tower without the Crown. Recheck `genesis/tests/crown.py`
+1. Re-run the [desktop comparisons](tests/desktop/README.md) for London
+   and both Tower outcomes on any replacement ROM. Recheck `genesis/tests/crown.py`
    and Sabien's epilogue with `genesis/tests/sabien.py`
    at both rates when changing the campaign or ending. See the
    [work log](SCRATCHPAD.md) for approximations and coverage limits.

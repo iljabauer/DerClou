@@ -136,7 +136,8 @@ static const Step steps[] = {
     {0, 4841, "A"},
     {0, 4881, "CD4ALA"},
     {0, 4890, "A"},
-    {0, 5117, "D13RDLDL4D9LD5L9D4LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
+    // Clear the open case's alarm icon before walking left (SDL tick 4909).
+    {0, 5117, "D13RDLDLD9L4D5L9D4LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
     {0, 5330, "L2D12R11D8R47DR17UR28U40R10U12A"},
     {0, 5603, "L27D21L62D6L48U3LD3L8D49R41D4"}
 };
@@ -198,6 +199,7 @@ static void run(unsigned rate)
     assert(guards[0].guardState == CREW_PATROLLING && guards[0].x == 57 && guards[0].y == 120);
     assert(guards[1].guardState == CREW_KO && guards[1].x == 115 && guards[1].y == 126);
     assert(world.crew.alarmMinutes == 7 && world.clocks[0].remaining == 37);
+    assert(world.crew.actors[1].walkTicks == 1197 && world.crew.actors[2].walkTicks == 167);
     assert(jobState(&world, 450158) & CREW_OPENED);
     assert((jobState(&world, 450167) & CREW_OFF) && (jobState(&world, 450168) & CREW_OFF));
     assert(missionHasLoot(&world) && jobLoot(&world, CAMPAIGN_CROWN) == 850000);
