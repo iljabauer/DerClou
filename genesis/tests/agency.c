@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "agency.h"
+#include "chapters.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -10,6 +11,14 @@ static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat;
 static int seats, jaguar, abbey, declined, empty, result;
+
+// Chapter tests cover the actual destinations after Gludo's visits.
+static int afraid;
+unsigned short chaptersArrive(Campaign *c, unsigned short location)
+{
+    assert(c && marketDealer(location));
+    return afraid ? LONDON_HOLLAND : location;
+}
 
 void travelScene(unsigned short location) { assert(location < LONDON_COUNT); }
 void panelClear(void)
@@ -106,6 +115,11 @@ static void commerce(void)
     assert(c.minute == 543 + 18 + 108 + 7 + 9);
     c.share = 53;
     campaignRetain(&c, 9602, 190);
+    Campaign before = c;
+    afraid = 1;
+    trade(&c, "DDAB");
+    assert(!memcmp(&c, &before, sizeof c));
+    afraid = 0;
     trade(&c, "UAABB"); // Parker refuses cash
     assert(declined && c.loot[2] == 190);
     trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press

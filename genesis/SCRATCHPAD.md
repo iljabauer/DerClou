@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Gludo and frightened dealers — 2026-12-22
+
+- After the fifth burglary, even hotel trade shortcuts play
+  `DEALER_IS_AFRAID` until the police visit. `alternate.py` passed in GX at
+  50/60 Hz on the integrated `a4c5edf9` build. Maloya refused the Baker Street
+  inventory without taking loot. After visiting Gludo, three sales finished
+  at 10:20 and survived a password round trip. Observed £407 in hand at
+  60 Hz. Next: check exact totals at both rates in the full validation run.
+
 ## Dealer offers by category — 2026-12-22
 
 - Continuing campaign visits roll a price for each nonempty category in

@@ -1,4 +1,5 @@
 #include "agency.h"
+#include "chapters.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -250,8 +251,10 @@ void agencyTrade(Campaign *c)
         unsigned key = readKey("A Besuchen    B Zur" UE "ck");
         if (key & PAD_B) return;
         if (!(key & CONFIRM)) { cursor = navigate(cursor, COUNT, key); continue; }
-        agencyVisit(c, cursor == TOOLS ? LONDON_TOOLS : cursor == CARS ? LONDON_PARKING :
-                       marketDealers[cursor - DEALERS].location);
+        unsigned short location = cursor == TOOLS ? LONDON_TOOLS : cursor == CARS ? LONDON_PARKING :
+                                  marketDealers[cursor - DEALERS].location;
+        // The hotel shortcut must respect the same dealer refusals as walking.
+        if (cursor < DEALERS || chaptersArrive(c, location) == location) agencyVisit(c, location);
         travelScene(LONDON_WATLING);
     }
 }

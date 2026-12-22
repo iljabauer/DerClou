@@ -76,6 +76,29 @@ def badge(game, title):
         print(f'{game.hz} Hz: badge, Danner and {"kiosk" if accept else "ring"} restored: {code}', flush=True)
 
 
+def dealers(game, title):
+    gx.enter(game, BAKER)
+    before = gx.campaign(game)
+    taps(game, 'DADDAAB')  # after job five Maloya sends Matt back to Holland Street
+    scenes(game, 74)
+    data = gx.campaign(game)
+    check(data[512:720] == before[512:720] and struct.unpack_from('>H', data, 724)[0] == 586,
+          'frightened Maloya traded or charged the wrong time')
+    taps(game, 'DAL3A17')  # Gludo burns the office, dealers will now trade
+    scenes(game, 72)
+    taps(game, 'UADDAA3BB')
+    data = gx.campaign(game)
+    check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 620,
+          'unsold goods or wrong time after visiting Maloya')
+    check(struct.unpack_from('>III', data, 512) == (407, 641, 395),
+          'unexpected balance or stolen totals after three sales')
+    restore(game, title)
+    check(gx.campaign(game)[512:720] == data[512:720], 'sale lost on restore')
+    taps(game, 'B')
+    check(game.screen() == title, 'dealer route did not return to title')
+    print(f'{game.hz} Hz: dealer refusal, police visit and three sales restored', flush=True)
+
+
 def dart(game, title):
     gx.enter(game, BAKER)
     longplay.checkpoint(game, 5, longplay.JOBS[2])
@@ -163,6 +186,7 @@ def flight(game, title, world):
 def run(core, rom, symbols, hz):
     with longplay.console(core, rom, symbols, hz) as (game, title):
         badge(game, title)
+        dealers(game, title)
         dart(game, title)
         family(game, title)
         prison(game, title, longplay.world_offset(symbols))
