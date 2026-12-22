@@ -128,7 +128,8 @@ def generate(folder):
         art['floor_rows'].append(rows.setdefault(row, len(rows)))
     art['floor_map'] = [attr for row in rows for attr in row]
     art.update(sprites())
-    art['hud_tiles'] = font_tiles()
+    with (folder / 'panel_font.h').open('w') as header:
+        write_array(header, 'hud_tiles', font_tiles())
     with (folder / 'kiosk_art.h').open('w') as header:
         for name, words in art.items():
             write_array(header, name, words)
