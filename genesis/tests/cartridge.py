@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Play the generated cartridge headlessly with a local Genesis Plus GX libretro core.
+
+Run after build-genesis.sh: python3 genesis/tests/cartridge.py [--core PATH]
+Requires Python 3.9+ and the matching SGDK symbol.txt. No downloads or save files.
+"""
+
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+import ctypes as C
+import multiprocessing
+import os
+from pathlib import Path
+import re
+import struct
+import sys
+from tempfile import TemporaryDirectory
+from typing import NamedTuple
+
+
+TESTS = Path(__file__).resolve().parent
+BUILD = TESTS.parents[1] / 'build/genesis'
+SUFFIX = {'darwin': 'dylib', 'win32': 'dll'}.get(sys.platform, 'so')
+CORE = BUILD / f'test/genesis_plus_gx_libretro.{SUFFIX}'
+ROM = BUILD / 'DerClou.bin'
+SYMBOLS = BUILD / 'project/out/symbol.txt'
+
+# Genesis Plus GX maps A/B/C to RetroPad Y/B/A.
+BUTTONS = dict(a=1, b=0, c=8, start=3, up=4, down=5, left=6, right=7)
+PAD_3_BUTTON = 257
+SAVE_RAM, SYSTEM_RAM = 0, 2
+EDIT, PLAY, RESULT = 0, 1, 2
+
+
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+class State(NamedTuple):
+    x: int
+    y: int
+    ticks: int
+    loot: int
+    landscape: int
+    count: int
+
+
+START = State(44, 174, 0, 0, 0, 0)
+
+
+def read_route():
+    # Share the host test's SDL action-end fixtures, including cumulative ticks.
+    source = (TESTS / 'kiosk.c').read_text(encoding='utf-8')
+    rows = re.findall(r'\{(GO_\w+|OPEN_\w+|TAKE_CASH),([^{}]+)\}', source)
+    check(len(rows) == 10, 'expected ten route entries in kiosk.c')
+    route = []
+    count = 0
+    for action, fields in rows:
+        n, ticks, x, y, state, loot = map(str.strip, fields.split(','))
+        count += int(n)
+        landscape = ('LOCKED', 'INSIDE', 'REGISTER_OPEN').index(state)
+        button = action[3:].lower() if action.startswith('GO_') else 'c'
+        route.append((button, State(int(x), int(y), int(ticks), int(loot), landscape, count)))
+    return route
+
+
+def read_symbols(path):
+    offsets = {}
+    for line in path.read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 3 and fields[2] in ('plan', 'mode', 'replay'):
+            address = int(fields[0], 16)
+            check(address & 0xff0000 == 0xff0000, f'not in work RAM: {line}')
+            offsets[fields[2]] = address & 0xffff
+    check(len(offsets) == 3, f'missing plan, mode or replay in {path}')
+    return offsets
+
+
+class GameInfo(C.Structure):
+    _fields_ = [('path', C.c_char_p), ('data', C.c_void_p),
+                ('size', C.c_size_t), ('meta', C.c_char_p)]
+
+
+class Console:
+    def __init__(self, path, hz, symbols, directory):
+        self.core = core = C.CDLL(str(path))
+        self.hz = hz
+        self.symbols = symbols
+        self.mask = 0
+        self.capture = False
+        self.pixel_size = 2
+        core.retro_get_memory_data.restype = C.c_void_p
+        core.retro_get_memory_size.restype = C.c_size_t
+        core.retro_load_game.restype = C.c_bool
+        core.retro_run.restype = None
+        options = {}
+        directory = os.fsencode(directory)
+        U, P, S, H = C.c_uint, C.c_void_p, C.c_size_t, C.c_int16
+
+        @C.CFUNCTYPE(C.c_bool, U, P)
+        def environment(cmd, data):
+            if cmd in (9, 31):  # system/save directory
+                C.cast(data, C.POINTER(C.c_char_p))[0] = directory
+            elif cmd == 10:  # SET_PIXEL_FORMAT
+                fmt = U.from_address(data).value
+                self.pixel_size = 4 if fmt == 1 else 2
+                return fmt in (0, 1, 2)
+            elif cmd == 16:  # SET_VARIABLES: first option is the default
+                values = C.cast(data, C.POINTER(C.c_char_p))
+                i = 0
+                while values[i]:
+                    options[values[i]] = values[i + 1].partition(b'; ')[2].split(b'|')[0]
+                    i += 2
+                options[b'genesis_plus_gx_region_detect'] = b'pal' if hz == 50 else b'ntsc-u'
+            elif cmd == 15:  # GET_VARIABLE
+                variable = C.cast(data, C.POINTER(C.c_char_p))
+                variable[1] = options.get(variable[0])
+                return variable[1] is not None
+            elif cmd == 17:  # GET_VARIABLE_UPDATE
+                C.c_bool.from_address(data).value = False
+            else:
+                return False
+            return True
+
+        @C.CFUNCTYPE(None, P, U, U, S)
+        def video(data, width, height, pitch):
+            if self.capture and data:
+                # Compare visible pixels only, ignoring any padding between scanlines.
+                self.image = b''.join(C.string_at(data + row * pitch, width * self.pixel_size)
+                                      for row in range(height))
+
+        @C.CFUNCTYPE(H, U, U, U, U)
+        def state(port, device, index, button):
+            if port or device != 1 or index or button >= 16:
+                return 0
+            return (self.mask >> button) & 1
+
+        # ctypes callbacks must remain alive through retro_deinit.
+        self.callbacks = dict(environment=environment, video_refresh=video, input_state=state,
+                              input_poll=C.CFUNCTYPE(None)(lambda: None),
+                              audio_sample=C.CFUNCTYPE(None, H, H)(lambda l, r: None),
+                              audio_sample_batch=C.CFUNCTYPE(S, P, S)(lambda data, n: n))
+        for name, callback in self.callbacks.items():
+            getattr(core, 'retro_set_' + name)(callback)
+
+    def memory(self, kind):
+        address = self.core.retro_get_memory_data(kind)
+        size = self.core.retro_get_memory_size(kind)
+        check(address and size, f'libretro memory {kind} unavailable')
+        return (C.c_ubyte * size).from_address(address)
+
+    def frames(self, count, button=None):
+        self.mask = 1 << BUTTONS[button] if button else 0
+        for _ in range(count):
+            self.core.retro_run()
+
+    def tap(self, *buttons, wait=12):
+        for button in buttons:
+            self.frames(2, button)
+            self.frames(wait)
+
+    def screen(self):
+        self.capture = True
+        self.image = None
+        self.frames(1)
+        self.capture = False
+        check(self.image, 'no video frame from core')
+        return self.image
+
+    def mode(self):
+        return struct.unpack_from('=H', self.ram, self.symbols['mode'])[0]
+
+    def actor(self, name):
+        # GX exposes 68000 work RAM as native-endian words. Both structures
+        # start with Burglar followed by the plan count or replay cursor.
+        x, y, ticks, loot, facing_state, count = struct.unpack_from('=6H', self.ram, self.symbols[name])
+        return State(x, y, ticks, loot, facing_state & 255, count)
+
+    def expect(self, mode, expected, label):
+        actual = self.actor('plan' if mode == EDIT else 'replay')
+        check(self.mode() == mode and actual == expected,
+              f'{label}: expected mode {mode} {expected}, got mode {self.mode()} {actual}')
+
+
+def pub(game, title):
+    game.tap('down', 'a')
+    briggs = game.screen()
+    check(briggs != title, 'pub shortcut did not leave title')
+    game.tap('b', 'up')
+    check(game.screen() == title, 'back from pub shortcut')
+    game.tap(*(['a'] * 7))  # via Victoria Station
+    check(game.screen() == briggs, 'station did not lead to pub')
+    game.tap('b', 'a')
+    check(game.screen() == briggs, 'station backtracking')
+    game.tap(*(['a'] * 9))
+    choice = game.screen()
+    game.tap('down', 'a')
+    refusal = game.screen()
+    check(refusal != choice, 'decline did not change page')
+    game.tap('a')
+    check(game.screen() == title, 'decline did not return to title')
+
+    game.tap('down', 'a', *(['a'] * 9), 'down', 'a')
+    check(game.screen() == refusal, 'decline via shortcut')
+    game.tap('b', 'up')
+    check(game.screen() == choice, 'back from decline')
+    game.tap('a', 'a', 'a')
+    game.expect(EDIT, START, 'accept job')
+
+
+def playback(game, route):
+    # Measure from the frame entering PLAY, not from the controller poll.
+    game.frames(1, 'start')
+    for _ in range(10):
+        if game.mode() == PLAY:
+            break
+        game.frames(1)
+    game.expect(PLAY, START, 'start playback')
+    previous = 0
+    for _, end in route:
+        frame = (end.ticks * game.hz + 2) // 3
+        game.frames(frame - previous - 1)
+        before = game.actor('replay')
+        check(before.count == end.count - 1 and before.ticks == end.ticks - 1,
+              f'expected action {end.count} to finish at frame {frame}, got {before} one frame earlier')
+        game.frames(1)
+        game.expect(PLAY, end, f'playback frame {frame}')
+        previous = frame
+    # SDL detects completion one tick after the final action (150 or 215).
+    result = end._replace(ticks=215 if len(route) == 10 else 150)
+    frames = (result.ticks * game.hz + 2) // 3
+    game.frames(frames - previous - 1)
+    game.expect(PLAY, end, 'last frame before result')
+    game.frames(1)
+    game.expect(RESULT, result, f'result frame {frames}')
+    return frames
+
+
+def record(game, route):
+    previous = START
+    for button, end in route:
+        for _ in range(end.count - previous.count):
+            game.tap(button, wait=3)
+        game.expect(EDIT, end, f'record {button}')
+        if end.ticks == 28:
+            game.tap('up')
+            game.expect(EDIT, end, 'blocked by door')
+        if end.ticks == 73:
+            game.tap('b')
+            game.expect(EDIT, previous, 'undo door')
+            game.tap('c')
+            game.expect(EDIT, end, 'reopen door')
+        if end.ticks == 149:
+            playback(game, route[:7])
+            game.tap('b')
+            game.expect(EDIT, end, 'resume incomplete escape')
+        previous = end
+
+
+def slot_three(game):
+    before = game.screen()
+    game.tap('c')
+    first = game.screen()
+    check(first != before, 'C did not open slots')
+    game.tap('b')
+    check(game.screen() == before, 'cancel did not restore previous screen')
+    game.tap('c', 'up')
+    third = game.screen()
+    game.tap('down')
+    check(game.screen() == first, 'Down did not wrap to slot 1')
+    game.tap('down')
+    second = game.screen()
+    check(len({first, second, third}) == 3, 'expected three distinct slots')
+    game.tap('down')
+    check(game.screen() == third, 'Up did not wrap to slot 3')
+    game.tap('a', wait=60)
+    check(game.screen() != third, 'A did not leave slot menu')
+
+
+def exercise(game, saved):
+    game.ram = game.memory(SYSTEM_RAM)
+    check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
+    # GX can report zero size for untouched SRAM after the first frame.
+    # Keep its complete libretro buffer, including unused byte lanes.
+    sram = game.memory(SAVE_RAM)
+    if saved is not None:
+        check(len(saved) == len(sram), 'SRAM size changed between boots')
+        sram[:] = saved
+    game.frames(120)
+    game.tap('start', wait=45)
+    title = game.screen()
+    route = read_route()
+    if saved is None:
+        pub(game, title)
+        record(game, route)
+    before = bytes(sram)
+    slot_three(game)
+    if saved is None:
+        check(bytes(sram) != before, 'save did not change SRAM')
+    game.expect(EDIT, route[-1][1], 'restored plan' if saved else 'saved plan')
+    frames = playback(game, route)
+    game.tap('a', wait=45)
+    check(game.screen() == title, 'escape did not return to title')
+    print(f'{game.hz} Hz: {"restored SRAM" if saved else "both pub branches, recorded plan"}; '
+          f'10 actions, £190, escape at tick 215 in {frames} frames, title OK', flush=True)
+    return bytes(sram)
+
+
+def boot(path, rom, symbols, hz, saved):
+    with TemporaryDirectory() as directory:
+        game = Console(path, hz, symbols, directory)
+        core = game.core
+        core.retro_init()
+        info = GameInfo(os.fsencode(rom), None, 0, None)
+        loaded = False
+        try:
+            loaded = core.retro_load_game(C.byref(info))
+            check(loaded, f'could not load {rom}')
+            core.retro_set_controller_port_device(0, PAD_3_BUTTON)
+            check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
+            return exercise(game, saved)
+        finally:
+            if loaded:
+                core.retro_unload_game()
+            core.retro_deinit()
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--core', type=Path, default=CORE, help=f'local core (default: {CORE})')
+    cli.add_argument('--rom', type=Path, default=ROM)
+    cli.add_argument('--symbols', type=Path, default=SYMBOLS)
+    args = cli.parse_args()
+    for path in (args.core, args.rom, args.symbols):
+        if not path.is_file():
+            cli.error(f'missing file: {path}')
+    try:
+        symbols = read_symbols(args.symbols)
+    except (RuntimeError, ValueError, OSError) as exc:
+        cli.error(str(exc))
+    for hz in (60, 50):
+        saved = None
+        for phase in ('record', 'restore'):
+            # Spawn even on fork-based systems. Only SRAM crosses the power cycle.
+            with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
+                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved)
+                try:
+                    saved = job.result()
+                except (RuntimeError, ValueError, OSError) as exc:
+                    cli.error(f'{hz} Hz {phase}: {exc}')
+
+
+if __name__ == '__main__':
+    main()

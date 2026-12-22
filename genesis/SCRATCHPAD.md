@@ -13,9 +13,31 @@ At the pub, accept Briggs's offer and advance through his reply. Move with the D
 leaves an empty plan. Start (Return) replays; B returns to editing. At the
 result, Start repeats and A returns to the title.
 
-**Next:** Phase 3. Define versioned gameplay state, including the actual £15
-reward, building access, car, inventory and plan. Round-trip a save and plan
-through SRAM and verify the restored route against the same trace.
+Press **C** while editing away from an action target, or on the result, to
+save. Press **C** at the title to load. Up/Down selects slot 1–3, A confirms
+(twice to overwrite), B cancels. Loading resumes the editor. The Mac launcher
+persists GX's raw 64 KiB image in `~/Library/Application Support/` under
+`local.derclou.genesis/DerClou.srm` every 60 frames and on normal exit.
+
+## Phase 3 — persistent kiosk slice
+
+- `convert_game.py` reads the original story, objects and 20 relation entries.
+  The prototype starts with £3, adds £15 once, grants kiosk access, the Fiat
+  and a loaned crowbar. Escape consumes access and records £190 as unsold loot.
+  Repeat playback can't grant a second award. Saves currently resume kiosk
+  planning, including practice after success; earlier scenes aren't saveable.
+- 32 KiB odd SRAM at $200001–20FFFF. The current mapper requires a ROM no
+  larger than 2 MiB. Three 6 KiB state + 4 KiB plan pairs have separate CRCs
+  and a shared generation. Interrupted overwrites may invalidate that slot.
+  The serialized state is 29 bytes; the reference route is 12 + 5 bytes.
+- Host tests exercise malformed commands, six full records, power cuts,
+  incorrect versions, cross-generation pairing, inventory, clock and rewards.
+  `genesis/tests/launcher.m` exercised isolated reload, locking and write errors.
+  `python3 genesis/tests/cartridge.py` with the local core and matching symbols:
+  both branches, slot wrap/cancel, incomplete escape, full route and fresh-core
+  restoration passed. Tick 215, £190, 4,300 NTSC / 3,584 PAL playback frames.
+- Next: replace the station shortcut with London exploration and complete the
+  intervening story, shops and organization. No hardware verification yet.
 
 ## Opening and Victoria Station — after Phase 2
 

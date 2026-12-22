@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "intro.h"
 #include "kiosk.h"
+#include "panel.h"
 #include "title.h"
 
 typedef enum { NONE, BRIGGS, MATT, OLD_MATT } Speaker;
@@ -144,19 +145,35 @@ static u16 navigate(u16 page, u16 pressed, bool shortcut)
 
 int main(bool hardReset)
 {
+    static GameState game;
     u16 page = NEW_GAME;
     bool shortcut = FALSE;
     playIntro();
     initScene(TITLE_SCREEN);
     showPage(&pages[page]);
     VDP_setEnable(TRUE);
-    u16 held = JOY_readJoypad(JOY_1);
+    u16 held = padRead();
     while (TRUE)
     {
-        SYS_doVBlankProcess();
-        audioTick();
-        u16 buttons = JOY_readJoypad(JOY_1);
+        u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
+        if (page < ARRIVAL && (pressed & BUTTON_C))
+        {
+            VDP_setEnable(FALSE);
+            panelInit(PORTRAIT, 10);
+            if (loadKiosk(&game))
+            {
+                audioPlay(MUSIC_PUB);
+                playKiosk(&game, 1);
+                audioPlay(MUSIC_TITLE);
+                page = NEW_GAME;
+            }
+            initScene(TITLE_SCREEN);
+            showPage(&pages[page]);
+            VDP_setEnable(TRUE);
+            held = padRead();
+            continue;
+        }
         u16 next = navigate(page, pressed, shortcut);
         held = buttons;
         if (next != page)
@@ -169,9 +186,11 @@ int main(bool hardReset)
             }
             else
             {
+                if (page < ARRIVAL && next >= ARRIVAL) gameNew(&game);
                 if (next == KIOSK_JOB)
                 {
-                    playKiosk();
+                    gameAccept(&game);
+                    playKiosk(&game, 0);
                     next = NEW_GAME;
                 }
                 Location scene = location(next);
@@ -186,7 +205,7 @@ int main(bool hardReset)
             page = next;
             showPage(&pages[page]);
             VDP_setEnable(TRUE);
-            held = JOY_readJoypad(JOY_1);
+            held = padRead();
         }
         if (location(page) == BAHNHOF) animateStation();
     }

@@ -4,11 +4,11 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** Phases 1 and 2 passed in Genesis Plus GX. The intro and
+**Current status:** Phases 1–3 passed their cartridge exit tests in Genesis Plus GX. The intro and
 start menu lead to Victoria Station, with a shortcut to Briggs at Fat Man's
 Pub. Accept his offer to plan the solo kiosk job. The fixed route matches SDL at
-50 and 60 Hz. Physical hardware still needs testing. **Next: Phase 3, gameplay
-state and saves.**
+50 and 60 Hz, including after a fresh boot from SRAM. Physical hardware still
+needs testing. **Next: Phase 4, adventure.**
 
 ## Milestones
 
@@ -16,7 +16,7 @@ state and saves.**
 | --- | --- | --- |
 | 1. Cartridge demo — complete | Build the ROM and play both branches of the German Briggs conversation on a three-button pad in an emulator. | 1–2 weeks |
 | 2. Kiosk prototype — complete | Convert a building, scroll the viewport, move a sprite with collision, record and replay a plan, open a door, take loot and escape. Compare a fixed plan with PC results. | 3–5 weeks |
-| 3. Gameplay foundation | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
+| 3. Gameplay foundation — kiosk slice complete | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
 | 4. Adventure | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
 | 5. Full simulation | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
 | 6. Presentation | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |

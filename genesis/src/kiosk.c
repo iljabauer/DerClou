@@ -4,6 +4,7 @@
 #include "kiosk_art.h"
 #include "panel.h"
 #include "plan.h"
+#include "save.h"
 
 enum
 {
@@ -19,6 +20,7 @@ static Plan plan;
 static Replay replay;
 static u16 mode;
 static u16 cachedRows[32];
+static u16 saved;
 
 static void showPanel(const Burglar *actor)
 {
@@ -35,13 +37,14 @@ static void showPanel(const Burglar *actor)
     const char *keys;
     if (mode == EDIT)
     {
-        keys = plan.count ? "B R" UE "ckg" AE "ngig        START Abspielen" : "Steuerkreuz: Gehen     B Zum Titel";
+        keys = plan.count ? "B Undo   C Sichern   START Abspielen" : "Kreuz Gehen   C Sichern   B Titel";
+        if (planContext(actor) != NO_ACTION) keys = "A/C Aktion   B Undo   START Abspielen";
         if (plan.count == sizeof(plan.actions)) hint = "Plan voll";
         else switch (planContext(actor))
         {
-            case OPEN_DOOR: hint = "C  T" UE "r mit Brecheisen " OE "ffnen"; break;
-            case OPEN_TILL: hint = "C  Kasse mit Brecheisen " OE "ffnen"; break;
-            case TAKE_CASH: hint = "C  Geld nehmen"; break;
+            case OPEN_DOOR: hint = "A  T" UE "r mit Brecheisen " OE "ffnen"; break;
+            case OPEN_TILL: hint = "A  Kasse mit Brecheisen " OE "ffnen"; break;
+            case TAKE_CASH: hint = "A  Geld nehmen"; break;
             default:
                 if (actor->loot) hint = atCar(actor) ? "Flucht bereit. Plan jetzt abspielen!" : "Zur" UE "ck zum Fiat!";
                 else hint = actor->landscape == LOCKED ? "Geh zur T" UE "r und schau nach oben." : "Zur Kasse rechts am Tresen.";
@@ -58,11 +61,11 @@ static void showPanel(const Burglar *actor)
     }
     else
     {
-        keys = "A Titel   B Plan   START Nochmal";
+        keys = "A Titel  B Plan  C Sichern  START Neu";
         hint = !atCar(actor) ? "Matt hat den Fiat nicht erreicht." :
                actor->loot ? "Mit der Beute entkommen!" : "Keine Beute. Versuch es nochmal!";
     }
-    label(2, 3, hint, PAL3);
+    label(2, 3, saved ? "Spielstand und Plan gespeichert." : hint, PAL3);
     label(2, 5, keys, PAL1);
     panelShow();
 }
@@ -103,23 +106,34 @@ static void initKiosk(void)
     VDP_loadTileData((const u32 *)actor_tiles, ACTOR, HUD - ACTOR, DMA);
     panelInit(HUD, 28 - VIEW_ROWS);
     for (u16 i = 0; i < 32; ++i) cachedRows[i] = 0xffff;
-    planReset(&plan);
     mode = EDIT;
+    saved = 0;
     drawKiosk();
     nextFrame();
     VDP_setEnable(TRUE);
 }
 
-void playKiosk(void)
+int loadKiosk(GameState *game)
+{
+    return slotMenu(game, &plan, 0);
+}
+
+void playKiosk(GameState *game, int resume)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
+    if (!resume) planReset(&plan);
     initKiosk();
     while (TRUE)
     {
         u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
         held = buttons;
+        if (saved && (--saved == 0 || pressed))
+        {
+            saved = 0;
+            if (!pressed) { drawKiosk(); continue; }
+        }
         if (pressed & BUTTON_B)
         {
             if (mode != EDIT) mode = EDIT;
@@ -130,8 +144,18 @@ void playKiosk(void)
         else if (mode == PLAY)
         {
             u16 before = replay.actor.ticks;
-            if (replayFrame(&replay, &plan, hz)) mode = RESULT;
+            if (replayFrame(&replay, &plan, hz))
+            {
+                mode = RESULT;
+                if (atCar(&replay.actor) && replay.actor.loot)
+                    gameFinish(game, replay.actor.loot, replay.actor.ticks);
+            }
             if (before == replay.actor.ticks) continue;
+        }
+        else if ((pressed & BUTTON_C) && (mode == RESULT || planContext(&plan.end) == NO_ACTION))
+        {
+            if (slotMenu(game, &plan, 1)) saved = hz * 2;
+            held = padRead();
         }
         else if ((pressed & BUTTON_START) && plan.count)
         {
