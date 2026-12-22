@@ -22,6 +22,7 @@ python3 -B tools/genesis/convert_investigate.py "$project/inc"
 python3 -B tools/genesis/convert_market.py "$project/inc"
 python3 -B tools/genesis/convert_streets.py "$project/inc"
 python3 -B tools/genesis/convert_starford.py "$project/inc/starford_data.h"
+python3 -B tools/genesis/convert_patrols.py "$project/inc"
 python3 -B tools/genesis/convert_ending.py "$project/inc/ending_data.h"
 
 # SGDK 2.11, multi-architecture image for arm64 and amd64.

@@ -36,6 +36,7 @@ if __name__ == '__main__':
     run('crew')
     run('editor', 'editor', 'buildings', 'crew', 'storage')
     run('job', 'job', 'market', 'crew', 'buildings')
+    run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')
     run('police', 'police', 'market', 'crew', 'buildings')
     for pal in (0, 1):
         run('starford', 'starford', 'crew', flags=[f'-DIS_PAL_SYSTEM={pal}'])
