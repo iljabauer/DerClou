@@ -7,6 +7,7 @@ checkpoints read the live campaign, generated passwords and final missions' crew
 """
 
 import argparse
+from contextlib import contextmanager
 import ctypes as C
 import os
 from pathlib import Path
@@ -83,16 +84,20 @@ def checkpoint(game, number, job):
              f'job {number} ({job.building}): expected {expected}, got {state}')
 
 
+def start_job(game, number, job):
+    if number == 9:
+        taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
+    taps(game, 'A' + job.target + 'ABABSA3' + job.driver + 'AS')
+    taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
+    game.tap('start')
+    game.frames(500, 'c')  # x32 until the report
+    game.frames(60)
+
+
 def continuing_jobs(game, codes, title):
     gx.enter(game, codes[-1])
     for number, job in enumerate(JOBS, 3):
-        if number == 9:
-            taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
-        taps(game, 'A' + job.target + 'ABABSA3' + job.driver + 'AS')
-        taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
-        game.tap('start')
-        game.frames(500, 'c')  # x32 until the report
-        game.frames(60)
+        start_job(game, number, job)
         game.tap(*(['a'] * job.pages), wait=55)
         checkpoint(game, number, job)
         codes.append(gx.password(game))
@@ -267,7 +272,8 @@ def final_jobs(game, codes, title, world):
     print(f'{game.hz} Hz: Starford 17 calls, tick 6090, credits and title OK', flush=True)
 
 
-def run(core, rom, symbols, hz):
+@contextmanager
+def console(core, rom, symbols, hz):
     with TemporaryDirectory() as directory:
         game = gx.Console(core, hz, gx.read_symbols(symbols), directory)
         lib = game.core
@@ -282,15 +288,19 @@ def run(core, rom, symbols, hz):
             game.ram = game.memory(gx.SYSTEM_RAM)
             game.frames(120)
             game.tap('start', wait=45)
-            title = game.screen()
-            codes = [gx.adventure(game, gx.read_route(), title)]
-            codes.append(gx.second_job(game, codes[-1], title))
-            continuing_jobs(game, codes, title)
-            final_jobs(game, codes, title, world_offset(symbols))
+            yield game, game.screen()
         finally:
             if loaded:
                 lib.retro_unload_game()
             lib.retro_deinit()
+
+
+def run(core, rom, symbols, hz):
+    with console(core, rom, symbols, hz) as (game, title):
+        codes = [gx.adventure(game, gx.read_route(), title)]
+        codes.append(gx.second_job(game, codes[-1], title))
+        continuing_jobs(game, codes, title)
+        final_jobs(game, codes, title, world_offset(symbols))
 
 
 if __name__ == '__main__':

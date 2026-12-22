@@ -1,5 +1,19 @@
 # Genesis port scratchpad
 
+## Sabien route — 2026-12-22
+
+- `python3 -B genesis/tests/sabien.py --hz 60` and `--hz 50` passed on GX
+  for `1f0340ed` and `e098a9b3`. Follow the solo jobs. After job five visit
+  Lisson Grove, hotel, Victoria and the Walrus. After seven and eight return
+  to Lisson Grove. At the confession after nine choose the first answer.
+  The walk, Southampton and Starford passwords (64, 80 and 84 characters)
+  matched across regions. No RAM edits. Tower without jewels at tick 2120,
+  Starford tick 6090, 17 calls, ending 7.
+- Both `ST_27` pages matched the original script rendered with `MENU.FNT`
+  and differed from solo. Shared picture 224 and `ST_29`, scrolling credits,
+  end card and title return passed. Captures: `build/genesis/sabien/comparison.png`.
+  Next: cover the other confession choice, Dart and prison.
+
 ## Review archive and notice checks — 2026-12-22
 
 - On `e098a9b3`, GX at both rates matched the two section III notices

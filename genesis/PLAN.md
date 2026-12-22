@@ -4,10 +4,10 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** A three-button campaign from Victoria Station to the end
-credits passes in Genesis Plus GX at 50 and 60 Hz. It includes password entry,
-nine London burglaries, the Tower without the Crown and Starford's mandatory
-plan. The solo pub shortcut remains available for comparisons. Release is
+**Current status:** Three-button campaigns from Victoria Station to the solo
+and Sabien credits pass in Genesis Plus GX at 50 and 60 Hz. They include
+password entry, nine London burglaries, the Tower without the Crown and
+Starford's mandatory plan. The pub shortcut remains available. Release is
 pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
 
 ## Milestones
@@ -40,8 +40,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Cover alternative routes, especially the Crown and Sabien's epilogue, on
-   cartridge. Compare Tower and remaining jobs with desktop runs. See the
+1. Cover the Crown route on cartridge and compare Tower and remaining jobs
+   with desktop runs. Recheck Sabien's epilogue with `genesis/tests/sabien.py`
+   at both rates when changing the campaign or ending. See the
    [work log](SCRATCHPAD.md) for approximations and coverage limits.
 2. Verify timing, effects, controller edges, text legibility and the compiled
    memory budget on hardware. Re-run `genesis/tests/longplay.py` with `--hz 50`
