@@ -25,7 +25,11 @@ practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
-to explore on foot or by taxi, or **A** for a short visit. During crew
+to explore on foot or by taxi, or **A** for a short visit. Outside a target,
+choose **Beobachten** to follow patrols and events. **A** advances, **B**
+stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
+**Umsehen** shows what Matt has learned. **Information** at the hotel
+lists known buildings, contacts, equipment, money and loot. During crew
 playback with a radio, press **Up** to pause and choose a message.
 
 See the [controls and opening route](genesis/SCRATCHPAD.md#current-build--2026-12-22),

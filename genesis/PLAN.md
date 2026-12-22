@@ -4,13 +4,16 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `a4c5edf9`, three-button campaigns from Victoria
+**Current status:** On `b19eeb2d`, three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
 checks, including the £850,000 Crown pickup. BlastEm passes through Tante
 Emma in both regions. Both emulators also pass the street, taxi and shop
-routes. GX verifies dealer refusals, sales and live crew radio calls.
+routes, timed observations, interior visits and campaign information.
+The original Profi SDL and cartridge logic agree across 26 observation
+schedules with controlled strike draws. GX verifies both Tower visits,
+dealer refusals, sales and live crew radio calls.
 The local developer archive rebuilds the cartridge byte for byte.
 Release still requires [hardware tests](HARDWARE.md) and
 [distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
@@ -49,8 +52,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 1. Run the [physical checklist](HARDWARE.md) on NTSC and PAL consoles.
    Verify timing, sound, controller edges, overscan, memory stability,
    flash-cartridge startup and password restoration across power cycles.
-2. Verify the optional launcher on Apple Silicon. Complete the rights,
-   publication and delivery review in [DISTRIBUTION.md](DISTRIBUTION.md).
+2. On Apple Silicon run `./Play\ Genesis.command --check`, then check window
+   focus, controls, sound, mute and quit during a normal launch. Complete the
+   rights, publication and delivery review in [DISTRIBUTION.md](DISTRIBUTION.md).
 3. If the ROM or package inputs change, run
    `python3 -B genesis/tests/validate.py --local-release` with the
    [local prerequisites](DISTRIBUTION.md#prepare-and-verify-offline). This
@@ -99,7 +103,10 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   commands, Start replays. In crew playback A changes burglar, B reopens
   the plan, C accelerates and Start pauses for emergency flight confirmation.
   Up opens the crew radio if equipped. At **London besuchen**, Start
-  explores streets and taxi stops from the hotel.
+  explores streets and taxi stops from the hotel. Left/Right opens
+  **Information** on single-page street menus and changes pages in taxis.
+  **Beobachten** follows scheduled events. **Umsehen** inside an open target
+  reveals objects according to Matt's knowledge.
 - Keep `planer.c`, `player.c`, `system.c`, `guards.c`, `sync.c` rules independent
   of video refresh. Preserve third-of-a-second action units. Replace the 25 KiB
   linked action pool with compact variable records (type, duration, target and

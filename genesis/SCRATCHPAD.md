@@ -316,12 +316,12 @@
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
-`a4c5edf932827be1de431a8b1370521b2ef9d82322b31c32bc6c37beff290cfc`,
-header checksum `A7BA`. SGDK 2.11 linked 2,146,564 bytes and padded to
+`b19eeb2d18c090f9308c5f9b30a58f3485275ff8e984a6d5713137bccfa5e480`,
+header checksum `AFBA`. SGDK 2.11 linked 2,190,940 bytes and padded to
 2,228,224. Local Linux arm64 tests, using the patched image:
 
 - `python3 -B genesis/tests/validate.py --local-release -j 6` passed at
-  `858f8f9` (`build/genesis/validation-to8gxubn/`). Verified all seven
+  `701c363` (`build/genesis/validation-f6s8trg6/`). Verified all seven
   digests. The ZIP hashes are specific to those indexed files. Use the
   [new run's manifest](DISTRIBUTION.md#prepare-and-verify-offline) after
   changing the tests, documentation or package instructions.
@@ -336,7 +336,14 @@ header checksum `A7BA`. SGDK 2.11 linked 2,146,564 bytes and padded to
   exercise `longplay.py` and `crown.py`; the cue test runs `sabien.py`.
   GX passed both victories, alternate exits and the new radio commands.
   BlastEm passed the split routes through Tante Emma. Both emulators also
-  passed the [street trips](#london-on-both-emulator-cores--2026-12-22).
+  passed the [street trips](#london-on-both-emulator-cores--2026-12-22),
+  early and full-day observations, interior visits and information panels.
+  The Tower watch with travel restored in GX at 12:18 on day 713523.
+- Original Profi SDL matched the host simulation across 112 cases with
+  5,688 events and 116,231 controlled strike draws. The desktop music test
+  compared the `INVEST` opening and loop: 2,560 ticks, 140.655 s PC versus
+  140.659 s cartridge driver, 22 attacks omitted. In GX both regions on
+  `25bc0cc1` switched from `STREET1` to `INVEST` and back at Tante Emma.
 - GX 50/60 Hz produced identical job records and campaign passwords.
   The checked-in GX records match the 60 Hz captures. `desktop/compare.py`
   matched all 24 interactions across the main nine scenes and 31 on the
@@ -344,8 +351,8 @@ header checksum `A7BA`. SGDK 2.11 linked 2,146,564 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,332 bytes static work RAM, minimum free heap
-  21,084 bytes, estimated stack 2,148 NTSC / 2,144 PAL of 2,560 bytes.
+- GX frame-end samples: 29,346 bytes static work RAM, minimum free heap
+  21,070 bytes, estimated stack 2,128 NTSC / 2,124 PAL of 2,560 bytes.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
@@ -356,8 +363,10 @@ header checksum `A7BA`. SGDK 2.11 linked 2,146,564 bytes and padded to
   rebuild. Both packages stay under `build/genesis/packages/`. No release
   uploaded or licensor contacted.
 
-Hotel shortcuts coexist with street travel. Surveys use fixed increments
-and some interiors reuse exterior art. Skill, fatigue, evidence and sale
+Hotel shortcuts coexist with street travel. One-hour surveys use fixed
+increments. Timed reports wait for input and use the cartridge's own
+sequence of strike draws. Some interiors reuse exterior art. The information
+screens summarize the desktop details. Skill, fatigue, evidence and sale
 rules include approximations. The kiosk uses a fixed driver track. The reduced
 FM arrangements omit some notes and use different patches; full speech is absent.
 Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
@@ -760,7 +769,10 @@ to the dealers. A accepts Maloya's offer. At the post-kiosk summary, press
 **Start** to continue to London. A exits to the title.
 
 **London:** In **London besuchen**, A takes a short visit. Press Start to
-[explore from the hotel](#exploring-london--2026-12-22). During crew
+[explore from the hotel](#exploring-london--2026-12-22). Left/Right opens
+[Information](#campaign-information--2026-12-22) on single-page street
+menus. Choose [Beobachten](#observation-controls--2026-12-22) outside or
+[Umsehen](#looking-inside-buildings--2026-12-22) inside. During crew
 playback with a radio, Up opens the [radio menu](#live-crew-radio--2026-12-22).
 
 **Passwords:** In the campaign hotel, press **C** or select **Passwort anzeigen**.

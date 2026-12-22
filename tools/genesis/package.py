@@ -55,6 +55,10 @@ final mission menu to view your password. Press C at the title to enter it.
 Use A to type, B to erase, C to cancel and Start to continue.
 After the kiosk, choose London besuchen at the hotel. Start opens street
 and taxi travel. A makes a short visit instead. B returns to the hotel.
+Outside a target, choose Beobachten to follow events. A advances, B stops,
+C finishes the day. Besichtigen is the one-hour shortcut. Inside, Umsehen
+shows known objects. Choose Information at the hotel or press Left/Right
+on a single-page street menu to check records, contacts and possessions.
 During crew playback with a radio, Up pauses. Left/Right selects who to
 call, Up/Down selects a message, A sends and B cancels.
 Burglary plans last only for the current mission. No battery is required.
