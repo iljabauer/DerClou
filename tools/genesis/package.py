@@ -35,8 +35,10 @@ Read PublicLicenceContract.doc (original) and PublicLicenceContract.txt
 Installation: extract the binary ZIP, then load DerClou.bin in a compatible
 Genesis / Mega Drive emulator or copy it to a compatible flash cartridge.
 Use a three-button pad in port 1. Start skips the intro; use the D-pad to
-select, A to confirm and B to go back. Press C at the title to load one of
-three slots. The cartridge requires 32 KiB of battery-backed odd-byte SRAM.
+select, A to confirm and B to go back. Press C in the campaign hotel to
+view your password. Write it down, then press C at the title to enter it.
+Use A to type, B to erase, C to cancel and Start to continue.
+Burglary plans last only for the current mission. No battery is required.
 No emulator is supplied.
 
 Developer ZIP: extract separately into an empty directory. To rebuild, use
@@ -59,8 +61,8 @@ def validate_rom(rom):
         raise ValueError('invalid 68000 reset vector')
     if struct.unpack_from('>II', rom, 0x1A0) != (0, len(rom) - 1):
         raise ValueError('wrong ROM range; use the final, patched DerClou.bin')
-    if struct.unpack_from('>2sHII', rom, 0x1B0) != (b'RA', 0xF820, 0x200001, 0x20FFFF) or len(rom) > 0x200000:
-        raise ValueError('invalid or overlapping SRAM range')
+    if rom[0x1B0:0x1BC] != b'  ' + bytes(10):
+        raise ValueError('expected a ROM-only cartridge header')
     checksum = sum(word for word, in struct.iter_unpack('>H', rom[0x200:])) & 0xFFFF
     if checksum != struct.unpack_from('>H', rom, 0x18E)[0]:
         raise ValueError('cartridge checksum mismatch')
@@ -82,6 +84,7 @@ def sources():
             raise ValueError(f'unexpected binary in source set: {name}')
         files[name] = (int(mode, 8), oid)
     required = (*NOTICES, *LAUNCHER, 'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
+                'genesis/src/password.c', 'genesis/src/password.h', 'genesis/src/password_ui.c',
                 'tools/genesis/convert_dialogue.py', 'gamedata/PICTURES/MENU.FNT', 'gamedata/SOUNDS/TITLE.BK')
     for name in required:
         if name not in files:

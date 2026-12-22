@@ -350,7 +350,7 @@ void panelPortrait(u16 picture, u16 hints)
         panel[9*40+left+x] = TILE_ATTR_FULL(PAPER, 1, 0, 0, base + FACE_TILES + x);
 }
 
-// Gold title followed by the first non-gold field (balance or slot).
+// Gold title followed by the first non-gold field.
 // Keep pagination between title and balance, out of the list's line budget.
 static void menuHeading(Strip s, char *text, s16 top, u16 layout)
 {
@@ -359,13 +359,7 @@ static void menuHeading(Strip s, char *text, s16 top, u16 layout)
     while (end < n && gold(panel[end+1])) ++end;
     u16 right = end;
     while (text[right] == ' ') ++right;
-    if (layout == MENU_SLOT)
-    {
-        Strip tab = {s.tiles + 21*8, 11, 8};
-        ribbon(tab, 1, TRUE, TRUE, FALSE);
-        lettering(tab, 3, 1, text+right, WINE ^ GILT, FALSE);
-    }
-    else if (right < n)
+    if (right < n)
         lettering(s, MENU_WIDTH - ((n-right)*6+7)/8, 1, text+right, INK ^ IVORY, FALSE);
     text[end] = 0;
     caption(s, text, top, 36);
@@ -398,9 +392,6 @@ static void menuLine(Strip s, s16 y, u16 row, u16 cursor, bool roomy, char *text
 __attribute__((noipa, optimize("Os")))
 void panelMenu(u16 layout, const char *keys)
 {
-    // The kiosk editor has only 48 pixels. Its slot preview uses the same
-    // logical rows, controls and saved fields as a full-height slot page.
-    const bool compact = rows == 6;
     char text[39];
     u16 lines[7], count = 0, selected = 0;
     for (u16 i = 2; i < rows-1; ++i)
@@ -412,9 +403,9 @@ void panelMenu(u16 layout, const char *keys)
     static const u8 start[] = {16,33,25,19,16,14,13,12};
     static const u8 step[] = {0,0,16,14,12,10,9,8};
     static const u8 keysY[] = {66,66,66,66,66,66,69,71};
-    s16 top = compact ? 11 : start[count], pitch = compact ? 8 : step[count];
-    s16 footer = compact ? 39 : keysY[count];
-    // Keep the resident gameplay patterns intact behind slots and Extras.
+    s16 top = start[count], pitch = step[count];
+    s16 footer = keysY[count];
+    // Keep the resident gameplay patterns intact behind Extras.
     // Two eight-row banks plus the shared footer still fit above the title.
     _Static_assert((TILE_USER_INDEX + 720 + HUD_TILES + 18*MENU_WIDTH + FONT_LEN)*32 <= 0xc000,
                    "Menu VRAM full");
@@ -442,7 +433,7 @@ void panelMenu(u16 layout, const char *keys)
         rule(s, footer-4-first*8, MENU_WIDTH, BRONZE);
         if (last)
         {
-            legend(s, footer-first*8, keys, selected || layout == MENU_SLOT);
+            legend(s, footer-first*8, keys, selected);
             VDP_loadTileData(panelBatch.lines, base, 2 * MENU_WIDTH, DMA_QUEUE);
         }
         else upload(tile + first*MENU_WIDTH, height*MENU_WIDTH);

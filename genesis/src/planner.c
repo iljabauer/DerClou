@@ -1,18 +1,16 @@
 // Live editing of one handler against the other handlers' recorded streams.
 #include "planner.h"
+#include "editor.h"
 #include "mission.h"
 #include "panel.h"
-#include "planfile.h"
-#include "storage.h"
 
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
 enum { NO_MENU, COMMAND_MENU, TOOL_MENU };
-enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, SAVE, LOAD, COMMANDS };
+enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
-static const char savedPlan[] = "Plan gespeichert", loadedPlan[] = "Plan geladen";
 
 typedef struct
 {
@@ -21,7 +19,7 @@ typedef struct
     const char *message;
     CrewAction suggested, tool;
     uint16_t phase;
-    uint8_t slot, mode, menu, command, peer, wait, other, file, confirm, noise;
+    uint8_t slot, mode, menu, command, peer, wait, other, noise;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -183,34 +181,10 @@ static int extra(const Planner *p, CrewAction *a)
     return 0;
 }
 
-static int fileCommand(Planner *p)
-{
-    int save = p->command == SAVE;
-    int result = planFile(&editor, p->config, p->file, save, p->confirm);
-    p->confirm = result == PLANFILE_CONFIRM;
-    p->menu = p->confirm;
-    switch (result)
-    {
-        case PLANFILE_CONFIRM: break;
-        case PLANFILE_OK:
-            if (!save && !restart(p, 0)) return 0;
-            p->message = save ? savedPlan : loadedPlan;
-            break;
-        case PLANFILE_EMPTY: p->message = "Kein Plan gefunden"; break;
-        case PLANFILE_PROTECTED: p->message = "Speicherplatz gesch" UE "tzt"; break;
-        case PLANFILE_MISMATCH: p->message = "Falsches Ziel oder andere Bande"; break;
-        case PLANFILE_TOOLS: p->message = "Werkzeug fehlt"; break;
-        case PLANFILE_FULL: p->message = "Plan zu gross"; break;
-        default: p->message = "Speicherfehler"; break;
-    }
-    return 1;
-}
-
 static void chooseTool(Planner *p, unsigned pressed)
 {
     if (p->menu != TOOL_MENU)
     {
-        p->confirm = 0;
         p->tool = p->suggested;
         if (jobToolChoice(p->job, p->slot, &p->tool, 0, &p->noise)) p->menu = TOOL_MENU;
         else { p->menu = NO_MENU; p->message = "Kein Werkzeug einsetzbar"; }
@@ -233,24 +207,17 @@ static int hasRadio(const Planner *p)
 static int command(Planner *p, unsigned keys)
 {
     int left = keys & PAD_LEFT;
-    if (keys & (PAD_C | PAD_B | PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) p->confirm = 0;
     if (keys & (PAD_C | PAD_B)) p->menu = 0;
     else if (keys & (PAD_UP | PAD_DOWN))
-    {
-        // Keep the original Up shortcut to Clear. Continue Down to Save/Load.
-        if (p->command == SWITCH && (keys & PAD_UP)) p->command = CLEAR;
-        else p->command = (uint8_t)cycle(p->command, COMMANDS, keys & PAD_UP);
-    }
+        p->command = (uint8_t)cycle(p->command, COMMANDS, keys & PAD_UP);
     else if (keys & (PAD_LEFT | PAD_RIGHT))
     {
         if (p->command == SWITCH) p->other = partner(p, p->other, left, 1);
         if (p->command == WAIT) p->wait = (uint8_t)cycle(p->wait, sizeof waits / sizeof *waits, left);
         if (p->command == SEND || p->command == RECEIVE) p->peer = partner(p, p->peer, left, 0);
-        if (p->command == SAVE || p->command == LOAD) p->file = (uint8_t)cycle(p->file, STORAGE_SLOTS, left);
     }
     else if (keys & PAD_A)
     {
-        if (p->command == SAVE || p->command == LOAD) return fileCommand(p);
         p->menu = 0;
         if (p->command == SWITCH)
         {
@@ -402,16 +369,14 @@ static const char *commandHint(const Planner *p)
             return p->command == SEND ? "Empf" AE "nger w" AE "hlen" : "Sender w" AE "hlen";
         case CLOSE: return "Offenes Ziel vor dir schliessen";
         case DROP: return "Beute in einem Sack ablegen";
-        case CLEAR: return "Unten: Plan speichern oder laden";
-        default: return "Speicherplatz w" AE "hlen";
+        default: return "Alle Schritte dieser Spur entfernen";
     }
 }
 
 static void draw(const Planner *p, int fast)
 {
     static const char *const options[] = {"Wechseln zu", "Warten", "Signal senden an", "Auf Funk warten:",
-                                         "Schliessen", "Beute ablegen", "Spur l" OE "schen",
-                                         "Plan speichern", "Plan laden"};
+                                         "Schliessen", "Beute ablegen", "Spur l" OE "schen"};
     const Job *j = p->job;
     int playing = p->mode == PLAY;
     plannerDraw(j, p->slot);
@@ -440,11 +405,6 @@ static void draw(const Planner *p, int fast)
     {
         label(3, 2, options[p->command], GOLD);
         if (p->command == WAIT) label(20, 2, durations[p->wait], PAPER);
-        if (p->command == SAVE || p->command == LOAD)
-        {
-            label(20, 2, "Platz", PAPER);
-            number(26, 2, p->file + 1);
-        }
         if (p->command <= RECEIVE && p->command != WAIT)
         {
             unsigned i = p->command == SWITCH ? p->other : p->peer;
@@ -452,18 +412,10 @@ static void draw(const Planner *p, int fast)
             else shortName(20, 2, j->plan.people[i]->name);
         }
         if (p->command == CLEAR) shortName(20, 2, j->plan.people[p->slot]->name);
-        if (p->confirm)
-        {
-            label(3, 3, "Plan " UE "berschreiben?", GOLD);
-            hudSelect(3);
-        }
-        else
-        {
-            hudSelect(2);
-            hudHint(1, 3, "^v", " Befehle, Speichern, Laden");
-        }
+        hudSelect(2);
+        hudHint(1, 3, "^v", " Befehl w" AE "hlen");
         hudRule(4);
-        if (p->command <= RECEIVE || p->command >= SAVE) hudHint(1, 5, "<> ", commandHint(p));
+        if (p->command <= RECEIVE) hudHint(1, 5, "<> ", commandHint(p));
         else label(1, 5, commandHint(p), PAPER);
     }
     else
@@ -479,7 +431,7 @@ static void draw(const Planner *p, int fast)
         }
         if (p->message)
         {
-            hudIcon(1, 2, p->message == savedPlan || p->message == loadedPlan ? HUD_CHECK : HUD_ALARM);
+            hudIcon(1, 2, HUD_ALARM);
             label(3, 2, p->message, GOLD);
         }
         else if (!waiting)
@@ -521,7 +473,7 @@ static void draw(const Planner *p, int fast)
     }
     if (p->menu)
     {
-        hudHint(1, 6, "A", p->confirm ? "Erneut best" AE "tigen" : "Best" AE "tigen");
+        hudHint(1, 6, "A", "Best" AE "tigen");
         hudHint(23, 6, "B/C", "Abbruch");
     }
     panelShow();

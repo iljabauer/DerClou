@@ -4,9 +4,7 @@
 #include "buildings.h"
 #include "crew.h"
 
-// Even with a separate 4 KiB SRAM staging buffer the plan fits in 12 KiB.
-// Leave space for save.c's schema and generation in the plan record.
-enum { EDITOR_BYTES = 8064, EDITOR_SAVE_BYTES = 4096 - 5 };
+enum { EDITOR_BYTES = 8064 };
 
 typedef struct
 {
@@ -46,12 +44,5 @@ int editorBacktrack(Editor *editor, unsigned slot, uint32_t ticks);
 // Fill `burglars` descriptors and return that count. Append guards afterwards.
 // Streams alias the editor/ROM: do not edit during replay. Refresh after edits.
 unsigned editorTracks(const Editor *editor, CrewTrack *out);
-
-// Separate non-overlapping SRAM buffer. Pack returns byte count or 0 (scratch
-// contents unspecified). Unpack requires an initialized matching building and
-// roster, validates before committing, and never loads scripts from SRAM.
-// The storage layer handles CRC and generation pairing.
-uint16_t editorPack(const Editor *editor, uint8_t *data, uint16_t capacity);
-int editorUnpack(Editor *editor, const uint8_t *data, uint16_t size);
 
 #endif

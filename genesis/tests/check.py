@@ -23,31 +23,26 @@ def run(test, *modules, flags=()):
 
 if __name__ == '__main__':
     run('kiosk', 'plan')
-    run('storage')
     run('game', 'game', 'market')
-    run('save', 'storage', 'game', 'market', 'plan', 'save')
-    run('slots', 'slots', 'storage', 'save', 'game', 'market', 'plan', 'progress', 'campaign',
-        'narrative', 'planfile', 'editor', 'buildings', 'crew', flags=('-I', ROOT / 'genesis/tests/slots'))
     run('london')
     run('narrative')
     run('campaign', 'campaign', 'market', 'narrative')
     run('agency', 'agency', 'campaign', 'market', 'narrative', 'london')
-    run('progress', 'progress', 'campaign', 'storage', 'market', 'narrative')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
-        'police', 'buildings', 'progress', 'storage')
+        'police', 'buildings', 'password')
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
     run('organize', 'organize', 'game', 'market')
     run('buildings')
     run('investigate', 'buildings')
     run('crew')
-    run('editor', 'editor', 'buildings', 'crew', 'storage')
-    run('planner', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
+    run('editor', 'editor', 'buildings', 'crew')
+    run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
-    run('tower', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
+    run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
-    run('toolchoice', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
+    run('toolchoice', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('job', 'job', 'market', 'crew', 'buildings')
     run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')

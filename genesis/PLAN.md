@@ -5,7 +5,7 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
 **Current status:** A three-button campaign from Victoria Station to the end
-credits passes in Genesis Plus GX at 50 and 60 Hz. It includes a save/reload,
+credits passes in Genesis Plus GX at 50 and 60 Hz. It includes password entry,
 nine London burglaries, the Tower without the Crown and Starford's mandatory
 plan. The solo pub shortcut remains available for comparisons. Release is
 pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
@@ -16,7 +16,7 @@ pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
 | --- | --- | --- |
 | 1. Cartridge demo — complete | Build the ROM and play both branches of the German Briggs conversation on a three-button pad in an emulator. | 1–2 weeks |
 | 2. Kiosk prototype — complete | Convert a building, scroll the viewport, move a sprite with collision, record and replay a plan, open a door, take loot and escape. Compare a fixed plan with PC results. | 3–5 weeks |
-| 3. Gameplay foundation — kiosk slice complete | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
+| 3. Gameplay foundation — complete | Platform interfaces, ROM database, mutable relations and inventory, time and events. Restore a campaign by password after a cold boot and replay a temporary plan from work RAM. | 3–5 weeks |
 | 4. Adventure — kiosk exit passed | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
 | 5. Full simulation — Starford exit passed | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
 | 6. Presentation — main ending passed | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
@@ -46,13 +46,13 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 2. Verify timing, effects, controller edges, text legibility and the compiled
    memory budget on hardware. Re-run `genesis/tests/longplay.py` with `--hz 50`
    and `--hz 60` on any replacement ROM, then `genesis/tests/profile_rom.py`.
-3. Check [flash-cartridge startup, controls, SRAM and power cycles](HARDWARE.md). Complete
+3. Check [flash-cartridge startup, controls, passwords and power cycles](HARDWARE.md). Complete
    the review in [DISTRIBUTION.md](DISTRIBUTION.md) before publication.
 
 ## Architecture and budgets
 
 - Start with a standalone `genesis/` target. Introduce shared interfaces as
-  gameplay is ported: graphics, input, audio, storage and resources, with SDL
+  gameplay is ported: graphics, input, audio and resources, with SDL
   and SGDK backends. Preserve story/scenes, organization, calculations and
   random rules where practical. Separate logic from rendering and file I/O.
 - 7.67 MHz class 68000, 64 KiB work RAM, 64 KiB VRAM. A 64,000-byte PC
@@ -63,13 +63,16 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 - Provisional work RAM (KiB): runtime 6, stack 4, persistent state 8, database
   changes 8, plans 12, active building/collision 8, actors 4, UI 3, transfer
   buffers 5, temporary 3, reserve 3. Measure high-water marks before scaling up.
-- Target 4 MiB ROM; consider 8 MiB bank switching if compression falls short.
+- Use the unbanked 4 MiB ROM range `$000000–$3FFFFF`. Build to the next
+  128 KiB boundary and set the header's inclusive end to the actual image size.
   The checkout contains 78.30 MB: voice 72.41, pictures 3.03, intro 1.53,
   data 0.525, samples 0.286, music 0.284, text 0.220, disk defaults 0.017.
   Budget converted sizes alongside code, tilemaps and palettes, not just input sizes.
-- 32 KiB SRAM target: three saves (18 KiB total), plans 12, metadata/settings 1,
-  reserve 1. Version and checksum serialized state; verify cartridge ROM/SRAM
-  mapping. PC save conversion is optional.
+- ROM-only cartridge. The hotel generates a versioned Base32 password with a
+  CRC-10. Restore at the hotel after validating the entire code. Test invalid
+  input, cold boots and identical passwords across PAL and NTSC. Each planner
+  session starts empty; editor tracks run directly from work RAM. Fixed patrols
+  and mandatory Starford partner tracks stay in ROM.
 
 ## Video, controls and sound
 

@@ -3,7 +3,7 @@
 
 Run python3 -B genesis/tests/longplay.py after building the ROM. Uses the same
 local three-button libretro setup as cartridge.py. Only pad input drives play;
-checkpoints read the campaign saves in slot 2 and the final missions' crew.
+checkpoints read the live campaign, generated passwords and final missions' crew.
 """
 
 import argparse
@@ -69,28 +69,22 @@ def taps(game, route, wait=55):
         game.tap(*([keys[key]] * int(count or 1)), wait=55 if key in 'AC' else wait)
 
 
-def slot_two(sram):
-    # CA 1 layout in progress.c. GX exposes both bus lanes.
-    lanes = [bytes(sram)[i::2] for i in (0, 1)]
-    return next(lane for lane in lanes if lane[30720:30722] == b'DC')[10240:]
-
-
-def checkpoint(sram, number, job):
-    data = slot_two(sram)
+def checkpoint(game, number, job):
+    data = gx.campaign(game)
     index = job.building - (509081 if job.building >= 509101 else 509000)
     phase = 3 if number == 9 else 0  # CAMPAIGN_TOWER_JOB / CAMPAIGN_LONDON
-    state = (struct.unpack_from('>IH', data, 3), tuple(data[13:18]),
-             struct.unpack_from('>I', data, 60)[0],
-             struct.unpack_from('>I', data, 306 + 4 * (job.loot - 9600))[0],
-             tuple(data[502 + 4 * index:506 + 4 * index]))
+    state = (struct.unpack_from('>IH', data, 720), tuple(data[861:866]),
+             struct.unpack_from('>I', data, 512)[0],
+             struct.unpack_from('>I', data, 524 + 4 * (job.loot - 9600))[0],
+             tuple(data[728 + 4 * index:732 + 4 * index]))
     expected = ((job.day, job.minute), (job.share, number, number, phase, 0),
                 job.money, job.retained, (255, 10, 0, 1))
-    gx.check(data[:3] == b'CA\x01' and state == expected,
+    gx.check(state == expected,
              f'job {number} ({job.building}): expected {expected}, got {state}')
 
 
-def continuing_jobs(game, sram, title):
-    game.tap('c', 'down', 'a', wait=70)  # load the slot written by second_job
+def continuing_jobs(game, codes, title):
+    gx.enter(game, codes[-1])
     for number, job in enumerate(JOBS, 3):
         if number == 9:
             taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
@@ -100,10 +94,14 @@ def continuing_jobs(game, sram, title):
         game.frames(500, 'c')  # x32 until the report
         game.frames(60)
         game.tap(*(['a'] * job.pages), wait=55)
-        taps(game, 'CDA3')  # save, slot 2, overwrite, dismiss confirmation
-        checkpoint(sram, number, job)
+        checkpoint(game, number, job)
+        codes.append(gx.password(game))
+        game.tap('b', wait=55)
+        gx.check(game.screen() == title, 'return to title after job')
+        gx.enter(game, codes[-1])
+        checkpoint(game, number, job)
         print(f'{game.hz} Hz: job {number} ({job.building}), £{job.money}, '
-              f'loot {job.loot} £{job.retained}, campaign saved', flush=True)
+              f'loot {job.loot} £{job.retained}, restored {len(codes[-1])} characters', flush=True)
     game.tap('b', wait=55)
     gx.check(game.screen() == title, 'return to title after Southampton')
 
@@ -215,13 +213,16 @@ def starford(game, world):
     plan.replay(6090, 17, 0x42, [(203, 81), (299, 232), (289, 235), (275, 234)])
 
 
-def final_jobs(game, sram, title, world):
-    game.tap('c', 'down', 'a', wait=80)
+def final_jobs(game, codes, title, world):
+    gx.enter(game, codes[-1])
     tower(game, world)
-    taps(game, 'A15CDA3')  # no-Crown briefing, save at the hotel
-    data = slot_two(sram)
-    gx.check(data[16:18] == bytes([4, 0]) and not data[22] and
-             data[577:582] == bytes([1, 255, 0, 1, 0]),
+    taps(game, 'A15')  # no-Crown briefing
+    codes.append(gx.password(game))
+    game.tap('b', wait=55)
+    gx.enter(game, codes[-1])
+    data = gx.campaign(game)
+    gx.check(data[864:866] == bytes([4, 0]) and not data[870] and
+             data[803:808] == bytes([1, 255, 0, 1, 0]),
              'expected Tower complete without jewels and Starford available')
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
     starford(game, world)
@@ -247,14 +248,13 @@ def run(core, rom, symbols, hz):
             lib.retro_set_controller_port_device(0, gx.PAD_3_BUTTON)
             gx.check(lib.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             game.ram = game.memory(gx.SYSTEM_RAM)
-            sram = game.memory(gx.SAVE_RAM)
             game.frames(120)
             game.tap('start', wait=45)
             title = game.screen()
-            gx.adventure(game, gx.read_route(), title, sram)
-            gx.second_job(game, sram, title)
-            continuing_jobs(game, sram, title)
-            final_jobs(game, sram, title, world_offset(symbols))
+            codes = [gx.adventure(game, gx.read_route(), title)]
+            codes.append(gx.second_job(game, codes[-1], title))
+            continuing_jobs(game, codes, title)
+            final_jobs(game, codes, title, world_offset(symbols))
         finally:
             if loaded:
                 lib.retro_unload_game()

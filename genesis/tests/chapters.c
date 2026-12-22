@@ -1,6 +1,6 @@
 #include "chapters.h"
 #include "panel.h"
-#include "progress.h"
+#include "password.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,6 +40,43 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     }
 }
 
+static void checkpoint(Campaign *c)
+{
+    Campaign original = *c;
+    char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
+    unsigned n = passwordEncode(c, code);
+    assert(n && n == strlen(code));
+    for (unsigned i = 0; i < n; ++i)
+    {
+        char ch = code[i];
+        code[i] = ch == 'A' ? 'B' : 'A';
+        assert(!passwordDecode(code, c) && !memcmp(c, &original, sizeof original));
+        code[i] = ch;
+    }
+    memset(c, 0, sizeof *c);
+    assert(passwordDecode(code, c));
+    assert(passwordEncode(c, again) == n && !strcmp(code, again));
+    assert(original.day == c->day && original.minute == c->minute && original.share == c->share);
+    assert(!memcmp(&original.wallet, &c->wallet, sizeof c->wallet));
+    assert(!memcmp(original.loot, c->loot, sizeof c->loot));
+    assert(!memcmp(original.buildings, c->buildings, sizeof c->buildings));
+    assert(!memcmp(&original.shop, &c->shop, sizeof c->shop));
+    assert(!memcmp(original.taxi, c->taxi, sizeof c->taxi));
+    assert(!memcmp(original.residents, c->residents, sizeof c->residents));
+    assert(c->phase == original.phase && c->inLove == original.inLove && c->jewels == original.jewels);
+    assert(c->room == original.room && c->identityCard == original.identityCard);
+    assert(c->present == original.present && c->suitcase == original.suitcase);
+    assert(c->downingDocument == original.downingDocument);
+    assert(c->southStarted == original.southStarted && c->southMinutes == original.southMinutes &&
+           c->southEvents == original.southEvents);
+    assert(campaignPending(c) == campaignPending(&original));
+    assert(!memcmp(&original.contacts, &c->contacts, sizeof c->contacts));
+    for (unsigned i = 0; i < NARRATIVE_SCENES; ++i)
+        if (narrativeScenes[i].location == -1)
+            assert(c->history.count[i] == original.history.count[i]);
+    printf("Password %u/%u: %u characters\n", c->burglaries, c->phase, n);
+}
+
 static void decline(void)
 {
     memset(scenes, 0, sizeof(scenes));
@@ -65,14 +102,15 @@ static void decline(void)
     assert(!campaignBuilding(&c, GAME_KIOSK)->has && !marketHas(&c.shop.owned, GAME_FIAT));
     assert(campaignTaxi(&c, 10) && campaignTaxi(&c, 12) && campaignTaxi(&c, 18));
     assert(campaignTaxi(&c, 20) && campaignTaxi(&c, 68) && !campaignTaxi(&c, 22));
-    assert(progressSave(0, &c) && progressPresent(0));
-    memset(&c, 0, sizeof(c));
-    assert(progressLoad(0, &c) && c.loot[9634 - MARKET_LOOT] == 320);
+    checkpoint(&c);
+    assert(c.loot[9634 - MARKET_LOOT] == 320);
     assert(narrativeCount(&c.history, NARRATIVE_BRIGGS) == 1);
     assert(!narrativeEligible(&c.history, NARRATIVE_BRIGGS, LONDON_PUB));
     chaptersNext(&c, LONDON_ROOM);
     assert(narrativeCount(&c.history, 31457280) == 1); // Pooly calls about the ring
     assert(campaignInvestigate(&c, GAME_KIOSK, 128, 5));
+    checkpoint(&c);
+    assert(c.buildings[0].has && c.buildings[0].exactlyness == 128);
     assert(gameAccept(&game) && !chaptersDecline(&c, &game));
 }
 
@@ -107,6 +145,7 @@ static GameState importKiosk(Campaign *c)
     assert(narrativeCount(&c->history, narrativeLocation(8)->id) == 2);
     assert(!narrativeCount(&c->history, NARRATIVE_SEARCH));
     assert(narrativeCount(&c->history, 25165824) == 1 && narrativeCount(&c->history, 25427968) == 1);
+    checkpoint(c);
     assert(gameAdvance(&g, 8) && gameSettle(&g, 129));
     assert(chaptersResume(c, &g));
     assert(c->minute == 892 && c->wallet.money == 129 && !c->loot[2]);
@@ -115,7 +154,40 @@ static GameState importKiosk(Campaign *c)
     chaptersNext(c, 0);
     chaptersNext(c, 3);
     assert(!shown && c->minute == 892);
+    checkpoint(c);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(c, code) == 22 && !strcmp(code, "CJAE8BG56EBH2ASFEZAAKT"));
     return g;
+}
+
+static void passwordLimits(Campaign c, GameState game)
+{
+    Campaign original = c;
+    char code[PASSWORD_MAX+2];
+    memset(code, 'A', sizeof code - 1);
+    code[sizeof code - 1] = 0;
+    assert(!passwordDecode(code, &c) && !passwordDecode("", &c));
+    assert(!passwordDecode("CJAE8BG56EBH2ASFEZAAK", &c));
+    assert(!passwordDecode("CJAE8BG56EBH2ASFEZ0AKT", &c));
+    assert(!memcmp(&c, &original, sizeof c));
+    campaignInit(&c);
+    assert(!passwordEncode(&c, code));
+
+    // A different driver, a later hire and a full set of possible loot IDs
+    // exercise the differences from the tutorial defaults and multi-page codes.
+    game.driver = 9851;
+    assert(chaptersResume(&c, &game));
+    assert(marketRecruit(&c.contacts, 9840, 1));
+    checkpoint(&c);
+    c.wallet = (MarketWallet){UINT32_MAX, 0x12345678, 0xabcdef};
+    c.shop.owned.tools = (1UL << MARKET_TOOLS) - 1;
+    c.shop.owned.cars = (1UL << MARKET_CARS) - 1;
+    c.shop.stock = (MarketInventory){0};
+    for (unsigned i = 0; i < MARKET_LOOTS; ++i) c.loot[i] = UINT32_MAX - i;
+    assert(passwordEncode(&c, code) > 140);
+    checkpoint(&c);
+    c.minute = 1440;
+    assert(!passwordEncode(&c, code));
 }
 
 static void job(Campaign *c, uint32_t id, unsigned number)
@@ -133,11 +205,13 @@ static void job(Campaign *c, uint32_t id, unsigned number)
         nextButton = PAD_B;
         chaptersNext(c, at);
         assert(campaignPending(c) == pending);
+        checkpoint(c);
         at = LONDON_ROOM; // career menu retry, including job 3 at Victoria
     }
     chaptersNext(c, at);
     assert(!campaignPending(c) && c->milestone == number && !narrativeCount(&c->history, NARRATIVE_SEARCH));
     assert(narrativeCount(&c->history, pending) == 1);
+    if (!c->ending) checkpoint(c);
 }
 
 static void throughFive(Campaign *c)
@@ -186,12 +260,18 @@ static void forced(Campaign *c, int romance)
     assert(narrativeCount(&c->history, 40108032) == 1);
     assert(narrativeCount(&c->history, 41418752) == !romance);
     assert(narrativeCount(&c->history, 44040192) == romance);
+    Campaign crown = *c;
+    campaignRetain(&crown, CAMPAIGN_CROWN, 500000);
+    assert(campaignFinal(&crown, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
+    checkpoint(&crown);
+    assert(crown.jewels && crown.loot[CAMPAIGN_CROWN - MARKET_LOOT] == 500000);
     unsigned before = shown;
     chaptersNext(c, 3);
     assert(shown == before);
     assert(campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
     chaptersNext(c, 66);
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
+    checkpoint(c);
     Campaign failed = *c;
     assert(campaignFinal(&failed, CAMPAIGN_STARFORD, POLICE_ESCAPED, 0));
     before = shown;
@@ -207,6 +287,7 @@ int main(void)
 {
     Campaign c;
     GameState game = importKiosk(&c);
+    passwordLimits(c, game);
     ++game.loot;
     assert(!chaptersResume(&c, &game));
     throughFive(&c);

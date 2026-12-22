@@ -15,8 +15,8 @@ const ROMHeader rom_header = {
     "J               ",
     0, 0, // Set ROM end after padding in build-genesis.sh.
     0x00FF0000, 0x00FFFFFF,
-    "RA", 0xF820, 0x00200001, 0x0020FFFF, // 32 KiB battery-backed SRAM, odd bytes.
+    "  ", 0, 0, 0, // ROM only; no backup RAM or mapper.
     "            ",
-    "VICTORIA STATION, BRIGGS AND KIOSK DEMO ",
+    "PASSWORD CONTINUE                       ",
     "JUE             "
 };

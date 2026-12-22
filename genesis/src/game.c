@@ -180,7 +180,7 @@ static int validTicks(unsigned short ticks)
 int gameValid(const GameState *game)
 {
     // Reconstruct the reachable inventory and earliest time for this story
-    // prefix. Reject inconsistent saves before they can reopen a spent job.
+    // prefix. Reject inconsistent states before they can reopen a spent job.
     GameState expected;
     gameNew(&expected);
     if (game->events & GAME_MET_BRIGGS) meet(&expected, game->events & GAME_ADVENTURE);

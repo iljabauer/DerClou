@@ -37,7 +37,7 @@ This uses Python's standard library and read-only Git commands. It does not
 build, fetch, publish or contact the licensor. Only use results after a
 successful run: older files may remain after an error. The packager checks
 the cartridge size, identity and attribution, reset vector, inclusive ROM range,
-32 KiB odd-lane SRAM mapping and overlap, and big-endian word checksum. Before
+4 MiB unbanked limit, absence of backup RAM and big-endian word checksum. Before
 replacing the drafts it reopens both ZIPs, requires one nonempty copy of each
 notice and checks the archived DOC against the SHA-256 above. It cannot prove
 the ROM boots, displays the notices or matches the supplied source.
@@ -109,7 +109,7 @@ hash, binary archive, current ROM and cleanly rebuilt cartridge.
    (preload its pinned SGDK image for offline work). Compare the new ROM's
    SHA-256 to `INSTALL.txt`. Account for any missing inputs or differences.
 2. Complete the [release checks](PLAN.md#release-checks), including playthrough,
-   memory and timing, saves, PAL/NTSC, both emulators and physical hardware.
+   memory and timing, password entry, PAL/NTSC, both emulators and physical hardware.
    Check these lines for legibility in installation and on screen after startup,
    including when skipping the intro (`tools/genesis/convert_dialogue.py`):
 

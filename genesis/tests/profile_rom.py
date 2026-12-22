@@ -27,15 +27,14 @@ HEAP_END = RAM - STACK - 2
 
 def layout(rom, symbols):
     image = rom.read_bytes()
-    check(512 <= len(image) <= 0x200000 and not len(image) % 2, 'invalid ROM size for SRAM mapper')
+    check(512 <= len(image) <= 0x400000 and not len(image) % 2, 'invalid unbanked ROM size')
     check(struct.unpack_from('>II', image, 0x1a0) == (0, len(image) - 1), 'incorrect ROM bounds')
-    check(struct.unpack_from('>2sHII', image, 0x1b0) == (b'RA', 0xf820, 0x200001, 0x20ffff),
-          'expected 32 KiB odd-byte SRAM')
+    check(image[0x1b0:0x1bc] == b'  ' + bytes(10), 'expected a ROM-only cartridge')
     checksum = sum(word for word, in struct.iter_unpack('>H', image[512:])) & 0xffff
     check(checksum == struct.unpack_from('>H', image, 0x18e)[0], 'incorrect ROM checksum')
 
     offsets = cart.read_symbols(symbols)
-    names = {'_bend', '_edata', 'map', 'second', 'saved', 'queueTransferSize',
+    names = {'_bend', '_edata', 'map', 'second', 'queueTransferSize',
              'queueIndex', 'queueSize', 'maxTransferPerFrame'}
     sizes = {}
     for line in symbols.read_text().splitlines():
@@ -120,7 +119,6 @@ class Profiler(cart.Console):
         self.high_water = 0
         self.heap_ready = False
         self.samples, self.rows = [], []
-        sram = self.memory(cart.SAVE_RAM)  # retain before GX hides untouched SRAM
         route = cart.read_route()
 
         self.until_set('map', self.hz * 5)  # first intro tile map
@@ -139,16 +137,6 @@ class Profiler(cart.Console):
             self.expect(cart.EDIT, end, f'record {button}')
             previous = end
         self.finish('record')
-
-        before = bytes(sram)
-        self.tap('c')
-        self.finish('save menu')
-        self.frames(1, 'a')
-        self.until_set('saved', self.hz)
-        self.expect(cart.EDIT, previous, 'save slot 1')
-        saved = bytes(sram)
-        check(saved != before, 'save did not change SRAM')
-        self.finish('save confirm')
 
         # cartridge.playback verifies both sides of each SDL action boundary.
         # Separate the Start press through entry into PLAY from the timed ticks.
@@ -183,19 +171,17 @@ class Profiler(cart.Console):
         self.tap('b', wait=40)
         check(self.screen() == title, 'atlas did not return')
         self.finish('survey')
-        # Adventure requires empty slot 1 for the post-replay checkpoint.
-        sram[:] = before
-        cart.adventure(self, route, title, sram)
+        codes = [cart.adventure(self, route, title)]
         self.finish('adventure')
-        cart.second_job(self, sram, title)
+        codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
-        longplay.continuing_jobs(self, sram, title)
+        longplay.continuing_jobs(self, codes, title)
         self.finish('jobs 3-9')
-        longplay.final_jobs(self, sram, title, world)
+        longplay.final_jobs(self, codes, title, world)
         self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), saved + bytes(sram)
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes
 
 
 def profile(path, rom, symbols, hz, world):
@@ -228,7 +214,7 @@ def main():
         print(f'GX core SHA-256 {sha256(args.core.read_bytes()).hexdigest()}', flush=True)
         previous = None
         for hz in (60, 50):
-            # A fresh core and blank SRAM per region, as in cartridge.py.
+            # A fresh core per region, as in cartridge.py.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(profile, args.core.resolve(), args.rom.resolve(), symbols, hz,
                                   longplay.world_offset(args.symbols))
@@ -240,9 +226,9 @@ def main():
             peak = max(row[2] for row in rows)
             print(f'Heap minimum free: {HEAP_END - symbols["_bend"] - peak} B; '
                   '10 action ends OK, £190, escape at tick 215', flush=True)
-            check(previous is None or saved == previous, 'region-dependent SRAM contents')
+            check(previous is None or saved == previous, 'region-dependent passwords')
             previous = saved
-        print('Kiosk and campaign SRAM identical. Menu/record times include scripted waits.')
+        print('Campaign passwords identical. Menu/record times include scripted waits.')
         print('Frame-end peaks only. Stack* = deepest visible nonzero word since boot (estimate).')
         print('DMA = queued VRAM bytes + CRAM/VSRAM words; excludes immediate transfers.')
     except (OSError, RuntimeError, ValueError) as exc:

@@ -7,7 +7,6 @@
 #include "aftermath.h"
 #include "streets.h"
 #include "plan.h"
-#include "save.h"
 
 enum
 {
@@ -17,13 +16,12 @@ enum
     VIEW_ROWS = 22
 };
 enum { EDIT, PLAY, RESULT };
-_Static_assert((HUD + HUD_TILES + 18*32 + FONT_LEN) * 32 <= 0xC000, "VRAM full");
+_Static_assert((HUD + HUD_TILES + FONT_LEN) * 32 <= 0xC000, "VRAM full");
 
 static Plan plan;
 static Replay replay;
 static u16 mode;
 static u16 cachedRows[32];
-static u16 saved;
 static bool practice, escaped;
 
 static bool toPolice(const GameState *game)
@@ -94,8 +92,7 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
         label(2, 2, editHint(action), action == NO_ACTION ? PAPER : GOLD);
         if (plan.count < sizeof(plan.actions)) hudHint(2, 4, "*", "Gehen");
         hudHint(21, 4, "B", plan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
-        if (action == NO_ACTION) hudHint(2, 5, "C", "Speichern");
-        else hudHint(2, 5, "A/C", "Aktion");
+        if (action != NO_ACTION) hudHint(2, 5, "A/C", "Aktion");
         if (plan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
     }
     else
@@ -106,13 +103,7 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
         label(2, 2, hint, GOLD);
         hudHint(2, 4, "A", onward ? "Weiter" : "Zum Titel");
         hudHint(21, 4, "B", "Zum Plan");
-        hudHint(2, 5, "C", "Speichern");
         hudHint(21, 5, "S", "Wiederholen");
-    }
-    if (saved)
-    {
-        hudIcon(2, 3, HUD_CHECK);
-        label(4, 3, "Spielstand und Plan gespeichert.", PAPER);
     }
     panelShow();
 }
@@ -155,16 +146,10 @@ static void initKiosk(const GameState *game)
     hudInit(HUD, 28 - VIEW_ROWS);
     for (u16 i = 0; i < 32; ++i) cachedRows[i] = 0xffff;
     mode = EDIT;
-    saved = 0;
-    practice = (game->events & GAME_ESCAPED) != 0;
+    practice = FALSE;
     drawKiosk(game, FALSE);
     nextFrame();
     VDP_setEnable(TRUE);
-}
-
-int loadKiosk(GameState *game)
-{
-    return slotMenu(game, &plan, 0);
 }
 
 static void playFrame(GameState *game, u16 hz, bool fast)
@@ -194,17 +179,11 @@ static void playFrame(GameState *game, u16 hz, bool fast)
     }
 }
 
-int playKiosk(GameState *game, int resume)
+int playKiosk(GameState *game)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
-    if (toPolice(game))
-    {
-        int next = aftermath(game, &plan);
-        streetStop();
-        return next;
-    }
-    if (!resume) planReset(&plan);
+    planReset(&plan);
     audioPlay(MUSIC_HOTEL);
     initKiosk(game);
     while (TRUE)
@@ -214,14 +193,8 @@ int playKiosk(GameState *game, int resume)
         bool fast = (buttons & BUTTON_C) != 0;
         bool speedChanged = ((buttons ^ held) & BUTTON_C) != 0;
         held = buttons;
-        if (saved && !pressed && !--saved)
-        {
-            drawKiosk(game, FALSE);
-            continue;
-        }
         if (pressed & BUTTON_B)
         {
-            saved = 0;
             if (mode != EDIT)
             {
                 mode = EDIT;
@@ -241,18 +214,12 @@ int playKiosk(GameState *game, int resume)
         }
         else if ((pressed & BUTTON_START) && plan.count)
         {
-            saved = 0;
             practice = (game->events & GAME_ESCAPED) != 0;
             replayStart(&replay);
             mode = PLAY;
             effectsStop();
             audioPlay(MUSIC_BRUCH1);
             audioClick(FALSE, FALSE);
-        }
-        else if ((pressed & BUTTON_C) && (mode == RESULT || editAction() == NO_ACTION))
-        {
-            saved = slotMenu(game, &plan, 1) ? hz * 2 : 0;
-            held = padRead();
         }
         else if (mode == RESULT)
         {
@@ -261,7 +228,7 @@ int playKiosk(GameState *game, int resume)
         }
         else if (pressed & (BUTTON_C | BUTTON_A))
         {
-            saved = 0;
+            if (editAction() == NO_ACTION) continue;
             audioClick(!planRecord(&plan, editAction()), FALSE);
         }
         else if (buttons & BUTTON_DIR)
@@ -271,7 +238,6 @@ int playKiosk(GameState *game, int resume)
             u16 dir = buttons & BUTTON_UP ? GO_UP : buttons & BUTTON_DOWN ? GO_DOWN :
                       buttons & BUTTON_RIGHT ? GO_RIGHT : GO_LEFT;
             if (!planRecord(&plan, dir)) continue;
-            saved = 0;
         }
         else continue;
         drawKiosk(game, fast);
@@ -284,7 +250,7 @@ int playKiosk(GameState *game, int resume)
     VDP_clearPlane(BG_B, TRUE);
     if (toPolice(game))
     {
-        int next = aftermath(game, &plan);
+        int next = aftermath(game);
         streetStop();
         return next;
     }

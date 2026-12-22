@@ -2,7 +2,7 @@
 #include "london.h"
 #include "panel.h"
 
-// The current save format only represents the station and Briggs milestones.
+// The tutorial state only represents the station and Briggs milestones.
 // Keep the intervening story flags and cash changes within this excursion.
 typedef struct
 {

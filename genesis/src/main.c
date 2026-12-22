@@ -257,12 +257,10 @@ int main(bool hardReset)
             }
             else
             {
-                panelInit(PORTRAIT, 10);
-                int loaded = loadKiosk(&game);
-                if (loaded)
+                hudInit(PORTRAIT, 10);
+                VDP_setEnable(TRUE);
+                if (careerPassword())
                 {
-                    if (loaded == 2) careerResume();
-                    else if (playKiosk(&game, 1)) careerStart(&game);
                     audioPlay(MUSIC_TITLE);
                     page = NEW_GAME;
                 }
@@ -299,7 +297,7 @@ int main(bool hardReset)
                     if (gameAccept(&game) && (shortcut || organize(&game)))
                     {
                         streetStop();
-                        if (playKiosk(&game, 0)) careerStart(&game);
+                        if (playKiosk(&game)) careerStart(&game);
                     }
                     streetStop();
                     next = NEW_GAME;

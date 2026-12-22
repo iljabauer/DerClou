@@ -65,13 +65,14 @@ static inline void hudHint(unsigned short x, unsigned short y, const char *butto
 // body on rows 2..8. A '>' in column 1 marks a choice starting in column 3.
 // Separate button commands by two spaces: "A Kaufen  C Verkaufen  B Zurück".
 // Row 1 is reserved for pagination. Call once in place of panelShow().
-enum { MENU_NORMAL, MENU_WALK, MENU_SLOT };
+enum { MENU_NORMAL, MENU_WALK };
 #ifdef __m68k__
 void panelMenu(unsigned short layout, const char *keys);
 #else
 static inline void panelMenu(unsigned short layout, const char *keys)
 {
-    label(1, layout == MENU_SLOT ? 5 : 9, keys, GOLD);
+    (void)layout;
+    label(1, 9, keys, GOLD);
     panelShow();
 }
 #endif

@@ -1,8 +1,5 @@
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 // Libretro callbacks used by the three-button Genesis demo.
 struct Game { const char *path; const void *data; size_t size; const char *meta; };
@@ -20,95 +17,6 @@ extern void retro_set_audio_sample_batch(size_t (*)(const int16_t *, size_t));
 extern void retro_set_controller_port_device(unsigned, unsigned);
 extern void retro_init(void), retro_run(void), retro_unload_game(void), retro_deinit(void);
 extern bool retro_load_game(const struct Game *);
-extern void *retro_get_memory_data(unsigned);
-extern size_t retro_get_memory_size(unsigned);
-
-enum { RETRO_MEMORY_SAVE_RAM = 0, GX_SAVE_BYTES = 64 * 1024 };
-
-// The pinned Genesis Plus GX exposes the full 64 KiB before the first run.
-// After that it excludes trailing 0xff bytes (even reporting zero on erase).
-// Keep the entire raw image, including the unused byte lane of odd-only SRAM.
-@interface SaveRAM : NSObject
-- (instancetype)initWithDirectory:(NSURL *)directory;
-- (BOOL)flush;
-@end
-
-@implementation SaveRAM {
-    int _lock;
-    NSURL *_file;
-    void *_ram;
-    NSData *_snapshot;
-    BOOL _exists;
-}
-
-// Only a genuinely absent file may start a new save. In particular, don't
-// follow dangling symlinks or replace an image we couldn't read completely.
-- (BOOL)readImage:(NSData **)image {
-    struct stat info;
-    if (lstat(_file.fileSystemRepresentation, &info) < 0) {
-        if (errno != ENOENT) return NO;
-        *image = nil;
-        return YES;
-    }
-    if (!S_ISREG(info.st_mode) || info.st_size != GX_SAVE_BYTES) return NO;
-    *image = [NSData dataWithContentsOfURL:_file];
-    return (*image).length == GX_SAVE_BYTES;
-}
-
-- (instancetype)initWithDirectory:(NSURL *)directory {
-    if (!(self = [super init])) return nil;
-    _lock = -1;
-    _ram = retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
-    size_t size = retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
-    if (!_ram || size != GX_SAVE_BYTES) {
-        NSLog(@"Unexpected Genesis Plus GX save RAM size: %zu", size);
-        return nil;
-    }
-    NSError *error;
-    if (!directory || ![NSFileManager.defaultManager createDirectoryAtURL:directory
-            withIntermediateDirectories:YES attributes:nil error:&error]) {
-        NSLog(@"Cannot create save directory: %@", error);
-        return nil;
-    }
-    // Lock the directory, since atomic writes replace the file itself.
-    _lock = open(directory.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_EXLOCK | O_NONBLOCK);
-    _file = [directory URLByAppendingPathComponent:@"DerClou.srm"];
-    NSData *image;
-    if (_lock < 0 || ![self readImage:&image]) {
-        NSLog(@"Cannot lock or read %@", _file.path);
-        return nil;
-    }
-    _exists = image != nil;
-    if (image) memcpy(_ram, image.bytes, size);
-    _snapshot = image ?: [NSData dataWithBytes:_ram length:size];
-    return self;
-}
-
-- (BOOL)flush {
-    if (retro_get_memory_data(RETRO_MEMORY_SAVE_RAM) != _ram) return NO;
-    if (!memcmp(_ram, _snapshot.bytes, _snapshot.length)) return YES;
-
-    NSData *disk;
-    if (![self readImage:&disk] || (_exists ? ![disk isEqualToData:_snapshot] : disk != nil)) {
-        NSLog(@"Save changed or unreadable; refusing to replace %@", _file.path);
-        return NO;
-    }
-    NSData *image = [NSData dataWithBytes:_ram length:_snapshot.length];
-    NSError *error;
-    if (![image writeToURL:_file options:NSDataWritingAtomic error:&error]) {
-        NSLog(@"Cannot save %@: %@", _file.path, error);
-        return NO;
-    }
-    _snapshot = image;
-    _exists = YES;
-    return YES;
-}
-
-- (void)dealloc {
-    if (_lock >= 0) close(_lock);
-}
-@end
-
 static NSBitmapImageRep *frame;
 static unsigned held, tapped;
 static bool rgb565;
@@ -190,7 +98,6 @@ static unsigned button(unsigned keyCode)
 }
 
 @interface Screen : NSView <NSWindowDelegate>
-@property(nonatomic, strong) SaveRAM *saveRAM;
 - (void)tick:(NSTimer *)timer;
 - (void)shutdown:(NSNotification *)note;
 @end
@@ -229,9 +136,7 @@ static void stopAudio(void)
     output = NULL;
 }
 
-@implementation Screen {
-    unsigned _saveFrames;
-}
+@implementation Screen
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)keyDown:(NSEvent *)event {
     if (event.keyCode == 53) [NSApp terminate:nil];
@@ -255,17 +160,11 @@ static void stopAudio(void)
 }
 - (void)tick:(NSTimer *)timer {
     retro_run();
-    if (_saveRAM && ++_saveFrames == 60) {
-        _saveFrames = 0;
-        self.window.subtitle = [_saveRAM flush] ? @"" : @"Save failed — retrying";
-    }
     tapped = 0;
     self.needsDisplay = YES;
 }
 - (void)shutdown:(NSNotification *)note {
     stopAudio();
-    [_saveRAM flush];
-    _saveRAM = nil;
     retro_unload_game();
     retro_deinit();
 }
@@ -306,14 +205,9 @@ int main(void)
                       NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
             backing:NSBackingStoreBuffered defer:NO];
         window.releasedWhenClosed = NO;
-        window.title = @"Der Clou!   •   Return: Start    Space: Next    ↑ ↓: Choose    B: Back    M: Mute    Esc: Quit";
+        window.title = @"Der Clou!   •   Return: Start    Space: Next    C: Password    B: Back    M: Mute    Esc: Quit";
         window.contentAspectRatio = NSMakeSize(320, 224);
         Screen *screen = [[Screen alloc] initWithFrame:window.contentView.bounds];
-        NSURL *support = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory
-            inDomains:NSUserDomainMask].firstObject;
-        screen.saveRAM = [[SaveRAM alloc] initWithDirectory:
-            [support URLByAppendingPathComponent:NSBundle.mainBundle.bundleIdentifier isDirectory:YES]];
-        if (!screen.saveRAM) window.subtitle = @"Save RAM unavailable — changes will not be saved";
         window.contentView = screen;
         window.delegate = screen;
         [window makeFirstResponder:screen];

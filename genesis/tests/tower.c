@@ -1,4 +1,4 @@
-// Host link: tests/mission.c modules plus planner, editor, planfile and storage.
+// Host link: tests/mission.c modules plus planner and editor.
 // Only the display and pad are replaced. Start from the Southampton chapter.
 #include "mission.h"
 #include "panel.h"

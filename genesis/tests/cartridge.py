@@ -29,7 +29,9 @@ SYMBOLS = BUILD / 'project/out/symbol.txt'
 # Genesis Plus GX maps A/B/C to RetroPad Y/B/A.
 BUTTONS = dict(a=1, b=0, c=8, start=3, up=4, down=5, left=6, right=7)
 PAD_3_BUTTON = 257
-SAVE_RAM, SYSTEM_RAM = 0, 2
+SYSTEM_RAM = 2
+ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+PASSWORD_MAX = 1040
 EDIT, PLAY, RESULT = 0, 1, 2
 
 
@@ -70,11 +72,12 @@ def read_symbols(path):
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
-        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in ('plan', 'mode', 'replay'):
+        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in (
+                'plan', 'mode', 'replay', 'campaign', 'passwordText'):
             address = int(fields[0], 16)
             check(address & 0xff0000 == 0xff0000, f'not in work RAM: {line}')
             offsets[fields[2].partition('.lto_priv.')[0]] = address & 0xffff
-    check(len(offsets) == 3, f'missing plan, mode or replay in {path}')
+    check(len(offsets) == 5, f'missing kiosk or campaign symbols in {path}')
     return offsets
 
 
@@ -198,7 +201,7 @@ class PanelStyle:
         # Sample the pre-rendered title's key strip, notices and selected ribbon.
         self.ink = colors(title, 0, 184, 320, 198).most_common(1)[0][0]
         self.paper = colors(title, 0, 199, 320, 220).most_common(2)[1][0]
-        self.gold = colors(title, 76, 187, 136, 196).most_common(1)[0][0]
+        self.gold = colors(title, 82, 149, 87, 154).most_common(1)[0][0]
         self.wine = colors(title, 90, 148, 230, 155).most_common(1)[0][0]
         check(len({self.ink, self.paper, self.gold, self.wine}) == 4, 'missing title colors')
 
@@ -344,7 +347,7 @@ def fast_playback(game, route):
     check(game.mode() == PLAY, 'x32 finished early')
     game.frames(1, 'c')
     game.expect(RESULT, result, f'x32 result frame {frames}')
-    game.frames(6, 'c')  # holding through the result must not open the save menu
+    game.frames(6, 'c')  # holding through the result must not dismiss it
 
 
 def release_and_cancel(game, route):
@@ -386,7 +389,46 @@ def record(game, route):
         previous = end
 
 
-def adventure(game, route, title, sram):
+def ram_bytes(game, name, size):
+    base = game.symbols[name]
+    return bytes(game.ram[(base+i) ^ (sys.byteorder == 'little')] for i in range(size))
+
+
+def campaign(game):
+    # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
+    # taxi/residents and flags. No host padding or pointer fields.
+    return ram_bytes(game, 'campaign', 873)
+
+
+def password(game):
+    room = game.screen()
+    game.tap('c', wait=40)
+    check(game.screen() != room, 'hotel password did not open')
+    code = ram_bytes(game, 'passwordText', PASSWORD_MAX + 1).split(b'\0')[0].decode('ascii')
+    check(0 < len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code), 'invalid password')
+    game.tap('a', wait=40)
+    return code
+
+
+def enter(game, code, typo=False):
+    game.tap('c', wait=35)
+    x = y = 0
+    for ch in code:
+        row, col = divmod(ALPHABET.index(ch), 8)
+        dx, dy = (col-x) % 8, (row-y) % 4
+        game.tap(*(['right']*dx if dx <= 4 else ['left']*(8-dx)),
+                 *(['down']*dy if dy <= 2 else ['up']*(4-dy)), 'a', wait=3)
+        x, y = col, row
+    if typo:
+        before = campaign(game)
+        game.tap('a', 'start', wait=30)
+        check(campaign(game) == before, 'invalid password changed campaign')
+        game.tap('b')
+    game.tap('start', wait=85)
+    check(password(game) == code, 'password did not reproduce the checkpoint')
+
+
+def adventure(game, route, title):
     game.tap(*(['a'] * 7), *HOTEL, *(['a'] * 12), wait=25)
     game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
     game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
@@ -394,38 +436,28 @@ def adventure(game, route, title, sram):
     playback(game, route)
     fast_playback(game, route)  # repeating a win must not pay or advance time twice
     game.frames(3)
-    game.tap('c', 'a', wait=45)
-    # GX exposes both bus lanes. Find the odd-byte lane by its record magic.
-    lanes = [bytes(sram)[i::2] for i in (0, 1)]
-    data = next((lane for lane in lanes if lane[30720:30722] == b'DC'), None)
-    check(data is not None, 'missing adventure save in slot 1')
-    check(struct.unpack_from('>II', data, 5) == (712897, 12), 'adventure day/balance')
-    check(struct.unpack_from('>HHHB', data, 17) == (622, 190, 215, 59), 'office clock/loot/ticks')
-    check(data[28] == 1 and data[39] == 53, 'expected first job and Justin White share')
     game.tap('a', wait=40)
     check(game.screen() != title, 'skipped police')
     if game.hz == 60:
         game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
     else:
         game.tap('start', 'a', 'a', wait=40)
-    game.tap('c', 'down', 'a', wait=40)
-    after = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
-    check(struct.unpack_from('>I', after, 9)[0] == 129 and after[39] == 62, 'post-learning payout')
-    check(struct.unpack_from('>H', after, 19)[0] == 0, 'sold cash remained in inventory')
-    check(struct.unpack_from('>H', after, 17)[0] == 892, 'Maloya visit at 14:52')
-    game.tap('start', 'c', 'down', 'a', 'a', 'a', wait=45)
-    after = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
-    check(after[:3] == b'CA\x01', 'campaign did not replace kiosk slot 2')
+    game.tap('start', wait=55)
+    data = campaign(game)
+    check(struct.unpack_from('>I', data, 512)[0] == 129 and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 892), 'Maloya visit at 14:52')
+    check(not any(data[524:720]), 'sold cash remained in inventory')
+    code = password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
+    return code
 
 
-def second_job(game, sram, title):
+def second_job(game, code, title):
     # Load the continuing campaign. Two survey visits remove the knowledge
     # penalty; choose the Fiat and Justin, then give him 30s at the car.
-    game.tap('c', 'down', 'a', wait=70)
-    check(game.screen() != title, 'campaign slot 2 did not load')
+    enter(game, code, typo=True)
     game.tap('a', 'a', 'b', 'a', 'b', 'start',
              'a', 'a', 'a', 'right', 'down', 'a', 'start', wait=55)
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
@@ -433,53 +465,25 @@ def second_job(game, sram, title):
                           ('right', 10), ('up', 9), ('a', 2), ('down', 1),
                           ('left', 10), ('down', 14), ('left', 19)]:
         game.tap(*([button] * count))
-    # Slot 2 contains the campaign and an obsolete kiosk plan. Confirm the
-    # replacement, undo one step, then restore both burglars before replay.
-    game.tap('c', 'up', 'down', 'right', 'a', 'a', wait=25)
-    raw = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')
-    check(raw[16384:16387] == b'PL\x01', f'no crew record in slot 2: {raw[16384:16394]!r}')
-    game.tap('b', wait=120)
-    game.tap('c', 'up', 'down', 'down', 'a', wait=35)
-    game.frames(90)
+    game.tap('b', 'left', wait=100)  # undo and re-record from RAM
     game.tap('start')
     game.frames(260, 'c')
     game.frames(60)
-    game.tap(*(['a'] * 7), 'c', 'down', 'a', 'a', 'a', 'b', wait=55)
+    game.tap(*(['a'] * 7), wait=55)
+    data = campaign(game)
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1094), 'second job date/time')
+    check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
+    check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
+    check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
+    code = password(game)
+    game.tap('b', wait=55)
     check(game.screen() == title, 'Tante Emma did not return to title')
-    data = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
-    when = struct.unpack_from('>IH', data, 3)
-    check(when == (712897, 1094), f'second job date/time: {when}, milestone {data[15]}')
-    check(data[13:18] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
-    check(data[6144:6147] == b'PL\x01', 'standalone team plan was lost')
-    check(struct.unpack_from('>I', data, 314)[0] == 128, 'Tante Emma loot')
-    check(data[506:510] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
-    print(f'{game.hz} Hz: campaign reload, two surveys, Justin, Tante Emma £128 OK', flush=True)
+    print(f'{game.hz} Hz: password, two surveys, Justin, Tante Emma £128 OK', flush=True)
+    return code
 
 
-def slot_three(game, style, top):
-    before = game.screen()
-    game.tap('c')
-    first = game.screen()
-    check(first != before, 'C did not open slots')
-    check(colors(first, 200, top, 288, top+8)[style.wine] > 300, 'missing slot number ribbon')
-    style.footer(first, 'save/load')
-    game.tap('b')
-    check(game.screen() == before, 'cancel did not restore previous screen')
-    game.tap('c', 'up')
-    third = game.screen()
-    game.tap('down')
-    check(game.screen() == first, 'Down did not wrap to slot 1')
-    game.tap('down')
-    second = game.screen()
-    check(len({first, second, third}) == 3, 'expected three distinct slots')
-    game.tap('down')
-    check(game.screen() == third, 'Up did not wrap to slot 3')
-    game.tap('a', wait=60)
-    check(game.screen() != third, 'A did not leave slot menu')
-
-
-def hotel_cursor(game, title):
-    game.tap('c', 'down', 'a', wait=70)
+def hotel_cursor(game, title, code):
+    enter(game, code)
     room = game.screen()
     # The hotel backdrop is static. A redundant scene load blanks several
     # frames, which is invisible to a single screenshot after the menu settles.
@@ -496,12 +500,6 @@ def hotel_cursor(game, title):
 def exercise(game, saved):
     game.ram = game.memory(SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
-    # GX can report zero size for untouched SRAM after the first frame.
-    # Keep its complete libretro buffer, including unused byte lanes.
-    sram = game.memory(SAVE_RAM)
-    if saved is not None:
-        check(len(saved) == len(sram), 'SRAM size changed between boots')
-        sram[:] = saved
     game.frames(120)
     intro = game.screen()
     game.tap('start', wait=45)
@@ -510,9 +508,11 @@ def exercise(game, saved):
     style.footer(intro, 'intro')
     route = read_route()
     if saved is not None:
-        hotel_cursor(game, title)
-        second_job(game, sram, title)
+        hotel_cursor(game, title, saved)
+        return second_job(game, saved, title)
     if saved is None:
+        game.tap('c', 'a', 'start', 'b', 'c', wait=30)
+        check(game.screen() == title, 'invalid password / cancel')
         game.tap('left', wait=40)
         atlas = game.screen()
         check(atlas != title, 'building atlas did not open')
@@ -537,20 +537,13 @@ def exercise(game, saved):
         pub(game, title, style)
         record(game, route)
         release_and_cancel(game, route)
-    before = bytes(sram)
-    slot_three(game, style, 176 if saved is None else 144)
-    if saved is None:
-        check(bytes(sram) != before, 'save did not change SRAM')
-    game.expect(EDIT, route[-1][1], 'restored plan' if saved else 'saved plan')
     fast_playback(game, route)
     frames = playback(game, route)
     game.tap('a', wait=45)
     check(game.screen() == title, 'escape did not return to title')
-    if saved is None:
-        adventure(game, route, title, sram)
-    print(f'{game.hz} Hz: {"restored SRAM" if saved else "both pub branches, recorded plan"}; '
+    print(f'{game.hz} Hz: both pub branches, recorded plan; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)
-    return bytes(sram)
+    return adventure(game, route, title)
 
 
 def boot(path, rom, symbols, hz, saved):
@@ -588,7 +581,7 @@ def main():
     for hz in (60, 50):
         saved = None
         for phase in ('record', 'restore'):
-            # Spawn even on fork-based systems. Only SRAM crosses the power cycle.
+            # Only the human-readable password crosses the power cycle.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved)
                 try:

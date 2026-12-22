@@ -90,13 +90,6 @@ void investigate(unsigned long buildingId)
     puts("Investigation requires the cartridge.");
 }
 
-int slotMenu(GameState *game, Plan *plan, int writing)
-{
-    check(writing && gameValid(game) && plan->count, "save request");
-    puts("Saving requires the cartridge.");
-    return 0;
-}
-
 static void kiosk(GameState *game, Plan *plan)
 {
     static const unsigned char steps[][2] = {
@@ -132,7 +125,7 @@ static int adventure(const char *buttons)
     if (test) check(!*route && game.ticks == 215 && game.loot == 190 && game.day == 712897 &&
                     game.minute == 622, "kiosk replay at 10:22");
     post = buttons;
-    aftermath(&game, &plan);
+    aftermath(&game);
     if (test)
     {
         check(!*post && gameValid(&game) && (game.events & GAME_CLEARED) && (game.events & GAME_SETTLED) &&

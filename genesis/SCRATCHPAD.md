@@ -1,5 +1,42 @@
 # Genesis port scratchpad
 
+## Password-only cartridge — 2026-12-22
+
+- [Controls and opening route](#current-build--2026-12-22). This build replaces
+  the save slots and plan files mentioned in earlier test reports. The cartridge
+  has no backup RAM mapping; the Mac launcher no longer accesses save files.
+- SGDK ROM `885340a75556f727f38a67e6a6e4782d2738726185a6f053b8bac245b4fe1d35`,
+  checksum `61D4`: 2,073,480 bytes linked (12,100 smaller than `d0c0d754`),
+  2,097,152 padded. The unbanked 4 MiB range leaves 2,120,824 bytes for code
+  and assets. Package validation accepted a synthetic 4 MiB image and rejected
+  two bytes over the limit and an SRAM header.
+- A zero-padded 4 MiB test copy with adjusted ROM end booted in GX at 60 Hz
+  and passed password entry through Tante Emma. Its upper half held padding.
+  `package.py` with a temporary Git index and `distribution.py` reproduced
+  the normal 2 MiB cartridge byte-for-byte from the developer ZIP.
+- Genesis Plus GX `51348f6`, Linux arm64: `cartridge.py` passed both branches,
+  undo/retry, invalid input, cancellation, cold-process resume and Tante Emma
+  at 50/60 Hz. The Justin/Maloya checkpoint `CJAE 8BG5 6EBH 2ASF EZAA KT`
+  restores £129, 14:52, the Fiat and crowbar. Screens: `build/genesis/entry.png`
+  and `build/genesis/code.png`. `longplay.py` at both rates resumed after each
+  London job and the Tower, reached Starford tick 6090 and returned from the
+  solo credits. Job nine with unsold goods used 74 characters.
+- `profile_rom.py`: identical password sequences across regions. Static RAM
+  29,230 bytes, minimum free heap 21,186 bytes, estimated stack high water
+  2,052 NTSC / 2,048 PAL of 2,560 bytes. Peak queued DMA 4,088 units, 49
+  entries. These are frame-end samples and exclude immediate transfers.
+- `check.py` passed, including alternate recruitment, the ring, pending
+  follow-ups, the agent's one-time payment, the Crown, romance, and a synthetic
+  470-character inventory. SDL panel diagnostic `sh genesis/sdl/run.sh --check`
+  passed both police routes and Starford. Password entry is cartridge-only.
+- V1 stores changes from the scripted milestones and common tutorial outcome,
+  with two checksum characters. Codes grow with inventory, surveys, contacts
+  and story events. The clock, wallet, share, shops, unsold loot, job access,
+  contacts and story choices carry over. Ordinary visit counts, menu cursors
+  and player plans do not. Keep V1 table ordering and defaults stable.
+- Next: test [physical cartridge power cycles](HARDWARE.md), long codes on
+  a television and the Mac launcher on Apple Silicon. No hardware run yet.
+
 ## Unified panels — 2026-12-22
 
 - Live dialogue: compared GX hotel, narrator and monastery panels to Briggs
@@ -86,7 +123,7 @@ open `build/genesis/DerClou.bin` in a Genesis emulator. Start (Return), A
 Station, **Direkt zum Pub** for Briggs or **Intro ansehen** to replay the
 opening. Up/Down selects; Start or A confirms; B goes back. Left at the title
 opens all 28 building surveys; Right opens the Starford radio exercise, ending
-preview and successful example plan (spoilers). C loads a save.
+preview and successful example plan (spoilers). C opens password entry.
 
 **New Game:** After the arrival, choose London. From Victoria take Holland
 Street, enter the hotel, bluff as Mark Goldberg, take Mami's call and go to
@@ -102,17 +139,15 @@ return to normal speed. Start+C begins at 32×. B returns to editing. At the
 result, Start repeats. A returns to the title on the shortcut; successful
 adventure jobs go to the police report instead. A through the call and choose
 the second answer to the sailor, or Start at the police report for a shortcut
-to the dealers. A accepts Maloya's offer. At the hotel C saves, A exits and
-Start continues the campaign. C at the hotel menu saves a campaign slot.
+to the dealers. A accepts Maloya's offer. At the post-kiosk summary, press
+**Start** to continue to London. A exits to the title.
 
-Press **C** while editing away from an action target, or on the result, to
-save. Press **C** at the title to load. Up/Down selects slot 1–3, A confirms
-(twice to overwrite), B cancels. Check the balance, time and progress before
-confirming. A campaign save keeps a separate crew plan in that slot; a kiosk
-save replaces both records. A completed adventure save resumes after the job.
-The Mac launcher
-persists GX's raw 64 KiB image in `~/Library/Application Support/` under
-`local.derclou.genesis/DerClou.srm` every 60 frames and on normal exit.
+**Passwords:** In the campaign hotel, press **C** or select **Passwort anzeigen**.
+Write down all groups in order; Left/Right changes pages for long codes.
+Press **C** at the title, move around the letter grid with the D-pad, **A**
+to enter each character, **B** to erase, **Start** to resume or **C** to cancel.
+Leave out spaces. An invalid password stays editable. The tutorial and solo pub
+shortcut have no checkpoints. Previous `.srm` files are ignored and left intact.
 
 ## Phase 4 — desktop and cartridge comparisons
 
@@ -150,12 +185,12 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   and Left+Start for the previous one.
 - D-pad moves the selected burglar. Review the action and estimated duration
   beside **A** before pressing it. C+A compares tools. B undoes or leaves an empty
-  plan. C shows commands (switch, wait, signal, receive, close, drop, clear,
-  save and load). A standalone crew plan can share an SRAM slot with a campaign,
-  but not a paired kiosk save. Use the same building, crew and equipment to load.
+  plan. C shows commands (switch, wait, signal, receive, close, drop, clear).
+  Plans stay in work RAM during editing, replay and retry. Leaving the mission
+  discards the plan. Starting a new session initializes the editor again.
   Up/Down selects and Left/Right changes the argument. Start replays the team,
   hold C for fast playback. After each job, visit the shops and dealers. The
-  hotel also offers London visits and saves (876-byte `CA` records).
+  hotel also offers London visits and passwords.
 - The general planner uses a shared 8,064-byte command pool, preloaded guard
   patrols and fixed Starford partners. Camera follows the selected burglar.
   Trigger availability, evidence, sale prices and skills use approximations;
@@ -163,10 +198,10 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   campaign uses a hotel hub instead of the full street navigation loop.
 - GX at both rates: the original seven-minute recruitment leads to minute 819,
   the kiosk job to minute 622 on day 712897, then to the
-  hotel with £129 after the £117 payment. Loaded slot 2 in a fresh process,
+  hotel with £129 after the £117 payment. Entered the password in a fresh process,
   surveyed Tante Emma twice, hired Justin again and recorded his 30-second
   wait. Matt forced the door and register, picked up £128, and escaped. The
-  save after the result and second milestone contained £128 unsold, minute
+  campaign after the result and second milestone contained £128 unsold, minute
   1094 and building flags `[255,10,0,1]`. Exact inputs: `cartridge.py`.
 - The initial two-job profile measured a 2,362-byte stack high-water estimate
   against a 2,560-byte reservation. This prompted moving the roster, temporary
@@ -188,7 +223,7 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   noise. In the host check at Tower door 430142 the drill took 117 ticks and
   raised an alarm; the quieter brace took 309 and avoided it.
 - `python3 -B genesis/tests/longplay.py --hz 60` and `--hz 50` drove this
-  entire route in GX with pad inputs. After the Tower, save and play Starford:
+  entire route in GX with pad inputs. After the Tower, resume by password and play Starford:
   Matt's three calls to Ken/Briggs/Briggs start at 2054, 2699 and 5790. All
   four final positions matched, 17 calls total, tick 6090. Reached the solo
   epilogue, scrolled credits and returned to title. The other endings have
@@ -243,19 +278,19 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   `python3 -B genesis/tests/profile_rom.py` measures the local GX build.
   See [distribution gates](DISTRIBUTION.md) before any publication.
 
-## Phase 3 — persistent kiosk slice
+## Phase 3 — historical kiosk prototype (superseded by passwords)
 
 - `convert_game.py` reads the original story, objects and 20 relation entries.
   The prototype starts with £3, adds £15 once, grants kiosk access, the Fiat
   and a loaned crowbar. Escape consumes access and records £190 as unsold loot.
-  Repeat playback can't grant a second award. Saves currently resume kiosk
-  planning, including practice after success; earlier scenes aren't saveable.
-- 32 KiB odd SRAM at $200001–20FFFF. The current mapper requires a ROM no
-  larger than 2 MiB. Three 6 KiB state + 4 KiB plan pairs have separate CRCs
-  and a shared generation. Interrupted overwrites may invalidate that slot.
+  Repeat playback can't grant a second award. The earlier prototype supported
+  saving during kiosk planning and practice.
+- The former 32 KiB odd SRAM mapping at $200001–20FFFF limited ROM size
+  to 2 MiB. Three 6 KiB state + 4 KiB plan pairs had separate CRCs
+  and a shared generation. Interrupted overwrites could invalidate that slot.
   The original serialized state is 29 bytes; schema 2 uses 40 and reads
   schema 1. The reference route is 12 + 5 bytes.
-- Host tests exercise malformed commands, six full records, power cuts,
+- Host tests exercised malformed commands, six full records, power cuts,
   incorrect versions, cross-generation pairing, inventory, clock and rewards.
   `genesis/tests/launcher.m` exercised isolated reload, locking and write errors.
   `python3 genesis/tests/cartridge.py` with the local core and matching symbols:

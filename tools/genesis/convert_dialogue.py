@@ -19,7 +19,7 @@ PALETTE = [0, 0x220, 0xCEE, 0x6CE, 0x28C, 0x248, 0x226, 0x22A,
 SKYLINE = bytes([BLACK] * 231 + [8, 8, 9, 10, 11, 12, 9, 8, 13, 14, 14,
                                 BRASS, GOLD, GOLD, PAPER] + [BLACK] * 10)
 
-TITLE_KEYS = '↑↓ Wahl  A/START OK  C Laden  ← Pläne  → Extras'
+TITLE_KEYS = '↑↓ Wahl  A OK  C Passwort  ← Pläne  → Extras'
 CHOICE_KEYS = '↑↓ Wahl  A/START OK  B Zurück'
 NOTICES = ('basierend auf der Originalversion von neo Software',
            'Details darüber finden Sie unter www.neo.at')

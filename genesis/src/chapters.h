@@ -9,8 +9,7 @@
 // Cancellation leaves the destination campaign untouched.
 int chaptersDecline(Campaign *c, const GameState *game);
 
-// Import a cleared adventure kiosk save, including unsold cash. For later
-// saves use progressLoad, not a second import. Returns zero on invalid input.
+// Import the completed tutorial, including unsold cash. Returns zero on invalid input.
 int chaptersResume(Campaign *c, const GameState *game);
 
 // Call at a London stop (before its menu) or with campaignFinish's return

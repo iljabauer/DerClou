@@ -152,7 +152,7 @@ int chaptersResume(Campaign *c, const GameState *game)
     if (campaignScene(c, 25165824UL, LONDON_HOLLAND, 1) != LONDON_HOLLAND) return 0;
     c->share = game->share;
     if (game->events & GAME_SETTLED) sale(c, game);
-    // The kiosk save is authoritative for trades and elapsed time. The
+    // The tutorial is authoritative for trades and elapsed time. The
     // replay above is solely to reconstruct the missing campaign relations.
     c->wallet.money = game->money;
     c->day = game->day;

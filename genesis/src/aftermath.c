@@ -75,12 +75,11 @@ static int inquiry(GameState *game)
     return gameClear(game, share, minutes);
 }
 
-int aftermath(GameState *game, Plan *plan)
+int aftermath(GameState *game)
 {
     if (!(game->events & (GAME_CLEARED | GAME_SETTLED)) && !inquiry(game)) return 0;
     if (game->loot) settle(game);
     travelScene(LONDON_ROOM);
-    int saved = 0;
     for (;;)
     {
         panelClear();
@@ -91,14 +90,13 @@ int aftermath(GameState *game, Plan *plan)
         value(18, 3, game->loot);
         label(2, 5, "Fahrer:", PAPER);
         label(11, 5, marketPerson(game->driver)->name, PAPER);
-        if (saved) label(2, 7, "Spielstand gespeichert.", GOLD);
-        unsigned short key = readKey(game->loot ? "A Hehler  C Sichern  B Titel" : "START London  C Sichern  A Titel");
-        if (key & PAD_C) saved = slotMenu(game, plan, 1);
-        else if (game->loot && (key & PAD_A))
+        if (!game->loot) label(2, 7, "Passwort im Londoner Hotelmen" UE ".", PAPER);
+        unsigned short key = readKey(game->loot ? "A Hehler  B Titel" : "START London  A Titel");
+        if (key & PAD_C) continue;
+        if (game->loot && (key & PAD_A))
         {
             settle(game);
             travelScene(LONDON_ROOM);
-            saved = 0;
         }
         else return !game->loot && (key & PAD_START);
     }

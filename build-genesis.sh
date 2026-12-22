@@ -4,6 +4,8 @@ cd "$(dirname "$0")"
 
 # SGDK generates boot sources and intermediates in its project directory.
 project="$PWD/build/genesis/project"
+# Drop stale staged modules and objects when upgrading a save-enabled build.
+rm -rf "$project/src" "$project/out"
 mkdir -p "$project/src/boot" "$project/inc" "$project/res"
 cp genesis/src/*.c genesis/src/*.h "$project/src/"
 cp genesis/src/boot/rom_head.c "$project/src/boot/"
@@ -37,10 +39,16 @@ import struct
 import sys
 
 rom = bytearray(Path(sys.argv[1]).read_bytes())
-if len(rom) > 0x200000:
-    sys.exit('ROM overlaps SRAM: add mapper support before exceeding 2 MiB')
-if struct.unpack_from('>2sHII', rom, 0x1b0) != (b'RA', 0xf820, 0x200001, 0x20ffff):
-    sys.exit('Missing or incorrect cartridge SRAM header')
+if len(rom) > 0x400000:
+    sys.exit('ROM exceeds the unbanked 4 MiB limit')
+if rom[0x1b0:0x1bc] != b'  ' + bytes(10):
+    sys.exit('Expected a ROM-only cartridge header')
+symbols = Path(sys.argv[1]).with_name('symbol.txt').read_text().splitlines()
+linked = sum(int(fields[0], 16) for line in symbols
+             if len(fields := line.split()) == 3 and fields[2] in ('_stext', '_sdata'))
+if not 512 < linked <= len(rom):
+    sys.exit('Unexpected linked ROM size')
+print(f'ROM: {linked:,} bytes linked, {len(rom):,} padded, {0x400000-linked:,} free of 4 MiB')
 checksum = sum(word for word, in struct.iter_unpack('>H', rom[0x200:])) & 0xffff
 struct.pack_into('>H', rom, 0x18e, checksum)
 struct.pack_into('>I', rom, 0x1a4, len(rom) - 1)

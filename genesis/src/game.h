@@ -19,14 +19,14 @@ enum { GAME_HAS = 4, GAME_KNOWS = 5, GAME_JOIN = 7, GAME_JOINED_BY = 8, GAME_TAX
 enum { GAME_FIAT = 15, GAME_CROWBAR = 9510, GAME_CASH = 9602, GAME_BRIGGS = 9805 };
 #define GAME_KIOSK 509000UL
 
-// Serialize fields individually, never the host's struct image. Relations is a
-// mask indexed by the ROM table. Loot is unsold Loot_Geld, separate from money.
+// Tutorial only. Relations is a mask indexed by the ROM table.
+// Loot is unsold Loot_Geld, separate from money.
 typedef struct
 {
     GameU32 day, money, relations;
     unsigned short minute, loot, ticks;
     unsigned char location, events, exactlyness, strike, carState, burglaries;
-    // Adventure only. Zero for all shortcut states (including v1 saves).
+    // Adventure only. Zero for shortcut states.
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
     unsigned char share; // Matt's percentage

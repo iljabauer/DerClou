@@ -1,0 +1,288 @@
+#include "password.h"
+
+// V1 uses the Profidisk item, building and narrative table order and the
+// scripted defaults below. Changes to either require a new version.
+// Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
+const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+enum { VERSION = 1, FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
+static Campaign stage;
+
+// Worst case: wide counters and full masks, every optional scene, and all
+// three lists full (including each list's terminating bit).
+_Static_assert(5 * (PASSWORD_MAX - 2) >= 366 + NARRATIVE_SCENES +
+               41 * MARKET_LOOTS + 23 * 28 + 35 * MARKET_PEOPLE, "password buffer");
+
+// Compression defaults from the Justin/Maloya tutorial route (driver.json).
+// Using a fixed reference saves ~20 characters even many jobs later. The
+// actual driver, dealer, earnings and all subsequent changes override it.
+static void tutorialDefaults(void)
+{
+    MarketContacts *people = &stage.contacts;
+    people->people[0] = (MarketContact){186, 240, MARKET_JOIN | MARKET_CREW};
+    *marketContact(people, 9840) = (MarketContact){122, 24, MARKET_JOB | MARKET_KNOWS | MARKET_FILE};
+    marketContact(people, 9821)->flags |= MARKET_KNOWS;
+    marketContact(people, 9822)->flags |= MARKET_KNOWS;
+    marketContact(people, MARKET_POOLY)->flags |= MARKET_KNOWS;
+    marketContact(people, MARKET_MALOYA)->flags |= MARKET_KNOWS;
+    marketContact(people, MARKET_MALOYA)->known = 31;
+    marketContact(people, MARKET_POOLY)->known = 29;
+    marketContact(people, MARKET_PARKER)->known = 59;
+    stage.wallet.stolen = 190;
+    stage.wallet.myStolen = 117;
+}
+
+typedef struct {
+    char *out;
+    const char *in;
+    unsigned bit, limit;
+    int error;
+} Bits;
+
+static unsigned symbol(char ch)
+{
+    unsigned i = 0;
+    while (i < 32 && passwordAlphabet[i] != ch) ++i;
+    return i;
+}
+
+static unsigned checksum(const char *s, unsigned n)
+{
+    unsigned crc = 1023;
+    for (unsigned i = 0; i < n; ++i)
+    {
+        unsigned value = symbol(s[i]);
+        if (value == 32) return 1024;
+        crc ^= value << 5;
+        for (unsigned j = 0; j < 5; ++j)
+            crc = (crc << 1) ^ ((crc & 512) ? 0x633 : 0);
+    }
+    return crc;
+}
+
+// One field order for both directions. Keep partially written symbols
+// numeric until the final pass. No unaligned accesses or native bitfields.
+static uint32_t field(Bits *b, uint32_t v, unsigned width)
+{
+    if (b->error || b->bit + width > b->limit || (b->out && width < 32 && v >> width))
+    {
+        b->error = 1;
+        return 0;
+    }
+    uint32_t result = 0;
+    while (width--)
+    {
+        unsigned i = b->bit / 5, shift = 4 - b->bit % 5;
+        if (b->out)
+        {
+            if (shift == 4) b->out[i] = 0;
+            b->out[i] |= ((v >> width) & 1) << shift;
+        }
+        else result = (result << 1) | ((symbol(b->in[i]) >> shift) & 1);
+        ++b->bit;
+    }
+    return b->out ? v : result;
+}
+
+static uint32_t amount(Bits *b, uint32_t v)
+{
+    unsigned extra = field(b, v > 0xffffff ? 3 : v > 65535 ? 2 : v > 255, 2);
+    return field(b, v, 8 * (extra + 1));
+}
+
+// A few purchases or completed buildings cost just five bits each.
+// Dense sets fall back to their full mask.
+static uint32_t mask(Bits *b, uint32_t v, unsigned width)
+{
+    unsigned n = 0;
+    for (uint32_t t = v; t; t &= t-1) ++n;
+    n = field(b, n > 5 ? 6 : n, 3);
+    if (n == 6) return field(b, v, width);
+    if (n > 5 || v >> width) b->error = 1;
+    uint32_t result = 0;
+    unsigned i = 0;
+    while (n-- && !b->error)
+    {
+        if (b->out) while (i < width && !(v & (1UL << i))) ++i;
+        unsigned index = field(b, i, 5);
+        if (index >= width || index < i) { b->error = 1; return 0; }
+        result |= 1UL << index;
+        i = index + 1;
+    }
+    return result;
+}
+
+// Preserve one-shot story events, including interrupted flight and the
+// agent's advance. Ordinary location visit counts have no gameplay effect.
+static void history(Bits *b, const Campaign *src)
+{
+    for (unsigned i = 0; i < NARRATIVE_SCENES; ++i)
+    {
+        const NarrativeScene *s = &narrativeScenes[i];
+        if (s->location != -1 || stage.history.count[i] || s->limit != 1) continue;
+        // An event whose required milestone hasn't happened cannot have
+        // fired yet. Only skip dependencies already processed in ROM order.
+        unsigned j = 0;
+        for (; j < s->required; ++j)
+        {
+            const NarrativeScene *p = narrativeLink(s, NARRATIVE_REQUIRED, j);
+            if (p < s && !stage.history.count[p - narrativeScenes]) break;
+        }
+        if (j == s->required)
+            stage.history.count[i] = field(b, src->history.count[i] != 0, 1);
+    }
+    if (stage.phase == CAMPAIGN_LONDON && narrativeCount(&stage.history, 31981568UL))
+        stage.taxi[61 / 8] |= 1u << (61 % 8);
+}
+
+// Sparse lists use a presence bit followed by an ascending index. Reject
+// duplicate/out-of-range indices before touching any campaign array.
+static unsigned next(Bits *b, unsigned i, unsigned end, unsigned width)
+{
+    if (!field(b, i < end, 1)) return end;
+    unsigned index = field(b, i, width);
+    if (index < i || index >= end) { b->error = 1; return end; }
+    return index;
+}
+
+static void extras(Bits *b, const Campaign *src)
+{
+    unsigned i = 0;
+    for (;; ++i)
+    {
+        if (b->out) while (i < MARKET_LOOTS && !src->loot[i]) ++i;
+        i = next(b, i, MARKET_LOOTS, 6);
+        if (i == MARKET_LOOTS) break;
+        stage.loot[i] = amount(b, src->loot[i]);
+        if (!stage.loot[i]) b->error = 1;
+    }
+    for (i = 0;; ++i)
+    {
+        if (b->out) while (i < 28)
+        {
+            const CampaignBuilding *p = &src->buildings[i], *q = &stage.buildings[i];
+            if (p->has != q->has || p->exactlyness != q->exactlyness || p->strike != q->strike) break;
+            ++i;
+        }
+        i = next(b, i, 28, 5);
+        if (i == 28) break;
+        CampaignBuilding *p = &stage.buildings[i];
+        p->has = field(b, src->buildings[i].has, 1);
+        if (p->completed && p->has && i != TOWER) { b->error = 1; return; }
+        p->exactlyness = field(b, src->buildings[i].exactlyness, 8);
+        p->strike = field(b, src->buildings[i].strike, 8);
+    }
+    for (i = 0;; ++i)
+    {
+        if (b->out) while (i < MARKET_PEOPLE)
+        {
+            const MarketContact *p = &src->contacts.people[i], *q = &stage.contacts.people[i];
+            if (p->flags != q->flags || p->known != q->known || p->capability != q->capability ||
+                ((src->residents[i/8] ^ stage.residents[i/8]) & (1u << (i%8)))) break;
+            ++i;
+        }
+        i = next(b, i, MARKET_PEOPLE, 6);
+        if (i == MARKET_PEOPLE) break;
+        const MarketContact *p = &src->contacts.people[i];
+        MarketContact *q = &stage.contacts.people[i];
+        if (field(b, p->flags != q->flags, 1))
+            q->flags = field(b, p->flags, 5);
+        if (field(b, p->known != q->known, 1))
+            q->known = field(b, p->known, 8);
+        if (field(b, p->capability != q->capability, 1))
+            q->capability = field(b, p->capability, 11);
+        if (!q->capability || q->capability > 1531) b->error = 1;
+        unsigned bit = 1u << (i%8);
+        if (field(b, ((src->residents[i/8] ^ stage.residents[i/8]) & bit) != 0, 1))
+            stage.residents[i/8] ^= bit;
+    }
+}
+
+static int transfer(Bits *b, const Campaign *src)
+{
+    if (field(b, VERSION, 4) != VERSION) return 0;
+    uint32_t completed = 0;
+    if (b->out)
+        for (unsigned i = 0; i < 28; ++i)
+            if (i != TOWER && src->buildings[i].completed) completed |= 1UL << i;
+    completed = mask(b, completed, 28);
+    unsigned pending = field(b, src->burglaries - src->milestone, 1);
+    unsigned phase = field(b, src->phase, 3);
+    unsigned love = field(b, src->inLove, 1);
+    int kiosk = field(b, narrativeCount(&src->history, NARRATIVE_FREE_RIDE) != 0, 1);
+    if (b->error || !campaignCheckpoint(&stage, completed, pending, phase, love, kiosk) ||
+        (b->out && stage.burglaries != src->burglaries)) return 0;
+
+    if (kiosk) tutorialDefaults();
+    history(b, src);
+    stage.day = FIRST_DAY + amount(b, src->day - FIRST_DAY);
+    stage.minute = field(b, src->minute, 11);
+    stage.wallet.money = amount(b, src->wallet.money);
+    if (field(b, src->wallet.stolen != stage.wallet.stolen ||
+                 src->wallet.myStolen != stage.wallet.myStolen, 1))
+    {
+        stage.wallet.stolen = amount(b, src->wallet.stolen);
+        stage.wallet.myStolen = amount(b, src->wallet.myStolen);
+    }
+    stage.share = field(b, src->share, 7);
+    stage.contacts.jobOffers = field(b, src->contacts.jobOffers, 8);
+    unsigned popularity = marketPerson(MARKET_MATT)->popularity + 10 * stage.contacts.jobOffers;
+    stage.contacts.popularity = popularity > 255 ? 255 : popularity;
+    if (field(b, src->contacts.popularity != stage.contacts.popularity, 1))
+        stage.contacts.popularity = field(b, src->contacts.popularity, 8);
+    stage.identityCard = field(b, src->identityCard, 1);
+    stage.present = field(b, src->present, 1);
+    stage.downingDocument = field(b, src->downingDocument, 1);
+    if (phase != CAMPAIGN_LONDON) stage.suitcase = field(b, src->suitcase, 1);
+    if (phase == CAMPAIGN_LAST_JOB) stage.jewels = field(b, src->jewels, 1);
+    if (phase >= CAMPAIGN_SOUTH)
+    {
+        stage.southStarted = field(b, src->southStarted, 1);
+        unsigned t = stage.southMinutes = field(b, src->southMinutes, 12);
+        if (t > 2399 || (t && (!stage.southStarted || t < 180)) ||
+            (t > 2100) != (phase >= CAMPAIGN_TOWER_JOB)) return 0;
+        stage.southEvents = (t > 420) | ((t > 1020) << 1) | ((t > 1500) << 2) | ((t > 2100) << 3);
+    }
+    stage.shop.owned.tools ^= mask(b, src->shop.owned.tools ^ stage.shop.owned.tools, MARKET_TOOLS);
+    stage.shop.owned.cars = mask(b, src->shop.owned.cars, MARKET_CARS);
+    stage.shop.stock.cars &= ~stage.shop.owned.cars;
+    stage.shop.stock.cars ^= mask(b, src->shop.stock.cars ^ stage.shop.stock.cars, MARKET_CARS);
+    stage.shop.stock.tools ^= mask(b, src->shop.stock.tools ^ stage.shop.stock.tools, MARKET_TOOLS);
+    extras(b, src);
+    const CampaignCrew *forced = campaignForced(&stage);
+    return !b->error && stage.day >= FIRST_DAY && stage.minute < 1440 &&
+           (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&
+           stage.wallet.myStolen <= stage.wallet.stolen &&
+           (stage.contacts.people[0].flags & MARKET_CREW) &&
+           stage.share && stage.share <= 100 && stage.buildings[TOWER].has == (phase >= CAMPAIGN_TOWER_JOB) &&
+           stage.buildings[STARFORD].has == (phase == CAMPAIGN_LAST_JOB) &&
+           (!forced || marketHas(&stage.shop.owned, forced->car));
+}
+
+unsigned passwordEncode(const Campaign *c, char code[PASSWORD_MAX + 1])
+{
+    Bits b = {.out = code, .limit = (PASSWORD_MAX - 2) * 5};
+    if (!c || !code || c->ending || !narrativeCount(&c->history, NARRATIVE_BRIGGS) ||
+        !transfer(&b, c)) return 0;
+    unsigned n = (b.bit + 4) / 5;
+    for (unsigned i = 0; i < n; ++i) code[i] = passwordAlphabet[(unsigned)code[i]];
+    unsigned crc = checksum(code, n);
+    code[n++] = passwordAlphabet[crc >> 5];
+    code[n++] = passwordAlphabet[crc & 31];
+    code[n] = 0;
+    return n;
+}
+
+int passwordDecode(const char *code, Campaign *c)
+{
+    if (!code || !c) return 0;
+    unsigned n = 0;
+    while (n <= PASSWORD_MAX && code[n]) ++n;
+    if (n < 3 || n > PASSWORD_MAX) return 0;
+    n -= 2;
+    unsigned crc = checksum(code, n);
+    if (crc > 1023 || symbol(code[n]) != crc >> 5 || symbol(code[n+1]) != (crc & 31)) return 0;
+    Bits b = {.in = code, .limit = n * 5};
+    if (!transfer(&b, &stage) || b.limit - b.bit >= 5 || field(&b, 0, b.limit - b.bit)) return 0;
+    *c = stage;
+    return 1;
+}

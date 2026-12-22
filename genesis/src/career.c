@@ -4,7 +4,7 @@
 #include "followup.h"
 #include "mission.h"
 #include "planner.h"
-#include "progress.h"
+#include "password.h"
 #include "starford_run.h"
 #include <genesis.h>
 #include "audio.h"
@@ -12,16 +12,12 @@
 #include "ending.h"
 #include "investigate.h"
 #include "panel.h"
-#include "save.h"
 #include "streets.h"
 #include "travel.h"
 
 static Campaign campaign;
 static Mission mission;
 static Job world;
-
-int careerLoad(u16 slot) { return progressLoad(slot, &campaign); }
-int careerSave(u16 slot) { return progressSave(slot, &campaign); }
 
 void careerDemo(void)
 {
@@ -209,9 +205,9 @@ static void visit(void)
     }
 }
 
-void careerResume(void)
+static void careerResume(void)
 {
-    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Spiel speichern"};
+    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
     {
@@ -230,7 +226,7 @@ void careerResume(void)
             label(3, i+2, text, i == row ? GOLD : PAPER);
         }
         label(1, row + 2, ">", GOLD);
-        u16 key = choose("A W" AE "hlen  C Sichern  B Titel", 0xffff);
+        u16 key = choose("A W" AE "hlen  C Passwort  B Titel", 0xffff);
         if (key & PAD_B) break;
         if (key & (PAD_UP | PAD_DOWN))
         {
@@ -239,7 +235,7 @@ void careerResume(void)
         }
         else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == 3))
         {
-            if (slotMenu(0, 0, 1)) notice("Spielstand gespeichert.");
+            passwordShow(&campaign);
         }
         else if (key & (PAD_A | PAD_START))
         {
@@ -254,6 +250,13 @@ void careerResume(void)
     if (campaign.ending == CAMPAIGN_ALONE) playEnding();
     else if (campaign.ending) chaptersEnding(&campaign);
     streetStop();
+}
+
+int careerPassword(void)
+{
+    if (!passwordEnter(&campaign)) return 0;
+    careerResume();
+    return 1;
 }
 
 void careerStart(const GameState *completed)

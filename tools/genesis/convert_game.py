@@ -54,7 +54,7 @@ def generate(path):
     values['REGISTER_CASH'], = (v for k, left, right, v in relations('TOBAETA0.REL')
                                 if (k, left, right) == (20007, 20039, 9602))
 
-    # Bit positions are part of the save format. Append new edges after these.
+    # Bit positions are shared with the tutorial's relation masks.
     edges = []
 
     def edge(kind, obj, value=1):

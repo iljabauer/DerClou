@@ -47,7 +47,7 @@ In Starford hold C for ×32 and call Ken once and Herbert twice **when prompted*
 with A. B exits.
 
 This is a 60 Hz panel diagnostic with static street art. It skips the intro,
-investigation view, audio and saves. The kiosk uses the fixed 215-tick plan
+investigation view, audio and campaign passwords. The kiosk uses the fixed 215-tick plan
 through `plan.c` without displaying the editor or replay. Canceling the trip,
 declining the offer or leaving organization ends the preview. Starford runs
 separately and exercises synchronization only.

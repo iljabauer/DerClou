@@ -1,14 +1,12 @@
-// Host modules: editor, buildings, crew, storage. Needs generated buildings_data.h
+// Host modules: editor, buildings, crew. Needs generated buildings_data.h
 // and starford_data.h, no console libraries.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "editor.h"
 #include "starford_data.h"
-#include "storage.h"
 
 static Editor e;
-static uint8_t bytes[STORAGE_PLAN_CAPACITY];
 static CrewTrack tracks[CREW_BURGLARS + CREW_GUARDS];
 static const CrewTrack roster[] = {{.id = 9801, .combat = 92}, {.id = 9803}, {.id = 9805}, {.id = 9832}};
 
@@ -62,9 +60,7 @@ static void commands(void)
     assert(editorUndo(&e, 0) && e.actors[0].ticks == 41);
     assert(!editorBacktrack(&e, 0, 42) && !editorBacktrack(&e, 0, 38));
     assert(!editorBacktrack(&e, 0, 7) && e.actors[0].ticks == 41);
-    uint16_t length = editorPack(&e, bytes, sizeof bytes);
-    assert(length && editorInit(&e, 509000, roster, 3));
-    assert(editorUnpack(&e, bytes, length) && editorTracks(&e, tracks) == 3);
+    assert(editorTracks(&e, tracks) == 3);
     Crew crew;
     CrewJob job = {.burglars = 3, .tracks = tracks, .maxVolume = 255};
     assert(crewInit(&crew, &job));
@@ -123,12 +119,7 @@ static void kiosk(void)
     walk(CREW_DOWN, 37);
     walk(CREW_LEFT, 23);
     assert(e.actors[0].ticks == 214 && e.used == 61);
-    uint16_t n = editorPack(&e, bytes + 5, sizeof bytes - 5);
-    assert(n == 53 && storageWrite(1, STORAGE_PLAN, bytes, n + 5));
-    memset(bytes, 0, sizeof bytes);
-    assert(storageRead(1, STORAGE_PLAN, bytes, sizeof bytes) == n + 5);
-    assert(editorInit(&e, 509000, roster, 1));
-    assert(editorUnpack(&e, bytes + 5, n) && editorTracks(&e, tracks) == 1);
+    assert(editorTracks(&e, tracks) == 1);
     assert(tracks[0].area == 508001 && tracks[0].combat == 92 && tracks[0].size == 61);
     Crew crew;
     uint32_t loot = 0;
@@ -162,12 +153,7 @@ static void starford(void)
     add(0, CREW_SIGNAL, 15, 9805, 0);
     add(0, CREW_WAIT, 3076, 0, 0);
     add(0, CREW_SIGNAL, 15, 9805, 0);
-    uint16_t n = editorPack(&e, bytes, sizeof bytes);
-    assert(n == 34 && editorUndo(&e, 0));
-    bytes[n - 1] = 0; // attempt to replace Marc's mandatory track
-    assert(!editorUnpack(&e, bytes, n) && e.used == 23);
-    bytes[n - 1] = 255;
-    assert(editorUnpack(&e, bytes, n) && editorTracks(&e, tracks) == 4);
+    assert(editorTracks(&e, tracks) == 4);
     assert(tracks[3].x == 591 && tracks[3].y == 57 && tracks[3].area == 508044);
     for (unsigned i = 1; i < 4; ++i) assert(tracks[i].data == starfordTracks[i].data);
     for (unsigned i = 4; i < 7; ++i) tracks[i] = starfordTracks[i];
@@ -179,35 +165,6 @@ static void starford(void)
     for (unsigned i = 4; i < 7; ++i) assert(crew.actors[i].guardState == CREW_KO);
 }
 
-static void malformed(void)
-{
-    assert(editorInit(&e, 509000, roster, 2));
-    add(0, CREW_SIGNAL, 15, 9803, 0);
-    add(1, CREW_WAIT_SIGNAL, 1, 9801, 0);
-    add(1, CREW_USE, 45, 20032, 9510);
-    uint16_t n = editorPack(&e, bytes, sizeof bytes);
-    assert(n == 27 && !editorPack(&e, bytes, n - 1));
-    assert(editorPack(&e, bytes, n) == n);
-    assert(editorInit(&e, 509001, roster, 2) && !editorUnpack(&e, bytes, n));
-    assert(editorInit(&e, 509000, roster, 2));
-    walk(CREW_RIGHT, 4);
-    for (uint16_t size = 0; size < n; ++size) assert(!editorUnpack(&e, bytes, size));
-    assert(!editorUnpack(&e, bytes, n + 1));
-    // Bad schema, peer, expanded lengths, roster, guard command, tool.
-    const uint8_t offsets[] = {0, 10, 10, 8, 9, 12, 16, 25};
-    const uint8_t values[] = {2, 0x10, 0x13, 0xff, 6, 0, CREW_CONTROL, 0};
-    for (unsigned i = 0; i < sizeof offsets; ++i)
-    {
-        uint8_t prev = bytes[offsets[i]];
-        bytes[offsets[i]] = values[i];
-        assert(!editorUnpack(&e, bytes, n));
-        bytes[offsets[i]] = prev;
-    }
-    assert(e.used == 4 && e.actors[0].ticks == 4 && e.actors[1].ticks == 0);
-    assert(!memcmp(e.data, (uint8_t[]){CREW_GO, 0, 4, CREW_RIGHT}, 4));
-    assert(editorUnpack(&e, bytes, n));
-}
-
 static void capacity(void)
 {
     assert(editorInit(&e, 509000, roster, 4));
@@ -216,9 +173,6 @@ static void capacity(void)
     while (editorFree(&e)) add(0, CREW_GO, 1, ++count & 1 ? CREW_LEFT : CREW_UP, 0);
     assert(!editorAppend(&e, 2, (CrewAction){CREW_WAIT, 1, 0, 0}));
     add(3, CREW_GO, 1, CREW_DOWN, 0); // merge even when full
-    uint16_t n = editorPack(&e, bytes, sizeof bytes);
-    assert(n && n < 2100 && editorBacktrack(&e, 0, 0));
-    assert(editorUnpack(&e, bytes, n) && !editorFree(&e));
     assert(editorUndo(&e, 0) && editorFree(&e) == 4 && e.actors[0].ticks == count - 1);
     assert(editorBacktrack(&e, 0, 0) && editorTracks(&e, tracks) == 4);
     assert(!memcmp(tracks[3].data, (uint8_t[]){CREW_GO, 0, 33, CREW_DOWN}, 4));
@@ -228,8 +182,7 @@ static void capacity(void)
     assert(e.actors[0].ticks == 65536 && e.actors[0].size == 8);
     assert(editorUndo(&e, 0) && e.actors[0].ticks == 65535);
     while (editorFree(&e) >= 11) add(2, CREW_USE, 45, 20032, 9510);
-    assert(!editorPack(&e, bytes, sizeof bytes)); // work-heavy plans can exceed SRAM
-    assert(editorBacktrack(&e, 2, 45) && editorPack(&e, bytes, sizeof bytes));
+    assert(editorBacktrack(&e, 2, 45) && e.actors[2].size == 11);
 }
 
 int main(void)
@@ -237,8 +190,7 @@ int main(void)
     commands();
     kiosk();
     starford();
-    malformed();
     capacity();
-    printf("Editor: kiosk 215 ticks, Starford 6090 ticks, multi-actor edits and SRAM passed (%zu bytes)\n",
+    printf("Editor: kiosk 215 ticks, Starford 6090 ticks, multi-actor edits passed (%zu bytes)\n",
            sizeof e);
 }

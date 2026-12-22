@@ -21,8 +21,8 @@ typedef struct {
     uint8_t exactlyness, strike, has, completed;
 } CampaignBuilding;
 
-// Persistent fields, no pointers. Serialize individually. Use shop, contacts,
-// wallet and loot directly with market.c; keep history with the same save.
+// Live campaign, no pointers. Passwords store changes relative to the
+// scripted hotel checkpoint. Use shop, contacts, wallet and loot with market.c.
 typedef struct {
     NarrativeHistory history;
     MarketShop shop;
@@ -42,6 +42,10 @@ typedef struct {
 // to campaignOpening (text, choices and presentation stay with the caller).
 // For normal location visits record history and advance time in the caller.
 void campaignInit(Campaign *c);
+// Recreate the hotel checkpoint's scripted unlocks. The password codec
+// applies the player's inventory, clock and optional events afterwards.
+int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
+                       unsigned phase, int inLove, int kiosk);
 void campaignOpening(Campaign *c, const NarrativeEvent *event);
 void campaignAdvance(Campaign *c, uint16_t minutes);
 int campaignTaxi(const Campaign *c, unsigned location);

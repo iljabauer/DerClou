@@ -417,6 +417,65 @@ static void forceCrew(Campaign *c, const CampaignCrew *crew)
     }
 }
 
+// Use the original event stream for the initial taxi list and jobs 1..5,
+// then the same later milestone handler as live play. No dialogue, RNG or
+// player rewards are replayed. A cancelled police follow-up stays pending.
+int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
+                       unsigned phase, int inLove, int kiosk)
+{
+    if (completed >> 28 || (completed & (3UL << TOWER)) || phase > CAMPAIGN_LAST_JOB ||
+        (kiosk && !(completed & 1))) return 0;
+    campaignInit(c);
+    c->inLove = inLove;
+    c->room = 2;
+    marketContact(&c->contacts, 9844)->flags |= MARKET_KNOWS; // hotel reception
+    set(c->taxi, 1, 1);
+    set(c->taxi, 2, 1);
+    narrativeRecord(&c->history, NARRATIVE_ARRIVAL);
+    narrativeRecord(&c->history, NARRATIVE_HOTEL);
+    narrativeRecord(&c->history, NARRATIVE_MAMI);
+    narrativeRecord(&c->history, narrativeLocation(LONDON_ROOM)->id);
+    Response response = {c, !kiosk};
+    if (!narrativePlay(NARRATIVE_BRIGGS, 0, apply, &response)) return 0;
+    c->loot[9634 - MARKET_LOOT] = 0; // the ring may have been sold
+    c->shop.owned = marketInitial.owned;
+    if (kiosk) narrativeRecord(&c->history, NARRATIVE_FREE_RIDE);
+    for (unsigned i = 0; i < 28; ++i)
+        if (completed & (1UL << i)) ++c->burglaries;
+    if (c->burglaries > 9 || pending > c->burglaries ||
+        (c->burglaries - pending == 9) != (phase != CAMPAIGN_LONDON)) return 0;
+    while (c->milestone < c->burglaries - pending)
+    {
+        uint32_t id = milestones[c->milestone];
+        if (c->milestone < 5)
+        {
+            if (!narrativePlay(id, 0, apply, &response)) return 0;
+            ++c->milestone;
+        }
+        else
+        {
+            milestone(c);
+            narrativeRecord(&c->history, id);
+        }
+    }
+    if (pending) narrativeRecord(&c->history, NARRATIVE_SEARCH);
+    for (unsigned i = 0; i < 28; ++i)
+        if (completed & (1UL << i))
+        {
+            c->buildings[i] = (CampaignBuilding){255, i == KIOSK && kiosk ? 5 : 10, 0, 1};
+            set(c->taxi, stops[i], 0);
+        }
+    c->phase = phase;
+    if (phase >= CAMPAIGN_TOWER_JOB)
+    {
+        c->buildings[TOWER].has = 1;
+        c->buildings[TOWER].completed = phase == CAMPAIGN_LAST_JOB;
+        c->buildings[STARFORD].has = phase == CAMPAIGN_LAST_JOB;
+        forceCrew(c, campaignForced(c));
+    }
+    return 1;
+}
+
 void campaignEnterSouth(Campaign *c, uint16_t (*randomBelow)(void *, uint16_t), void *context)
 {
     if (c->ending || (c->phase != CAMPAIGN_SOUTH && c->phase != CAMPAIGN_TOWER_JOB)) return;

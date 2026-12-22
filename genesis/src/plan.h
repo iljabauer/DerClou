@@ -31,9 +31,6 @@ void planReset(Plan *plan);
 unsigned short planContext(const Burglar *actor);
 int planRecord(Plan *plan, unsigned short action);
 void planUndo(Plan *plan);
-// Store only the commands. Rebuild and validate the endpoint against this map.
-unsigned short planPack(const Plan *plan, unsigned char *data, unsigned short capacity);
-int planUnpack(Plan *plan, const unsigned char *data, unsigned short size);
 int atCar(const Burglar *actor);
 void replayStart(Replay *replay);
 int replayFrame(Replay *replay, const Plan *plan, unsigned short hz);
