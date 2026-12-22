@@ -24,58 +24,98 @@ static Replay replay;
 static u16 mode;
 static u16 cachedRows[32];
 static u16 saved;
-static bool adventure;
+static bool practice, escaped;
 
-static void showPanel(const Burglar *actor)
+static bool toPolice(const GameState *game)
+{
+    return (game->events & (GAME_ADVENTURE | GAME_ESCAPED)) == (GAME_ADVENTURE | GAME_ESCAPED);
+}
+
+static u16 editAction(void)
+{
+    return plan.count == sizeof(plan.actions) ? NO_ACTION : planContext(&plan.end);
+}
+
+static const char *editHint(u16 action)
+{
+    if (plan.count == sizeof(plan.actions)) return "Plan voll. Mit B Platz schaffen.";
+    if (action == OPEN_DOOR) return "T" UE "r mit dem Brecheisen aufbrechen";
+    if (action == OPEN_TILL) return "Kasse mit dem Brecheisen aufbrechen";
+    if (action == TAKE_CASH) return "Geld aus der Kasse nehmen";
+    if (plan.end.loot) return atCar(&plan.end) ? "Der Fluchtweg zum Fiat steht!" : "Mit der Beute zur" UE "ck zum Fiat!";
+    if (plan.end.landscape == LOCKED) return "Geh vor die T" UE "r und schau nach oben.";
+    return plan.end.landscape == INSIDE ? "Zur Kasse rechts am Tresen." : "Zur" UE "ck zur offenen Kasse!";
+}
+
+static void showPlayback(bool fast)
+{
+    static const char *const steps[] = {
+        "Matt geht nach oben.", "Matt geht nach unten.", "Matt geht nach rechts.", "Matt geht nach links.",
+        "Matt bricht die T" UE "r auf.", "Matt bricht die Kasse auf.", "Matt nimmt das Geld.", "Plan beendet."
+    };
+    u16 action = replay.cursor < plan.count ? plan.actions[replay.cursor] : NO_ACTION;
+    label(2, 2, steps[action], PAPER);
+    if (action >= OPEN_DOOR && action != NO_ACTION)
+    {
+        static const char bar[] = "#######################";
+        enum { WIDTH = sizeof(bar) - 1 };
+        u16 ticks = planDuration[action];
+        u16 left = (ticks - replay.elapsed + 2) / 3;
+        u16 filled = WIDTH * replay.elapsed / ticks;
+        char number[8];
+        uintToStr(left, number, 1);
+        label(2, 3, "[-----------------------]", PAPER);
+        label(3, 3, bar + WIDTH - filled, GOLD);
+        label(29, 3, "noch    s", PAPER);
+        label(left < 10 ? 35 : 34, 3, number, GOLD);
+    }
+    label(2, 5, fast ? "Tempo x32" : "C halten: Tempo x32", fast ? GOLD : PAPER);
+    label(27, 5, "B Zum Plan", GOLD);
+}
+
+static void showPanel(const Burglar *actor, bool fast, bool onward)
 {
     char number[8];
+    u16 seconds = actor->ticks / 3;
     panelClear();
-    label(2, 1, mode == EDIT ? "KIOSK / PLAN" : mode == PLAY ? "EINBRUCH" : "ERGEBNIS", PAL1);
-    uintToStr(actor->ticks / 3, number, 3);
-    label(17, 1, number, PAL3);
-    label(21, 1, "Sek. Beute: $", PAL3);
-    uintToStr(actor->loot, number, 3);
-    label(34, 1, number, PAL1);
+    const char *title = mode == EDIT ? "KIOSK / PLAN" : mode == PLAY ? "EINBRUCH" : "ERGEBNIS";
+    if (practice) title = mode == EDIT ? "TEST / PLAN" : mode == PLAY ? "PROBELAUF" : "TESTERGEBNIS";
+    label(2, 0, title, GOLD);
+    uintToStr(seconds / 60, number, 2);
+    number[2] = ':';
+    uintToStr(seconds % 60, number + 3, 2);
+    label(16, 0, "Zeit", PAPER);
+    label(21, 0, number, GOLD);
+    label(28, 0, "Beute $", PAPER);
+    uintToStr(mode == RESULT && !escaped ? 0 : actor->loot, number, 1);
+    label(35, 0, number, GOLD);
 
-    const char *hint;
-    const char *keys;
-    if (mode == EDIT)
+    if (mode == PLAY) showPlayback(fast);
+    else if (mode == EDIT)
     {
-        keys = plan.count ? "B Undo   C Sichern   START Abspielen" : "Kreuz Gehen   C Sichern   B Titel";
-        if (planContext(actor) != NO_ACTION) keys = "A/C Aktion   B Undo   START Abspielen";
-        if (plan.count == sizeof(plan.actions)) hint = "Plan voll";
-        else switch (planContext(actor))
-        {
-            case OPEN_DOOR: hint = "A  T" UE "r mit Brecheisen " OE "ffnen"; break;
-            case OPEN_TILL: hint = "A  Kasse mit Brecheisen " OE "ffnen"; break;
-            case TAKE_CASH: hint = "A  Geld nehmen"; break;
-            default:
-                if (actor->loot) hint = atCar(actor) ? "Flucht bereit. Plan jetzt abspielen!" : "Zur" UE "ck zum Fiat!";
-                else hint = actor->landscape == LOCKED ? "Geh zur T" UE "r und schau nach oben." : "Zur Kasse rechts am Tresen.";
-        }
-    }
-    else if (mode == PLAY)
-    {
-        keys = "B  Zur" UE "ck zum Plan";
-        u16 action = replay.cursor < plan.count ? plan.actions[replay.cursor] : NO_ACTION;
-        if (action == OPEN_DOOR) hint = "Matt bricht die T" UE "r auf ...";
-        else if (action == OPEN_TILL) hint = "Matt bricht die Kasse auf ...";
-        else if (action == TAKE_CASH) hint = "Matt nimmt das Geld ...";
-        else hint = actor->loot ? "Auf dem Weg zum Fiat ..." : "Matt folgt dem Plan ...";
+        u16 action = editAction();
+        label(2, 2, editHint(action), PAPER);
+        if (plan.count < sizeof(plan.actions)) label(2, 4, "Kreuz Gehen", GOLD);
+        label(21, 4, plan.count ? "B Schritt zur" UE "ck" : onward ? "B Weiter" : "B Zum Titel", GOLD);
+        label(2, 5, action == NO_ACTION ? "C Speichern" : "A/C Aktion", GOLD);
+        if (plan.count) label(21, 5, practice ? "Start Probelauf" : "Start Einbruch", GOLD);
     }
     else
     {
-        keys = adventure && actor->loot && atCar(actor) ? "A Weiter  B Plan  C Sichern" :
-               "A Titel  B Plan  C Sichern  START Neu";
-        hint = !atCar(actor) ? "Matt hat den Fiat nicht erreicht." :
-               actor->loot ? "Mit der Beute entkommen!" : "Keine Beute. Versuch es nochmal!";
+        const char *hint = escaped ? "Mit der Beute entkommen!" :
+                           !actor->loot ? "Keine Beute! Erst zur Kasse." :
+                           !atCar(actor) ? "Zu weit vom Fiat. Beute verloren!" : "Auftrag nicht abgeschlossen.";
+        label(2, 2, hint, PAPER);
+        label(2, 4, onward ? "A Weiter" : "A Zum Titel", GOLD);
+        label(21, 4, "B Zum Plan", GOLD);
+        label(2, 5, "C Speichern", GOLD);
+        label(21, 5, "Start Wiederholen", GOLD);
     }
-    label(2, 3, saved ? "Spielstand und Plan gespeichert." : hint, PAL3);
-    label(2, 5, keys, PAL1);
+    if (saved) label(2, 3, "Spielstand und Plan gespeichert.", PAPER);
     panelShow();
 }
 
-static void drawKiosk(void)
+static void drawKiosk(const GameState *game, bool fast)
 {
     const Burglar *actor = mode == EDIT ? &plan.end : &replay.actor;
     // The 40-row map scrolls through a 32-row plane. Only replace rows
@@ -91,16 +131,17 @@ static void drawKiosk(void)
     }
     VDP_setVerticalScrollVSync(BG_B, scroll);
     u16 frame = actor->facing * 3;
-    if (mode != RESULT && actor->ticks) frame += 1 + ((actor->x + actor->y) >> 1 & 1);
+    if (mode != RESULT && actor->ticks && (mode == EDIT || !replay.elapsed))
+        frame += 1 + ((actor->x + actor->y) >> 1 & 1);
     VDP_setSpriteFull(0, 2 * actor->x - 34, 2 * actor->y - 66 - scroll, SPRITE_SIZE(4, 4),
                       TILE_ATTR_FULL(PAL2, 0, 0, 0, ACTOR + frame * 16), 1);
     VDP_setSpriteFull(1, 2 * CAR_X - 34, 2 * CAR_Y - 66 - scroll, SPRITE_SIZE(4, 4),
                       TILE_ATTR_FULL(PAL2, 0, 0, 0, ACTOR + 12 * 16), 0);
     VDP_updateSprites(2, DMA_QUEUE);
-    showPanel(actor);
+    showPanel(actor, fast, toPolice(game));
 }
 
-static void initKiosk(void)
+static void initKiosk(const GameState *game)
 {
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
@@ -113,7 +154,8 @@ static void initKiosk(void)
     for (u16 i = 0; i < 32; ++i) cachedRows[i] = 0xffff;
     mode = EDIT;
     saved = 0;
-    drawKiosk();
+    practice = (game->events & GAME_ESCAPED) != 0;
+    drawKiosk(game, FALSE);
     nextFrame();
     VDP_setEnable(TRUE);
 }
@@ -123,12 +165,38 @@ int loadKiosk(GameState *game)
     return slotMenu(game, &plan, 0);
 }
 
+static void playFrame(GameState *game, u16 hz, bool fast)
+{
+    // Run the same 3 Hz clock at either speed. Process cues on each tick,
+    // but draw and service audio just once per video frame.
+    for (u16 frames = fast ? 32 : 1; frames; --frames)
+    {
+        u16 before = replay.actor.ticks;
+        u16 cursor = replay.cursor;
+        if (replayFrame(&replay, &plan, hz))
+        {
+            mode = RESULT;
+            escaped = atCar(&replay.actor) && replay.actor.loot &&
+                      (practice || gameFinish(game, replay.actor.loot, replay.actor.ticks));
+            audioPlay(escaped ? MUSIC_OK : MUSIC_FAILED);
+            effectsPlay(escaped ? SFX_CAR : SFX_KNOCK);
+            break;
+        }
+        if (before == replay.actor.ticks) continue;
+        u16 action = plan.actions[cursor];
+        if (replay.elapsed == 1 && (action == OPEN_DOOR || action == OPEN_TILL))
+            effectsPlay(SFX_TOOL);
+        if (replay.cursor != cursor && action >= OPEN_DOOR)
+            effectsPlay(action == OPEN_DOOR ? SFX_DOOR : action == OPEN_TILL ? SFX_TILL : SFX_LOOT);
+        if (before == plan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
+    }
+}
+
 int playKiosk(GameState *game, int resume)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
-    adventure = (game->events & GAME_ADVENTURE) != 0;
-    if (adventure && (game->events & GAME_ESCAPED))
+    if (toPolice(game))
     {
         int next = aftermath(game, &plan);
         streetStop();
@@ -136,22 +204,26 @@ int playKiosk(GameState *game, int resume)
     }
     if (!resume) planReset(&plan);
     audioPlay(MUSIC_HOTEL);
-    initKiosk();
+    initKiosk(game);
     while (TRUE)
     {
         u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
+        bool fast = (buttons & BUTTON_C) != 0;
+        bool speedChanged = ((buttons ^ held) & BUTTON_C) != 0;
         held = buttons;
-        if (saved && (--saved == 0 || pressed))
+        if (saved && !pressed && !--saved)
         {
-            saved = 0;
-            if (!pressed) { drawKiosk(); continue; }
+            drawKiosk(game, FALSE);
+            continue;
         }
         if (pressed & BUTTON_B)
         {
+            saved = 0;
             if (mode != EDIT)
             {
                 mode = EDIT;
+                practice = (game->events & GAME_ESCAPED) != 0;
                 effectsStop();
                 audioPlay(MUSIC_HOTEL);
             }
@@ -162,38 +234,23 @@ int playKiosk(GameState *game, int resume)
         else if (mode == PLAY)
         {
             u16 before = replay.actor.ticks;
-            u16 cursor = replay.cursor;
-            if (replayFrame(&replay, &plan, hz))
-            {
-                mode = RESULT;
-                bool escaped = atCar(&replay.actor) && replay.actor.loot;
-                audioPlay(escaped ? MUSIC_OK : MUSIC_FAILED);
-                effectsPlay(escaped ? SFX_CAR : SFX_KNOCK);
-                if (escaped)
-                    gameFinish(game, replay.actor.loot, replay.actor.ticks);
-            }
-            if (before == replay.actor.ticks) continue;
-            if (cursor < plan.count)
-            {
-                u16 action = plan.actions[cursor];
-                if (replay.elapsed == 1 && (action == OPEN_DOOR || action == OPEN_TILL))
-                    effectsPlay(SFX_TOOL);
-                if (replay.cursor != cursor && action >= OPEN_DOOR)
-                    effectsPlay(action == OPEN_DOOR ? SFX_DOOR : action == OPEN_TILL ? SFX_TILL : SFX_LOOT);
-            }
-            if (mode == PLAY && before == plan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
-        }
-        else if ((pressed & BUTTON_C) && (mode == RESULT || planContext(&plan.end) == NO_ACTION))
-        {
-            if (slotMenu(game, &plan, 1)) saved = hz * 2;
-            held = padRead();
+            playFrame(game, hz, fast);
+            if (before == replay.actor.ticks && !speedChanged) continue;
         }
         else if ((pressed & BUTTON_START) && plan.count)
         {
+            saved = 0;
+            practice = (game->events & GAME_ESCAPED) != 0;
             replayStart(&replay);
             mode = PLAY;
+            effectsStop();
             audioPlay(MUSIC_BRUCH1);
             audioClick(FALSE, FALSE);
+        }
+        else if ((pressed & BUTTON_C) && (mode == RESULT || editAction() == NO_ACTION))
+        {
+            saved = slotMenu(game, &plan, 1) ? hz * 2 : 0;
+            held = padRead();
         }
         else if (mode == RESULT)
         {
@@ -202,7 +259,8 @@ int playKiosk(GameState *game, int resume)
         }
         else if (pressed & (BUTTON_C | BUTTON_A))
         {
-            audioClick(!planRecord(&plan, planContext(&plan.end)), FALSE);
+            saved = 0;
+            audioClick(!planRecord(&plan, editAction()), FALSE);
         }
         else if (buttons & BUTTON_DIR)
         {
@@ -211,9 +269,10 @@ int playKiosk(GameState *game, int resume)
             u16 dir = buttons & BUTTON_UP ? GO_UP : buttons & BUTTON_DOWN ? GO_DOWN :
                       buttons & BUTTON_RIGHT ? GO_RIGHT : GO_LEFT;
             if (!planRecord(&plan, dir)) continue;
+            saved = 0;
         }
         else continue;
-        drawKiosk();
+        drawKiosk(game, fast);
     }
     VDP_setEnable(FALSE);
     VDP_clearSprites();
@@ -221,7 +280,7 @@ int playKiosk(GameState *game, int resume)
     VDP_setVerticalScroll(BG_B, 0);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    if (adventure && (game->events & GAME_ESCAPED))
+    if (toPolice(game))
     {
         int next = aftermath(game, &plan);
         streetStop();

@@ -4,7 +4,7 @@
 static const Burglar start = {START_X, START_Y, 0, 0, GO_DOWN, LOCKED};
 static const signed char dx[] = {0, 0, 2, -2}, dy[] = {-2, 2, 0, 0};
 // Matt with Tool_Brecheisen: tcGuyUsesTool * 3, then PLANING_TIME_TAKE * 3.
-static const unsigned char duration[] = {1, 1, 1, 1, 45, 30, 9};
+const unsigned char planDuration[NO_ACTION] = {1, 1, 1, 1, 45, 30, 9};
 
 static int blocked(unsigned short landscape, int x, int y)
 {
@@ -80,7 +80,7 @@ static int advance(Burglar *actor, unsigned short action)
     if (action >= NO_ACTION) return 0;
     if (action < OPEN_DOOR ? collision(actor, action) : planContext(actor) != action) return 0;
     apply(actor, action);
-    actor->ticks += duration[action];
+    actor->ticks += planDuration[action];
     return 1;
 }
 
@@ -96,7 +96,7 @@ void planUndo(Plan *plan)
     if (!plan->count) return;
     unsigned short action = plan->actions[--plan->count];
     Burglar *actor = &plan->end;
-    actor->ticks -= duration[action];
+    actor->ticks -= planDuration[action];
     if (action < OPEN_DOOR)
     {
         actor->x -= dx[action];
@@ -168,7 +168,7 @@ int replayFrame(Replay *replay, const Plan *plan, unsigned short hz)
     // plPlayerAction detects the end on the tick following the last action.
     if (replay->cursor == plan->count) return 1;
     unsigned short action = plan->actions[replay->cursor];
-    if (++replay->elapsed == duration[action])
+    if (++replay->elapsed == planDuration[action])
     {
         apply(&replay->actor, action);
         replay->cursor++;

@@ -4,6 +4,8 @@
 #include "kiosk_data.h"
 
 enum { GO_UP, GO_DOWN, GO_RIGHT, GO_LEFT, OPEN_DOOR, OPEN_TILL, TAKE_CASH, NO_ACTION };
+// Duration in thirds of a second for each recordable action.
+extern const unsigned char planDuration[NO_ACTION];
 enum { LOCKED, INSIDE, REGISTER_OPEN };
 
 typedef struct

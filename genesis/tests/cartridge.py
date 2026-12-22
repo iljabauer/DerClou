@@ -151,7 +151,7 @@ class Console:
         return (C.c_ubyte * size).from_address(address)
 
     def frames(self, count, button=None):
-        self.mask = 1 << BUTTONS[button] if button else 0
+        self.mask = sum(1 << BUTTONS[key] for key in button.split('+')) if button else 0
         for _ in range(count):
             self.core.retro_run()
 
@@ -224,14 +224,18 @@ def pub(game, title):
     game.expect(EDIT, START, 'accept job')
 
 
-def playback(game, route):
+def start_playback(game, fast=False):
     # Measure from the frame entering PLAY, not from the controller poll.
-    game.frames(1, 'start')
+    game.frames(1, 'start+c' if fast else 'start')
     for _ in range(10):
         if game.mode() == PLAY:
             break
-        game.frames(1)
+        game.frames(1, 'c' if fast else None)
     game.expect(PLAY, START, 'start playback')
+
+
+def playback(game, route):
+    start_playback(game)
     previous = 0
     for _, end in route:
         frame = (end.ticks * game.hz + 2) // 3
@@ -252,6 +256,44 @@ def playback(game, route):
     return frames
 
 
+def fast_playback(game, route):
+    # Start+C must take precedence over saving or adding a command. Sample
+    # inside each long action: x32 can cross two tick boundaries in a frame.
+    start_playback(game, fast=True)
+    previous = 0
+    for i, (button, end) in enumerate(route):
+        if button != 'c':
+            continue
+        begin = route[i - 1][1]
+        middle = (begin.ticks + end.ticks) // 2
+        frame = (middle * game.hz + 95) // 96
+        game.frames(frame - previous, 'c')
+        game.expect(PLAY, begin._replace(ticks=frame * 96 // game.hz), f'x32 during action {end.count}')
+        previous = frame
+    end = route[-1][1]
+    result = end._replace(ticks=end.ticks + 1)
+    frames = (result.ticks * game.hz + 95) // 96
+    game.frames(frames - previous - 1, 'c')
+    check(game.mode() == PLAY, 'x32 finished early')
+    game.frames(1, 'c')
+    game.expect(RESULT, result, f'x32 result frame {frames}')
+    game.frames(6, 'c')  # holding through the result must not open the save menu
+
+
+def release_and_cancel(game, route):
+    start_playback(game)
+    game.frames(game.hz)
+    game.frames(25, 'c')  # inside the door action at both refresh rates
+    game.frames(5)
+    tick = game.actor('replay').ticks
+    check(route[1][1].ticks < tick < route[2][1].ticks, 'C did not advance to the door')
+    game.frames(game.hz)
+    game.expect(PLAY, route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
+    game.frames(3, 'c')
+    game.tap('b+c')
+    game.expect(EDIT, route[-1][1], 'cancel accelerated replay without changing the plan')
+
+
 def record(game, route):
     previous = START
     for button, end in route:
@@ -268,6 +310,10 @@ def record(game, route):
             game.expect(EDIT, end, 'reopen door')
         if end.ticks == 149:
             playback(game, route[:7])
+            game.frames(4)
+            incomplete = game.screen()
+            fast_playback(game, route[:7])
+            check(game.screen() == incomplete, 'x32 changed the incomplete result or opened a menu')
             game.tap('b')
             game.expect(EDIT, end, 'resume incomplete escape')
         previous = end
@@ -279,6 +325,8 @@ def adventure(game, route, title, sram):
     game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
     record(game, route)
     playback(game, route)
+    fast_playback(game, route)  # repeating a win must not pay or advance time twice
+    game.frames(3)
     game.tap('c', 'a', wait=45)
     # GX exposes both bus lanes. Find the odd-byte lane by its record magic.
     lanes = [bytes(sram)[i::2] for i in (0, 1)]
@@ -391,18 +439,20 @@ def exercise(game, saved):
         check(game.screen() == title, 'Starford did not return to title')
         pub(game, title)
         record(game, route)
+        release_and_cancel(game, route)
     before = bytes(sram)
     slot_three(game)
     if saved is None:
         check(bytes(sram) != before, 'save did not change SRAM')
     game.expect(EDIT, route[-1][1], 'restored plan' if saved else 'saved plan')
+    fast_playback(game, route)
     frames = playback(game, route)
     game.tap('a', wait=45)
     check(game.screen() == title, 'escape did not return to title')
     if saved is None:
         adventure(game, route, title, sram)
     print(f'{game.hz} Hz: {"restored SRAM" if saved else "both pub branches, recorded plan"}; '
-          f'10 actions, £190, escape at tick 215 in {frames} frames, title OK', flush=True)
+          f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)
     return bytes(sram)
 
 
