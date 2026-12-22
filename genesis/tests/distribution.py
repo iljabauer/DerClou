@@ -15,25 +15,30 @@ import package
 
 BUILD = ROOT / 'build/genesis'
 PACKAGES = BUILD / 'packages'
+BINARY = PACKAGES / 'DerClou-Genesis-binary.zip'
+DEVELOPER = PACKAGES / 'DerClou-Genesis-developer.zip'
+SUMS = PACKAGES / 'SHA256SUMS'
+
+
+def file_digest(path):
+    checksum = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(block)
+    return checksum.hexdigest()
 
 
 def verify(*, rebuild=True):
     rom = (BUILD / 'DerClou.bin').read_bytes()
     digest = hashlib.sha256(rom).hexdigest()
     package.validate_rom(rom)
-    binary_path = PACKAGES / 'DerClou-Genesis-binary.zip'
-    source_path = PACKAGES / 'DerClou-Genesis-developer.zip'
     manifest = ''
-    for path in (binary_path, source_path):
+    for path in (BINARY, DEVELOPER):
         package.validate_notices(path)
-        with path.open('rb') as stream:
-            checksum = hashlib.sha256()
-            for block in iter(lambda: stream.read(1024 * 1024), b''):
-                checksum.update(block)
-        manifest += f'{checksum.hexdigest()}  {path.name}\n'
-    if (PACKAGES / 'SHA256SUMS').read_text('ascii') != manifest:
+        manifest += f'{file_digest(path)}  {path.name}\n'
+    if SUMS.read_text('ascii') != manifest:
         raise ValueError('package hashes do not match SHA256SUMS')
-    with ZipFile(source_path) as source, ZipFile(binary_path) as binary:
+    with ZipFile(DEVELOPER) as source, ZipFile(BINARY) as binary:
         expected = {'INSTALL.txt'}
         for name, data, mode in package.sources():
             expected.add(name)

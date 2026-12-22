@@ -3,12 +3,12 @@
 
 Run from the repository root with both local libretro cores installed as in
 cartridge.py and blastem.py. Desktop random-draw fixtures require glibc.
-Logs stay under build/genesis/. This does not create distribution packages.
+Logs stay under build/genesis/. Only --local-release replaces the local review
+ZIPs and executes their indexed build script. Use trusted, staged inputs.
 """
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -17,9 +17,30 @@ from tempfile import mkdtemp
 
 import blastem
 import cartridge as gx
+import distribution
 
 
 ROOT = gx.TESTS.parents[1]
+
+
+def release_inputs():
+    # The build and tests read working files, but the developer ZIP uses the index.
+    # Allow staged changes and ignore paths outside the package (e.g. build/).
+    def git(*args):
+        return subprocess.check_output(['git', '--no-optional-locks', *args, '-z', '--',
+                                        *distribution.package.SOURCES], cwd=ROOT)
+
+    changed = (git('diff', '--name-only', '--no-ext-diff') or
+               git('ls-files', '--others', '--exclude-standard'))
+    if changed:
+        name = changed.split(b'\0', 1)[0].decode(errors='replace')
+        raise RuntimeError(f'unstaged or untracked package input: {name}; stage intended inputs first')
+    return git('ls-files', '--stage')
+
+
+def check_unchanged(hashes):
+    for path, digest in hashes.items():
+        gx.check(distribution.file_digest(path) == digest, f'changed during validation: {path}')
 
 
 def compare_regions(prefix, fixture, digest):
@@ -31,7 +52,7 @@ def compare_regions(prefix, fixture, digest):
         gx.check(capture['jobs'] == reference['jobs'], f'{path} differs from {fixture}')
 
 
-def validate(work, jobs):
+def validate(work, jobs, *, local_release=False):
     def run(name, *cmd):
         log = work / f'{name}.log'
         with log.open('wb') as out:
@@ -44,14 +65,21 @@ def validate(work, jobs):
     def test(name, script, *args):
         run(name, sys.executable, '-B', gx.TESTS / script, *args)
 
+    if local_release:
+        inputs = release_inputs()
     run('build', 'sh', 'build-genesis.sh')
     files = (gx.ROM, gx.SYMBOLS, gx.CORE, blastem.CORE)
-    hashes = {p: sha256(p.read_bytes()).hexdigest() for p in files}
+    hashes = {p: distribution.file_digest(p) for p in files}
     print(f'Cartridge SHA-256: {hashes[gx.ROM]}', flush=True)
+    if local_release:
+        test('runtime', 'runtime.py', '--rom', gx.ROM, '--symbols', gx.SYMBOLS)
+        check_unchanged(hashes)
+
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         checks = [pool.submit(test, name, name + '.py') for name in
                   ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
+        checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
         for hz in ('60', '50'):
             for name in ('alternate', 'lookout', 'fatigue', 'password_ui', 'cues'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
@@ -67,8 +95,19 @@ def validate(work, jobs):
         compare_regions(prefix, fixture, hashes[gx.ROM])
         test(f'desktop-{prefix}', 'desktop/compare.py', '--gx', gx.BUILD / 'desktop' / f'{prefix}-60.json', *flags)
     test('desktop-lookout', 'desktop/lookout_trace.py', '--verify-port')
-    for path, digest in hashes.items():
-        gx.check(sha256(path.read_bytes()).hexdigest() == digest, f'changed during validation: {path}')
+    check_unchanged(hashes)
+    if local_release:
+        gx.check(release_inputs() == inputs, 'package index changed during software checks')
+        packager = (sys.executable, '-B', 'tools/genesis/package.py')
+        run('package', *packager)
+        for path in (distribution.BINARY, distribution.DEVELOPER, distribution.SUMS):
+            hashes[path] = distribution.file_digest(path)
+        run('package-repeat', *packager)
+        check_unchanged(hashes)
+        test('distribution', 'distribution.py')
+        gx.check(release_inputs() == inputs, 'package index changed during rebuild')
+        check_unchanged(hashes)
+        print('Runtime, repeat packaging and developer rebuild passed. Local review only; do not publish.')
     (work / 'SHA256SUMS').write_text(''.join(f'{digest}  {path.relative_to(ROOT)}\n'
                                              for path, digest in hashes.items()))
     print(f'Software checks passed. Logs and hashes: {work}')
@@ -77,6 +116,9 @@ def validate(work, jobs):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('-j', type=int, default=4, help='maximum concurrent test processes (default 4)')
+    parser.add_argument('--local-release', action='store_true',
+                        help='also check the reviewed arm64 runtime, create both ZIPs twice '
+                             'and rebuild the cartridge from the developer ZIP')
     args = parser.parse_args()
     if args.j < 1:
         parser.error('-j must be positive')
@@ -86,6 +128,6 @@ if __name__ == '__main__':
     work = Path(mkdtemp(prefix='validation-', dir=gx.BUILD))
     print(f'Logs: {work}', flush=True)
     try:
-        validate(work, args.j)
-    except (OSError, RuntimeError, ValueError) as error:
+        validate(work, args.j, local_release=args.local_release)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

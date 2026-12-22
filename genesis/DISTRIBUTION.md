@@ -21,6 +21,21 @@ also matches this repository's initial import (`e2f2e31`) before recoding.
 
 ## Prepare and verify offline
 
+For an integrated check on Linux arm64 with the [emulator and SDL
+prerequisites](HARDWARE.md#before-flashing) and the cached build image, run
+`python3 -B genesis/tests/validate.py --local-release -j 6`. This rebuilds
+the cartridge, checks the linked runtime, runs the software tests, replaces
+both local ZIPs twice and executes the developer ZIP's build. Use trusted
+inputs. Stage all intended package files first: the check rejects unstaged
+changes and untracked, non-ignored files under the package paths. It checks
+the index again before packaging and after the rebuild. The validation
+directory's `SHA256SUMS` records the cartridge, symbols, cores, both ZIPs
+and their manifest. Run `sha256sum -c <validation-directory>/SHA256SUMS`
+from the repository root before using the drafts. Repackaging or editing
+the indexed files requires fresh checks. No upload or delivery takes place.
+
+### Package checks only
+
 From the repository root, with Python 3.9+, all intended inputs in the Git
 index (including the DOC and `genesis/licenses/`), local Git objects and an
 existing final `build/genesis/DerClou.bin`:

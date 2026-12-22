@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Combined local release check — 2026-12-22
+
+- `validate.py --local-release` adds runtime verification, repeat packaging,
+  a rebuild from the developer ZIP and seven recorded digests. Both modes
+  run the desktop London comparison. See [usage](DISTRIBUTION.md#prepare-and-verify-offline).
+- Isolated tests with the emulator steps stubbed reproduced the `2fe5a735`
+  build and rejected a stale ROM, altered archives and source mismatches.
+  Next: run the complete command with both cores on the integrated cartridge.
+
 ## London story arrivals — 2026-12-22
 
 - Street arrivals run one interrupt and return its destination before the
