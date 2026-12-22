@@ -312,7 +312,16 @@ void panelPortrait(u16 picture, u16 hints)
     {
         Strip s = {panelBatch.lines + FACE_TILES*8, FOOT, 8};
         for (u16 i = 0; i < FOOT*8; ++i) s.tiles[i] = INK;
-        controls(s, footer-72, hints);
+        // Only prose can reach eight lines. Its last glyphs occupy rows
+        // 65..71, including the two scanlines a full cap would overwrite.
+        if (count == 8)
+        {
+            stamp(s, 0, 1, skin_short_confirm, 7, 7);
+            lettering(s, 8, 1, "Weiter", INK ^ IVORY, FALSE);
+            stamp(s, 14, 1, skin_short_back, 2, 7);
+            lettering(s, 16, 1, "Zur" UE "ck", INK ^ IVORY, FALSE);
+        }
+        else controls(s, footer-72, hints);
     }
     if (face)
     {

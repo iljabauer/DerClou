@@ -15,6 +15,15 @@
   The 128-tile resident HUD leaves 15,828 ROM bytes free. GX cartridge,
   longplay through credits and memory profiles passed at 50/60 Hz with the
   original timing checks. Next: intro hint, credits and end card.
+- Final ROM `d0c0d754aff5ca5022543810af75f0fefec899b8a754e8354eea1ba680322069`,
+  checksum `525C`, 2,085,580 linked bytes (11,572 free), identical in the
+  rebuilt Mac app. Intro, credits, end card and seven/eight-line dialogue
+  captures and logs: `build/genesis/cinema/`. `cartridge.py` now checks
+  panel colors, selection ribbons, buttons and last-line clearance.
+  Portable and SDL checks passed. GX cartridge, solo-ending longplay and
+  profiling passed at 50/60 Hz with matching SRAM; 35,232 bytes static,
+  15,184 bytes minimum free heap. Next: check overscan and dense text with
+  a flash cartridge on real hardware. No physical console run yet.
 
 ## Dialogue portraits — 2026-12-22
 

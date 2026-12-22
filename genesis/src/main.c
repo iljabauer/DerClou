@@ -78,11 +78,8 @@ static void animateStation(void)
     phase = (phase + 1) % sizeof(sequence);
 }
 
-static void showPage(const Page *page)
+static void drawPage(const Page *page, u16 bank, u16 rows, bool immediate)
 {
-    // Stream into the hidden bank, then swap the map and portrait together.
-    static bool second;
-    u16 bank = page->speaker == NONE ? PORTRAIT + second * MENU_TILES : PANEL_TILE + second * PANEL_TILES;
     static u16 map[40 * 10];
     for (u16 i = 0; i < page->count; i += 96)
     {
@@ -97,16 +94,19 @@ static void showPage(const Page *page)
                 for (u16 n = 0; n < 4; ++n) *out++ = *src++;
             }
         }
-        VDP_loadTileData((const u32 *)panelBatch.lines, bank + i, count, DMA_QUEUE);
-        SYS_doVBlankProcess();
-        audioTick();
+        VDP_loadTileData(panelBatch.lines, bank + i, count, immediate ? DMA : DMA_QUEUE);
+        if (!immediate)
+        {
+            SYS_doVBlankProcess();
+            audioTick();
+        }
     }
     // See convert_dialogue.pack_map. The first use of each local pattern
     // is implicit; runs of new and repeated cells need just one byte each.
     const u8 *src = page->map;
     const u16 base = TILE_ATTR_FULL(PAL3, 0, 0, 0, bank);
     u16 next = base;
-    for (u16 i = 0; i < 40 * 10; )
+    for (u16 i = 0; i < 40 * rows; )
     {
         u16 tag = *src++;
         if (tag < 128) map[i++] = base + tag;
@@ -130,7 +130,21 @@ static void showPage(const Page *page)
             for (u16 x = 1; x <= 8; ++x)
                 map[y * 40 + x] = TILE_ATTR_FULL(PAL2, 0, 0, 0, tile++);
     }
-    VDP_setTileMapDataRect(BG_A, map, 0, 18, 40, 10, 40, DMA_QUEUE);
+    VDP_setTileMapDataRect(BG_A, map, 0, 28 - rows, 40, rows, 40, immediate ? CPU : DMA_QUEUE);
+}
+
+void panelStill(u16 index, u16 firstTile)
+{
+    PAL_setPalette(PAL3, ui_palette, CPU);
+    drawPage(&stills[index], firstTile, index == END_CARD ? 10 : 2, TRUE);
+}
+
+static void showPage(const Page *page)
+{
+    // Stream into the hidden bank, then swap the map and portrait together.
+    static bool second;
+    u16 bank = page->speaker == NONE ? PORTRAIT + second * MENU_TILES : PANEL_TILE + second * PANEL_TILES;
+    drawPage(page, bank, 10, FALSE);
     SYS_doVBlankProcess();
     audioTick();
     second = !second;

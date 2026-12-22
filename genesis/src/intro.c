@@ -1,6 +1,7 @@
 #include <genesis.h>
 #include "audio.h"
 #include "intro.h"
+#include "panel.h"
 
 typedef struct
 {
@@ -10,7 +11,7 @@ typedef struct
 
 #include "intro_data.h"
 
-_Static_assert((TILE_USER_INDEX + INTRO_SLOTS + FONT_LEN) * 32 <= 0xC000, "VRAM full");
+_Static_assert((TILE_USER_INDEX + INTRO_SLOTS + 40 * 2 + FONT_LEN) * 32 <= 0xC000, "VRAM full");
 
 static u16 map[40 * 25];
 static u16 held;
@@ -115,8 +116,7 @@ void playIntro(void)
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    PAL_setColor(63, 0xaaa);
-    VDP_drawTextEx(BG_A, "START  Zum Titel", TILE_ATTR(PAL3, 0, 0, 0), 12, 26, CPU);
+    panelStill(INTRO_HINT, TILE_USER_INDEX + INTRO_SLOTS);
     PSG_reset();
     YM2612_reset();
     bool complete = playReel(0) && playReel(1);

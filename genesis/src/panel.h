@@ -17,6 +17,10 @@ typedef union {
 } PanelBatch;
 extern PanelBatch panelBatch;
 
+// Static overlays share the opening's tile dictionary. Load with display off.
+enum { INTRO_HINT, ROLL_HINT, END_CARD };
+void panelStill(unsigned short index, unsigned short firstTile);
+
 void panelInit(unsigned short firstTile, unsigned short height);
 void panelClear(void);
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color);

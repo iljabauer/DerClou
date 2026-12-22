@@ -9,6 +9,7 @@
 enum { STARFORD = 66, ART = TILE_USER_INDEX, SPEECH = ART + 720, HUD = SPEECH };
 
 _Static_assert((SPEECH + sizeof(speech_tiles) / 32 + FONT_LEN) * 32 <= 0xc000, "VRAM full");
+_Static_assert((HUD + 40 * 10 + FONT_LEN) * 32 <= 0xc000, "VRAM full");
 _Static_assert(sizeof(coming_tiles) <= 720 * 32 && sizeof(credit_tiles) <= 720 * 32, "Art overlaps panel");
 _Static_assert(sizeof(coming_map) == 40 * 18 * 2 && sizeof(the_end_tiles) == 14 * 3 * 32, "Unexpected picture size");
 _Static_assert(sizeof(speech_map) == 3 * 400 * 2 && sizeof(speech_seconds) == 3 * 2, "Expected three pages");
@@ -97,10 +98,7 @@ static bool epilogue(void)
 static bool roll(void)
 {
     blank();
-    panelInit(HUD, 2);
-    panelClear();
-    label(4, 0, "A Schneller    START/B Zum Titel", GOLD);
-    panelShow();
+    panelStill(ROLL_HINT, HUD);
     VDP_loadTileData((const u32 *)credit_tiles, ART, sizeof(credit_tiles) / 32, DMA);
     VDP_setEnable(TRUE);
 
@@ -139,15 +137,7 @@ static void endCard(void)
     PAL_setPalette(PAL0, the_end_palette, CPU);
     VDP_loadTileData((const u32 *)the_end_tiles, ART, 14 * 3, DMA);
     VDP_fillTileMapRectInc(BG_B, ART, 13, 8, 14, 3);
-    panelInit(HUD, 10);
-    panelClear();
-    label(15, 0, "Der Clou!", GOLD);
-    label(3, 2, "basierend auf der Originalversion", PAPER);
-    label(12, 3, "von neo Software", PAPER);
-    label(5, 5, "Details dar" UE "ber finden Sie unter", PAPER);
-    label(15, 6, "www.neo.at", PAPER);
-    label(10, 8, "A/B/START Zum Titel", GOLD);
-    panelShow();
+    panelStill(END_CARD, HUD);
     show(7, TRUE, TRUE);
 }
 

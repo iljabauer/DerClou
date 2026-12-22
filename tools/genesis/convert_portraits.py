@@ -58,17 +58,17 @@ def font(out):
         out.write('    {' + ', '.join(map(str, rows)) + '},\n')
     out.write('};\n')
     # Tile-aligned brushes in scanline order. A slash separates A and START.
-    for name, keys in [('arrows', '↑ ↓'), ('confirm', 'A / START'), ('back', 'B'),
-                       ('horizontal', '← →'), ('accept', 'A'), ('action', 'C'), ('start', 'START')]:
-        rows = [bytearray() for _ in range(10)]
+    def brush(name, keys, caps, height):
+        rows = [bytearray() for _ in range(height)]
         for key in keys.split():
             if key == '/':
                 for y, row in enumerate(rows):
                     row.extend([INK] * 7)
-                    if 2 <= y <= 8:
-                        row[-2-(y-2)*2//3] = 2
+                    dy = y if height == 7 else y - 2
+                    if 0 <= dy <= 6:
+                        row[-2-dy*2//3] = 2
             else:
-                for row, cap in zip(rows, keycap(sheet, key)):
+                for row, cap in zip(rows, caps(key)):
                     row.extend(cap)
                     row.append(INK)
         out.write(f'static const unsigned long skin_{name}[] = {{\n')
@@ -77,6 +77,10 @@ def font(out):
             data = ''.join(f'{v:x}' for v in row)
             out.write('    ' + ', '.join('0x' + data[i:i+8] for i in range(0, len(row), 8)) + ',\n')
         out.write('};\n')
+
+    for name, keys in [('arrows', '↑ ↓'), ('confirm', 'A / START'), ('back', 'B'),
+                       ('horizontal', '← →'), ('accept', 'A'), ('action', 'C'), ('start', 'START')]:
+        brush(name, keys, lambda key: keycap(sheet, key), 10)
 
     # Give the MENU strokes a slightly heavier leading edge in an 8px cell.
     out.write('static const unsigned int hud_masks[] = {\n')
@@ -93,6 +97,7 @@ def font(out):
                'C': (15, 16, 16, 16, 15), 'S': (15, 16, 14, 1, 30),
                'T': (31, 4, 4, 4, 4), 'R': (30, 17, 30, 18, 17)}
     buttons = []
+    compact = {}
     for key in ('A', 'B', 'C', 'START'):
         width = 6 * len(key) + 5
         rows = [bytearray([2] * width) for _ in range(8)]
@@ -104,12 +109,17 @@ def font(out):
                 for x in range(5):
                     if mask & (16 >> x):
                         rows[y+1][3+6*i+x] = INK
+        # Eight-line narrative pages have one tile row for the controls.
+        # Map the HUD's gold/highlight to the dialogue palette.
+        compact[key] = [bytes(row).translate(bytes.maketrans(b'\x02\x0f', b'\x03\x02')) for row in rows[:7]]
         for x in range(0, len(rows[0]), 8):
             for row in rows:
                 tile = row[x:x+8].ljust(8, b'\x01')
                 for a, b, c, d in zip(*[iter(tile)] * 4):
                     buttons.append(a << 12 | b << 8 | c << 4 | d)
     write_array(out, 'hud_buttons', buttons)
+    brush('short_confirm', 'A / START', compact.get, 7)
+    brush('short_back', 'B', compact.get, 7)
 
 
 def generate(path):

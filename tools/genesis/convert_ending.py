@@ -6,7 +6,7 @@ import textwrap
 from pathlib import Path
 
 from convert_art import convert, crop_tiles, read_ilbm, write_array
-from convert_dialogue import PALETTE, draw
+from convert_dialogue import BRONZE, GOLD, PALETTE, PAPER, draw
 from convert_story import sections
 from convert_streets import records
 
@@ -63,24 +63,32 @@ def panels(font):
 
 def credits(font):
     # Use the same MENU.FNT as the HUD but keep the ninth scanline and Ü.
-    # Encode top/bottom glyph pairs in display order, trimming empty margins.
+    # Keep each glyph inside a single column. Bias odd-length rows right
+    # and even ones left to center them to within two pixels.
     tiles, rows = {}, []
     heading = True
     for line in sections('THECLOUD')['SOME_CREDITS']:
         if len(line) > 38:
             raise ValueError(f'Credit too wide: {line}')
-        bank = 0x2000 if heading else 0x6000
-        indices = [bank + tiles.setdefault(c, 2 * len(tiles)) for c in line.encode('cp437')]
-        rows += [len(indices)] + indices + [i + 1 for i in indices]
+        width = len(line)
+        pixels = [bytearray(width * 8) for _ in range(16)]
+        for i, code in enumerate(line.encode('cp437')):
+            y, x = divmod(code - 32, 64)
+            left = 8*i + (2 if heading else 3) * (width % 2)
+            for dy in range(9):
+                for dx in range(5):
+                    if font[y*9+dy][x*5+dx]:
+                        pixels[dy][left+dx] = GOLD if heading else PAPER
+                        if heading:
+                            pixels[dy][left+dx+1] = BRONZE
+        rows.append(width)
+        for y in (0, 8):
+            for x in range(0, width * 8, 8):
+                tile = bytes(c for row in pixels[y:y+8] for c in row[x:x+8])
+                rows.append(0x6000 | tiles.setdefault(tile, len(tiles)))
         heading = not line
-    patterns = []
-    for code in tiles:
-        y, x = divmod(code - 32, 64)
-        for dy in range(16):
-            row = font[y*9+dy][x*5:x*5+5] if dy < 9 else ()
-            # PAL1 and PAL3's ink is entry 2; leave paper transparent.
-            bits = sum(2 << (24 - 4*i) for i, pixel in enumerate(row) if pixel)
-            patterns.extend((bits >> 16, bits & 0xffff))
+    patterns = [(a << 12) | (b << 8) | (c << 4) | d for tile in tiles
+                for a, b, c, d in zip(*[iter(tile)] * 4)]
     return dict(credit_tiles=patterns, credit_rows=rows)
 
 

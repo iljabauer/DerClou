@@ -21,6 +21,8 @@ SKYLINE = bytes([BLACK] * 231 + [8, 8, 9, 10, 11, 12, 9, 8, 13, 14, 14,
 
 TITLE_KEYS = '↑↓ Wahl  A/START OK  C Laden  ← Pläne  → Extras'
 CHOICE_KEYS = '↑↓ Wahl  A/START OK  B Zurück'
+NOTICES = ('basierend auf der Originalversion von neo Software',
+           'Details darüber finden Sie unter www.neo.at')
 
 
 def keycap(font, key):
@@ -58,15 +60,16 @@ def story():
     return sections
 
 
-def draw(font, heading, lines, footer, selected=None):
-    pixels = [bytearray([INK if heading else BLACK] * 320) for _ in range(80)]
+def draw(font, heading, lines, footer, selected=None, *, cinema=False):
+    height = 16 if cinema and not heading else 80
+    pixels = [bytearray([INK if heading or cinema else BLACK] * 320) for _ in range(height)]
 
     def bar(x, y, width, color):
         pixels[y][x:x + width] = bytes([color]) * width
 
     def label(x, y, text, color, bold=False):
         advance = 7 if bold else 6
-        if x < 8 or x + len(text) * advance > 312 or not 0 <= y <= 71:
+        if x < 8 or x + len(text) * advance > 312 or not 0 <= y <= height - 9:
             raise ValueError(f'Text outside panel: {text}')
         for code in text.encode('cp437'):
             row, col = divmod(code - 32, 64)
@@ -90,6 +93,8 @@ def draw(font, heading, lines, footer, selected=None):
 
     def button(x, y, key):
         for dy, row in enumerate(keycap(font, key)):
+            if cinema:  # Keep the scrolling names behind the entire cap.
+                row = row.replace(bytes([BLACK]), bytes([INK]))
             pixels[y + dy - 2][x:x + len(row)] = row
         return x + len(row)
 
@@ -100,16 +105,42 @@ def draw(font, heading, lines, footer, selected=None):
             if key == '↑↓':
                 x = button(x, y, '↑') + 1
                 key = '↓'
-            elif key == 'A/START':
-                x = button(x, y, 'A')
+            *prefix, key = key.split('/')
+            for alternative in prefix:
+                x = button(x, y, alternative)
                 label(x + 2, y, '/', PAPER)
                 x += 8
-                key = 'START'
             x = button(x, y, key) + 4
             label(x, y, action, PAPER)
             x += len(action) * 6 + gap
+        return x - gap
 
-    if not heading:
+    if cinema:
+        # A fixed strip below the 200-line reels and over the scrolling roll.
+        # The end card repeats the title notices between two jeweled rules.
+        y = 64 if heading else 4
+        gap = 18
+        width = -gap
+        for command in footer.split('  '):
+            key, action = command.split(' ', 1)
+            width += sum(6 * len(k) + 5 for k in key.split('/')) + key.count('/') * 8
+            width += 4 + len(action) * 6 + gap
+        x = (320 - width) // 2
+        if x < 24 or controls(x, y, gap) != x + width:
+            raise ValueError(f'Bad cinema legend: {footer}')
+        for left, right, cy in ((10, x - 10, y + 3), (330 - x, 310, y + 3)):
+            bar(left, cy, right - left, BRONZE)
+        for cx in (x - 11, 330 - x):
+            for dy, length in enumerate((1, 3, 5, 3, 1)):
+                bar(cx - length // 2, y + 1 + dy, length, GOLD)
+        bar(0, 0, 320, BRASS)
+        if heading:
+            label(160 - 7 * len(heading) // 2, 8, heading, GOLD, bold=True)
+            bar(96, 20, 128, BRONZE)
+            for i, line in enumerate(lines):
+                label(160 - 3 * len(line), 28 + 12 * i, line, PAPER)
+            bar(96, 54, 128, BRONZE)
+    elif not heading:
         # Pan the landmarks apart to flank the menu without cutting either tower.
         for y, row in enumerate(read_ilbm('MENU', indexed=True)[65:104]):
             skyline = row.translate(SKYLINE)
@@ -130,8 +161,7 @@ def draw(font, heading, lines, footer, selected=None):
             bar(0, y, 320, INK)
         controls(11, 43, 9)
         bar(0, 54, 320, BRONZE)
-        for i, line in enumerate(('basierend auf der Originalversion von neo Software',
-                                  'Details darüber finden Sie unter www.neo.at')):
+        for i, line in enumerate(NOTICES):
             label(160 - 3 * len(line), 56 + 10 * i, line, PAPER)
     else:
         # Keep the capitals, choice lines and key legends on tile rows. Even
@@ -185,7 +215,7 @@ def emit_page(header, name, pixels, speaker, patterns):
     # Each page has a local tile dictionary; only two pages need VRAM.
     tiles = {}
     indices = []
-    for y in range(0, 80, 8):
+    for y in range(0, len(pixels), 8):
         for x in range(0, 320, 8):
             tile = bytes(v for row in pixels[y:y+8] for v in row[x:x+8])
             indices.append(tiles.setdefault(tile, len(tiles)))
@@ -245,6 +275,16 @@ def generate(header):
     speech('BRIGGS_BRIGGS_4', final='Auftrag starten')
     header.write(f'#define DECLINE {len(entries)}\n')
     speech('BRIGGS_BRIGGS_5')
+
+    stills = []
+    for name, heading, keys in [('intro_hint', '', 'A/B/START Zum Titel'),
+                                ('roll_hint', '', 'A Schneller  START/B Zum Titel'),
+                                ('end_card', 'Der Clou!', 'A/B/START Zum Titel')]:
+        pixels = draw(font, heading, NOTICES, keys, cinema=True)
+        stills.append(emit_page(header, name, pixels, 'NONE', patterns))
+    header.write('static const Page stills[] = {\n')
+    header.writelines(entry for entry, _ in stills)
+    header.write('};\n')
 
     # Share repeated glyphs, headings and key legends across the opening.
     # Each global tile is four pairs of scanlines, expanded in DMA batches.

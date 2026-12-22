@@ -6,6 +6,7 @@ Requires Python 3.9+ and the matching SGDK symbol.txt. No downloads or save file
 """
 
 import argparse
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import ctypes as C
 import multiprocessing
@@ -186,23 +187,65 @@ class Console:
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
 
 
-def portrait(game):
+def colors(frame, left, top, right, bottom):
+    # Compare palette usage and coverage, not exact glyphs or core-specific RGB.
+    pixels = memoryview(frame).cast('H' if len(frame) == 320 * 224 * 2 else 'I')
+    return Counter(c for y in range(top, bottom) for c in pixels[320*y+left:320*y+right])
+
+
+class PanelStyle:
+    def __init__(self, title):
+        # Sample the pre-rendered title's key strip, notices and selected ribbon.
+        self.ink = colors(title, 0, 184, 320, 198).most_common(1)[0][0]
+        self.paper = colors(title, 0, 199, 320, 220).most_common(2)[1][0]
+        self.gold = colors(title, 76, 187, 136, 196).most_common(1)[0][0]
+        self.wine = colors(title, 90, 148, 230, 155).most_common(1)[0][0]
+        check(len({self.ink, self.paper, self.gold, self.wine}) == 4, 'missing title colors')
+
+    def footer(self, frame, name):
+        strip = colors(frame, 0, 208, 320, 224)
+        check(strip[self.ink] > 2500 and strip[self.gold] > 120 and strip[self.paper] > 90,
+              f'{name}: expected illustrated buttons and labels on ink')
+
+    def selection(self, frame, name, left):
+        heading = colors(frame, left, 144, 312, 154)
+        body = colors(frame, left, 154, 312, 208)
+        check(heading[self.gold] > 60 and body[self.wine] > 400 and body[self.paper] > 100,
+              f'{name}: missing heading, selection ribbon or list')
+        self.footer(frame, name)
+
+    def dense(self, frame, lines):
+        # THE_EDGE ends with a seven-line page then an eight-line page. The
+        # last line must finish above the highlighted top of A/START and B.
+        end = 210 if lines == 7 else 216
+        check(colors(frame, 80, end-1, 272, end)[self.paper] > 30,
+              f'{lines} lines: final text scanline lost')
+        check(colors(frame, 80, end, 272, end+1)[self.ink] > 180,
+              f'{lines} lines: no gap above buttons')
+        cap = 213 if lines == 7 else 217
+        check(colors(frame, 80, cap, 208, cap+1)[self.paper] > 35 and
+              colors(frame, 80, cap+1, 208, 224)[self.gold] > 180,
+              f'{lines} lines: cropped button caps')
+
+
+def portrait(game, frame):
     # Crop just the speaker, excluding the moving scene and the text.
-    frame = game.screen()
     size = game.pixel_size
     face = b''.join(frame[(y*320+8)*size:(y*320+72)*size] for y in range(144, 216))
     check(len(set(struct.iter_unpack(f'{size}s', face))) > 4, 'missing dialogue portrait')
     return face
 
 
-def pub(game, title):
+def pub(game, title, style):
     game.tap('down', 'a')
     briggs = game.screen()
     check(briggs != title, 'pub shortcut did not leave title')
     game.tap('b', 'up')
     check(game.screen() == title, 'back from pub shortcut')
     game.tap(*(['a'] * 7))  # Victoria Station, enter London
-    check(game.screen() != title, 'London did not open')
+    london = game.screen()
+    check(london != title, 'London did not open')
+    style.selection(london, 'London', 32)
     game.tap('b', 'a')
     # Background animation is time dependent. Compare the menu only via
     # the subsequent route: Holland St, hotel, Goldberg, Mami, pub.
@@ -212,7 +255,10 @@ def pub(game, title):
     for i, button in enumerate(HOTEL):
         game.tap(button, wait=25)
         if i in (1, 2, 4, 5, 9, 11, 13):
-            faces[i] = portrait(game)
+            frame = game.screen()
+            faces[i] = portrait(game, frame)
+            if i == 1:
+                style.selection(frame, 'hotel dialogue', 80)
     check(faces[1] == faces[4] == faces[11] and faces[2] == faces[5] and faces[9] == faces[13]
           and len(set(faces.values())) == 3, 'wrong speaker at reception or during the call home')
     check(game.screen() == briggs, 'station did not lead to pub')
@@ -225,7 +271,11 @@ def pub(game, title):
     check(refusal != choice, 'decline did not change page')
     game.tap('a', wait=40)
     check(game.screen() != title, 'monastery branch skipped')
-    game.tap(*(['a'] * 7), wait=25)
+    game.tap(*(['a'] * 5), wait=25)
+    style.dense(game.screen(), 7)
+    game.tap('a', wait=25)
+    style.dense(game.screen(), 8)
+    game.tap('a', wait=25)
     check(game.screen() == title, 'monastery ending did not return to title')
     game.tap(*(['a'] * 7), *HOTEL, *(['a'] * 9), 'down', 'a', wait=25)
     game.tap(*(['a'] * 4), 'down', *(['a'] * 5), wait=35)
@@ -406,11 +456,13 @@ def second_job(game, sram, title):
     print(f'{game.hz} Hz: campaign reload, two surveys, Justin, Tante Emma £128 OK', flush=True)
 
 
-def slot_three(game):
+def slot_three(game, style, top):
     before = game.screen()
     game.tap('c')
     first = game.screen()
     check(first != before, 'C did not open slots')
+    check(colors(first, 200, top, 288, top+8)[style.wine] > 300, 'missing slot number ribbon')
+    style.footer(first, 'save/load')
     game.tap('b')
     check(game.screen() == before, 'cancel did not restore previous screen')
     game.tap('c', 'up')
@@ -451,8 +503,11 @@ def exercise(game, saved):
         check(len(saved) == len(sram), 'SRAM size changed between boots')
         sram[:] = saved
     game.frames(120)
+    intro = game.screen()
     game.tap('start', wait=45)
     title = game.screen()
+    style = PanelStyle(title)
+    style.footer(intro, 'intro')
     route = read_route()
     if saved is not None:
         hotel_cursor(game, title)
@@ -461,6 +516,7 @@ def exercise(game, saved):
         game.tap('left', wait=40)
         atlas = game.screen()
         check(atlas != title, 'building atlas did not open')
+        style.footer(atlas, 'survey HUD')
         game.tap('a', wait=40)
         check(game.screen() != atlas, 'next survey target did not move')
         game.frames(15, 'left+a')
@@ -470,17 +526,19 @@ def exercise(game, saved):
         check(game.screen() == title, 'building atlas did not return to title')
         game.tap('right', 'down', 'a', wait=40)
         check(game.screen() != title, 'ending did not open')
-        game.tap('start', 'b', wait=45)
+        game.tap('start', wait=45)
+        style.footer(game.screen(), 'credits')
+        game.tap('b', wait=45)
         check(game.screen() == title, 'credits did not return to title')
         game.tap('right', 'a')
         check(game.screen() != title, 'Starford radio exercise did not open')
         game.tap('down', 'a', 'c', 'start', 'b', wait=25)
         check(game.screen() == title, 'Starford did not return to title')
-        pub(game, title)
+        pub(game, title, style)
         record(game, route)
         release_and_cancel(game, route)
     before = bytes(sram)
-    slot_three(game)
+    slot_three(game, style, 176 if saved is None else 144)
     if saved is None:
         check(bytes(sram) != before, 'save did not change SRAM')
     game.expect(EDIT, route[-1][1], 'restored plan' if saved else 'saved plan')
