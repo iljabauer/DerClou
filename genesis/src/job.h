@@ -1,0 +1,68 @@
+#ifndef CLOU_JOB_H
+#define CLOU_JOB_H
+
+#include "buildings.h"
+#include "crew.h"
+#include "market.h"
+
+// Positions come from the building, not the tracks. Matt first, followed by
+// other burglars and optional .GUA tracks (508500..508503). A null tracks
+// pointer selects a single live Matt with no guards. Tools = MarketInventory.tools.
+typedef struct
+{
+    uint32_t building, tools;
+    const CrewTrack *tracks;
+    uint8_t burglars, guards, uncertainty; // 255 - building Exactlyness
+    const MarketPerson *people[CREW_BURGLARS]; // optional current stats instead of ROM
+    void *context;
+    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // null: no random patrol/radio
+} JobPlan;
+
+enum { JOB_OBJECTS = 768, JOB_LINKS = 144, JOB_ROOMS = 16, JOB_CLOCKS = 2,
+       JOB_FIRST_BAG = 9701, JOB_BAGS = 8 };
+
+typedef struct
+{
+    uint32_t area;
+    uint16_t x, y, loot;
+    uint8_t busy;
+} JobBag;
+
+// Caller-owned, fixed address (internal pointers). Prefer static allocation.
+// State bytes and loot ownership span all floors; no scenery or masks copied.
+typedef struct
+{
+    Crew crew;
+    CrewJob scheduler;
+    CrewTrack tracks[CREW_BURGLARS + CREW_GUARDS];
+    CrewRoom rooms[JOB_ROOMS];
+    CrewClock clocks[JOB_CLOCKS];
+    JobPlan plan;
+    const BuildingDef *building;
+    const BuildingFloor *start;
+    JobBag bags[JOB_BAGS];
+    uint16_t killTicks[CREW_BURGLARS], skipped;
+    uint8_t states[JOB_OBJECTS], owner[JOB_LINKS];
+} Job;
+
+// Copies descriptors; keep streams, current stats and RNG context alive.
+int jobInit(Job *job, const JobPlan *plan);
+int jobTick(Job *job); // crewTick codes. Blocked movement/waiting can stall indefinitely.
+int jobAtCar(const Job *job); // position check, independent of finish/police result
+uint32_t jobLoot(const Job *job, uint16_t loot); // combined carried value, 0 selects all IDs
+
+// Renderer/planner queries. jobState includes CREW_WIRED/PANEL/MISSING.
+const uint8_t *jobFloorStates(const Job *job, const BuildingFloor *floor);
+uint16_t jobState(const Job *job, uint32_t target);
+int jobCanMove(const Job *job, unsigned slot, unsigned direction);
+int jobInReach(const Job *job, unsigned slot, uint32_t target);
+// Duration for eligible work at the current position; zero if unavailable.
+// USE param: tool ID, source area for stairs, 0 to climb an open window.
+uint16_t jobWorkTicks(const Job *job, unsigned slot, uint8_t type, uint32_t target, uint32_t param);
+// Context action (take, open, use). Returns 0 if no usable object in reach.
+int jobSuggest(const Job *job, unsigned slot, CrewAction *action);
+// Start an action on an idle, empty burglar track. Tick for its duration,
+// then supply the next action before the terminal tick. No time passes here.
+int jobStart(Job *job, unsigned slot, CrewAction action);
+
+#endif

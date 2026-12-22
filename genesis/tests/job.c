@@ -1,0 +1,248 @@
+// cc -std=c11 -Igenesis/src -Ibuild/genesis/buildings-check -Ibuild/genesis/project/inc
+//    genesis/src/{buildings,market,crew,job}.c genesis/tests/job.c -o build/genesis/check-job
+#include "job.h"
+#include <assert.h>
+#include <stdio.h>
+
+#define TOOL(id) (1UL << ((id) - MARKET_TOOL))
+#define GO(dir, n) {CREW_GO, n, CREW_##dir, 0}
+#define FORCE(id, ticks) {CREW_USE, ticks, id, 9510}
+#define CASH(id) {CREW_TAKE, 9, id, 9602}
+
+static Job job;
+static CrewActor *const matt = &job.crew.actors[0];
+
+static void run(unsigned ticks)
+{
+    while (ticks--) assert(jobTick(&job) == CREW_RUNNING);
+}
+
+static void play(CrewAction a)
+{
+    assert(jobStart(&job, 0, a));
+    run(a.ticks);
+    assert(matt->elapsed == a.ticks);
+}
+
+static const CrewAction kiosk[] = {
+    GO(RIGHT,23), GO(UP,5), FORCE(20032,45), GO(UP,32), GO(RIGHT,5),
+    FORCE(20039,30), CASH(20039), GO(LEFT,5), GO(DOWN,37), GO(LEFT,23)
+};
+static const CrewAction emma[] = {
+    GO(RIGHT,19), GO(UP,4), FORCE(40029,45), GO(UP,2), GO(RIGHT,10), GO(UP,9),
+    FORCE(40079,30), CASH(40079), GO(DOWN,1), GO(LEFT,10), GO(DOWN,14), GO(LEFT,19)
+};
+
+static void replay(uint32_t building, const CrewAction *actions, unsigned count, unsigned value)
+{
+    static const unsigned ends[][3] = {
+        {23,90,174},{28,90,164},{73,90,164},{105,90,100},{110,100,100},
+        {140,100,100},{149,100,100},{154,90,100},{191,90,174},{214,44,174}
+    };
+    JobPlan plan = {.building = building, .tools = TOOL(9510)};
+    uint8_t bytes[128];
+    CrewTrack track = {.id = MARKET_MATT, .data = bytes};
+    assert(jobInit(&job, &plan));
+    for (unsigned i = 0; i < count; ++i)
+    {
+        CrewAction action = actions[i];
+        if (action.type != CREW_GO)
+        {
+            CrewAction next;
+            assert(jobSuggest(&job, 0, &next));
+            assert(next.type == action.type && next.target == action.target &&
+                   next.param == action.param && next.ticks == action.ticks);
+        }
+        if (i == 2)
+        {
+            assert(!jobCanMove(&job, 0, CREW_UP));
+            assert(!jobStart(&job, 0, (CrewAction)GO(UP,1)));
+            assert(!jobWorkTicks(&job, 0, CREW_OPEN, action.target, 0));
+        }
+        play(action);
+        if (i == 2) assert(jobCanMove(&job, 0, CREW_UP));
+        if (action.type == CREW_USE)
+            assert((jobState(&job, action.target) & (CREW_UNLOCKED | CREW_OPENED | CREW_BUSY)) == 6);
+        if (action.type == CREW_TAKE)
+        {
+            assert(jobLoot(&job, 9602) == value && !jobStart(&job, 0, action));
+            if (actions == kiosk) assert(!jobAtCar(&job));
+        }
+        uint16_t n = crewWrite(bytes + track.size, (uint16_t)(sizeof bytes - track.size), action);
+        assert(n);
+        track.size += n;
+    }
+    assert(jobAtCar(&job));
+    plan.tracks = &track;
+    assert(jobInit(&job, &plan));
+    assert(!jobLoot(&job, 0));
+    for (unsigned i = 0; i < count; ++i)
+    {
+        run(actions[i].ticks);
+        assert(!matt->waitTicks);
+        if (actions == kiosk)
+            assert(job.crew.ticks == ends[i][0] && matt->x == ends[i][1] && matt->y == ends[i][2]);
+    }
+    assert(jobTick(&job) == CREW_FINISHED && jobTick(&job) == CREW_FINISHED);
+    assert(jobAtCar(&job) && jobLoot(&job, 0) == value && matt->workTicks == 84);
+    assert(job.crew.ticks == (actions == kiosk ? 215 : 173));
+    assert(!job.crew.flags && job.crew.changes == 3 && !job.skipped);
+    printf("%lu: %lu ticks, %lu pounds, at car\n", (unsigned long)building,
+           (unsigned long)job.crew.ticks, (unsigned long)jobLoot(&job, 0));
+}
+
+static void inventory(void)
+{
+    assert(jobInit(&job, &(JobPlan){.building = 509000}));
+    play(kiosk[0]);
+    play(kiosk[1]);
+    assert(!jobStart(&job, 0, kiosk[2])); // no crowbar
+    assert(jobInit(&job, &(JobPlan){.building = 509000, .tools = TOOL(9510)}));
+    assert(!jobStart(&job, 0, kiosk[2])); // out of reach
+    for (unsigned i = 0; i < 5; ++i) play(kiosk[i]);
+    assert(!jobStart(&job, 0, kiosk[6])); // closed register
+    play(kiosk[5]);
+    play(kiosk[6]);
+    play((CrewAction){CREW_DROP,9,9701,9602});
+    assert(job.bags[0].loot == 9602 && !jobLoot(&job, 0));
+    play((CrewAction)CASH(9701));
+    assert(!job.bags[0].loot && jobLoot(&job, 9602) == 190);
+    assert(jobTick(&job) == CREW_FINISHED && !jobAtCar(&job));
+}
+
+// Position a burglar beside a real object for focused callback checks. These
+// are not claims of a route to that position or a solved Starford mission.
+static void beside(uint32_t id)
+{
+    const BuildingFloor *f = buildingArea(matt->area);
+    const BuildingObject *o = buildingObject(f, (unsigned)buildingObjectIndex(f, id));
+    assert(o);
+    const BuildingItem *item = buildingItem(o);
+    matt->x = (uint16_t)(o->x + item->dx);
+    matt->y = (uint16_t)(o->y + item->dy + 8);
+    matt->facing = CREW_UP;
+    assert(jobInReach(&job, 0, id));
+}
+
+static void work(uint8_t type, uint32_t id, uint32_t param)
+{
+    uint16_t ticks = jobWorkTicks(&job, 0, type, id, param);
+    assert(ticks);
+    play((CrewAction){type,ticks,id,param});
+}
+
+static void security(void)
+{
+    JobPlan plan = {.building = 509019, .tools = TOOL(9510) | TOOL(9520) | TOOL(9518) | TOOL(9528)};
+    assert(jobInit(&job, &plan));
+    assert(job.scheduler.roomCount == 14 && job.scheduler.clockCount == 2);
+    assert(jobState(&job, 440148) & CREW_WIRED);
+    beside(440148);
+    work(CREW_USE, 440148, 9510);
+    assert(job.crew.flags == (CREW_TOUCH | CREW_ALARM));
+    assert(jobInit(&job, &plan));
+    beside(440227);
+    assert(!jobWorkTicks(&job, 0, CREW_USE, 440227, 9520)); // open cover first
+    work(CREW_OPEN, 440227, 0);
+    work(CREW_USE, 440227, 9520);
+    assert((jobState(&job, 440227) & CREW_OFF) && job.crew.alarmMinutes == 15);
+    assert(!(jobState(&job, 440148) & CREW_WIRED));
+    beside(440148);
+    work(CREW_USE, 440148, 9510);
+    assert(!job.crew.flags);
+    beside(440236);
+    work(CREW_USE, 440236, 9528);
+    assert(job.clocks[0].remaining == 3600 && job.clocks[1].remaining < 3600);
+    beside(440235);
+    work(CREW_USE, 440235, 508044);
+    assert(matt->area == 508045 && !jobAtCar(&job));
+    beside(460119);
+    work(CREW_USE, 460119, 508045);
+    assert(matt->area == 508044 && (jobState(&job, 440148) & CREW_OPENED));
+    job.clocks[1].remaining = 1;
+    play((CrewAction){CREW_WAIT,3,0,0});
+    assert(job.crew.flags == (CREW_TIMECLOCK | CREW_ALARM));
+}
+
+static void guards(void)
+{
+    uint8_t bytes[12];
+    CrewTrack tracks[] = {{.id = MARKET_MATT, .combat = 150}, {.id = 508500, .data = bytes}};
+    tracks[1].size = crewWrite(bytes, sizeof bytes, (CrewAction){CREW_WAIT,20,0,0});
+    JobPlan plan = {.building = 509006, .tracks = tracks, .guards = 1};
+    assert(jobInit(&job, &plan));
+    CrewActor *g = job.crew.actors + 1;
+    assert(g->x == 106 && g->y == 102 && g->area == 508013);
+    matt->x = g->x;
+    matt->y = g->y - 10;
+    assert(jobInReach(&job, 0, 508500));
+    work(CREW_USE, 508500, 9501);
+    assert(g->guardState == CREW_KO && !g->waitTicks && job.killTicks[0] == matt->workTicks);
+    assert(!jobInReach(&job, 0, 508500));
+
+    tracks[1].size = crewWrite(bytes, sizeof bytes, (CrewAction){CREW_CONTROL,15,140046,0});
+    plan.tools = TOOL(9510);
+    assert(jobInit(&job, &plan));
+    beside(140046);
+    assert(jobStart(&job, 0, (CrewAction)FORCE(140046,45)));
+    run(1);
+    assert((jobState(&job, 140046) & CREW_BUSY) && g->guardState == CREW_ALERT);
+    assert(job.crew.flags == (CREW_GUARD | CREW_ALARM));
+}
+
+static void cooperation(void)
+{
+    CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = 9803}};
+    JobPlan plan = {.building = 509000, .tracks = tracks, .burglars = 2, .tools = TOOL(9510)};
+    assert(jobInit(&job, &plan));
+    for (unsigned i = 0; i < 6; ++i) play(kiosk[i]);
+    CrewActor *ken = job.crew.actors + 1;
+    ken->x = matt->x;
+    ken->y = matt->y;
+    ken->facing = matt->facing;
+    assert(jobStart(&job, 0, kiosk[6]) && jobStart(&job, 1, kiosk[6]));
+    run(9);
+    assert(ken->waitTicks == 8 && job.skipped == 1 && jobLoot(&job, 0) == 190);
+    play((CrewAction){CREW_DROP,9,9701,9602});
+    assert(jobStart(&job, 1, (CrewAction)CASH(9701)));
+    run(9);
+    assert(jobLoot(&job, 0) == 190 && !jobWorkTicks(&job, 0, CREW_DROP, 9701, 9602));
+    assert(jobWorkTicks(&job, 1, CREW_DROP, 9701, 9602) == 9);
+}
+
+static void tables(void)
+{
+    assert(!jobInit(&job, &(JobPlan){.building = 0}));
+    for (unsigned b = 0; b < buildingCount(); ++b)
+    {
+        const BuildingDef *def = buildingAt(b);
+        CrewTrack tracks[1 + CREW_GUARDS] = {{.id = MARKET_MATT}};
+        JobPlan plan = {.building = def->id, .tracks = tracks};
+        for (unsigned n = 0; n < def->floorCount; ++n)
+        {
+            const BuildingFloor *f = buildingFloor(def, n);
+            for (unsigned g = 0; g < CREW_GUARDS; ++g)
+                if (f->guardMask & (1u << g)) tracks[++plan.guards].id = 508500 + g;
+        }
+        assert(jobInit(&job, &plan));
+        assert(!jobLoot(&job, 0) && matt->area == job.start->id);
+        for (unsigned n = 0; n < def->floorCount; ++n)
+        {
+            const BuildingFloor *f = buildingFloor(def, n);
+            const uint8_t *states = jobFloorStates(&job, f);
+            for (unsigned i = 0; i < f->objectCount; ++i) assert(states[i] == buildingObject(f, i)->state);
+        }
+    }
+}
+
+int main(void)
+{
+    tables();
+    replay(509000, kiosk, sizeof kiosk / sizeof *kiosk, 190);
+    replay(509001, emma, sizeof emma / sizeof *emma, 128);
+    inventory();
+    security();
+    guards();
+    cooperation();
+    printf("Job world checks passed, sizeof(Job) = %zu bytes\n", sizeof job);
+}

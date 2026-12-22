@@ -1,0 +1,678 @@
+// Landscape hooks for the forward-only scheduler. All IDs, including targets
+// on other floors, are original database numbers (never RAM addresses).
+#include "job.h"
+
+_Static_assert(sizeof(Job) <= 2560, "active job RAM budget");
+
+enum { WINDOW = 9234, STAIRS = 9238, GUARD = 9272, CLOCK = 9266,
+       Z3 = 9210, TOP = 9212, POWER = 9213, HAND = 9501, FOOT = 9525,
+       SHOES = 9507, LADDER = 9526, CARD = 9528, BAG_OWNER = CREW_BURGLARS + 1 };
+
+typedef struct
+{
+    const BuildingFloor *floor;
+    const BuildingObject *object;
+    uint16_t index, item;
+} Target;
+
+static const BuildingFloor *area(const Job *j, uint32_t id)
+{
+    for (unsigned i = 0; i < j->building->floorCount; ++i)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, i);
+        if (f->id == id) return f;
+    }
+    return 0;
+}
+
+const uint8_t *jobFloorStates(const Job *j, const BuildingFloor *f)
+{
+    if (!f || area(j, f->id) != f) return 0;
+    return &j->states[f->firstObject - j->start->firstObject];
+}
+
+static int find(const Job *j, uint32_t id, Target *t)
+{
+    for (unsigned i = 0; i < j->building->floorCount; ++i)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, i);
+        int index = buildingObjectIndex(f, id);
+        if (index < 0) continue;
+        t->floor = f;
+        t->object = buildingObject(f, (unsigned)index);
+        t->index = (uint16_t)(f->firstObject - j->start->firstObject + index);
+        t->item = buildingItem(t->object)->id;
+        return 1;
+    }
+    return 0;
+}
+
+static int panel(unsigned item) { return item >= Z3 && item <= POWER; }
+static int bag(uint32_t id) { return id >= JOB_FIRST_BAG && id < JOB_FIRST_BAG + JOB_BAGS; }
+
+static int wired(const Job *j, const Target *t)
+{
+    if (!(t->object->chained & 1)) return 0; // relations are bidirectional
+    for (unsigned i = 0; i < t->floor->linkCount; ++i)
+    {
+        const BuildingLink *l = buildingLink(t->floor, i);
+        Target alarm;
+        if (l->kind == BUILDING_ALARM && l->offset == t->object->offset &&
+            find(j, l->target, &alarm) && !(j->states[alarm.index] & BUILDING_OFF)) return 1;
+    }
+    return 0;
+}
+
+uint16_t jobState(const Job *j, uint32_t id)
+{
+    Target t;
+    if (!find(j, id, &t)) return 0;
+    uint16_t s = j->states[t.index];
+    if (panel(t.item)) s |= CREW_PANEL;
+    if ((s & BUILDING_TAKE) && (t.object->state & BUILDING_ACCESS) && !(s & BUILDING_ACCESS))
+        s |= CREW_MISSING;
+    if (wired(j, &t)) s |= CREW_WIRED;
+    return s;
+}
+
+static uint16_t inspect(void *ctx, uint32_t id) { return jobState(ctx, id); }
+
+static int blocked(void *ctx, const CrewActor *a, uint16_t x, uint16_t y)
+{
+    const Job *j = ctx;
+    const BuildingFloor *f = area(j, a->area);
+    return x >= 640 || y >= 256 || buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, a->action.target);
+}
+
+static uint8_t microphone(void *ctx, const CrewActor *a)
+{
+    return buildingMicroLimit(area(ctx, a->area), a->x, a->y);
+}
+
+int jobCanMove(const Job *j, unsigned slot, unsigned direction)
+{
+    if (slot >= j->plan.burglars) return 0;
+    const CrewActor *a = &j->crew.actors[slot];
+    const BuildingFloor *f = area(j, a->area);
+    return !buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, direction);
+}
+
+static int guardSlot(const Job *j, uint32_t id)
+{
+    for (int i = j->plan.burglars; i < j->plan.burglars + j->plan.guards; ++i)
+        if (j->tracks[i].id == id) return i;
+    return -1;
+}
+
+static int inside(const CrewRoom *r, int x, int y)
+{
+    return x + 8 >= r->left && x + 8 <= r->left + r->width &&
+           y >= r->top && y <= r->top + r->height;
+}
+
+int jobInReach(const Job *j, unsigned slot, uint32_t id)
+{
+    if (slot >= j->plan.burglars) return 0;
+    const CrewActor *a = &j->crew.actors[slot];
+    int x = a->x, y = a->y;
+    int guard = guardSlot(j, id);
+    if (guard >= 0 || bag(id))
+    {
+        if (a->facing == CREW_LEFT) x -= 9;
+        if (a->facing == CREW_RIGHT) x += 9;
+        if (a->facing == CREW_UP) y -= 9;
+        if (a->facing == CREW_DOWN) y += 9;
+        if (bag(id))
+        {
+            const JobBag *b = &j->bags[id - JOB_FIRST_BAG];
+            return b->loot && b->area == a->area && x <= b->x + 15 && x + 14 >= b->x &&
+                   y <= b->y + 15 && y + 14 >= b->y;
+        }
+        // tcInsertGuard tests the shifted reach rectangle, not Matt's origin.
+        const CrewActor *g = &j->crew.actors[guard];
+        if (g->area != a->area || g->guardState || x > g->x + 16 || x + 14 < g->x ||
+            y > g->y + 23 || y + 14 < g->y) return 0;
+        for (unsigned i = 0; i < j->scheduler.roomCount; ++i)
+        {
+            const CrewRoom *r = &j->rooms[i];
+            if (r->area == g->area && inside(r, g->x, g->y) && inside(r, x, y)) return 1;
+        }
+        return 0;
+    }
+    Target t;
+    return find(j, id, &t) && t.floor->id == a->area && (j->states[t.index] & BUILDING_ACCESS) &&
+           buildingInReach(t.object, x, y, a->facing);
+}
+
+// TCMAIN.REL 11/13 (break seconds, sound) joined by (item, tool).
+// Keep the 56 valid combinations rather than a matrix of mostly empty cells.
+typedef struct { uint16_t item, tool, seconds; uint8_t noise; } ToolUse;
+static const ToolUse uses[] = {
+    {9201,9510,15,50}, {9201,9502,18,10}, {9201,9504,30,150}, {9201,9501,45,70}, {9201,9525,30,70},
+    {9202,9512,30,150}, {9202,9513,75,10}, {9202,9522,20,253}, {9202,9523,22,230},
+    {9203,9510,8,72}, {9204,9510,8,72}, {9204,9514,6,42},
+    {9205,9505,380,160}, {9205,9515,1050,110}, {9205,9516,660,120}, {9205,9517,480,10}, {9205,9522,55,253},
+    {9207,9505,500,160}, {9207,9515,1350,120}, {9207,9516,960,130}, {9207,9517,540,10}, {9207,9522,75,253},
+    {9210,9520,74,20}, {9211,9520,37,20}, {9212,9520,114,10}, {9213,9520,25,20},
+    {9228,9505,240,140}, {9228,9511,750,170}, {9228,9515,600,100}, {9228,9516,270,110}, {9228,9522,50,253},
+    {9234,9524,50,10}, {9234,9503,13,200}, {9234,9504,14,190}, {9234,9501,15,200},
+    {9240,9510,6,55}, {9243,9510,7,70}, {9243,9503,7,175}, {9243,9504,8,175}, {9243,9524,30,10}, {9243,9501,9,170},
+    {9250,9502,20,10}, {9250,9510,15,50}, {9254,9510,60,70}, {9262,9510,10,70}, {9262,9503,15,80},
+    {9266,9528,2,10}, {9272,9509,25,30}, {9272,9501,15,100}, {9272,9525,10,160},
+    {9276,9510,28,60}, {9277,9503,18,85}, {9277,9510,8,65}, {9288,9510,9,55}, {9301,9510,5,25}, {9304,9510,11,65}
+};
+
+static uint16_t openTicks(uint16_t item)
+{
+    // TCMAIN.REL 14: opens(item, Tool_Hand)
+    static const uint16_t seconds[][2] = {
+        {9254,300},{9250,3},{9201,3},{9202,7},{9262,3},{9203,3},{9240,3},{9243,4},{9204,3},
+        {9228,3},{9205,5},{9207,11},{9234,2},{9211,5},{9210,8},{9212,11},{9213,8},{9260,3},
+        {9214,6},{9224,4},{9273,4},{9306,6},{9277,5},{9276,6},{9288,2},{9301,2},{9304,4}
+    };
+    for (unsigned i = 0; i < sizeof seconds / sizeof *seconds; ++i)
+        if (seconds[i][0] == item) return (uint16_t)(3 * seconds[i][1]);
+    return 0;
+}
+
+static int has(const Job *j, uint16_t tool)
+{
+    if (tool == HAND || tool == FOOT) return 1;
+    if (tool == CARD)
+        for (unsigned i = j->plan.burglars; i < j->plan.burglars + j->plan.guards; ++i)
+            if (j->crew.actors[i].guardState == CREW_KO) return 1;
+    return (j->plan.tools >> (tool - MARKET_TOOL)) & 1;
+}
+
+// Relation 15: alternative power sources, minimum ability, and protective gear.
+static int qualified(const Job *j, unsigned slot, const ToolUse *u)
+{
+    if (!has(j, u->tool)) return 0;
+    const uint8_t *skills = j->plan.people[slot]->ability;
+    if (u->item == GUARD) return j->tracks[slot].combat != 0;
+    switch (u->tool)
+    {
+        case HAND: case FOOT: return j->tracks[slot].combat >= 10;
+        case 9502: return skills[1] >= 100;
+        case 9505: return skills[3] >= 40 && has(j, 9519);
+        case 9511: return skills[3] >= 60 && has(j, 9519);
+        case 9512: return skills[1] >= 60 && has(j, 9519);
+        case 9513: return skills[1] >= 50;
+        case 9515: return skills[3] >= 90 && has(j, 9521);
+        case 9516: return skills[3] >= 110 && has(j, 9521);
+        case 9517: return skills[3] >= 180;
+        case 9520: return skills[4] >= 20 && (has(j, 9518) || has(j, 9519));
+        case 9522: return skills[2] >= 30;
+        case 9523: return skills[3] >= 30;
+        default: return 1;
+    }
+}
+
+static int32_t adjust(int32_t value, int factor, int percent)
+{
+    return value + value * (percent * (factor - 128) / 127) / 100;
+}
+
+static int32_t penalty(int32_t value, int stat, int percent)
+{
+    return adjust(value, 127 + (255 - stat) / 2, percent);
+}
+
+// tcGuyUsesTool, deterministic planner time. Preserve integer truncation
+// between adjustments (notably 15s and 10s for Matt with the crowbar).
+static uint16_t useTicks(const Job *j, unsigned slot, const ToolUse *u)
+{
+    const MarketPerson *p = j->plan.people[slot];
+    int32_t v = u->seconds;
+    int ability = 255;
+    switch (u->tool)
+    {
+        case HAND: case FOOT: case 9509:
+            ability = j->tracks[slot].combat;
+            v = penalty(penalty(v, p->skill, 5), p->strength, 10);
+            break;
+        case 9503: case 9504: case 9523:
+            if (u->tool == 9523) ability = p->ability[3];
+            v = penalty(penalty(v, p->strength, 5), p->stamina, 10);
+            break;
+        case 9513:
+            ability = p->ability[1];
+            v = penalty(penalty(v, p->stamina, 5), p->skill, 10);
+            break;
+        case 9514: case 9524: case 9512: case 9510:
+            if (u->tool == 9512) ability = p->ability[1];
+            v = penalty(penalty(v, p->strength, 10), p->skill, 10);
+            break;
+        case 9511: case 9515: case 9516: case 9505: case 9502:
+            ability = p->ability[u->tool == 9502 ? 1 : 3];
+            v = penalty(v, p->skill, 10);
+            break;
+        case 9517: case 9520: case 9522:
+            ability = p->ability[u->tool == 9517 ? 3 : u->tool == 9520 ? 4 : 2];
+            v = penalty(penalty(v, p->intelligence, 10), p->skill, 10);
+            break;
+    }
+    v = penalty(v, ability, 50);
+    if (u->item == 9211 || u->item == TOP) v = adjust(v, 255, u->item == TOP ? 50 : 30);
+    v = adjust(v, 120 + j->plan.uncertainty / 2, 20);
+    v = adjust(v, 127 + p->panic / 2, 10);
+    if (v < u->seconds) v = u->seconds;
+    return (uint16_t)(3 * v);
+}
+
+static const ToolUse *toolUse(const Job *j, unsigned slot, uint16_t item, uint32_t tool)
+{
+    for (unsigned i = 0; i < sizeof uses / sizeof *uses; ++i)
+        if (uses[i].item == item && uses[i].tool == tool && qualified(j, slot, uses + i)) return uses + i;
+    return 0;
+}
+
+// Owner 0 = still on its original link. Owners 1..4 = carried, 5..12 = bags.
+// A DROP transfers *all* links of one loot ID, as in take_RelId. This keeps
+// separate sources of cash additive without ever duplicating their ROM value.
+static unsigned linkIndex(const Job *j, const BuildingFloor *f, unsigned i)
+{
+    return f->firstLink - j->start->firstLink + i;
+}
+
+uint32_t jobLoot(const Job *j, uint16_t loot)
+{
+    uint32_t value = 0;
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        for (unsigned i = 0; i < f->linkCount; ++i)
+        {
+            unsigned owner = j->owner[linkIndex(j, f, i)];
+            if (!owner || owner >= BAG_OWNER) continue;
+            const BuildingLink *l = buildingLink(f, i);
+            if (!loot || l->target == loot) value += l->value;
+        }
+    }
+    return value;
+}
+
+// For a stationary object take a single link, for a bag its full contents.
+static int canCarry(const Job *j, unsigned slot, unsigned source, int link, uint32_t loot)
+{
+    const MarketPerson *p = j->plan.people[slot];
+    uint32_t capacity = (p->strength + p->stamina) * 200UL;
+    uint32_t weight = 0, volume = 0;
+    int found = 0;
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        for (unsigned i = 0; i < f->linkCount; ++i)
+        {
+            unsigned index = linkIndex(j, f, i), owner = j->owner[index];
+            const BuildingLink *l = buildingLink(f, i);
+            if (l->kind != BUILDING_LOOT) continue;
+            int match = l->target == loot && owner == source && (link < 0 || index == (unsigned)link);
+            if (match) found = 1;
+            if (!match && owner != slot + 1) continue;
+            const MarketLoot *piece = marketLoot((uint16_t)l->target);
+            weight += piece->weight;
+            volume += piece->volume;
+        }
+    }
+    return found && weight <= capacity && volume <= capacity;
+}
+
+static int lootIndex(const Job *j, const Target *t, uint32_t loot)
+{
+    for (unsigned i = 0; i < t->floor->linkCount; ++i)
+    {
+        const BuildingLink *l = buildingLink(t->floor, i);
+        unsigned index = linkIndex(j, t->floor, i);
+        if (l->kind == BUILDING_LOOT && l->offset == t->object->offset &&
+            l->target == loot && !j->owner[index]) return (int)index;
+    }
+    return -1;
+}
+
+static uint32_t destination(const Target *t)
+{
+    for (unsigned i = 0; i < t->floor->linkCount; ++i)
+    {
+        const BuildingLink *l = buildingLink(t->floor, i);
+        if (l->kind == BUILDING_STAIR && l->offset == t->object->offset) return l->target;
+    }
+    return 0;
+}
+
+uint16_t jobWorkTicks(const Job *j, unsigned slot, uint8_t type, uint32_t id, uint32_t param)
+{
+    if (slot >= j->plan.burglars) return 0;
+    if (bag(id))
+    {
+        unsigned index = (unsigned)(id - JOB_FIRST_BAG);
+        const JobBag *b = &j->bags[index];
+        if (b->busy) return 0;
+        if (type == CREW_DROP && !b->loot && canCarry(j, slot, slot + 1, -1, param)) return 9;
+        if (type == CREW_TAKE && b->loot == param && jobInReach(j, slot, id) &&
+            canCarry(j, slot, BAG_OWNER + index, -1, param)) return 9;
+        return 0;
+    }
+    if (!jobInReach(j, slot, id)) return 0;
+    Target t;
+    uint16_t item = GUARD;
+    if (find(j, id, &t))
+    {
+        uint8_t s = j->states[t.index];
+        if (s & BUILDING_BUSY) return 0;
+        item = t.item;
+        if (type == CREW_OPEN || type == CREW_CLOSE)
+        {
+            if ((!panel(item) && !(s & BUILDING_UNLOCKED)) ||
+                (!!(s & BUILDING_OPEN) == (type == CREW_OPEN))) return 0;
+            return openTicks(item);
+        }
+        if (type == CREW_TAKE)
+        {
+            if (!(s & (BUILDING_TAKE | BUILDING_OPEN))) return 0;
+            int index = lootIndex(j, &t, param);
+            return index >= 0 && canCarry(j, slot, 0, index, param) ? 9 : 0;
+        }
+        if (type != CREW_USE) return 0;
+        if (item == STAIRS) return param == t.floor->id && area(j, destination(&t)) ? 24 : 0;
+        if (panel(item) && !(s & BUILDING_OPEN)) return 0;
+        if ((s & BUILDING_UNLOCKED) && item != CLOCK)
+            return item == WINDOW && !param && (s & BUILDING_OPEN) && has(j, LADDER) &&
+                   j->building->id != 509105UL ? 18 : 0;
+    }
+    if (type != CREW_USE) return 0;
+    const ToolUse *u = toolUse(j, slot, item, param);
+    return u ? useTicks(j, slot, u) : 0;
+}
+
+static int suggest(const Job *j, unsigned slot, CrewAction *out, uint8_t type, uint32_t id, uint32_t param)
+{
+    uint16_t ticks = jobWorkTicks(j, slot, type, id, param);
+    if (!ticks) return 0;
+    *out = (CrewAction){type, ticks, id, param};
+    return 1;
+}
+
+int jobSuggest(const Job *j, unsigned slot, CrewAction *out)
+{
+    if (!out || slot >= j->plan.burglars) return 0;
+    const CrewActor *a = &j->crew.actors[slot];
+    const BuildingFloor *f = area(j, a->area);
+    if (!f) return 0;
+    for (unsigned i = 0; i < JOB_BAGS; ++i)
+        if (j->bags[i].loot && suggest(j, slot, out, CREW_TAKE, JOB_FIRST_BAG + i, j->bags[i].loot)) return 1;
+    for (unsigned i = j->plan.burglars; i < j->plan.burglars + j->plan.guards; ++i)
+        if (jobInReach(j, slot, j->tracks[i].id))
+            for (unsigned k = 0; k < sizeof uses / sizeof *uses; ++k)
+                if (uses[k].item == GUARD && suggest(j, slot, out, CREW_USE, j->tracks[i].id, uses[k].tool)) return 1;
+    for (unsigned i = 0; i < f->linkCount; ++i)
+    {
+        const BuildingLink *l = buildingLink(f, i);
+        if (l->kind == BUILDING_LOOT && !j->owner[linkIndex(j, f, i)] &&
+            suggest(j, slot, out, CREW_TAKE, f->base + l->offset, l->target)) return 1;
+    }
+    // Reverse draw order: doors and register overlays before furniture.
+    for (unsigned i = f->objectCount; i; --i)
+    {
+        const BuildingObject *o = buildingObject(f, i - 1);
+        if (!buildingInReach(o, a->x, a->y, a->facing)) continue;
+        uint32_t id = f->base + o->offset;
+        uint16_t item = buildingItem(o)->id;
+        if (suggest(j, slot, out, CREW_OPEN, id, 0)) return 1;
+        if ((item == WINDOW || item == STAIRS) &&
+            suggest(j, slot, out, CREW_USE, id, item == STAIRS ? f->id : 0)) return 1;
+        for (unsigned k = 0; k < sizeof uses / sizeof *uses; ++k)
+            if (uses[k].item == item && suggest(j, slot, out, CREW_USE, id, uses[k].tool)) return 1;
+    }
+    return 0;
+}
+
+static void transferBag(Job *j, unsigned slot, unsigned index, int dropping)
+{
+    const CrewActor *a = &j->crew.actors[slot];
+    JobBag *b = &j->bags[index];
+    unsigned from = dropping ? slot + 1 : BAG_OWNER + index;
+    unsigned to = dropping ? BAG_OWNER + index : slot + 1;
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        for (unsigned i = 0; i < f->linkCount; ++i)
+        {
+            uint8_t *owner = &j->owner[linkIndex(j, f, i)];
+            if (*owner == from && buildingLink(f, i)->target == a->action.param) *owner = (uint8_t)to;
+        }
+    }
+    *b = (JobBag){a->area, a->x, a->y, dropping ? (uint16_t)a->action.param : 0, 0};
+}
+
+static int togglePanel(Job *j, const Target *t)
+{
+    j->states[t->index] ^= BUILDING_OFF;
+    if (!(j->states[t->index] & BUILDING_OFF)) return CREW_RESTORED;
+    if (t->item == TOP) return CREW_TOP_OFF;
+    if (t->item == POWER)
+        for (unsigned i = 0; i < t->floor->linkCount; ++i)
+        {
+            const BuildingLink *l = buildingLink(t->floor, i);
+            Target device;
+            if (l->kind == BUILDING_POWER && l->offset == t->object->offset &&
+                find(j, l->target, &device) && wired(j, &device)) return CREW_POWER_CUT;
+        }
+    return CREW_CHANGED;
+}
+
+static int work(void *ctx, Crew *c, uint8_t slot)
+{
+    Job *j = ctx;
+    CrewActor *a = &c->actors[slot];
+    CrewAction *action = &a->action;
+    uint32_t id = action->target;
+    int first = a->elapsed == 1;
+    Target t;
+    int object = find(j, id, &t);
+    if (slot >= j->plan.burglars)
+    {
+        // Guards use the recorded patrol even when doors are locked. CONTROL
+        // (including clock resets and tamper alarms) is handled in crew.c.
+        if (!object || t.floor->id != a->area) return CREW_SKIP;
+        if (action->type == CREW_CONTROL) return CREW_OK;
+        if (j->states[t.index] & BUILDING_BUSY) return CREW_RETRY;
+    }
+    else if (first)
+    {
+        if ((object && (j->states[t.index] & BUILDING_BUSY)) ||
+            (bag(id) && j->bags[id - JOB_FIRST_BAG].busy)) return CREW_RETRY;
+        uint16_t ticks = jobWorkTicks(j, slot, action->type, id, action->param);
+        if (!ticks) { ++j->skipped; return CREW_SKIP; }
+        if (action->type == CREW_USE)
+        {
+            if (action->ticks < ticks) action->ticks = ticks;
+            if (object && t.item == STAIRS) a->area = destination(&t);
+            const ToolUse *u = toolUse(j, slot, object ? t.item : GUARD, action->param);
+            const MarketPerson *p = j->plan.people[slot];
+            int32_t noise = u ? adjust(adjust(u->noise, 255 - p->skill, 10), p->panic, 5) : 5;
+            a->noise = noise > 255 ? 255 : (uint8_t)noise;
+        }
+        if (object && t.item != STAIRS) j->states[t.index] |= BUILDING_BUSY;
+        if (bag(id)) j->bags[id - JOB_FIRST_BAG].busy = 1;
+    }
+    if (a->elapsed != action->ticks) return CREW_OK;
+    if (bag(id))
+    {
+        transferBag(j, slot, (unsigned)(id - JOB_FIRST_BAG), action->type == CREW_DROP);
+        return CREW_OK;
+    }
+    if (!object)
+    {
+        // Search.KillTime is in seconds in player.c; police.h consumes ticks.
+        uint32_t total = (uint32_t)j->killTicks[slot] + action->ticks;
+        j->killTicks[slot] = total > UINT16_MAX ? UINT16_MAX : (uint16_t)total;
+        return CREW_OK; // crew.c resolves the held guard
+    }
+    uint8_t *s = &j->states[t.index];
+    *s &= (uint8_t)~BUILDING_BUSY;
+    switch (action->type)
+    {
+        case CREW_OPEN: *s |= BUILDING_OPEN; break;
+        case CREW_CLOSE: *s &= (uint8_t)~BUILDING_OPEN; break;
+        case CREW_TAKE:
+        {
+            int index = lootIndex(j, &t, action->param);
+            if (index < 0) return CREW_SKIP;
+            j->owner[index] = (uint8_t)(slot + 1);
+            if (*s & BUILDING_TAKE) *s &= (uint8_t)~BUILDING_ACCESS;
+            break;
+        }
+        case CREW_USE:
+            if (t.item == STAIRS || t.item == CLOCK) break;
+            if (panel(t.item)) return togglePanel(j, &t);
+            if (t.item == WINDOW && !action->param)
+            {
+                uint16_t *pos = (*s & BUILDING_VERTICAL) ? &a->x : &a->y;
+                unsigned edge = (*s & BUILDING_VERTICAL) ? t.object->x : t.object->y;
+                int next = *pos + (*pos < edge ? 25 : -25);
+                if (next < 0 || next >= ((*s & BUILDING_VERTICAL) ? 640 : 256)) return CREW_SKIP;
+                *pos = (uint16_t)next;
+                break;
+            }
+            *s |= BUILDING_UNLOCKED;
+            if (marketTool((uint16_t)action->param)->effect & 1) *s |= BUILDING_OPEN;
+            return CREW_CHANGED;
+    }
+    return CREW_OK;
+}
+
+static uint16_t randomBelow(void *ctx, uint16_t exclusive)
+{
+    const Job *j = ctx;
+    return j->plan.randomBelow(j->plan.context, exclusive);
+}
+
+static int loadFloors(Job *j)
+{
+    CrewJob *s = &j->scheduler;
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        if (s->objectCount + f->objectCount > JOB_OBJECTS || s->roomCount + f->roomCount > JOB_ROOMS ||
+            linkIndex(j, f, f->linkCount) > JOB_LINKS) return 0;
+        for (unsigned i = 0; i < f->objectCount; ++i)
+            j->states[s->objectCount++] = buildingObject(f, i)->state;
+        for (unsigned i = 0; i < f->roomCount; ++i)
+        {
+            const BuildingRoom *r = buildingRoom(f, i);
+            j->rooms[s->roomCount++] = (CrewRoom){f->id, r->left, r->top, r->width, r->height};
+        }
+        for (unsigned i = 0; i < f->linkCount; ++i)
+        {
+            const BuildingLink *l = buildingLink(f, i);
+            j->owner[linkIndex(j, f, i)] = 0;
+            if (l->kind == BUILDING_CLOCK)
+            {
+                if (s->clockCount == JOB_CLOCKS || l->value > UINT16_MAX) return 0;
+                j->clocks[s->clockCount++] = (CrewClock){l->target, (uint16_t)l->value, 0};
+            }
+            if (l->kind == BUILDING_LOOT && (l->target > UINT16_MAX || !marketLoot((uint16_t)l->target))) return 0;
+        }
+    }
+    return 1;
+}
+
+static int placeGuard(const Job *j, CrewTrack *track)
+{
+    if (track->id - 508500UL >= CREW_GUARDS) return 0;
+    unsigned mask = 1u << (track->id - 508500UL);
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        if (!(f->guardMask & mask)) continue;
+        unsigned i = (f->guardMask & (mask - 1)) || !f->startX[4] ? 5 : 4;
+        track->area = f->id;
+        track->x = f->startX[i];
+        track->y = f->startY[i];
+        return track->x && track->y;
+    }
+    return 0;
+}
+
+int jobInit(Job *j, const JobPlan *plan)
+{
+    if (!j || !plan || plan->guards > CREW_GUARDS || plan->burglars > CREW_BURGLARS) return 0;
+    const BuildingDef *b = buildingFind(plan->building);
+    if (!b) return 0;
+    j->building = b;
+    j->start = buildingFloor(b, 0);
+    j->plan = *plan;
+    if (!j->plan.burglars) j->plan.burglars = 1;
+    if (!plan->tracks && (j->plan.burglars != 1 || plan->guards)) return 0;
+    for (unsigned i = 0; i < j->plan.burglars + j->plan.guards; ++i)
+    {
+        CrewTrack *t = &j->tracks[i];
+        *t = plan->tracks ? plan->tracks[i] : (CrewTrack){.id = MARKET_MATT};
+        if (i < j->plan.burglars)
+        {
+            if (t->id > UINT16_MAX || !marketPerson((uint16_t)t->id)) return 0;
+            if (!j->plan.people[i]) j->plan.people[i] = marketPerson((uint16_t)t->id);
+            if (!t->combat) t->combat = j->plan.people[i]->ability[6];
+            t->area = j->start->id;
+            t->x = j->start->startX[i];
+            t->y = j->start->startY[i];
+            j->killTicks[i] = 0;
+        }
+        else if (!placeGuard(j, t)) return 0;
+    }
+    j->plan.tracks = j->tracks;
+    j->scheduler = (CrewJob){
+        .tracks = j->tracks, .rooms = j->rooms, .clocks = j->clocks, .building = b->id,
+        .policeSeconds = b->policeSeconds, .burglars = j->plan.burglars, .guards = j->plan.guards,
+        .guardRate = b->guardRate, .guardStrength = b->guardStrength,
+        .maxVolume = b->maxVolume, .radioGuarding = b->radioGuarding, .softShoes = (uint8_t)has(j, SHOES),
+        .context = j, .randomBelow = j->plan.randomBelow ? randomBelow : 0,
+        .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work
+    };
+    for (unsigned i = 0; i < JOB_BAGS; ++i) j->bags[i] = (JobBag){0};
+    j->skipped = 0;
+    return loadFloors(j) && crewInit(&j->crew, &j->scheduler);
+}
+
+int jobTick(Job *j) { return crewTick(&j->crew); }
+
+int jobStart(Job *j, unsigned slot, CrewAction action)
+{
+    if (slot >= j->plan.burglars || j->tracks[slot].size || j->crew.result != CREW_RUNNING || !action.ticks) return 0;
+    CrewActor *a = &j->crew.actors[slot];
+    if (a->elapsed != a->action.ticks) return 0;
+    switch (action.type)
+    {
+        case CREW_WAIT: break;
+        case CREW_GO:
+            if (!jobCanMove(j, slot, action.target)) return 0;
+            break;
+        case CREW_SIGNAL: case CREW_WAIT_SIGNAL:
+        {
+            unsigned i = 0;
+            while (i < j->plan.burglars && j->tracks[i].id != action.target) ++i;
+            if (i == j->plan.burglars || i == slot || (action.type == CREW_WAIT_SIGNAL && action.ticks != 1)) return 0;
+            break;
+        }
+        default:
+            if (action.ticks != jobWorkTicks(j, slot, action.type, action.target, action.param)) return 0;
+            break;
+    }
+    a->action = action;
+    a->elapsed = 0;
+    a->ended = 0;
+    return 1;
+}
+
+int jobAtCar(const Job *j)
+{
+    for (unsigned i = 0; i < j->plan.burglars; ++i)
+    {
+        const CrewActor *a = &j->crew.actors[i];
+        int dx = (int)a->x - j->building->carX - 8;
+        int dy = (int)a->y - j->building->carY - 8;
+        if (a->area != j->start->id || ((dx < -16 || dx > 16) && (dy < -16 || dy > 16))) return 0;
+    }
+    return 1;
+}
