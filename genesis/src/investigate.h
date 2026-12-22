@@ -5,6 +5,10 @@
 // restores its own scene and music after B; invalid IDs leave it untouched.
 void investigate(unsigned long buildingId);
 
+// Interior LOOK: reveal the known fraction of each floor (0..255).
+// Requires a building ID. The caller handles time and restores the scene.
+void investigateInterior(unsigned long buildingId, unsigned char knowledge);
+
 // Nonblocking plan view. Begin stops street animation and initializes the
 // 40x8 panel; the caller owns its contents, music, input and frame pacing.
 // Queue at most one draw and one panelShow() per nextFrame(). End after

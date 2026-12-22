@@ -255,6 +255,7 @@ class Profiler(cart.Console):
         self.finish('London streets')
         visits = [observation_ui.london(self, codes[-1], title),
                   observation_ui.full_day(self, codes[-1], title)]
+        observation_ui.interior(self, codes[-1], title)
         self.finish('Observation')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')

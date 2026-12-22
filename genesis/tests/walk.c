@@ -16,6 +16,7 @@ static char rows[10][41];
 static unsigned short held, here;
 static unsigned surveys, closed, frames;
 static uint32_t observed;
+static int inspected;
 static const Campaign *current;
 static int music;
 
@@ -89,9 +90,18 @@ void investigate(unsigned long id)
     here = LONDON_NONE;
 }
 
+void investigateInterior(unsigned long id, unsigned char knowledge)
+{
+    assert(id && id == londonBuildingId(here + 1));
+    inspected = knowledge;
+    assert(*keys++ == 'B');
+    here = LONDON_NONE;
+}
+
 static void play(Campaign *c, const char *script)
 {
     keys = script;
+    inspected = -1;
     held = frames = surveys = observed = closed = 0;
     here = LONDON_NONE;
     current = c;
@@ -124,6 +134,18 @@ static void tanteEmma(void)
     assert(c.buildings[1].has && c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
     assert(c.minute == 1122 && c.wallet.money == 129);
     printf("Tante Emma at 18:42: %s\n", code);
+}
+
+static void inside(void)
+{
+    Campaign c = justin();
+    play(&c, "ADADDDDA" "ADABUAB");
+    // Inside LOOK costs 19 minutes in addition to the five-minute entry
+    // and seven-minute exit. It reveals only what was already known.
+    assert(here == 12 && inspected == 0 && !surveys && !c.buildings[1].has && c.minute == 961);
+    play(&c, "ADADDDDA" "UAB" "DADABUAB");
+    assert(here == 12 && inspected == 128 && surveys == 1 && c.minute == 1090);
+    assert(c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
 }
 
 static void taxi(void)
@@ -234,6 +256,7 @@ static void interrupts(void)
 int main(void)
 {
     tanteEmma();
+    inside();
     observe();
     taxi();
     shops();

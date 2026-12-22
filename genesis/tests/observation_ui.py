@@ -65,6 +65,26 @@ def full_day(game, saved, title):
     return code
 
 
+def interior(game, saved, title):
+    gx.enter(game, saved)
+    taps(game, 'D2ASADAD4AADA', wait=25)
+    unknown = game.screen()
+    check(state(game) == (712897, 935, 0, 0, 0, 0), 'entering Tante Emma granted knowledge')
+    taps(game, 'BUA')
+    check(state(game)[1] == 961, 'wrong LOOK or exit charge')
+    taps(game, 'UABDADA')  # one quick survey; return to the same interior
+    door = game.screen()
+    check(door != unknown, 'partial knowledge did not reveal the door')
+    taps(game, 'A')
+    check(door == game.screen(), 'more than one accessible object with 128 knowledge')
+    taps(game, 'BUA')
+    end = state(game)
+    check(end == (712897, 1052, 128, 5, 1, 0), f'LOOK changed investigation: {end}')
+    taps(game, 'BB')
+    check(game.screen() == title, 'interior did not return to title')
+    print(f'{game.hz} Hz: interior LOOK at 0 and 128 knowledge, 19 minutes each', flush=True)
+
+
 def tower(game, saved, title):
     gx.enter(game, saved)
     day, minute, *_ = state(game, 800)

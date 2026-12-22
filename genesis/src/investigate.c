@@ -49,7 +49,8 @@ typedef struct
     const BuildingFloor *floor;
     int16_t x, y, left, top, selected, room;
     int16_t minX, minY, maxX, maxY;
-    uint16_t index, level, browse, guards;
+    uint16_t index, level, browse, guards, known;
+    uint8_t interior, knowledge;
 } Survey;
 
 // DMA_QUEUE reads these during the following VBlank. Keep only the viewport,
@@ -90,9 +91,21 @@ static uint8_t symbol(const BuildingItem *item, uint8_t flags)
     return 0;
 }
 
+// LOOK uses the unsorted ConsistOf list. The atlas and quick survey use draw
+// order. Keep the cursor in list order and translate only for object access.
+static unsigned drawIndex(const Survey *s, unsigned i)
+{
+    return s->interior ? surveyOrder[s->floor->firstObject + i] & 0x7fff : i;
+}
+
+static int targetAt(const Survey *s, unsigned i)
+{
+    return s->interior ? surveyOrder[s->floor->firstObject + i] & 0x8000 : symbols[i];
+}
+
 static void focus(Survey *s, int i)
 {
-    const BuildingObject *o = buildingObject(s->floor, i);
+    const BuildingObject *o = buildingObject(s->floor, drawIndex(s, i));
     const BuildingItem *item = buildingItem(o);
     s->selected = i;
     s->x = bound(o->x + item->dx + item->width / 2, 639);
@@ -101,15 +114,15 @@ static void focus(Survey *s, int i)
 
 static void cycleTarget(Survey *s, int step)
 {
-    // Keep an unmarked object's place in draw order. From empty space
+    // Keep an unmarked object's place in list order. From empty space
     // (selected == -1), start at the first or last object respectively.
-    int count = s->floor->objectCount, i = s->selected;
+    int count = s->known, i = s->selected;
     for (int n = 0; n < count; ++n)
     {
         i += step;
         if (i < 0) i = count - 1;
         else if (i == count) i = 0;
-        if (symbols[i]) { focus(s, i); return; }
+        if (targetAt(s, i)) { focus(s, i); return; }
     }
 }
 
@@ -121,10 +134,8 @@ static int openFloor(Survey *s, unsigned index, unsigned level)
     s->floor = buildingFloor(s->job, level);
     const BuildingFloor *floor = s->floor;
     if (!floor || !floor->objectCount || floor->objectCount > MAX_OBJECTS) return 0;
-    s->guards = 0;
-    for (unsigned f = 0; f < s->job->floorCount; ++f)
-        for (unsigned mask = buildingFloor(s->job, f)->guardMask; mask; mask >>= 1)
-            s->guards += mask & 1;
+    s->known = floor->objectCount;
+    if (s->interior) s->known = (uint32_t)s->known * s->knowledge / 255;
     s->left = s->top = -100;
     s->selected = s->room = -1;
     s->minX = 80;
@@ -153,15 +164,37 @@ static int openFloor(Survey *s, unsigned index, unsigned level)
         if (link->kind == BUILDING_LOCK) features[j] |= LOCK;
         if (link->kind == BUILDING_ALARM) features[j] |= WIRED;
     }
-    int entrance = -1;
+    int first = -1;
     for (unsigned i = 0; i < floor->objectCount; ++i)
     {
-        const BuildingItem *item = buildingItem(buildingObject(floor, i));
-        symbols[i] = symbol(item, features[i]);
-        if (entrance < 0 && (level ? item->id == 9238 : item->layer == BUILDING_DOOR)) entrance = i;
+        // lsShowRaster counts *all* objects, including scenery. Only the
+        // revealed objects with ACCESS can be inspected in tcInsideOfHouse.
+        unsigned j = drawIndex(s, i);
+        if (s->interior && (i >= s->known || !targetAt(s, i)))
+        {
+            if (i >= s->known) features[j] = OMIT_OBJECT;
+            symbols[j] = 0;
+            continue;
+        }
+        const BuildingItem *item = buildingItem(buildingObject(floor, j));
+        symbols[j] = symbol(item, features[j]);
+        if (first < 0 && (s->interior || (level ? item->id == 9238 : item->layer == BUILDING_DOOR)))
+            first = i;
     }
-    if (entrance >= 0) focus(s, entrance);
-    else cycleTarget(s, 1);
+    if (first >= 0) focus(s, first);
+    else if (!s->interior) cycleTarget(s, 1);
+    else if (s->known)
+    {
+        focus(s, 0); // Keep the first known scenery in view.
+        s->selected = -1;
+    }
+    // The guard command belongs to the LOOK menu, available only once
+    // there is an accessible object on this floor.
+    s->guards = 0;
+    if (!s->interior || s->selected >= 0)
+        for (unsigned f = 0; f < s->job->floorCount; ++f)
+            for (unsigned mask = buildingFloor(s->job, f)->guardMask; mask; mask >>= 1)
+                s->guards += mask & 1;
     return 1;
 }
 
@@ -172,9 +205,10 @@ static void moveCursor(Survey *s, unsigned keys)
     // Inspect the closest exact SDL interaction box under the crosshair.
     int best = 7;
     s->selected = -1;
-    for (unsigned i = 0; i < s->floor->objectCount; ++i)
+    for (unsigned i = 0; i < s->known; ++i)
     {
-        const BuildingObject *o = buildingObject(s->floor, i);
+        if (s->interior && !targetAt(s, i)) continue;
+        const BuildingObject *o = buildingObject(s->floor, drawIndex(s, i));
         if ((int)o->x > s->x + 6 || (int)o->x + 54 < s->x || o->y > s->y + 6 || o->y + 54 < s->y) continue;
         const BuildingItem *item = buildingItem(o);
         int dx = s->x - o->x - item->dx, dy = s->y - o->y - item->dy;
@@ -260,13 +294,15 @@ static int drawMaps(Survey *s, int objectsChanged)
 {
     int left = camera(s->x, s->minX, s->maxX, COLS);
     int top = camera(s->y, s->minY, s->maxY, ROWS);
-    int room = roomAt(s);
+    // The interior raster has a plain backdrop. The planner's textured
+    // ground and lit rooms would give away the layout even at zero knowledge.
+    int room = s->interior ? -1 : roomAt(s);
     int moved = left != s->left || top != s->top;
     int lighting = room != s->room;
     s->left = left;
     s->top = top;
     s->room = room;
-    if (moved || lighting) drawGround(s);
+    if (!s->interior && (moved || lighting)) drawGround(s);
     if (moved || objectsChanged) drawObjects(s);
     return moved;
 }
@@ -305,7 +341,7 @@ static void drawMarkers(const Survey *s)
     cursor(s);
     int count = drawTargets(s, 1);
     for (int i = 0; i < 4; ++i)
-        if (s->floor->guardMask & (1 << i))
+        if (s->guards && (s->floor->guardMask & (1 << i)))
         {
             int slot = 4 + (i & 1);
             pin(&count, s->floor->startX[slot] + 7 - left, s->floor->startY[slot] + 7 - top, GUARD);
@@ -345,17 +381,19 @@ static void legend(unsigned short y)
 static void details(const Survey *s)
 {
     const BuildingFloor *floor = s->floor;
-    const BuildingObject *o = buildingObject(floor, s->selected);
-    if (!o)
+    if (s->selected < 0 || s->selected >= s->known)
     {
+        if (s->interior) return; // Cell data includes unrevealed microphones.
         label(1, 4, buildingCell(floor, s->x, s->y) & BUILDING_NO_FLOOR ? "Aussenbereich" : "Boden", PAPER);
         unsigned limit = buildingMicroLimit(floor, s->x, s->y);
         if (limit != 255) { label(1, 5, "Mikrophon / Grenze", GOLD); number(20, 5, limit); }
         else if (s->browse) legend(5);
         return;
     }
+    unsigned index = drawIndex(s, s->selected);
+    const BuildingObject *o = buildingObject(floor, index);
     const BuildingItem *item = buildingItem(o);
-    unsigned flags = features[s->selected];
+    unsigned flags = features[index];
     label(1, 4, surveyItems[item->id < 9201 ? item->id - 290 : item->id - 9201 + 6], GOLD);
     if (flags & WIRED) label(24, 4, "Alarm", GOLD);
     if (flags & LOCK) label(30, 4, "Schloss", PAPER);
@@ -402,36 +440,61 @@ static void drawSurvey(Survey *s)
     label(31, 0, "Et.   /", PAPER);
     number(36, 0, s->level + 1);
     number(38, 0, s->job->floorCount);
-    label(1, 1, "Wert $         Polizei     s  Wachen", GOLD);
-    number(7, 1, s->job->value);
-    number(24, 1, s->job->policeSeconds);
-    number(38, 1, s->guards);
-    label(1, 2, "Raum           L" AE "rm       X      Y", GOLD);
-    position(2, s->room + 1, s->floor->roomCount);
-    number(21, 2, s->job->maxVolume);
-    number(29, 2, s->x);
-    number(36, 2, s->y);
 
     // Count the whole floor, not just pins inside the viewport. Keep this
     // survey-only work off the planner's drawing path.
     int target = 0, total = 0;
-    for (int i = 0; i < s->floor->objectCount; ++i)
+    for (int i = 0; i < s->known; ++i)
     {
-        if (!symbols[i]) continue;
+        if (!targetAt(s, i)) continue;
         ++total;
         if (i == s->selected) target = total;
     }
+    if (s->interior)
+    {
+        label(1, 1, "Kenntnis    /255    Objekte", GOLD);
+        number(s->knowledge < 10 ? 12 : s->knowledge < 100 ? 11 : 10, 1, s->knowledge);
+        number(29, 1, s->known);
+        if (total)
+        {
+            label(1, 2, "Wachen                    X      Y", GOLD);
+            number(8, 2, s->guards);
+        }
+    }
+    else
+    {
+        label(1, 1, "Wert $         Polizei     s  Wachen", GOLD);
+        number(7, 1, s->job->value);
+        number(24, 1, s->job->policeSeconds);
+        number(38, 1, s->guards);
+        label(1, 2, "Raum           L" AE "rm       X      Y", GOLD);
+        position(2, s->room + 1, s->floor->roomCount);
+        number(21, 2, s->job->maxVolume);
+    }
+    if (total)
+    {
+        number(29, 2, s->x);
+        number(36, 2, s->y);
+    }
     label(1, 3, "Ziel           ", GOLD);
     position(3, target, total);
-    hudHint(16, 3, "A", "vor    ");
-    hudHint(25, 3, "<+A", "zur" UE "ck");
-    details(s);
+    if (total)
+    {
+        hudHint(16, 3, "A", "vor    ");
+        hudHint(25, 3, "<+A", "zur" UE "ck");
+        details(s);
+    }
+    else
+    {
+        label(1, 4, cantLook[0], PAPER);
+        label(1, 5, cantLook[1], PAPER);
+    }
     if (s->browse)
     {
         hudHint(1, 6, "S", "Haus vor     ");
         hudHint(20, 6, "<+S", "zur" UE "ck");
     }
-    else legend(6);
+    else if (total) legend(6);
     hudHint(1, 7, "*", "Lupe");
     hudHint(16, 7, "C", "Etage");
     hudHint(32, 7, "B", "Ende");
@@ -589,12 +652,14 @@ void floorEnd(void)
     VDP_clearPlane(BG_B, TRUE);
 }
 
-void investigate(unsigned long buildingId)
+static void survey(unsigned long buildingId, int interior, unsigned char knowledge)
 {
     unsigned index = 0;
     while (buildingId && index < buildingCount() && buildingAt(index)->id != buildingId) ++index;
     Survey s = {0};
     s.browse = buildingId == 0;
+    s.interior = interior;
+    s.knowledge = knowledge;
     if (!openFloor(&s, index, 0)) return;
     initVideo();
     audioPlay(MUSIC_INVEST);
@@ -632,4 +697,14 @@ void investigate(unsigned long buildingId)
         drawSurvey(&s);
     }
     floorEnd();
+}
+
+void investigate(unsigned long buildingId)
+{
+    survey(buildingId, 0, 255);
+}
+
+void investigateInterior(unsigned long buildingId, unsigned char knowledge)
+{
+    if (buildingId) survey(buildingId, 1, knowledge);
 }

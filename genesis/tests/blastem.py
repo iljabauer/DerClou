@@ -198,6 +198,8 @@ def exercise(game, phase, saved):
         return observation_ui.london(game, saved, title)
     if phase == 'day':
         return observation_ui.full_day(game, saved, title)
+    if phase == 'inside':
+        return observation_ui.interior(game, saved, title)
     if phase == 'record':
         return campaign(game, title)
     game.tap('c', 'a', 'start', 'b', 'c', wait=30)
@@ -248,7 +250,7 @@ def main():
     saved = None
     # A combined shortcut + adventure run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('shortcut', 'record', 'restore', 'streets', 'observe', 'day'):
+    for phase in ('shortcut', 'record', 'restore', 'streets', 'observe', 'day', 'inside'):
         codes = []
         for hz in (60, 50):
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:

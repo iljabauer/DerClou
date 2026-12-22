@@ -180,6 +180,124 @@ static void navigation(void)
     assert(strstr(panel[3] + 1, "Ziel 1/3"));
 }
 
+static void look(unsigned long id, unsigned knowledge, const unsigned *keys)
+{
+    script = keys;
+    frames = 0;
+    investigateInterior(id, knowledge);
+    assert(*script == 256 && !enabled);
+}
+
+static void interior(void)
+{
+    const unsigned prev = PAD_LEFT | PAD_A;
+    look(0, 0, (unsigned[]){256});
+    assert(!frames);
+    look(509999, 255, (unsigned[]){256});
+    assert(!frames);
+
+    // AUNTETA0: 83 objects. The first accessible door is #29. The
+    // register is #77 in relation order, despite being drawn before doors.
+    look(509001, 89, (unsigned[]){0, PAD_A, PAD_RIGHT, prev, PAD_B, 256});
+    assert(!strcmp(panel[1] + 29, "28") && !strcmp(panel[4] + 1, cantLook[0]));
+    assert(!panel[2][1] && !strcmp(panel[5] + 1, cantLook[1]));
+    look(509001, 128, (unsigned[]){0, PAD_START, PAD_A, 0, prev, PAD_B, 256});
+    assert(frames == 3 && !strcmp(panel[0] + 4, "Tante Emma Laden"));
+    assert(!strcmp(panel[1] + 29, "41") && strstr(panel[3] + 1, "Ziel 1/1 "));
+    assert(!strcmp(panel[4] + 1, "Holzt" UE "r") && !panel[5][1]);
+    assert(!strncmp(panel[2] + 29, "89 ", 3) && !strcmp(panel[2] + 36, "157"));
+    look(509001, 236, (unsigned[]){0, prev, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 12/12 ") && strcmp(panel[4] + 1, "Kasse"));
+    look(509001, 237, (unsigned[]){0, prev, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 13/13 ") && !strcmp(panel[4] + 1, "Kasse"));
+    assert(!strcmp(panel[5] + 15, "128"));
+    look(509001, 255, (unsigned[]){0, prev, 0, prev, PAD_B, 256});
+    assert(!strcmp(panel[1] + 29, "83") && strstr(panel[3] + 1, "Ziel 18/19 "));
+    assert(!strcmp(panel[4] + 1, "Spiegel")); // Accessible, no symbol.
+    look(509019, 128, (unsigned[]){0, PAD_C, 0, PAD_C, PAD_B, 256});
+    assert(panel[0][36] == '3' && !strcmp(panel[1] + 29, "114"));
+    assert(!panel[2][1] && !strcmp(panel[4] + 1, cantLook[0]));
+
+    Survey s = {.interior = 1, .knowledge = 128};
+    assert(openFloor(&s, 1, 0));
+    drawSurvey(&s);
+    assert(s.selected == 28 && sat[0].link == 1 && !sat[1].link);
+    assert(sat[1].tile == CURSOR + 3 + ENTRY);
+    s.x = 121; s.y = 129; // On the hidden register.
+    moveCursor(&s, 0);
+    drawSurvey(&s);
+    assert(s.selected == -1 && !panel[4][1] && !panel[5][1]);
+    s.knowledge = 255;
+    assert(openFloor(&s, 1, 0));
+    s.x = 121; s.y = 129;
+    moveCursor(&s, 0);
+    drawSurvey(&s);
+    assert(s.selected == 76 && !strcmp(panel[5] + 15, "128"));
+
+    // Tower: no floor lighting, guard sprites, guard count or nearby
+    // microphone limit until LOOK can inspect an object.
+    s.knowledge = 0;
+    assert(openFloor(&s, 18, 0));
+    s.x = 103; s.y = 35;
+    assert(buildingMicroLimit(s.floor, s.x, s.y) == 15);
+    maps[BG_B] = 0;
+    drawSurvey(&s);
+    assert(!maps[BG_B] && !sat[0].link && !s.guards && !panel[2][1]);
+    for (unsigned i = 0; i < ROWS * COLS; ++i) assert(!overlay[i]);
+    s.knowledge = 2; // The first object is accessible, the microphone is #6.
+    assert(openFloor(&s, 18, 0));
+    s.x = 103; s.y = 35;
+    moveCursor(&s, 0);
+    drawSurvey(&s);
+    assert(!maps[BG_B] && s.selected == -1 && !panel[5][1]);
+    assert(s.guards == 2 && panel[2][8] == '2');
+    assert(sat[0].link && sat[1].tile == CURSOR + 3 + GUARD);
+}
+
+static void interiorAll(void)
+{
+    unsigned objects = 0, targets = 0;
+    Survey s = {.interior = 1};
+    for (unsigned b = 0; b < buildingCount(); ++b)
+        for (unsigned f = 0; f < buildingAt(b)->floorCount; ++f)
+        {
+            for (int k = 0; k <= 255; ++k)
+            {
+                s.knowledge = k;
+                assert(openFloor(&s, b, f));
+                assert(s.known == s.floor->objectCount * k / 255);
+                int first = -1;
+                unsigned char seen[MAX_OBJECTS] = {0};
+                for (unsigned i = 0; i < s.floor->objectCount; ++i)
+                {
+                    unsigned j = drawIndex(&s, i);
+                    assert(j < s.floor->objectCount && !seen[j]++);
+                    if (i >= s.known) assert(features[j] == OMIT_OBJECT && !symbols[j]);
+                    else
+                    {
+                        assert(!(features[j] & OMIT_OBJECT));
+                        if (!targetAt(&s, i)) assert(!symbols[j]);
+                        else if (first < 0) first = i;
+                    }
+                }
+                assert(s.selected == first);
+                if (first < 0) assert(!s.guards);
+            }
+            objects += s.known;
+            int first = s.selected;
+            assert(first >= 0);
+            do
+            {
+                drawSurvey(&s);
+                assert(panel[4][1]);
+                ++targets;
+                cycleTarget(&s, 1);
+            } while (s.selected != first);
+        }
+    assert(objects == 7768 && targets == 1467);
+    printf("LOOK: 256 knowledge levels on 38 floors, %u objects and %u accessible targets\n", objects, targets);
+}
+
 static void planning(void)
 {
     uint16_t x[8] = {44, 54, 64, 74, 84, 94, 104, 114};
@@ -269,6 +387,8 @@ static void planning(void)
 int main(void)
 {
     surveyAll();
+    interior();
+    interiorAll();
     planning();
     run(509999, (unsigned[]){256});
     assert(!frames);

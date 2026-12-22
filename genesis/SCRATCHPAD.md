@@ -2,6 +2,20 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Looking inside buildings — 2026-12-22
+
+- Enter an open target on foot, then select **Umsehen (19 Min.)**. LOOK
+  reveals `floor(objects × knowledge / 255)` entries in the original relation
+  order. A selects the next accessible object, Left+A the previous, B leaves.
+  LOOK costs 19 minutes and grants no knowledge. The quick survey and atlas
+  retain their full views. The cartridge consistently excludes the first
+  unknown item, even where SDL's cursor could go one past the limit.
+- Host tests passed at all 256 knowledge levels on 38 floors (7,768 entries,
+  1,467 accessible). At Tante Emma, 128 reveals 41 entries and one selectable
+  door. GX 50/60 Hz and BlastEm 60 Hz checked both visits at 0 and 128,
+  including the clock and return to title, on `25bc0cc1`. SGDK linked
+  2,180,136 bytes without the dealer warnings. Next: repeat on the final ROM.
+
 ## Dealer category bounds — 2026-12-22
 
 - SGDK warned about possible writes beyond both ten-category arrays in

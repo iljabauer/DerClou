@@ -12,7 +12,17 @@ static const uint8_t taxiOrder[] = {
     25, 81,45,41, 79,37,43, 61, 77,39,27, 70,29,31, 74,33,35, 72,14,
     75,16,22, 68,12,20,18,10, 1,2, 58,0
 };
-enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, TRADE, CANCEL_TAXI, SABIEN = 62 };
+enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, INSPECT, TRADE, CANCEL_TAXI, SABIEN = 62 };
+
+// DoneInsideHouse uses the next location's building. LinkScenes excludes
+// the kiosk; neither the grave nor the train has a separate interior.
+static uint32_t interior(unsigned here)
+{
+    const LondonLocation *loc = londonLocation(here);
+    if (here == LONDON_KIOSK_INSIDE || !(loc->actions & LONDON_LOOK) ||
+        loc->exitCount != 1 || londonExit(here, 0) != here + 1) return 0;
+    return londonBuildingId(here + 1);
+}
 
 // Keep the GO order, including closed doors. Matt can reach the train on
 // foot even before it is a target, and the grave via Highgate (22).
@@ -30,6 +40,7 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
     if (loc->actions & LONDON_GO)
         for (unsigned i = 0; i < loc->exitCount; ++i) items[n++] = londonExit(here, i);
     if (agencyCanVisit(here)) items[n++] = TRADE;
+    if (interior(here)) items[n++] = INSPECT;
     if (loc->actions & LONDON_INVESTIGATE)
     {
         uint32_t id = londonBuildingId(here);
@@ -91,6 +102,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         if (i == cursor) label(1, row, ">", GOLD);
         if (items[i] == TRADE) label(3, row, "Handel", color);
         else if (items[i] == OBSERVE) label(3, row, "Beobachten", color);
+        else if (items[i] == INSPECT) label(3, row, "Umsehen (19 Min.)", color);
         else if (items[i] == SURVEY) label(3, row, "Besichtigen (1h)", color);
         else if (items[i] == CANCEL_TAXI) label(3, row, "...doch nicht!", color);
         else
@@ -100,9 +112,10 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         }
     }
     unsigned to = items[cursor];
-    if (to == SURVEY || to == OBSERVE)
+    if (to == SURVEY || to == OBSERVE || to == INSPECT)
     {
-        unsigned known = campaignBuilding(c, londonBuildingId(here))->exactlyness;
+        uint32_t id = to == INSPECT ? interior(here) : londonBuildingId(here);
+        unsigned known = campaignBuilding(c, id)->exactlyness;
         char text[] = "Kenntnis: 000 / 255";
         text[10] += known / 100;
         text[11] += known / 10 % 10;
@@ -162,6 +175,12 @@ void walkLondon(Campaign *c)
                 unsigned to = items[cursor];
                 if (to == TRADE) agencyVisit(c, here);
                 else if (to == OBSERVE) observationVisit(c, londonBuildingId(here));
+                else if (to == INSPECT)
+                {
+                    uint32_t id = interior(here);
+                    investigateInterior(id, campaignBuilding(c, id)->exactlyness);
+                    campaignAdvance(c, 19);
+                }
                 else if (to == SURVEY)
                 {
                     uint32_t id = londonBuildingId(here);
