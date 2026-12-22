@@ -1,4 +1,5 @@
 #include "game.h"
+#include "market.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,6 +28,7 @@ static void checkStory(void)
     assert(!gameMeet(&game) && !gameFinish(&game, 190, 215));
 
     assert(gameAccept(&game) && gameValid(&game));
+    assert(game.relations == 0x7ffffU && !game.tools && !game.cars && !game.driver && !game.share);
     assert(gameAccept(&shortcut) && !memcmp(&game, &shortcut, sizeof(game)));
     assert(game.money == 18 && game.minute == 603 && game.carState == 80);
     assert(game.exactlyness == 255 && game.strike == 5);
@@ -42,6 +44,7 @@ static void checkStory(void)
 
     // SCRATCHPAD.md: SDL plPlayer's successful solo trace, including end tick.
     assert(gameFinish(&game, 190, 215) && gameValid(&game));
+    assert(game.relations == 0xfe7ffU && !game.tools && !game.cars && !game.driver && !game.share);
     assert(game.money == 18 && game.loot == 190 && game.ticks == 215 && game.burglaries == 1);
     assert(game.location == 59 && game.day == 712897 && game.minute == 396);
     assert(gameRelation(&game, GAME_HAS, GAME_CASH) == 190);
@@ -65,6 +68,80 @@ static void checkStory(void)
     assert(!gameValid(&game) && !gameFinish(&game, 190, 215));
 }
 
+static void checkAdventure(void)
+{
+    // reference/pc_story.json: station, hotel, Mami, Holland, pub.
+    GameState game;
+    gameNew(&game);
+    assert(gameAdvance(&game, 77) && gamePub(&game) && gameValid(&game));
+    assert(game.minute == 627 && game.location == 4 && game.money == 3);
+    assert(game.events == (GAME_ARRIVED | GAME_ADVENTURE | GAME_MET_BRIGGS));
+    assert(gameRelation(&game, GAME_TAXI, 96) && gameRelation(&game, GAME_TAXI, 97));
+    assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS) && !gamePub(&game));
+    assert(game.tools == marketInitial.owned.tools && !game.cars);
+    assert(gameAccept(&game) && gameValid(&game) && !gameAccept(&game));
+    assert(game.minute == 660 && game.money == 18 && game.carState == 80);
+    assert(gameRelation(&game, GAME_HAS, GAME_FIAT) && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(!gameFinish(&game, 190, 215));
+
+    MarketContacts contacts;
+    marketInitContacts(&contacts);
+    enum { PAUL = 9802 };
+    assert(marketRecruit(&contacts, PAUL, 1));
+    marketContact(&contacts, PAUL)->flags |= MARKET_CREW;
+    unsigned char share = marketMattShare(&contacts);
+    assert(share == 30);
+    MarketShop shop = marketInitial;
+    shop.owned = (MarketInventory){game.tools, game.cars};
+    uint32_t money = game.money;
+    assert(marketBuy(&shop, &money, GAME_CROWBAR, 0) == MARKET_OK && money == 12);
+    GameU32 tools = shop.owned.tools, cars = shop.owned.cars;
+    assert(!gameOrganize(&game, 18, game.tools, cars, PAUL, share, 152));
+    assert(!gameOrganize(&game, 18, tools, cars, PAUL, share, 152));
+    assert(!gameOrganize(&game, 12, tools, cars, MARKET_MATT, share, 152));
+    assert(!gameOrganize(&game, 12, tools, cars, GAME_BRIGGS, share, 152));
+    assert(!gameOrganize(&game, 12, tools, cars, PAUL, 0, 152));
+    assert(!gameOrganize(&game, 12, tools, cars, PAUL, 100, 152));
+    assert(!gameOrganize(&game, 12, tools, 0, PAUL, share, 152));
+    assert(!gameOrganize(&game, 12, tools, cars | 0x80000000U, PAUL, share, 152));
+    assert(!gameOrganize(&game, 12, tools | 2, cars, PAUL, share, 152)); // not stocked yet
+    assert(game.minute == 660 && game.money == 18 && gameValid(&game));
+
+    // Additional purchases and sales in the same trip are legal.
+    GameState extra = game;
+    assert(marketBuy(&shop, &money, 9503, 0) == MARKET_OK);
+    assert(marketBuy(&shop, &money, 9504, 0) == MARKET_OK);
+    assert(marketSellTool(&shop, &money, 9504, 0) == MARKET_OK);
+    assert(gameOrganize(&extra, money, shop.owned.tools, cars, PAUL, share, 179));
+    assert(gameValid(&extra) && gameRelation(&extra, GAME_HAS, 9503) && extra.money == 10);
+
+    assert(gameOrganize(&game, 12, tools, cars, PAUL, share, 152) && gameValid(&game));
+    assert(game.location == 3 && game.minute == 812 && game.driver == PAUL && game.share == 30);
+    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && gameRelation(&game, GAME_JOINED_BY, PAUL));
+    assert(!gameOrganize(&game, 12, tools, cars, PAUL, share, 152) && !gameSettle(&game, 64));
+    assert(gameFinish(&game, 190, 215) && gameValid(&game));
+    assert(game.day == 712897 && game.minute == 615 && game.location == 59);
+    assert(game.burglaries == 1 && game.money == 12 && game.loot == 190);
+    assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK) && !gameRelation(&game, GAME_TAXI, 104));
+    assert(gameRelation(&game, GAME_HAS, GAME_FIAT) && gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+
+    MarketWallet wallet = {game.money, 0, 0};
+    MarketQuote quote = marketQuote(&contacts, 53, 2, 27);
+    uint32_t loot = game.loot;
+    assert(marketSellLoot(&contacts, &wallet, quote, GAME_CASH, &loot, game.share));
+    assert(wallet.stolen == 175 && wallet.myStolen == 52);
+    assert(!gameSettle(&game, 12) && !gameSettle(&game, 70));
+    assert(gameSettle(&game, wallet.money) && gameValid(&game));
+    assert((game.events & GAME_SETTLED) && game.money == 64 && !game.loot);
+    assert(!gameRelation(&game, GAME_HAS, GAME_CASH) && !gameRelation(&game, GAME_JOINED_BY, PAUL));
+    assert(!gameSettle(&game, 116) && !gameFinish(&game, 190, 215));
+    extra = game;
+    extra.driver = MARKET_MATT;
+    assert(!gameValid(&extra));
+    game.events &= ~GAME_ORGANIZED;
+    assert(!gameValid(&game));
+}
+
 static void checkClock(void)
 {
     GameState game;
@@ -84,6 +161,7 @@ static void checkClock(void)
 int main(void)
 {
     checkStory();
+    checkAdventure();
     checkClock();
-    printf("GameState: %zu bytes; station, Briggs, kiosk, replay guards and clock passed\n", sizeof(GameState));
+    printf("GameState: %zu bytes; shortcut, adventure, market, settlement and clock passed\n", sizeof(GameState));
 }

@@ -38,7 +38,7 @@ def story():
         raise ValueError('Unexpected arrival or pub location')
     return dict(START_DAY=day, STATION=location, PUB=scenes[2359296][2], OFFICE=scenes[24641536][2],
                 ARRIVAL_TIME=scenes[22282240][1], STATION_TIME=scenes[21495808][1],
-                BRIGGS_TIME=scenes[24117248][1])
+                BRIGGS_TIME=scenes[24117248][1], ROOM=scenes[2097152][2], ROOM_TIME=scenes[2097152][1])
 
 
 def generate(path):
@@ -72,9 +72,12 @@ def generate(path):
     values['ARRIVAL_EDGES'] = edge(16, locations[0]) | edge(16, locations[values['STATION']])
     values['MEET_EDGES'] = edge(5, 9805)
     values['KIOSK_EDGES'] = edge(4, 509000) | edge(16, locations[outside])
-    # tcDoneMeetBriggs (Profidisk); supply the Phase 2 test crowbar until shops exist.
-    values['OFFER_EDGES'] = edge(4, 15) | edge(4, 9510) | sum(edge(16, locations[n]) for n in (18, 20, 12, 68))
+    # Keep the original v1 positions for the Fiat, shortcut crowbar and taxis.
+    fiat = edge(4, 15)
+    values['CROWBAR_EDGE'] = edge(4, 9510)
+    values['OFFER_EDGES'] = fiat | sum(edge(16, locations[n]) for n in (18, 20, 12, 68))
     values['LOOT_EDGE'] = edge(4, 9602)
+    values['HOTEL_EDGES'] = edge(16, locations[1]) | edge(16, locations[2])
     if len(edges) > 32:
         raise ValueError('GameState.relations full')
 

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "market.h"
 
 _Static_assert((unsigned char)-1 == 255 && (unsigned short)-1 == 65535 &&
                (GameU32)-1 == 0xffffffffUL, "GameState requires 8/16/32-bit unsigned types");
@@ -13,6 +14,20 @@ typedef struct
 
 unsigned short gameRelation(const GameState *game, unsigned char kind, GameU32 object)
 {
+    if (game->events & GAME_ADVENTURE)
+    {
+        if (kind == GAME_HAS && ((object >= MARKET_TOOL && object < MARKET_TOOL + MARKET_TOOLS) ||
+                                 (object >= MARKET_CAR && object < MARKET_CAR + MARKET_CARS)))
+        {
+            MarketInventory owned = {game->tools, game->cars};
+            return marketHas(&owned, (unsigned short)object);
+        }
+        if (game->driver && object == game->driver)
+        {
+            if (kind == GAME_KNOWS || kind == GAME_HAS) return 1;
+            if (kind == GAME_JOIN || kind == GAME_JOINED_BY) return !(game->events & GAME_SETTLED);
+        }
+    }
     for (unsigned i = 0; i < sizeof(edges) / sizeof(edges[0]); ++i)
     {
         if (edges[i].kind == kind && edges[i].object == object)
@@ -45,11 +60,18 @@ void gameNew(GameState *game)
     };
 }
 
-// Station -> pub is still a shortcut. Charge the station scene's duration,
-// skipping hotel, travel and shopping. Matt knows Briggs before choosing.
-static int meet(GameState *game)
+// The shortcut charges for leaving Victoria. Adventure has already paid for
+// travel and completed tcDoneHotelReception before the first Briggs meeting.
+static int meet(GameState *game, int adventure)
 {
-    if (!advance(game, STATION_TIME)) return 0;
+    if (adventure)
+    {
+        game->events |= GAME_ADVENTURE;
+        game->relations |= HOTEL_EDGES;
+        game->tools = marketInitial.owned.tools;
+        game->cars = marketInitial.owned.cars;
+    }
+    else if (!advance(game, STATION_TIME)) return 0;
     game->location = PUB;
     game->relations |= MEET_EDGES;
     game->events |= GAME_MET_BRIGGS;
@@ -59,8 +81,11 @@ static int meet(GameState *game)
 static int acceptOffer(GameState *game)
 {
     if (!advance(game, BRIGGS_TIME)) return 0;
-    // tcDoneMeetBriggs, normal money. The crowbar is a prototype loan.
+    // tcDoneMeetBriggs gives the Fiat but no tools. Only the shortcut loans
+    // the Phase 2 test crowbar.
     game->relations |= KIOSK_EDGES | OFFER_EDGES;
+    if (game->events & GAME_ADVENTURE) game->cars |= (GameU32)1 << (GAME_FIAT - MARKET_CAR);
+    else game->relations |= CROWBAR_EDGE;
     game->money += 15;
     game->exactlyness = 255;
     game->strike = KIOSK_STRIKE > 250 ? 255 : KIOSK_STRIKE + 5;
@@ -69,12 +94,61 @@ static int acceptOffer(GameState *game)
     return 1;
 }
 
+static int validOrganization(const GameState *game)
+{
+    const MarketPerson *driver = marketPerson(game->driver);
+    if (!driver || game->driver == MARKET_MATT || !driver->ability[0] || !(driver->talkBits & MARKET_JOB))
+        return 0;
+    // The shop computes the actual percentage from the recruited contact's
+    // current Known value. A two-person crew cannot leave Matt the full take.
+    if (!game->share || game->share >= 100) return 0;
+
+    MarketInventory owned = {game->tools, game->cars};
+    if (!marketHas(&owned, GAME_CROWBAR) || !marketHas(&owned, GAME_FIAT)) return 0;
+    if ((game->tools & marketInitial.owned.tools) != marketInitial.owned.tools) return 0;
+    if (game->tools & ~(marketInitial.owned.tools | marketInitial.stock.tools)) return 0;
+    if (game->cars & ~(marketInitial.stock.cars | ((GameU32)1 << (GAME_FIAT - MARKET_CAR)))) return 0;
+
+    // Trades can lose money. Bound the balance by the cost of retained tools
+    // and, once sold, the largest possible dealer payout for Matt's share.
+    GameU32 budget = START_MONEY + 15;
+    for (unsigned short id = MARKET_TOOL; id < MARKET_TOOL + MARKET_TOOLS; ++id)
+    {
+        if (marketHas(&owned, id) && marketHas(&marketInitial.stock, id))
+        {
+            unsigned short price = marketTool(id)->value;
+            if (price > budget) return 0;
+            budget -= price;
+        }
+    }
+    if (game->events & GAME_SETTLED)
+    {
+        if (!game->money) return 0;
+        budget += marketPayout(REGISTER_CASH, game->share);
+    }
+    return game->money <= budget;
+}
+
+static void organize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
+                     unsigned short driver, unsigned char share)
+{
+    game->money = money;
+    game->tools = tools;
+    game->cars = cars;
+    game->driver = driver;
+    game->share = share;
+    game->location = ROOM;
+    game->relations |= CROWBAR_EDGE;
+    game->events |= GAME_ORGANIZED;
+}
+
 static int escape(GameState *game, unsigned short ticks)
 {
     // StdHandle(PLAN) charges 27153 minutes on committing the organization.
     // Defer it to success here so editing/replaying is free. tcBurglary drops
     // building and taxi access; plPlayer transfers loot, dealer.c pays later.
-    if (!advance(game, 27153)) return 0;
+    // PlayStory also charges the departing hotel room scene in adventure.
+    if (!advance(game, 27153 + ((game->events & GAME_ADVENTURE) ? ROOM_TIME : 0))) return 0;
     game->relations &= ~(GameU32)KIOSK_EDGES;
     game->relations |= LOOT_EDGE;
     game->loot = REGISTER_CASH;
@@ -83,6 +157,14 @@ static int escape(GameState *game, unsigned short ticks)
     game->location = OFFICE; // tcInitFahndung
     ++game->burglaries;
     return 1;
+}
+
+static void settle(GameState *game, GameU32 money)
+{
+    game->money = money;
+    game->loot = 0;
+    game->relations &= ~(GameU32)LOOT_EDGE;
+    game->events |= GAME_SETTLED;
 }
 
 static int validTicks(unsigned short ticks)
@@ -101,21 +183,32 @@ int gameValid(const GameState *game)
     // prefix. Reject inconsistent saves before they can reopen a spent job.
     GameState expected;
     gameNew(&expected);
-    if (game->events & GAME_MET_BRIGGS) meet(&expected);
+    if (game->events & GAME_MET_BRIGGS) meet(&expected, game->events & GAME_ADVENTURE);
     if (game->events & GAME_ACCEPTED)
     {
         if (!(expected.events & GAME_MET_BRIGGS)) return 0;
         acceptOffer(&expected);
     }
+    if (game->events & GAME_ORGANIZED)
+    {
+        if (!(expected.events & GAME_ADVENTURE) || !(expected.events & GAME_ACCEPTED) ||
+            !validOrganization(game)) return 0;
+        organize(&expected, game->money, game->tools, game->cars, game->driver, game->share);
+    }
     if (game->events & GAME_ESCAPED)
     {
         if (!(expected.events & GAME_ACCEPTED) || !validTicks(game->ticks)) return 0;
+        if ((expected.events & GAME_ADVENTURE) && !(expected.events & GAME_ORGANIZED)) return 0;
         escape(&expected, game->ticks);
+        if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_SETTLED))
+            settle(&expected, game->money);
     }
     return game->events == expected.events && game->location == expected.location &&
            game->minute < 1440 && (game->day > expected.day ||
            (game->day == expected.day && game->minute >= expected.minute)) &&
            game->relations == expected.relations && game->money == expected.money &&
+           game->tools == expected.tools && game->cars == expected.cars &&
+           game->driver == expected.driver && game->share == expected.share &&
            game->loot == expected.loot && game->ticks == expected.ticks &&
            game->exactlyness == expected.exactlyness && game->strike == expected.strike &&
            game->carState == expected.carState && game->burglaries == expected.burglaries;
@@ -128,15 +221,32 @@ int gameAdvance(GameState *game, unsigned short minutes)
 
 int gameMeet(GameState *game)
 {
-    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game);
+    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 0);
+}
+
+int gamePub(GameState *game)
+{
+    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 1);
 }
 
 int gameAccept(GameState *game)
 {
     if ((game->events & GAME_ACCEPTED) || !gameValid(game)) return 0;
     GameState next = *game;
-    if (!(next.events & GAME_MET_BRIGGS) && !meet(&next)) return 0;
+    if (!(next.events & GAME_MET_BRIGGS) && !meet(&next, 0)) return 0;
     if (!acceptOffer(&next)) return 0;
+    *game = next;
+    return 1;
+}
+
+int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
+                 unsigned short driver, unsigned char share, unsigned short minutes)
+{
+    if (!(game->events & GAME_ADVENTURE) || !(game->events & GAME_ACCEPTED) ||
+        (game->events & GAME_ORGANIZED) || !gameValid(game)) return 0;
+    GameState next = *game;
+    organize(&next, money, tools, cars, driver, share);
+    if (!validOrganization(&next) || !advance(&next, minutes)) return 0;
     *game = next;
     return 1;
 }
@@ -144,5 +254,15 @@ int gameAccept(GameState *game)
 int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
 {
     if (!(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED)) return 0;
+    if ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED)) return 0;
     return loot == REGISTER_CASH && validTicks(ticks) && gameValid(game) && escape(game, ticks);
+}
+
+int gameSettle(GameState *game, GameU32 money)
+{
+    if (!(game->events & GAME_ORGANIZED) || !(game->events & GAME_ESCAPED) ||
+        (game->events & GAME_SETTLED) || !gameValid(game)) return 0;
+    if (money <= game->money || money - game->money > marketPayout(game->loot, game->share)) return 0;
+    settle(game, money);
+    return 1;
 }

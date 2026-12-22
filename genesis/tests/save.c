@@ -45,5 +45,15 @@ int main(void)
     assert(storageWrite(0, STORAGE_PLAN, data, size));
     assert(!saveRestore(0, &loaded, &restored));
     assert(loaded.burglaries == 1 && restored.count == 3);
-    puts("Save pairs: three slots, power cut, malformed command and spent-job restore passed");
+    // Schema 1 ended immediately after the burglary count. The shortcut
+    // remains loadable after upgrading; never interpret missing inventory bytes.
+    unsigned char legacy[40];
+    assert(storageRead(1, STORAGE_GAME, legacy, sizeof(legacy)) == 40);
+    size = storageRead(1, STORAGE_PLAN, data, sizeof(data));
+    legacy[0] = data[0] = 1;
+    assert(storageWrite(1, STORAGE_GAME, legacy, 29));
+    assert(!saveRestore(1, &loaded, &restored));
+    assert(storageWrite(1, STORAGE_PLAN, data, size));
+    assert(saveRestore(1, &loaded, &restored) && loaded.loot == 190);
+    puts("Save pairs: three slots, power cut, malformed command, spent job and v1 migration passed");
 }
