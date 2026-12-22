@@ -7,6 +7,37 @@ from longplay import taps
 from password_ui import Panel
 
 
+def shop(game, saved, title):
+    gx.enter(game, saved)
+    taps(game, 'DAA')  # hotel → trade → Mary, first stocked tool is the lock pick
+    before = gx.campaign(game)
+
+    def menu():
+        return game.screen()[-320*80*game.pixel_size:]
+
+    catalog = menu()
+    taps(game, 'S')
+    first = menu()
+    mary = gx.portrait(game, game.screen())
+    panel = Panel(title)
+    panel.capture(game, 'Dietrich')
+    panel.text(80, 155, 'Ein Dietrich ist im Prinzip nichts', panel.paper, 6)
+    taps(game, 'A')
+    gx.check(menu() != first and gx.portrait(game, game.screen()) == mary, 'second explanation page')
+    taps(game, 'B')
+    gx.check(menu() == first, 'B did not return to first explanation page')
+    taps(game, 'B')
+    gx.check(menu() == catalog and gx.campaign(game) == before, 'reading changed the shop')
+    taps(game, 'DS')
+    panel.capture(game, 'Hammer')
+    panel.text(80, 160, 'Hierbei handelt es sich um ein', panel.paper, 6)
+    taps(game, 'BA')
+    gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 127, 'wrong purchase after reading')
+    taps(game, 'BBB')
+    gx.check(game.screen() == title, 'tool shop did not return to title')
+    print(f'{game.hz} Hz: Mary, tool descriptions, backtracking and hammer purchase OK', flush=True)
+
+
 def building_record(game, title, knowledge, strike):
     street = game.screen()[-320*65*game.pixel_size:]  # exclude clock and street animation
     taps(game, 'LU2AA', wait=25)

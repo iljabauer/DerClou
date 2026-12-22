@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Mary's tool shop — 2026-12-22
+
+- Press **Start** on the purchase list for Mary's explanation, **A** to
+  advance and **B** to go back. A on the list still buys. The converter
+  follows `tcDescTool` and links 26 original `TOOLSD` descriptions by name.
+  Hand and foot have no shop text; Zange has no corresponding tool.
+- The host agency test passed under ASan/UBSan. On `3e7132cd` GX 60 Hz
+  and BlastEm 50 Hz checked both pages of Dietrich, the hammer description,
+  backtracking, unchanged campaign state and the £2 purchase. Next: verify
+  the equipment requirements before purchase.
+
 ## Escape car capacity — 2026-12-22
 
 - In `player.c` the desktop game combines loot by ID before `tcMakeLootList`

@@ -291,6 +291,7 @@ class Profiler(cart.Console):
         self.known_interior(visits[1], title)
         self.finish('Observation')
         information_ui.london(self, codes[-1], title)
+        information_ui.shop(self, codes[-1], title)
         self.finish('Information')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')

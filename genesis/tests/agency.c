@@ -11,6 +11,8 @@ static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat;
 static int seats, jaguar, abbey, declined, empty, result;
+static int pages;
+extern unsigned short shownPortrait;
 
 // Chapter tests cover the actual destinations after Gludo's visits.
 static int afraid;
@@ -39,6 +41,11 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 }
 void panelShow(void)
 {
+    if (strstr(rows[0], "Mary Bolton"))
+    {
+        assert(shownPortrait == 136 && rows[1][1] != ' ');
+        ++pages;
+    }
     if (strstr(rows[8], "Zu wenige")) ++seats;
     if (strstr(rows[8], "Jaguar")) ++jaguar;
     if (strstr(rows[8], "Fiat 634")) ++abbey;
@@ -136,6 +143,33 @@ static void commerce(void)
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
     trade(&c, "DDABB");
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
+}
+
+static void explanations(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    c.wallet.money = 10000;
+    c.shop.stock.tools = 0;
+    for (unsigned id = MARKET_TOOL; id < MARKET_TOOL + MARKET_TOOLS; ++id)
+    {
+        if (id == 9501 || id == 9525) continue;
+        marketSet(&c.shop.stock, id, 1);
+        pages = 0;
+        script = "SBB";
+        agencyVisit(&c, LONDON_TOOLS);
+        assert(!*script && pages == 1 && c.wallet.money == 10000 && !marketHas(&c.shop.owned, id));
+        marketSet(&c.shop.stock, id, 0);
+    }
+    // The lock pick spans two pages. Backtrack and finish, then purchase
+    // the same selected tool, with just the normal nine-minute visit charge.
+    c.shop.stock.tools = 3u << 1;
+    uint16_t before = c.minute;
+    pages = 0;
+    script = "DSBU" "SABAA" "AB";
+    agencyVisit(&c, LONDON_TOOLS);
+    assert(!*script && pages == 5 && c.minute == before + 9);
+    assert(marketHas(&c.shop.owned, 9502) && c.wallet.money == 9983);
 }
 
 static void shops(void)
@@ -247,6 +281,7 @@ static void nine(void)
 int main(void)
 {
     commerce();
+    explanations();
     shops();
     teams();
     nine();

@@ -215,6 +215,8 @@ def exercise(game, phase, saved, safe):
         return observation_ui.interior(game, saved, title)
     if phase == 'info':
         return information_ui.london(game, saved, title)
+    if phase == 'shop':
+        return information_ui.shop(game, saved, title)
     if phase == 'record':
         return campaign(game, title)
     game.tap('c', 'a', 'start', 'b', 'c', wait=30)
@@ -265,7 +267,7 @@ def main():
     saved = None
     # A combined shortcut + adventure run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('shortcut', 'safe', 'record', 'restore', 'streets', 'observe', 'day', 'inside', 'info'):
+    for phase in ('shortcut', 'safe', 'record', 'restore', 'streets', 'observe', 'day', 'inside', 'info', 'shop'):
         safe = None
         if phase == 'safe':
             safe = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
