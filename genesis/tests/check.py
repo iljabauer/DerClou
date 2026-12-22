@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Compile portable regressions against the ROM tables from build-genesis.sh."""
+
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = ROOT / 'build/genesis'
+SOURCES = ROOT / 'genesis/src'
+
+
+def run(test, *modules, flags=()):
+    exe = BUILD / ('check-' + test)
+    sources = [SOURCES / (module + '.c') for module in modules or (test,)]
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
+                    '-Werror', '-I', SOURCES, '-I', BUILD / 'project/inc', *flags,
+                    *sources, ROOT / f'genesis/tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
+    subprocess.run([exe], cwd=ROOT, check=True)
+
+
+if __name__ == '__main__':
+    run('kiosk', 'plan')
+    run('storage')
+    run('game', 'game', 'market')
+    run('save', 'storage', 'game', 'market', 'plan', 'save')
+    run('london')
+    run('travel', 'game', 'market', 'london', 'travel')
+    run('market')
+    run('buildings')
+    run('crew')

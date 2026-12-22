@@ -1,0 +1,124 @@
+// Host panel driver. A advances each non-interactive dialogue page; scripts
+// supply just the menu actions. First A is still held from the station menu.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "london.h"
+#include "panel.h"
+#include "travel.h"
+
+static const char *script;
+static char rows[10][41], keys[128];
+static unsigned short held, heldFrames, count;
+static int closed, ticket, loan, fortune, pub;
+
+void travelScene(unsigned short location)
+{
+    assert(londonLocation(location)->picture);
+    if (location == LONDON_PUB) ++pub;
+}
+
+void panelClear(void)
+{
+    for (unsigned i = 0; i < 10; ++i) memset(rows[i], ' ', 40);
+}
+
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    assert(y < 10 && x + strlen(text) <= 40);
+    assert(color == GOLD || color == PAPER);
+    for (; *text; ++text)
+    {
+        assert((unsigned char)*text >= 32 && (unsigned char)*text < 32 + PANEL_FONT_COUNT);
+        rows[y][x++] = *text;
+    }
+}
+
+void panelShow(void)
+{
+    if (strstr(rows[2], "Es ist geschlossen!")) ++closed;
+    if (strstr(rows[2], "Ueberraschung!!!")) ++ticket;
+    if (strstr(rows[0], "$13")) ++loan;
+    if (strstr(rows[0], "$23")) ++fortune;
+}
+
+unsigned short padRead(void) { return held; }
+
+unsigned short nextFrame(void)
+{
+    if (heldFrames)
+    {
+        --heldFrames;
+        return held;
+    }
+    if (held) return held = 0;
+    char key = strstr(rows[9], "A Weiter") ? 'A' : *script++;
+    assert(key && count < sizeof(keys) - 1);
+    keys[count++] = key;
+    keys[count] = 0;
+    heldFrames = 2;
+    switch (key)
+    {
+        case 'U': return held = PAD_UP;
+        case 'D': return held = PAD_DOWN;
+        case 'A': return held = PAD_A;
+        case 'B': return held = PAD_B;
+        case 'C': return held = PAD_C;
+        case 'S': return held = PAD_START;
+        default: assert(0); return 0;
+    }
+}
+
+static void run(const char *actions, int expected)
+{
+    GameState game;
+    gameNew(&game);
+    GameU32 start = game.day;
+    script = actions;
+    count = closed = ticket = loan = fortune = pub = 0;
+    held = PAD_A;
+    heldFrames = 2;
+    int result = travel(&game);
+    assert(!*script && result == (expected != 0));
+    assert(gameValid(&game));
+    if (result)
+    {
+        printf("Briggs at %02d:%02d: %s\n", game.minute / 60, game.minute % 60, keys);
+        assert(game.location == LONDON_PUB && gameRelation(&game, GAME_KNOWS, GAME_BRIGGS));
+        assert(game.minute == expected % 1440 && game.day == start + expected / 1440);
+        assert(gameAccept(&game) && gameValid(&game));
+        assert(game.minute == (expected + 33) % 1440); // don't pay station twice
+    }
+    else
+    {
+        assert(game.location == LONDON_STATION && game.events == GAME_ARRIVED);
+        assert(game.day == start && game.minute == 550);
+    }
+}
+
+int main(void)
+{
+    // Headless SDL PlayStory traces. Both start at 09:10 after ST_30_OLD.
+    // Holland -> hotel -> Goldberg -> room -> Holland -> Fat Man's.
+    run("AAADA" "AUUA", 627);
+    assert(!pub && !ticket);
+    // Refused -> taxi/Watling -> police loan -> taxi/Holland -> paid room.
+    run("AADA" "DA" "DA" "DDDA" "A" "DA" "DDA" "A" "AUUA", 746);
+    assert(ticket == 1 && loan && !fortune);
+
+    // Entering the pub before ST_31 just gives the normal exit to Holland.
+    run("AUUA" "A" "AADA" "AUUA", 627 + 8 + 15);
+    assert(pub == 1);
+    // Cancel a cab, then take another one. One free-ticket event, two fares in time.
+    run("DA" "B" "DA" "DA" "AADA" "AUUA", 627 + 50 + 20);
+    assert(ticket == 1);
+    // Wait until after closing; dealer entry rejected. Cross midnight on foot.
+    run("CCCCCCCCCCCCCCC" "S" "DDA" "UUAADA" "AUUA", 627 + 15 * 60);
+    assert(closed == 1);
+    // No police loan -> Jim Danner at Cars & Vans -> hotel. B rolls back.
+    run("AADA" "DA" "DA" "DDDA" "UA" "DA" "UA" "A" "DA" "UUA" "A" "B", 0);
+    assert(fortune && ticket == 1);
+    run("B", 0);
+    puts("Travel: controller, dialogue, time and state checks passed");
+    return 0;
+}

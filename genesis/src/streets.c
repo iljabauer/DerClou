@@ -1,6 +1,9 @@
 #include <genesis.h>
 #include "london.h"
 #include "streets.h"
+#include "audio.h"
+#include "panel.h"
+#include "travel.h"
 
 typedef struct
 {
@@ -14,6 +17,45 @@ typedef struct
 static const Street *active;
 static const u16 *insets;
 static u16 phase, elapsed;
+static int currentMusic = -1;
+
+static Music locationMusic(u16 location)
+{
+    switch (location)
+    {
+        case LONDON_HOTEL: case LONDON_ROOM: return MUSIC_HOTEL;
+        case LONDON_PUB: return MUSIC_PUB;
+        case LONDON_TOOLS: return MUSIC_SHOP;
+        case LONDON_CARS: case LONDON_GARAGE: return MUSIC_CARS;
+        case LONDON_POOLY: return MUSIC_DEALER;
+        case LONDON_PARKER: return MUSIC_PARKER;
+        case LONDON_MALOYA: return MUSIC_MALOYA;
+        case LONDON_POLICE: return MUSIC_GLUDO;
+        case LONDON_KIOSK: return MUSIC_INVEST;
+        case LONDON_STATION: return MUSIC_STATION;
+        case LONDON_WALRUS: return MUSIC_BAR1;
+        default: return MUSIC_STREET1;
+    }
+}
+
+void streetStop(void)
+{
+    active = 0;
+    currentMusic = -1;
+}
+
+void travelScene(u16 location)
+{
+    VDP_setEnable(FALSE);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    if (!streetDraw(location)) streetDraw(LONDON_HOLLAND);
+    panelInit(TILE_USER_INDEX + 720, 10);
+    Music track = locationMusic(location);
+    if (currentMusic != (int)track) audioPlay(track);
+    currentMusic = track;
+    VDP_setEnable(TRUE);
+}
 
 // Eight 2-bit tags per word: new tile on PAL0/2 or a full reused map entry.
 // Patterns are already in display order. Only one map row needs scratch RAM.

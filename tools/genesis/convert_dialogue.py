@@ -112,7 +112,7 @@ def generate(header):
     speech('ST_30_OLD')
     header.write(f'#define STATION {len(entries)}\n')
     for option in range(2):
-        page('MATT', 'BAHNHOF / VICTORIA STATION', ["Zu Fat Man's Pub", 'Zurück zum Hauptmenü'],
+        page('MATT', 'BAHNHOF / VICTORIA STATION', ['London erkunden', 'Zurück zum Hauptmenü'],
              'Oben/Unten    A  Wählen    B  Zurück', option)
     header.write(f'#define PUB {len(entries)}\n')
     for key in ('BRIGGS_1', 'MATT_1', 'BRIGGS_2', 'MATT_2', 'BRIGGS_3'):

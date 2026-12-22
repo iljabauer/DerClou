@@ -4,6 +4,8 @@
 #include "intro.h"
 #include "kiosk.h"
 #include "panel.h"
+#include "streets.h"
+#include "travel.h"
 #include "title.h"
 
 typedef enum { NONE, BRIGGS, MATT, OLD_MATT } Speaker;
@@ -185,7 +187,13 @@ int main(bool hardReset)
             }
             else
             {
-                if (page < ARRIVAL && next >= ARRIVAL) gameNew(&game);
+                if ((page < ARRIVAL && next >= ARRIVAL) || (page == PUB && next == STATION))
+                    gameNew(&game);
+                if (page == STATION && next == PUB)
+                {
+                    if (!travel(&game)) next = STATION;
+                    streetStop();
+                }
                 if (next == KIOSK_JOB)
                 {
                     gameAccept(&game);
@@ -193,7 +201,7 @@ int main(bool hardReset)
                     next = NEW_GAME;
                 }
                 Location scene = location(next);
-                if (scene != location(page))
+                if (scene != location(page) || next == page)
                 {
                     if (scene == FAT_MANS) shortcut = page == SKIP_TO_PUB;
                     initScene(scene);

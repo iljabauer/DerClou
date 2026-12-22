@@ -189,9 +189,15 @@ def pub(game, title):
     check(briggs != title, 'pub shortcut did not leave title')
     game.tap('b', 'up')
     check(game.screen() == title, 'back from pub shortcut')
-    game.tap(*(['a'] * 7))  # via Victoria Station
-    check(game.screen() == briggs, 'station did not lead to pub')
+    game.tap(*(['a'] * 7))  # Victoria Station, enter London
+    check(game.screen() != title, 'London did not open')
     game.tap('b', 'a')
+    # Background animation is time dependent. Compare the menu only via
+    # the subsequent route: Holland St, hotel, Goldberg, Mami, pub.
+    route = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
+    game.tap(*route, wait=25)
+    check(game.screen() == briggs, 'station did not lead to pub')
+    game.tap('b', 'a', *route, wait=25)
     check(game.screen() == briggs, 'station backtracking')
     game.tap(*(['a'] * 9))
     choice = game.screen()

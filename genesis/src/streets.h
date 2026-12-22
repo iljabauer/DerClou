@@ -9,5 +9,6 @@ int streetDraw(unsigned short location);
 // Optional: call once per frame while the London backdrop is visible.
 // Queues only tilemap changes. Safe after a failed streetDraw.
 void streetAnimate(void);
+void streetStop(void);
 
 #endif

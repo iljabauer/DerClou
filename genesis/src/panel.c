@@ -1,6 +1,7 @@
 #include <genesis.h>
 #include "audio.h"
 #include "panel.h"
+#include "streets.h"
 #include "panel_font.h"
 
 _Static_assert(sizeof(hud_tiles) == PANEL_FONT_COUNT * 32, "Wrong font size");
@@ -50,6 +51,7 @@ u16 padRead(void)
 
 u16 nextFrame(void)
 {
+    streetAnimate();
     SYS_doVBlankProcess();
     audioTick();
     return padRead();
