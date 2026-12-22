@@ -260,6 +260,17 @@ static void forced(Campaign *c, int romance)
     assert(narrativeCount(&c->history, 40108032) == 1);
     assert(narrativeCount(&c->history, 41418752) == !romance);
     assert(narrativeCount(&c->history, 44040192) == romance);
+    Campaign visit = *c;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        uint32_t start = visit.day * 1440 + visit.minute;
+        chaptersTowerSurvey(&visit);
+        uint32_t elapsed = visit.day * 1440 + visit.minute - start;
+        assert(elapsed >= 1180 && elapsed <= 1718);
+        assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->strike == 5 * (i+1));
+        assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness == (romance || i ? 255 : 128));
+        checkpoint(&visit);
+    }
     Campaign crown = *c;
     campaignRetain(&crown, CAMPAIGN_CROWN, 500000);
     assert(campaignFinal(&crown, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
@@ -273,6 +284,8 @@ static void forced(Campaign *c, int romance)
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
     checkpoint(c);
     Campaign failed = *c;
+    chaptersTowerSurvey(&failed);
+    assert(!memcmp(&failed, c, sizeof failed));
     assert(campaignFinal(&failed, CAMPAIGN_STARFORD, POLICE_ESCAPED, 0));
     before = shown;
     chaptersEnding(&failed);

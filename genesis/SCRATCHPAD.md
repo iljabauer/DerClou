@@ -1,5 +1,21 @@
 # Genesis port scratchpad
 
+## Final job menus — 2026-12-22
+
+- At Southampton and Starford choose **Einbruch planen**, **Objekt
+  besichtigen**, **Team und Fluchtwagen** or **Passwort anzeigen**.
+  C still shows the password. B leaves a survey or roster. Starford already
+  has full knowledge; viewing it costs no time. Each Tower survey adds
+  128 knowledge and 5 strike (the cartridge's condensed London session).
+  Allow one hour plus two 560–829 minute trips, following the travel draws
+  in `tcDoneSouthhampton`. The roster summarizes the fixed team and car;
+  it does not implement the entire desktop `Information()` browser.
+- SGDK `e098a9b3`, 2,079,112 linked bytes. Host chapter tests passed, including
+  the police tip and knowledge saturation. GX `longplay.py` at 50/60 Hz
+  opened both rosters, changed survey floors, restored Tower knowledge
+  by password, then reloaded the original route for tick 2120 and Starford
+  tick 6090. Next: verify the Crown route and updated story art.
+
 ## Starford epilogues — 2026-12-22
 
 - `tcDoneKaserne` in `src/story/story.c` chooses `ST_27_OLD_0` with Sabien,

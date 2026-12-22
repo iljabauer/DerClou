@@ -213,7 +213,38 @@ def starford(game, world):
     plan.replay(6090, 17, 0x42, [(203, 81), (299, 232), (289, 235), (275, 234)])
 
 
+def inspect_final_job(game, starford):
+    before = gx.campaign(game)
+    taps(game, 'D2')
+    roster = game.screen()
+    taps(game, 'A')
+    gx.check(game.screen() != roster, 'crew details did not open')
+    taps(game, 'BUA')
+    floor = game.screen()
+    taps(game, 'C')
+    gx.check(game.screen() != floor, 'survey did not change floors')
+    taps(game, 'BU')
+    after = gx.campaign(game)
+    if starford:
+        gx.check(after == before, 'Starford survey changed the mandatory job')
+    else:
+        def clock(data):
+            day, minute = struct.unpack_from('>IH', data, 720)
+            return day * 1440 + minute
+        gx.check(1180 <= clock(after) - clock(before) <= 1718 and
+                 after[800:804] == bytes([128, 5, 1, 0]), 'Tower survey and return trip')
+
+
 def final_jobs(game, codes, title, world):
+    # Inspect the Tower, check the changed password, then restore the
+    # unsurveyed route for the original patrol and action timing fixtures.
+    gx.enter(game, codes[-1])
+    inspect_final_job(game, False)
+    surveyed = gx.password(game)
+    game.tap('b', wait=55)
+    gx.enter(game, surveyed)
+    gx.check(gx.campaign(game)[800:804] == bytes([128, 5, 1, 0]), 'lost Tower survey')
+    game.tap('b', wait=55)
     gx.enter(game, codes[-1])
     tower(game, world)
     taps(game, 'A15')  # no-Crown briefing
@@ -225,6 +256,7 @@ def final_jobs(game, codes, title, world):
              data[803:808] == bytes([1, 255, 0, 1, 0]),
              'expected Tower complete without jewels and Starford available')
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
+    inspect_final_job(game, True)
     starford(game, world)
     epilogue = game.screen()
     game.tap('start', wait=55)

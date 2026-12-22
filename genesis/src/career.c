@@ -89,7 +89,6 @@ static void runMission(const CampaignCrew *crew)
     if (campaign.ending) return;
     if (crew->building == CAMPAIGN_TOWER)
     {
-        travelScene(LONDON_ROOM);
         chaptersNext(&campaign, 66);
         return;
     }
@@ -205,43 +204,74 @@ static void visit(void)
     }
 }
 
+static void showCrew(const CampaignCrew *crew)
+{
+    panelClear();
+    label(1, 0, "ORGANISATION", GOLD);
+    for (u16 i = 0; i < CREW_BURGLARS; ++i)
+    {
+        u16 id = crew->people[i];
+        label(2, 2+i, marketPerson(id)->name, PAPER);
+        if (id == crew->driver) label(24, 2+i, "Fahrer", GOLD);
+        else if (i && crew->mandatoryPlan) label(24, 2+i, "Pflichtplan", GOLD);
+    }
+    label(2, 6, "Fluchtwagen", GOLD);
+    label(16, 6, marketCar(crew->car)->name, PAPER);
+    label(2, 7, "Kenntnis / 255", GOLD);
+    digits(24, 7, campaignBuilding(&campaign, crew->building)->exactlyness);
+    choose("A Zur" UE "ck", PAD_A | PAD_B | PAD_START);
+}
+
 static void careerResume(void)
 {
     static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Passwort anzeigen"};
+    static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen", "Passwort anzeigen"};
+    static const char *const onward[] = {"Reise fortsetzen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
     {
         const CampaignCrew *forced = campaignForced(&campaign);
-        travelScene(LONDON_ROOM);
+        int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
+        u16 count = interrupted ? 2 : 4;
+        if (row >= count) row = 0;
+        travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
-        label(1, 0, "EINBR" UE "CHE: ", GOLD);
-        digits(12, 0, campaign.burglaries);
+        if (forced) label(1, 0, forced->mandatoryPlan ? "STARFORD KASERNE" : "TOWER OF LONDON", GOLD);
+        else
+        {
+            label(1, 0, "EINBR" UE "CHE: ", GOLD);
+            digits(12, 0, campaign.burglaries);
+        }
         label(21, 0, "Geld: $", PAPER);
         digits(28, 0, campaign.wallet.money);
-        for (u16 i = 0; i < 4; ++i)
-        {
-            const char *text = options[i];
-            if (!i && forced) text = forced->mandatoryPlan ? "Starford Kaserne" : "Tower of London";
-            else if (!i && campaign.phase != CAMPAIGN_LONDON) text = "Reise fortsetzen";
-            label(3, i+2, text, i == row ? GOLD : PAPER);
-        }
+        const char *const *menu = forced ? finale : interrupted ? onward : options;
+        for (u16 i = 0; i < count; ++i)
+            label(3, i+2, menu[i], i == row ? GOLD : PAPER);
         label(1, row + 2, ">", GOLD);
         u16 key = choose("A W" AE "hlen  C Passwort  B Titel", 0xffff);
         if (key & PAD_B) break;
         if (key & (PAD_UP | PAD_DOWN))
         {
-            row = (row + (key & PAD_UP ? 3 : 1)) % 4;
+            row = (row + (key & PAD_UP ? count-1 : 1)) % count;
             audioClick(FALSE, TRUE);
         }
-        else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == 3))
+        else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == count-1))
         {
             passwordShow(&campaign);
         }
         else if (key & (PAD_A | PAD_START))
         {
-            if (row == 0 && forced) runMission(forced);
-            else if (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign))
-                chaptersNext(&campaign, LONDON_ROOM);
+            if (forced)
+            {
+                if (!row) runMission(forced);
+                else if (row == 1)
+                {
+                    investigate(forced->building);
+                    if (forced->building == CAMPAIGN_TOWER) chaptersTowerSurvey(&campaign);
+                }
+                else showCrew(forced);
+            }
+            else if (interrupted) chaptersNext(&campaign, LONDON_ROOM);
             else if (!row) buildings();
             else if (row == 1) agencyTrade(&campaign);
             else visit();

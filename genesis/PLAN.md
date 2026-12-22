@@ -68,8 +68,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   The checkout contains 78.30 MB: voice 72.41, pictures 3.03, intro 1.53,
   data 0.525, samples 0.286, music 0.284, text 0.220, disk defaults 0.017.
   Budget converted sizes alongside code, tilemaps and palettes, not just input sizes.
-- ROM-only cartridge. The hotel generates a versioned Base32 password with a
-  CRC-10. Restore at the hotel after validating the entire code. Test invalid
+- ROM-only cartridge. The hotel and final job menus generate a versioned
+  Base32 password with a CRC-10. Restore to the corresponding menu after
+  validating the entire code. Test invalid
   input, cold boots and identical passwords across PAL and NTSC. Each planner
   session starts empty; editor tracks run directly from work RAM. Fixed patrols
   and mandatory Starford partner tracks stay in ROM.

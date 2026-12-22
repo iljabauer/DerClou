@@ -19,6 +19,9 @@ int chaptersResume(Campaign *c, const GameState *game);
 // After campaignFinal commits the Tower, call once at 66 for Ken's briefing.
 void chaptersNext(Campaign *c, unsigned short location);
 
+// On returning from a Tower survey, apply knowledge and travel both ways.
+void chaptersTowerSurvey(Campaign *c);
+
 // Prison and deadlock only. Successful Starford runs use playEnding in
 // the caller. Family and Dart appear in chaptersNext.
 void chaptersEnding(Campaign *c);
