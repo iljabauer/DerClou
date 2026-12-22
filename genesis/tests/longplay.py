@@ -90,7 +90,14 @@ def start_job(game, number, job):
     taps(game, 'A' + job.target + 'ABABSA3' + job.driver + 'AS')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     game.tap('start')
-    game.frames(500, 'c')  # x32 until the report
+    # Busy floors can take several VBlanks to draw at x32. Wait until
+    # settlement updates the burglary count before pressing through the report.
+    for _ in range(100):
+        game.frames(16, 'c')
+        if gx.campaign(game)[862] == number:
+            break
+    else:
+        raise RuntimeError(f'job {number} ({job.building}): replay did not settle')
     game.frames(60)
 
 
