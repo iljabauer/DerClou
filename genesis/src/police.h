@@ -1,0 +1,55 @@
+#ifndef CLOU_POLICE_H
+#define CLOU_POLICE_H
+
+#include "buildings.h"
+#include "crew.h"
+#include "market.h"
+
+// scenes/evidence.h: other EscapeBits (including alarm sources) are CREW_*.
+enum { POLICE_EMERGENCY = 32, POLICE_STANDARD = 128 };
+enum { POLICE_INVALID, POLICE_NOT_ESCAPED, POLICE_ESCAPED };
+enum { POLICE_WALK, POLICE_WAIT, POLICE_WORK, POLICE_KILL, POLICE_CALL,
+       POLICE_PAPER, POLICE_PHOTO, POLICE_TRAILS };
+enum { POLICE_CLEAR, POLICE_FLED, POLICE_JAILED };
+
+typedef struct
+{
+    const Crew *crew; // final snapshot, Matt first; randomBelow/context from CrewJob
+    const BuildingDef *building;
+    const MarketCar *car;
+    const MarketPerson *people[CREW_BURGLARS]; // current stats, same order as crew
+    uint32_t startArea; // startsWith area ID for plLivingsPosAtCar
+    uint16_t killTicks[CREW_BURGLARS]; // Search.KillTime, in addition to WorkTime
+    uint8_t spots[CREW_BURGLARS];      // Search.SpotTouchCount
+    int16_t driver; // Ability_Autos (0..255, -1 for no relation)
+    uint8_t carId, carAge, buildingStrike, teamMood, jobOffers;
+    uint8_t gloves, mask, profidisk;
+} PoliceJob;
+
+typedef struct
+{
+    // Raw components can exceed 255 (especially on spotlight contact).
+    uint32_t trail[POLICE_TRAILS];
+    uint8_t knownToPolice, status, confessed, panic, known;
+} PoliceEvidence;
+
+typedef struct
+{
+    uint32_t seconds, timeLeft; // INT32_MAX if no alarm, 0 if surrounded
+    uint32_t headStart;         // metres, 0 if no car sequence
+    uint16_t flags, speed, policeSpeed, minutes, traitor;
+    uint8_t escape, caught, carFound, carStrike;
+    PoliceEvidence people[CREW_BURGLARS];
+} PoliceReport;
+
+// Returns the plPlayer result (0 invalid input, 1 caught, 2 escaped). Only
+// escape 2 runs Fahndung; check caught for final imprisonment and minutes for
+// elapsed investigation time. No game state writes. Without randomBelow,
+// uses the midpoint of each draw. Caller supplies any manual EMERGENCY flag.
+int policeResolve(PoliceReport *report, const PoliceJob *job);
+
+// After atCar + cash on the quiet solo kiosk route, pass replay.actor.ticks
+// including the terminal tick. Uses the Phase 2 loadout and SDL random trace.
+int policeKiosk(PoliceReport *report, uint16_t ticks);
+
+#endif

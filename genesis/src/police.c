@@ -1,0 +1,300 @@
+#include "police.h"
+
+// src/data/datacalc.c: CalcValue, including both signed truncations.
+static int32_t adjust(int32_t value, int32_t limit, int32_t factor, int32_t percent)
+{
+    value += value * (percent * (factor - 128) / 127) / 100;
+    return value < 0 ? 0 : value > limit ? limit : value;
+}
+
+static uint8_t capped(uint32_t value)
+{
+    return value > 255 ? 255 : (uint8_t)value;
+}
+
+// CalcRandomNr's upper bound is exclusive.
+static int draw(const PoliceJob *job, int lo, int hi)
+{
+    const CrewJob *j = job->crew->job;
+    return lo + (j->randomBelow ? j->randomBelow(j->context, hi - lo) : (hi - lo) / 2);
+}
+
+static int32_t distance(int32_t a, int32_t b)
+{
+    return a > b ? a - b : b - a;
+}
+
+// player.c:plPlayer, support.c:plLivingsPosAtCar, dataappl.c:tcCalcEscapeTime.
+// Arrival requires either axis in the band, but emergency flight uses both
+// axes and the *unshifted* car origin. The slowest actor determines the time.
+static uint32_t leaveBuilding(PoliceReport *r, const PoliceJob *j)
+{
+    const Crew *crew = j->crew;
+    const BuildingDef *b = j->building;
+    if (r->flags & CREW_SURROUNDED) return 0;
+    uint32_t longest = 0;
+    for (int i = 0; i < crew->job->burglars; ++i)
+    {
+        const CrewActor *a = &crew->actors[i];
+        if (a->area != j->startArea || (distance(a->x, b->carX + 8L) > 16 &&
+                                        distance(a->y, b->carY + 8L) > 16))
+            r->flags |= POLICE_EMERGENCY;
+        int32_t d = distance(a->x, b->carX) + distance(a->y, b->carY);
+        uint32_t seconds = adjust(d, 65535, 255, 20) / 4 / 4;
+        if (seconds > longest) longest = seconds;
+    }
+    if (!(r->flags & (CREW_ALARM | CREW_QUIET)))
+    {
+        if (!(r->flags & POLICE_EMERGENCY)) r->flags |= POLICE_STANDARD;
+        return INT32_MAX;
+    }
+    uint32_t spent = r->seconds - crew->alarmSecond + longest;
+    return spent < b->policeSeconds ? b->policeSeconds - spent : 0;
+}
+
+// scenes/evidence.c:tcCalcCarEscape. SDL uses Speed for both tyre deductions,
+// and PS instead of TyreState in the second one.
+static int chase(PoliceReport *r, const PoliceJob *j)
+{
+    static const uint8_t speedWeight[] = {32, 44, 60, 67};
+    static const uint8_t driverWeight[] = {50, 40, 25, 20};
+    static const uint8_t police[] = {90, 95, 103, 107};
+    const MarketCar *c = j->car;
+    int route = j->building->escapeRoute;
+    int years = (j->carAge ? j->carAge : 1) + 1;
+    int32_t kmh = adjust(c->speed, 65535, c->motor / 2, 50);
+    int32_t ps = adjust(c->power, 65535, c->motor / 2, 50);
+    kmh -= c->speed * 3L * years / 100 + c->speed * 2L * (255 - c->tyres) / 2500;
+    ps -= c->power * 3L * years / 100 + c->speed * 2L * (255 - c->power) / 2500;
+    kmh = adjust(kmh, c->speed + c->speed / 4, j->driver, driverWeight[route]);
+    ps = adjust(ps, c->power + c->power / 4, j->driver, driverWeight[route]);
+    int32_t speed = (kmh * speedWeight[route] + ps * (100 - speedWeight[route])) / 100;
+    speed += 5 - draw(j, 0, 10);
+    r->speed = speed <= 0 ? 5 : speed;
+    r->policeSpeed = adjust(police[route] + 5 - draw(j, 0, 10), 255, j->building->guardRate, 25);
+
+    uint32_t length = j->building->routeLength * 1000UL;
+    // Avoid SDL's signed overflow with INT_MAX on a quiet job (no pursuit).
+    uint32_t lead = r->timeLeft == INT32_MAX ? length / 2 : r->speed * r->timeLeft / 5;
+    if (lead > length / 2) lead = length / 2;
+    r->headStart = lead < 2000 ? 2000 : lead;
+    if (!j->crew->alarmSecond || r->speed >= r->policeSpeed) return POLICE_ESCAPED;
+
+    // Constant speeds: check the smallest gap, on the finish iteration. SDL
+    // starts the police at 5 m, runs at least once and catches on a 50 m tie.
+    uint32_t steps = r->headStart >= length ? 1 : (length - r->headStart + r->speed - 1) / r->speed;
+    return r->headStart > 55 + steps * (r->policeSpeed - r->speed) ? POLICE_ESCAPED : POLICE_NOT_ESCAPED;
+}
+
+// dataappl.c:tcGetTrail. All four measures share the panic/mood adjustment.
+static int32_t trail(const MarketPerson *p, const PoliceJob *j, int type)
+{
+    int32_t v = (255 - p->skill) / 4;
+    switch (type)
+    {
+        case POLICE_WALK:
+            v = adjust(v, 255, 255 - p->stamina, 20);
+            v = adjust(v, 255, 255 - p->health, 10);
+            break;
+        case POLICE_WAIT:
+            v = p->panic / 4;
+            break;
+        case POLICE_WORK:
+            v = adjust(v, 255, 255 - p->stamina, 15);
+            v = adjust(v, 255, 255 - p->health, 15);
+            v = adjust(v, 255, 255 - p->strength, 5);
+            if (!j->gloves) v = adjust(v, 255, 255, 50);
+            break;
+        case POLICE_KILL:
+            v = adjust((255 - p->strength) / 4, 255, 255 - p->stamina, 10);
+            v = adjust(v, 255, 255 - p->health, 10);
+            v = adjust(v, 255, 255 - p->skill, 20);
+            break;
+    }
+    return adjust(v, 255, p->panic, (255 - j->teamMood) / 7);
+}
+
+static void evidence(PoliceReport *r, const PoliceJob *j, int i)
+{
+    PoliceEvidence *e = &r->people[i];
+    const MarketPerson *p = j->people[i];
+    const CrewActor *a = &j->crew->actors[i];
+    // Search has 16-bit counters in plan ticks, not whole seconds.
+    uint16_t ticks[] = {(uint16_t)a->walkTicks, (uint16_t)a->waitTicks,
+                        (uint16_t)a->workTicks, j->killTicks[i]};
+    int guarded = capped(j->building->guardRate + j->buildingStrike / 7);
+    int divisor = j->spots[i] ? 1 : 380;
+    for (int k = POLICE_WALK; k <= POLICE_KILL; ++k)
+    {
+        uint32_t value = trail(p, j, k);
+        value *= ticks[k];
+        value *= guarded == 255 ? 1 : 255 - guarded;
+        value /= r->seconds + 1;
+        e->trail[k] = k == POLICE_KILL ? value : value / divisor;
+    }
+    e->trail[POLICE_CALL] = capped((uint32_t)j->crew->calls * j->building->radioGuarding / 5);
+    e->trail[POLICE_PAPER] = (uint32_t)p->knownToPolice * (guarded ? guarded : 1) / (divisor * 3);
+    e->trail[POLICE_PHOTO] = capped((uint32_t)draw(j, 200, 255) * j->spots[i]);
+    for (int k = 0; k < POLICE_TRAILS; ++k)
+        if (e->trail[k] && e->trail[k] < 5) e->trail[k] = 5;
+    if (j->mask) e->trail[POLICE_PHOTO] = e->trail[POLICE_PHOTO] * 2 / 3;
+    if (r->flags & POLICE_EMERGENCY)
+    {
+        uint32_t minimum = draw(j, 80, 120);
+        uint32_t walk = adjust(e->trail[POLICE_WALK], 255, 255, 50);
+        e->trail[POLICE_WALK] = walk < minimum ? minimum : walk;
+    }
+    uint32_t total = 0;
+    for (int k = 0; k < POLICE_TRAILS; ++k) total += e->trail[k];
+    e->knownToPolice = capped(total / 3);
+
+    // tcPersonLearns changes these *before* questioning. SDL's max macro
+    // evaluates the growth expression twice when the first draw beats 20.
+    e->panic = p->panic - p->panic / (1 + draw(j, 4, 6));
+    int growth = p->known / (1 + draw(j, 8, 10));
+    growth = growth > 20 ? p->known / (1 + draw(j, 8, 10)) : 20;
+    e->known = capped(p->known + p->known * growth / 100);
+}
+
+// tcStartEvidence advances time *before the next draw* if a nonzero trail
+// was presented. There is no final delay after the last of the seven draws.
+static void review(PoliceReport *r, const PoliceJob *j)
+{
+    uint8_t shown[CREW_BURGLARS] = {0};
+    int count = j->crew->job->burglars;
+    int delay = 0;
+    for (int n = 0; n < count * POLICE_TRAILS; ++n)
+    {
+        if (delay) r->minutes += draw(j, 1, 11);
+        int i = draw(j, 0, count);
+        while (shown[i] == (1 << POLICE_TRAILS) - 1) i = (i + 1) % count;
+        int k = draw(j, 0, POLICE_TRAILS);
+        while (shown[i] & (1 << k)) k = (k + 1) % POLICE_TRAILS;
+        shown[i] |= 1 << k;
+        delay = r->people[i].trail[k] != 0;
+    }
+}
+
+static void investigate(PoliceReport *r, const PoliceJob *j)
+{
+    const CrewJob *crew = j->crew->job;
+    int least = -1;
+    for (int i = 0; i < crew->burglars; ++i)
+    {
+        PoliceEvidence *e = &r->people[i];
+        const MarketPerson *p = j->people[i];
+        uint32_t id = crew->tracks[i].id;
+        if (e->knownToPolice > 240)
+        {
+            r->minutes += 60 * draw(j, 4, 7);
+            int chance = (p->intelligence + 255 - e->panic) / 2;
+            chance = adjust(chance, 255, 255 - e->knownToPolice, 15);
+            chance = adjust(chance, 255, 255 - p->popularity, 25);
+            if (chance > draw(j, 100, 255)) e->status = POLICE_FLED;
+            else
+            {
+                e->status = POLICE_JAILED;
+                if (i) e->confessed = (512 - p->loyalty - e->known) / 2 > draw(j, 0, 180);
+                if (!i || e->confessed) r->caught = 1;
+            }
+        }
+        // Robert Bull, Marc Smith and (Profidisk only) Phil Ciggy.
+        if (!r->caught && (id == 9818 || id == MARKET_MARC || (j->profidisk && id == 9857)))
+        {
+            r->traitor = id;
+            r->caught = 1;
+        }
+        if (i && (least < 0 || e->known < r->people[least].known)) least = i;
+    }
+    if (j->jobOffers > 50 + draw(j, 0, 20) && draw(j, 0, 255) < j->people[0]->popularity && least >= 0)
+    {
+        r->traitor = crew->tracks[least].id;
+        r->caught = 1;
+    }
+}
+
+static int recognised(const PoliceJob *j, int strike)
+{
+    if (strike > 220) return 1;
+    int first = draw(j, 10, 220);
+    return strike > first + draw(j, 20, 220);
+}
+
+static void searchCar(PoliceReport *r, const PoliceJob *j)
+{
+    const MarketCar *c = j->car;
+    int32_t strike = c->strike + c->strike * (c->color - 5L) * 9 / 255;
+    strike = adjust(strike, 255, 127 + distance(127, c->body), 30);
+    uint32_t weight = (r->seconds - j->crew->alarmSecond) / 8;
+    strike = adjust(strike, 255, 127 + (weight > 127 ? 127 : weight), 100);
+    if (j->carId != 10 && recognised(j, strike)) // Jaguar needed later by the story
+    {
+        r->minutes += 60 * draw(j, 2, 5);
+        if (recognised(j, strike))
+        {
+            r->carFound = 1;
+            return;
+        }
+        r->carStrike = draw(j, 200, 255);
+    }
+    // max(+15%, +40): 15% of a byte is always less than 40.
+    r->carStrike = capped(r->carStrike + 40);
+}
+
+int policeResolve(PoliceReport *r, const PoliceJob *j)
+{
+    if (!r || !j || !j->building || !j->car || !j->crew || !j->crew->job) return POLICE_INVALID;
+    const Crew *c = j->crew;
+    const BuildingDef *b = j->building;
+    int skipChase = b->id == 509018UL || b->id == 509019UL; // Tower, Starford
+    int count = c->job->burglars;
+    if (!count || count > CREW_BURGLARS || !c->job->tracks || c->job->tracks[0].id != MARKET_MATT ||
+        c->alarmSecond > c->ticks / 3 || (!skipChase && (b->escapeRoute >= 4 || !b->routeLength)) ||
+        j->driver < -1 || j->driver > 255) return POLICE_INVALID;
+    for (int i = 0; i < count; ++i) if (!j->people[i]) return POLICE_INVALID;
+
+    *r = (PoliceReport){.seconds = c->ticks / 3, .flags = c->flags, .carStrike = j->car->strike};
+    r->timeLeft = leaveBuilding(r, j);
+    r->escape = !r->timeLeft ? POLICE_NOT_ESCAPED : skipChase ? POLICE_ESCAPED : chase(r, j);
+    if (r->escape == POLICE_ESCAPED)
+    {
+        for (int i = 0; i < count; ++i) evidence(r, j, i);
+        review(r, j);
+        investigate(r, j);
+        searchCar(r, j);
+    }
+    else r->caught = 1;
+    return r->escape;
+}
+
+// Headless plPlayer(srand(1)) -> tcStartEvidence. Offsets from CalcRandomNr's
+// lower bound, excluding AddVTime's incidental London NPC movement draws.
+static uint16_t kioskDraw(void *context, uint16_t bound)
+{
+    static const uint8_t draws[] = {1, 0, 53, 0, 0, 1, 0, 5, 0, 5, 0, 6, 3,
+                                    0, 4, 0, 2, 0, 0, 2, 0, 6, 5, 96, 179};
+    unsigned *index = context;
+    return *index < sizeof(draws) ? draws[(*index)++] % bound : bound / 2;
+}
+
+int policeKiosk(PoliceReport *report, uint16_t ticks)
+{
+    // This adapter is for the fixed 45 + 30 + 9 work, no waits or delays.
+    enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
+    if (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3) return POLICE_INVALID;
+    static const BuildingDef kiosk = {.id = 509000UL, .carX = 35, .carY = 175, .policeSeconds = 600,
+                                      .guardRate = 10, .escapeRoute = 1, .routeLength = 10};
+    static const MarketCar fiat = {.speed = 88, .power = 13, .tyres = 90, .motor = 80, .body = 70,
+                                   .color = 7, .strike = 50};
+    static const MarketPerson matt = {.skill = 100, .stamina = 120, .health = 210, .strength = 200,
+                                      .panic = 80, .known = 200, .intelligence = 218, .popularity = 50};
+    static const CrewTrack solo = {.id = MARKET_MATT, .area = 508001UL};
+    unsigned index = 0;
+    CrewJob job = {.burglars = 1, .tracks = &solo, .randomBelow = kioskDraw, .context = &index};
+    Crew crew = {.job = &job, .ticks = ticks, .actors = {{.area = solo.area, .x = 44, .y = 174,
+                 .walkTicks = ticks - FIXED, .workTicks = WORK}}};
+    PoliceJob j = {.crew = &crew, .building = &kiosk, .car = &fiat, .people = {&matt},
+                   .startArea = solo.area, .driver = -1, .carId = 15, .carAge = 13,
+                   .buildingStrike = 5, .teamMood = 237};
+    return policeResolve(report, &j);
+}
