@@ -82,6 +82,56 @@ static void signals(void)
     assert(crew.actors[1].waitTicks == 70000 && crew.result == CREW_RUNNING);
 }
 
+static unsigned effortRolls, restRolls;
+static uint16_t fatigueDraw(void *context, uint16_t limit)
+{
+    assert(!context && (limit == 15 || limit == 4));
+    if (limit == 15) ++effortRolls;
+    else ++restRolls;
+    return crew.ticks == 3 ? 0 : 1;
+}
+
+static void fatigue(void)
+{
+    // At exactly 240, GO succeeds. tcGuyInAction adds (255-state)/90
+    // on a roll of 1; only the first three actors must sit out tick 2.
+    reset(4, 1);
+    CrewFatigue f = {.condition = {75, 76, 165, 166}, .randomBelow = fatigueDraw};
+    job.fatigue = &f;
+    for (unsigned i = 0; i < 5; ++i) add(i, CREW_GO, 2, CREW_RIGHT, 0);
+    assert(crewInit(&crew, &job));
+    CrewActor *a = crew.actors;
+    for (unsigned i = 0; i < 4; ++i) a[i].exhaustion = 240;
+    run(1);
+    assert(a[0].exhaustion == 242 && a[1].exhaustion == 241);
+    assert(a[2].exhaustion == 241 && a[3].exhaustion == 240);
+    run(2);
+    assert(f.exhausted == 7 && a[0].x == 102 && a[3].x == 104);
+    assert(a[0].exhaustion == 232 && a[1].exhaustion == 231 && a[2].exhaustion == 225);
+    run(3); // failed effort draws leave all three unchanged
+    assert(!f.exhausted && !f.unable && a[0].x == 104 && a[0].exhaustion == 232);
+    assert(a[4].x == 106 && !a[4].exhaustion && effortRolls == 8 && restRolls == 3);
+
+    reset(2, 0);
+    job.fatigue = &f;
+    f.condition[0] = 149;
+    add(0, CREW_WAIT_SIGNAL, 1, 9802, 0);
+    add(1, CREW_SIGNAL, 3, 9801, 0);
+    add(0, CREW_WAIT, 1, 0, 0);
+    for (unsigned type = CREW_TAKE; type <= CREW_CLOSE; ++type) add(0, type, 1, 123, 0);
+    assert(crewInit(&crew, &job));
+    a[0].exhaustion = a[1].exhaustion = 100;
+    run(1);
+    assert(a[0].exhaustion == 86 && a[0].waitTicks == 1);
+    run(2); // receiving the signal is not a wait
+    assert(a[0].exhaustion == 86 && a[0].elapsed == 1);
+    run(3); // tcGuyIsWaiting still recovers ten on a miss
+    assert(a[0].exhaustion == 76 && a[0].waitTicks == 2);
+    run(8);
+    assert(crew.result == CREW_FINISHED && a[0].workTicks == 4);
+    assert(a[0].exhaustion == 76 && a[1].exhaustion == 100 && effortRolls == 8 && restRolls == 5);
+}
+
 static uint16_t door;
 static uint16_t inspect(void *ctx, uint32_t target)
 {
@@ -112,6 +162,8 @@ static int work(void *ctx, Crew *c, uint8_t slot)
 static void cooperation(void)
 {
     reset(3, 0);
+    CrewFatigue f = {.seed = 1, .condition = {166, 75, 75}};
+    job.fatigue = &f;
     door = CREW_WIRED;
     job.context = &door;
     job.inspect = inspect;
@@ -121,9 +173,12 @@ static void cooperation(void)
     add(1, CREW_OPEN, 2, 440113, 0);
     add(2, CREW_GO, 2, CREW_RIGHT, 0);
     assert(crewInit(&crew, &job));
+    crew.actors[1].exhaustion = crew.actors[2].exhaustion = 50;
     run(3);
     assert(crew.actors[0].workTicks == 3 && crew.actors[1].elapsed == 1);
     assert(crew.actors[1].waitTicks == 2 && crew.actors[2].waitTicks == 3);
+    // Both a locked OPEN and a blocked GO recover without an exhaustion message.
+    assert(!f.exhausted && crew.actors[1].exhaustion == 30 && crew.actors[2].exhaustion == 20);
     run(5);
     assert(crew.actors[2].x == 104 && crew.changes == 2);
     assert(crew.flags == (CREW_ALARM | CREW_TOUCH) && crew.alarmSecond == 1);
@@ -347,6 +402,7 @@ int main(void)
 {
     streams();
     signals();
+    fatigue();
     cooperation();
     guards();
     clocks();

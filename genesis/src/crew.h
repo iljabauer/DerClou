@@ -59,8 +59,18 @@ typedef struct
     CrewAction action;
     uint32_t area, walkTicks, waitTicks, workTicks;
     uint16_t x, y, next, elapsed;
-    uint8_t facing, noise, sending, ended, guardState;
+    uint8_t facing, noise, sending, ended, guardState, exhaustion;
 } CrewActor;
+
+// Replay-local draws. Keep fatigue independent of patrols and lookout reports.
+uint16_t crewDraw(uint32_t *seed, uint16_t limit);
+typedef struct
+{
+    uint32_t seed;
+    uint8_t condition[CREW_BURGLARS]; // tcGetGuyState, fixed for this job
+    uint8_t unable, exhausted; // slot masks: UnableToWork latch, new PLAYER_UTW_EXHAUST
+    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // optional trace, CrewJob context
+} CrewFatigue;
 
 typedef struct Crew Crew;
 
@@ -97,6 +107,7 @@ typedef struct
     int (*work)(void *context, Crew *crew, uint8_t slot);
     // Test morale after dispatch and before any action for this tick.
     int (*flee)(void *context, const Crew *crew);
+    CrewFatigue *fatigue; // caller-owned, null during planning
 } CrewJob;
 
 struct Crew

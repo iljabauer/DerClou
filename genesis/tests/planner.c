@@ -271,6 +271,43 @@ static void playbackControls(unsigned rate)
     assert(world.crew.flags == POLICE_EMERGENCY && world.tracks[1].data == script);
 }
 
+static void exhaustion(unsigned rate)
+{
+    // Frank paces beside the car while the camera stays on Matt. With seed
+    // 10 his 121st fatigue increase is at 1910. At both rates the automatic
+    // rest at 1911 and the resumed step at 1912 share one accelerated frame.
+    uint8_t script[192 * 4 + 3];
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9804, .data = script}};
+    for (unsigned i = 0; i < 192; ++i)
+    {
+        CrewAction walk = {CREW_GO, 10, i & 1 ? CREW_LEFT : CREW_RIGHT, 0};
+        assert(crewWrite(script + i * 4, 4, walk) == 4);
+    }
+    assert(crewWrite(script + 192 * 4, 3, (CrewAction){CREW_WAIT, 540, 0, 0}) == 3);
+    cast[1].size = sizeof script;
+    JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2,
+                    .randomBelow = roll, .lookoutSeed = 10};
+    begin(rate);
+    hold(PAD_START, 1);
+    hold(PAD_C, (1911 * rate + 95) / 96 - 1);
+    check(0, 1910, 0, "Blick:");
+    hold(PAD_C, 1);
+    check(0, 1912, 0, "Uff, ich muss eine Pause machen. Bin");
+    shown(3, "total fertig. Einen Moment, bitte...");
+    shown(4, "Frank Meier");
+    shown(0, "Matt Stuvysunt");
+    hold(PAD_C, 2 * rate - 1);
+    check(0, 2102, 0, "Uff, ich muss eine Pause machen. Bin");
+    shown(4, "Frank Meier");
+    hold(PAD_C, 1);
+    check(0, 2104, 0, "Blick:");
+    tap(PAD_START);
+    tap(PAD_A);
+    run(&plan, 1);
+    assert(world.crew.actors[1].walkTicks == 1920 && world.crew.actors[1].waitTicks == 184);
+    assert(!world.lookout.warningCount && world.lookout.deriTime == 3);
+}
+
 static void moraleFlight(unsigned rate)
 {
     MarketPerson matt = *marketPerson(MARKET_MATT);
@@ -316,9 +353,11 @@ int main(void)
     radio();
     playbackControls(50);
     playbackControls(60);
+    exhaustion(50);
+    exhaustion(60);
     moraleFlight(50);
     moraleFlight(60);
     longWait();
     caught();
-    puts("Planner: PAL/NTSC replay, radio, capture and temporary crew plans passed");
+    puts("Planner: PAL/NTSC replay, exhaustion, radio, capture and temporary crew plans passed");
 }

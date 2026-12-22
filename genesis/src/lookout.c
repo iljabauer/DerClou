@@ -2,17 +2,10 @@
 #include "job.h"
 #include "campaign.h"
 
-// A replay-local xorshift32. Use the high word for the bounded product so
-// even the largest skill * 50 fits without a 64-bit multiply on the 68000.
 static uint16_t draw(Lookout *s, uint16_t limit)
 {
     if (s->randomBelow) return s->randomBelow(s->context, limit);
-    uint32_t x = s->seed;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    s->seed = x;
-    return (uint16_t)(((x >> 16) * limit) >> 16);
+    return crewDraw(&s->seed, limit);
 }
 
 static void deviation(Lookout *s, uint32_t seconds)

@@ -27,7 +27,7 @@ typedef struct
     uint32_t musicTick;
     uint16_t phase;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
-    uint8_t warningFrames, lookout;
+    uint8_t warningFrames, speaker, exhausted, pendingFatigue;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -105,6 +105,7 @@ static int restart(Planner *p, int replay)
     else ready(p);
     p->menu = 0;
     p->warningFrames = 0;
+    p->pendingFatigue = 0;
     p->phase = 0;
     p->message = 0;
     return 1;
@@ -459,11 +460,20 @@ static void draw(const Planner *p, int fast)
         }
         if (p->warningFrames)
         {
-            // PLAND.TXT PLAYER_WATCHDOG. A lookout can also be mistaken.
             hudIcon(1, 2, HUD_ALARM);
-            label(3, 2, "Achtung, Leute! Ich glaube,", GOLD);
-            label(3, 3, "hier stimmt etwas nicht!", PAPER);
-            shortName(1, 4, j->plan.people[p->lookout]->name);
+            if (p->exhausted)
+            {
+                // PLAND.TXT PLAYER_UTW_EXHAUST, with MENU.FNT's ss spelling.
+                label(3, 2, "Uff, ich muss eine Pause machen. Bin", GOLD);
+                label(3, 3, "total fertig. Einen Moment, bitte...", PAPER);
+            }
+            else
+            {
+                // PLAYER_WATCHDOG. A lookout can also be mistaken.
+                label(3, 2, "Achtung, Leute! Ich glaube,", GOLD);
+                label(3, 3, "hier stimmt etwas nicht!", PAPER);
+            }
+            shortName(1, 4, j->plan.people[p->speaker]->name);
         }
         else if (p->message)
         {
@@ -525,6 +535,13 @@ static unsigned direction(unsigned keys)
     if (keys & PAD_DOWN) return CREW_DOWN;
     if (keys & PAD_LEFT) return CREW_LEFT;
     return keys & PAD_RIGHT ? CREW_RIGHT : 0;
+}
+
+static uint8_t firstSpeaker(uint8_t mask)
+{
+    uint8_t slot = 0;
+    while (!(mask & (1u << slot))) ++slot;
+    return slot;
 }
 
 static void moraleFlight(unsigned held)
@@ -615,10 +632,13 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                 if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
                 int result = replayTick(world);
                 if (result == CREW_CAUGHT) return -1;
+                // One frame at 32x may consume two ticks. Keep each speaker
+                // until there is room, giving lookout reports priority.
+                p.pendingFatigue |= world->fatigue.exhausted;
                 if (world->warnings)
                 {
-                    p.lookout = 0;
-                    while (!(world->warnings & (1u << p.lookout))) ++p.lookout;
+                    p.speaker = firstSpeaker(world->warnings);
+                    p.exhausted = 0;
                     p.warningFrames = 2 * hz;
                     change = 1;
                 }
@@ -640,6 +660,14 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                     p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
                     break;
                 }
+            }
+            if (!p.warningFrames && p.pendingFatigue)
+            {
+                p.speaker = firstSpeaker(p.pendingFatigue);
+                p.pendingFatigue &= (uint8_t)~(1u << p.speaker);
+                p.exhausted = 1;
+                p.warningFrames = 2 * hz;
+                change = 1;
             }
             // At x32, scrolling and repainting on every walking step can
             // cost several VBlanks. Coalesce movement for up to one game

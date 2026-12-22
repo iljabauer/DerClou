@@ -16,8 +16,8 @@ typedef struct JobPlan
     uint8_t burglars, guards, uncertainty; // 255 - building Exactlyness
     const MarketPerson *people[CREW_BURGLARS]; // optional current stats instead of ROM
     void *context;
-    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // null: no random patrol/radio
-    uint16_t lookoutSeed; // restartable and independent of police/patrol rolls
+    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // null: planning, no random checks
+    uint16_t lookoutSeed; // initializes separate lookout and fatigue streams
 } JobPlan;
 
 enum { JOB_OBJECTS = 768, JOB_LINKS = 144, JOB_ROOMS = 16, JOB_CLOCKS = 2,
@@ -48,6 +48,7 @@ typedef struct
     uint8_t selected; // SDL CurrentPerson. jobInit selects Matt; set to the viewed slot before ticking.
     Lookout lookout;
     uint8_t warnings; // bit per burglar on the most recent tick
+    CrewFatigue fatigue;
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.

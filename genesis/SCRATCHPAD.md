@@ -1,5 +1,22 @@
 # Genesis port scratchpad
 
+## Crew exhaustion — 2026-12-22
+
+- Successful steps on the displayed floor and tool use can increase
+  exhaustion. Above 240 the next step waits for recovery, checks the
+  surroundings and adds three seconds of plan deviation. The editor
+  keeps the original timings. Physical condition is fixed at job start,
+  and fatigue uses a separate random stream from SDL and the lookouts.
+- A host comparison against the original C functions matched 282,112
+  effort/recovery cases across 58 characters. Crew, job and planner tests
+  passed under ASan/UBSan. At both rates, Frank's forced rest at tick 1911
+  and step at 1912 share one accelerated update. The host HUD test checked
+  his name and the `PLAYER_UTW_EXHAUST` text while following Matt, then
+  dismissal after two seconds of pad updates. Lookout reports take priority.
+- Host Tower replays finished at 2120 and 5604. Next: verify the combined
+  cartridge in GX and BlastEm. The forced-rest case uses a scripted host
+  plan; the ordinary campaign routes need not trigger the warning.
+
 ## Linked runtime and package notices — 2026-12-22
 
 - Compared the pinned arm64 toolchain with upstream SGDK 2.11 and the

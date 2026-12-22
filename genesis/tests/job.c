@@ -216,6 +216,80 @@ static uint16_t noPatrol(void *ctx, uint16_t limit)
     return limit - 1;
 }
 
+static uint16_t fatigueRoll(void *ctx, uint16_t limit)
+{
+    assert(ctx == &job && (limit == 15 || limit == 4));
+    return 1;
+}
+
+static uint16_t warningRoll(void *ctx, uint16_t limit)
+{
+    (void)ctx;
+    if (limit == 255) return job.crew.ticks == 129 ? 151 : 0;
+    if (limit == 7500) return 1;
+    assert(limit == 4);
+    return 0;
+}
+
+static void exhaustion(void)
+{
+    CrewTrack roster[] = {{.id = MARKET_MATT}, {.id = 9804}, {.id = 9805}, {.id = 9807}};
+    JobPlan plan = {.building = 509018, .burglars = 4, .tracks = roster};
+    assert(jobInit(&job, &plan));
+    // tcGetGuyState: health, then stamina (50%), then strength (15%).
+    // Margret's intermediate result is clamped to 255 before strength.
+    assert(job.fatigue.condition[0] == 220 && job.fatigue.condition[1] == 69);
+    assert(job.fatigue.condition[2] == 148 && job.fatigue.condition[3] == 243);
+
+    // Use Frank's stats and force every tcGuyInAction roll to hit. The
+    // deliberately long USE continues past 240 and saturates at 255.
+    const CrewAction route[] = {GO(RIGHT,23), GO(UP,5), FORCE(20032,100), GO(UP,1), {CREW_WAIT,24,0,0}};
+    uint8_t bytes[32];
+    CrewTrack track = {.id = MARKET_MATT, .data = bytes};
+    for (unsigned i = 0; i < sizeof route / sizeof *route; ++i)
+    {
+        uint16_t n = crewWrite(bytes + track.size, sizeof bytes - track.size, route[i]);
+        assert(n);
+        track.size += n;
+    }
+    plan = (JobPlan){.building = 509000, .tracks = &track, .tools = TOOL(9510),
+                     .people = {marketPerson(9804)}, .randomBelow = noPatrol};
+    assert(jobInit(&job, &plan) && job.fatigue.condition[0] == 69);
+    job.fatigue.randomBelow = fatigueRoll;
+    job.lookout.randomBelow = warningRoll;
+    run(120);
+    assert(matt->exhaustion == 240 && matt->workTicks == 92);
+    run(8);
+    assert(matt->exhaustion == 255 && matt->workTicks == 100 && !matt->waitTicks);
+    assert(jobState(&job, 20032) & CREW_OPENED);
+    run(1); // UnableToWork: rest, lookout warning, +3 seconds deviation
+    assert(job.fatigue.exhausted == 1 && job.warnings == 1 && job.lookout.deriTime == 43 / 6 + 3);
+    assert(matt->exhaustion == 245 && matt->noise == 5 && !matt->elapsed && matt->y == 164);
+    run(1);
+    assert(!job.fatigue.exhausted && !job.warnings && job.lookout.deriTime == 43 / 6 + 6);
+    assert(matt->exhaustion == 235 && matt->waitTicks == 2 && matt->walkTicks == 28);
+    run(1);
+    assert(matt->exhaustion == 237 && matt->y == 162 && matt->walkTicks == 29);
+    run(24);
+    assert(!matt->exhaustion && matt->waitTicks == 26 && job.lookout.deriTime == 13);
+    assert(jobTick(&job) == CREW_FINISHED && job.crew.ticks == 156);
+
+    // The editor previews the recorded timing without exhaustion or draws.
+    plan.randomBelow = 0;
+    assert(jobInit(&job, &plan) && !job.fatigue.randomBelow && !job.fatigue.unable);
+    uint32_t seed = job.fatigue.seed;
+    run(129);
+    assert(matt->y == 162 && !matt->exhaustion && !matt->waitTicks && job.fatigue.seed == seed);
+    plan.randomBelow = noPatrol;
+    assert(jobInit(&job, &plan));
+    run(128);
+    uint8_t value = matt->exhaustion;
+    assert(value && job.fatigue.seed != seed && job.lookout.seed == 1);
+    assert(jobInit(&job, &plan) && !matt->exhaustion && job.fatigue.seed == seed);
+    run(128);
+    assert(matt->exhaustion == value);
+}
+
 static void morale(void)
 {
     JobPlan plan = {.building = 509000, .lookoutSeed = 42};
@@ -267,6 +341,7 @@ int main(void)
     security();
     guards();
     cooperation();
+    exhaustion();
     morale();
     printf("Job world checks passed, sizeof(Job) = %zu bytes\n", sizeof job);
 }

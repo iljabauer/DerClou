@@ -236,6 +236,15 @@ static int32_t adjust(int32_t value, int factor, int percent)
     return value + value * (percent * (factor - 128) / 127) / 100;
 }
 
+// dataappl.c:tcGetGuyState. Each CalcValue clamps independently, including
+// the stamina adjustment before strength can lower the result again.
+static uint8_t condition(const MarketPerson *p)
+{
+    int32_t state = adjust(p->health, p->stamina, 50);
+    state = adjust(state > 255 ? 255 : state, p->strength, 15);
+    return state > 255 ? 255 : (uint8_t)state;
+}
+
 static int32_t penalty(int32_t value, int stat, int percent)
 {
     return adjust(value, 127 + (255 - stat) / 2, percent);
@@ -661,6 +670,8 @@ int jobInit(Job *j, const JobPlan *plan)
     j->plan = *plan;
     if (!j->plan.burglars) j->plan.burglars = 1;
     if (!plan->tracks && (j->plan.burglars != 1 || plan->guards)) return 0;
+    // Distinct nonzero xorshift state even when the 16-bit mission seed is zero.
+    j->fatigue = (CrewFatigue){.seed = 0x9e3779b9UL ^ plan->lookoutSeed};
     for (unsigned i = 0; i < j->plan.burglars + j->plan.guards; ++i)
     {
         CrewTrack *t = &j->tracks[i];
@@ -669,6 +680,7 @@ int jobInit(Job *j, const JobPlan *plan)
         {
             if (t->id > UINT16_MAX || !marketPerson((uint16_t)t->id)) return 0;
             if (!j->plan.people[i]) j->plan.people[i] = marketPerson((uint16_t)t->id);
+            j->fatigue.condition[i] = condition(j->plan.people[i]);
             if (!t->combat) t->combat = j->plan.people[i]->ability[6];
             t->area = j->start->id;
             t->x = j->start->startX[i];
@@ -685,7 +697,8 @@ int jobInit(Job *j, const JobPlan *plan)
         .maxVolume = b->maxVolume, .radioGuarding = b->radioGuarding, .softShoes = (uint8_t)has(j, SHOES),
         .context = j, .randomBelow = j->plan.randomBelow ? randomBelow : 0,
         .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work,
-        .flee = j->plan.randomBelow ? flee : 0
+        .flee = j->plan.randomBelow ? flee : 0,
+        .fatigue = j->plan.randomBelow ? &j->fatigue : 0
     };
     for (unsigned i = 0; i < JOB_BAGS; ++i) j->bags[i] = (JobBag){0};
     j->skipped = 0;

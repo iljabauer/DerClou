@@ -5,6 +5,19 @@
 #define TOWER 509018UL
 #define STARFORD 509019UL
 #define PUNCH_CARD 9528UL
+#define EXHAUST_MAX 240
+
+// xorshift32. Use the high word for the bounded product so even the largest
+// lookout skill * 50 fits without a 64-bit multiply on the 68000.
+uint16_t crewDraw(uint32_t *seed, uint16_t limit)
+{
+    uint32_t x = *seed;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *seed = x;
+    return (uint16_t)(((x >> 16) * limit) >> 16);
+}
 
 static uint16_t actionSize(uint8_t type)
 {
@@ -107,6 +120,7 @@ int crewInit(Crew *c, const CrewJob *j)
         if (!validTrack(j, i)) return 0;
 
     *c = (Crew){.job = j};
+    if (j->fatigue) j->fatigue->unable = j->fatigue->exhausted = 0;
     for (int i = 0; i < j->burglars + j->guards; ++i)
     {
         CrewActor *a = &c->actors[i];
@@ -201,13 +215,45 @@ static void alert(Crew *c, CrewActor *guard)
     c->flags |= CREW_ALARM | CREW_GUARD;
 }
 
-// UnableToWork extends this action, not the underlying plan or any other
-// handler. Holding progress avoids overflowing a 16-bit duration on a long wait.
-static void stall(CrewActor *a)
+static uint16_t fatigueDraw(const CrewJob *j, uint16_t limit)
 {
-    --a->elapsed;
+    CrewFatigue *f = j->fatigue;
+    if (f->randomBelow) return f->randomBelow(j->context, limit);
+    return crewDraw(&f->seed, limit);
+}
+
+// dataappl.c:tcGuyInAction. Only successful steps and USE cost energy.
+static void exert(Crew *c, uint8_t slot)
+{
+    CrewFatigue *f = c->job->fatigue;
+    if (!f) return;
+    f->unable &= (uint8_t)~(1u << slot);
+    if (fatigueDraw(c->job, 15) != 1) return;
+    CrewActor *a = c->actors + slot;
+    unsigned value = a->exhaustion + (255 - f->condition[slot]) / 90;
+    a->exhaustion = value > 255 ? 255 : (uint8_t)value;
+}
+
+// Hold progress except on a planned WAIT. A blocked GO (including exhaustion)
+// also triggers the lookout and deviation in lookoutTick.
+static void waitTick(Crew *c, uint8_t slot)
+{
+    CrewActor *a = c->actors + slot;
+    if (a->action.type != CREW_WAIT) --a->elapsed;
     ++a->waitTicks;
     a->noise = 5;
+    CrewFatigue *f = c->job->fatigue;
+    if (!f || slot >= c->job->burglars) return;
+    // Busy USE/TAKE/DROP retries don't pass through player.c:UnableToWork.
+    if (a->action.type >= CREW_USE && a->action.type <= CREW_DROP) return;
+    uint8_t bit = (uint8_t)(1u << slot);
+    if (a->action.type == CREW_GO && a->exhaustion > EXHAUST_MAX && !(f->unable & bit))
+        f->exhausted |= bit;
+    f->unable |= bit;
+    // tcGuyIsWaiting applies max(10, state) even when the roll misses.
+    unsigned recovery = fatigueDraw(c->job, 4) == 1 ? f->condition[slot] / 10 : 0;
+    if (recovery < 10) recovery = 10;
+    a->exhaustion = a->exhaustion > recovery ? (uint8_t)(a->exhaustion - recovery) : 0;
 }
 
 static void radio(Crew *c, uint8_t slot)
@@ -218,7 +264,7 @@ static void radio(Crew *c, uint8_t slot)
     {
         CrewActor *sender = &c->actors[findActor(j, a->action.target)];
         if (sender->sending && sender->action.target == j->tracks[slot].id) sender->sending = 0;
-        else stall(a);
+        else waitTick(c, slot);
         return;
     }
     a->noise = 25;
@@ -248,6 +294,8 @@ static void work(Crew *c, uint8_t slot)
     int fight = victim >= j->burglars;
     int state = j->inspect && !fight ? j->inspect(j->context, id) : 0;
     int door = type == CREW_OPEN || type == CREW_CLOSE;
+    if (!guard && j->fatigue && type != CREW_USE && (!door || a->elapsed == 1))
+        j->fatigue->unable &= (uint8_t)~(1u << slot);
     if (door && j->inspect)
     {
         int unexpected = !!(state & CREW_OPENED) == (type == CREW_OPEN);
@@ -258,7 +306,7 @@ static void work(Crew *c, uint8_t slot)
         }
         if (!guard && !(state & CREW_PANEL))
         {
-            if (!(state & CREW_UNLOCKED)) { stall(a); return; }
+            if (!(state & CREW_UNLOCKED)) { waitTick(c, slot); return; }
             if (unexpected) { a->elapsed = a->action.ticks; return; }
         }
     }
@@ -268,7 +316,9 @@ static void work(Crew *c, uint8_t slot)
 
     if (!guard && type != CREW_USE) a->noise = door ? 14 : 5;
     int effect = j->work ? j->work(j->context, c, slot) : CREW_OK;
-    if (effect == CREW_RETRY) { stall(a); return; }
+    if (effect == CREW_RETRY) { waitTick(c, slot); return; }
+    // plPlayerAction charges even the first tick of an ignored USE.
+    if (!guard && type == CREW_USE) exert(c, slot);
     if (effect == CREW_SKIP) { a->elapsed = a->action.ticks; return; }
     if (!guard)
     {
@@ -335,6 +385,7 @@ int crewTick(Crew *c)
     uint16_t x[CREW_BURGLARS + CREW_GUARDS], y[CREW_BURGLARS + CREW_GUARDS];
     if (c->result != CREW_RUNNING) return c->result;
     ++c->ticks;
+    if (j->fatigue) j->fatigue->exhausted = 0;
     security(c);
     if (c->result == CREW_RUNNING && j->flee && j->flee(j->context, c))
     {
@@ -361,6 +412,11 @@ int crewTick(Crew *c)
         {
             case CREW_GO:
             {
+                if (!guard && j->fatigue && a->exhaustion > EXHAUST_MAX)
+                {
+                    waitTick(c, i);
+                    break;
+                }
                 x[i] = a->x;
                 y[i] = a->y;
                 switch (a->action.target)
@@ -371,19 +427,19 @@ int crewTick(Crew *c)
                     case CREW_DOWN: y[i] += 2; break;
                 }
                 int hit = !guard && j->blocked ? j->blocked(j->context, a, x[i], y[i]) : CREW_CLEAR;
-                if (hit > 0) stall(a);
+                if (hit > 0) waitTick(c, i);
                 else
                 {
                     moving |= (uint8_t)(1u << i);
                     if (hit == CREW_OFF_FLOOR) break;
                     a->noise = j->softShoes ? 10 : 20;
+                    if (!guard) exert(c, i);
                     ++a->walkTicks;
                 }
                 break;
             }
             case CREW_WAIT:
-                a->noise = 5;
-                ++a->waitTicks;
+                waitTick(c, i);
                 break;
             case CREW_SIGNAL: case CREW_WAIT_SIGNAL: radio(c, i); break;
             default: work(c, i); break;
