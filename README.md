@@ -15,6 +15,10 @@ Docker:
 Open `build/genesis/DerClou.bin` in a Genesis emulator with a three-button
 pad in port 1. On Apple Silicon with Command Line Tools, `./Play\ Genesis.command`
 packages the existing ROM and opens it locally. Rebuild after source changes.
+Use `./Play\ Genesis.command --check` to verify the app signature and bundled
+files and test keyboard, video, audio samples and password entry without
+opening a window. Both modes require the pinned Genesis Plus GX core; the
+launcher tries Libretro's nightly download if the local copy is missing.
 
 Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at

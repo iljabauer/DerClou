@@ -1,5 +1,19 @@
 # Genesis port scratchpad
 
+## Apple Silicon launcher check — 2026-12-22
+
+- After rebuilding the ROM, `./Play\ Genesis.command --check` rebuilds and
+  verifies the signed app, prints the ROM and core hashes and exercises
+  the callbacks against a private copy. It checks short key taps, frames,
+  PCM, a password error, the Justin/Maloya password, return to title and
+  preservation of an existing `.srm` file. Normal launch also checks cached
+  bundle contents and the signature.
+- Linux arm64: shell syntax, argument handling, simulated packaging and an
+  equivalent GX controller route passed. The pinned Mac core digest is
+  unchanged. Live nightly access required host approval. Next: run the
+  native check on Apple Silicon, then launch normally and check window
+  focus, audio output, mute and quit. No native build or device run here.
+
 ## Gludo's badge and Danner's money — 2026-12-22
 
 - Preserve the taxi ticket, badge, loan, Danner encounter and room payment
