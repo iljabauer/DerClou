@@ -27,6 +27,7 @@ import struct
 from tempfile import TemporaryDirectory
 
 import cartridge as cart
+import kiosk_ui
 import longplay
 import observation_ui
 import information_ui
@@ -47,6 +48,8 @@ class SystemInfo(C.Structure):
 
 
 class BlastEm(cart.Console):
+    compact = False
+
     def __init__(self, path, hz, symbols, directory):
         self.core = core = C.CDLL(str(path))
         self.hz, self.symbols = hz, symbols
@@ -117,6 +120,10 @@ class BlastEm(cart.Console):
                   f'got {self.presented - previous} video callbacks at frame {previous}')
 
     def tap(self, *buttons, wait=12):
+        if self.compact:
+            # Keep the full kiosk route below the PAL core's frame limit.
+            # No change to button holds, replay timing or HUD checks.
+            wait = 4 if wait == 12 else min(wait, 25)
         # Shorten long menu pauses to keep Tante Emma under 4,000 frames.
         super().tap(*buttons, wait=min(wait, 45))
 
@@ -181,7 +188,7 @@ def campaign(game, title):
     return code
 
 
-def exercise(game, phase, saved):
+def exercise(game, phase, saved, safe):
     game.ram = game.memory(cart.SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
     game.frames(120)
@@ -191,6 +198,11 @@ def exercise(game, phase, saved):
     style = cart.PanelStyle(title)
     style.footer(intro, 'intro')
     style.notices(title)
+    if phase == 'safe':
+        game.compact = True
+        code, _ = kiosk_ui.both_job(game, title, *safe)
+        check(code == 'CJAE8BG56F3WATSL49ACAWU6AUS3ALV', 'safe password differs from Genesis Plus GX')
+        return code
     if phase == 'restore':
         return cart.second_job(game, saved, title)
     if phase == 'streets':
@@ -214,7 +226,7 @@ def exercise(game, phase, saved):
           'backtracking and title OK', flush=True)
 
 
-def boot(path, rom, symbols, hz, phase, saved):
+def boot(path, rom, symbols, hz, phase, saved, safe=None):
     with TemporaryDirectory(dir=WORK) as directory:
         game = BlastEm(path, hz, symbols, directory)
         core = game.core
@@ -228,7 +240,7 @@ def boot(path, rom, symbols, hz, phase, saved):
             check(game.pixel_size == 4, 'expected BlastEm XRGB8888 output')
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             check(core.retro_get_memory_size(0) == 0, 'unexpected cartridge save RAM')
-            code = exercise(game, phase, saved)
+            code = exercise(game, phase, saved, safe)
             checkpoint = f', password {code}' if code else ''
             print(f'{hz} Hz {phase}: {game.presented} frames{checkpoint}', flush=True)
             return code
@@ -253,11 +265,14 @@ def main():
     saved = None
     # A combined shortcut + adventure run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('shortcut', 'record', 'restore', 'streets', 'observe', 'day', 'inside', 'info'):
+    for phase in ('shortcut', 'safe', 'record', 'restore', 'streets', 'observe', 'day', 'inside', 'info'):
+        safe = None
+        if phase == 'safe':
+            safe = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
         codes = []
         for hz in (60, 50):
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, phase, saved)
+                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, phase, saved, safe)
                 try:
                     codes.append(job.result())
                 except (RuntimeError, ValueError, OSError) as exc:

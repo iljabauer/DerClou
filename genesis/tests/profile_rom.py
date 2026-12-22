@@ -16,6 +16,7 @@ import struct
 from tempfile import TemporaryDirectory
 
 import cartridge as cart
+import kiosk_ui
 import longplay
 import observation_ui
 import information_ui
@@ -220,7 +221,7 @@ class Profiler(cart.Console):
               'wrong clock or exit after full watch')
         print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, street at 17:00', flush=True)
 
-    def run(self, world):
+    def run(self, world, glyphs):
         self.ram = self.memory(cart.SYSTEM_RAM)
         check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
         self.stack = memoryview(self.ram).cast('B')[-STACK:]
@@ -264,6 +265,10 @@ class Profiler(cart.Console):
         self.tap('a', wait=45)
         check(self.screen() == title, 'result did not return to title')
         self.finish('return')
+        # Include the full editor, both tracks and police settlement in the
+        # stack and DMA samples before exercising the larger missions.
+        kiosk_code, _ = kiosk_ui.both_job(self, title, world, glyphs)
+        self.finish('Kiosk safe')
         # Profile a four-burglar, three-guard track, then every floor atlas.
         self.tap('right', 'a', wait=25)
         self.frames(self.hz * 4, 'c')
@@ -297,10 +302,10 @@ class Profiler(cart.Console):
         self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits + [kiosk_code]
 
 
-def profile(path, rom, symbols, hz, world):
+def profile(path, rom, symbols, hz, world, glyphs):
     with TemporaryDirectory() as directory:
         game = Profiler(path, hz, symbols, directory)
         core = game.core
@@ -312,7 +317,7 @@ def profile(path, rom, symbols, hz, world):
             check(loaded, f'could not load {rom}')
             core.retro_set_controller_port_device(0, cart.PAD_3_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
-            return game.run(world)
+            return game.run(world, glyphs)
         finally:
             if loaded:
                 core.retro_unload_game()
@@ -327,13 +332,14 @@ def main():
     args = cli.parse_args()
     try:
         symbols = layout(args.rom, args.symbols)
+        glyphs = kiosk_ui.hud_font(args.rom, args.symbols)
         print(f'GX core SHA-256 {sha256(args.core.read_bytes()).hexdigest()}', flush=True)
         previous = None
         for hz in (60, 50):
             # A fresh core per region, as in cartridge.py.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(profile, args.core.resolve(), args.rom.resolve(), symbols, hz,
-                                  longplay.world_offset(args.symbols))
+                                  longplay.world_offset(args.symbols), glyphs)
                 rows, capacity, slots, saved = job.result()
             print(f'\n{hz} Hz, SGDK DMA limits: {capacity} units, {slots} entries')
             print('phase            frames  nominal s   heap B  stack* B   DMA  entries')

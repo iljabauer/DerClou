@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk controller comparison — 2026-12-22
+
+- On `7c1ae904`, `kiosk_ui.py` at 50/60 Hz in GX matched the end ticks
+  and loot of [all seven Profi SDL plans](tests/desktop/README.md#kiosk-editor-and-playback).
+  The tests also checked both actors' recorded work, police, dealer, hotel
+  and cold password restore. Empty escape with no purchases kept £18.
+  Justin taking the safe alone and Matt taking the till alone each produced
+  £190 of loot, with different cash offers and retained inventory.
+- BlastEm 50/60 Hz matched GX's £380 route and password. Shorter gaps
+  between presses kept each test under 3,500 frames, avoiding this arm64
+  core's callback burst in longer sessions. GX recorded 1,862 bytes of
+  visible stack writes through the safe route. Next: repeat on hardware.
+
 ## SDL panel diagnostic — 2026-12-22
 
 - The panel-only preview explains its fixed crowbar route when leaving
@@ -479,7 +492,8 @@ Hotel shortcuts coexist with street travel. One-hour surveys use fixed
 increments. Timed reports wait for input and use the cartridge's own
 sequence of strike draws. Some interiors reuse exterior art. The information
 screens summarize the desktop details. Skill, fatigue, evidence and sale
-rules include approximations. The kiosk uses a fixed driver track. The reduced
+rules include approximations. Only the zoomed kiosk shortcut assumes a
+waiting driver in the campaign. The reduced
 FM arrangements omit some notes and use different patches; full speech is absent.
 Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
 and [release-owner review](DISTRIBUTION.md#outstanding-release-checks).
@@ -870,8 +884,9 @@ Briggs's offer. In organization: A ×2 (buy crowbar), B, A ×2 (hire Justin),
 A ×2 (select Fiat), Start. This route reaches the editor with £12. The pub
 shortcut still supplies the crowbar and bypasses the driver requirement.
 
-At the pub, accept Briggs's offer and advance through his reply. Move with the D-pad
-(arrows), face the target and use C or A (C or Space). B undoes a step or
+At the pub, accept Briggs's offer and advance through his reply. In the zoom
+view, move with the D-pad (arrows), face the target and press A (Space).
+B undoes a step or
 leaves an empty plan. Start (Return) replays; hold C for 32×, release it to
 return to normal speed. Start+C begins at 32×. B returns to editing. At the
 result, Start repeats. A returns to the title on the shortcut; successful
@@ -879,6 +894,19 @@ adventure jobs go to the police report instead. A through the call and choose
 the second answer to the sailor, or Start at the police report for a shortcut
 to the dealers. A accepts Maloya's offer. At the post-kiosk summary, press
 **Start** to continue to London. A exits to the title.
+
+**Erweiterter Plan:** In the zoom editor press C to copy Matt's route.
+Without a crowbar you go directly to the full planner. Press C for commands
+and use Up/Down to select **Wechseln zu**, **Warten**, **Schliessen**,
+**Beute ablegen** or **Spur löschen**. Left/Right changes the choice or
+duration. Radio commands need a radio, unavailable at this job. C+A together
+lets you compare tools or select loot before pressing A. The safe is
+straight ahead at X 90, Y 86, facing up. See the [full route](HARDWARE.md#three-button-route),
+step 11. B on an empty track abandons all crew edits and restores the zoom
+plan, or returns to the title on direct entry. In the campaign, a replay
+ending at the car can spend the job even without loot. The solo practice
+editor lets you try again. A on the crew result advances to the title or
+inquiry. Unsold cigars go to London.
 
 **London:** In **London besuchen**, A takes a short visit. Press Start to
 [explore from the hotel](#exploring-london--2026-12-22). Left/Right opens
@@ -1113,8 +1141,8 @@ shortcut have no checkpoints. Previous `.srm` files are ignored and left intact.
 - `convert_kiosk.py` composites the active 128×160 crop from `TOBAETA0`,
   `TCBUILD`, `TCMAIN`, `BODEN1`, `OBJECTE1/3` and `ALLMAXI`. The initial
   collision mask matched the SDL pixel dump. Zoom is 2×; BG B streams rows
-  under two hardware sprites. The register is the only loot target. The
-  safe is scenery. Crowbar durations are fixed for this run; no random delays,
+  under two hardware sprites. Only the register was usable in this prototype;
+  the full editor now includes the safe. Crowbar durations are fixed for this run; no random delays,
   police, shopping, persistent rewards or car chase yet. Pub score continues.
 - ROM 256 KiB padded, checksum `C76A`, inclusive end address checked. Verified
   the Mac signature and identical bundled ROM. `m68k-elf-size`: 234,968 text,

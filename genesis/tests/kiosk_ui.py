@@ -20,6 +20,16 @@ from lookout import hud
 from password_ui import Panel
 
 
+CASH, CIGARS = 9602, 9610
+DOOR, SAFE, TILL, BAG = 20032, 20036, 20039, 9701
+# desktop/kiosk.c: cash for the quick dealer, cigars retained in London.
+TAKES = {
+    'register': (190, 0), 'safe': (90, 100), 'both': (280, 100),
+    'handoff': (280, 100), 'axe': (190, 0), 'cigars': (0, 100), 'empty': (0, 0),
+    'standard': (190, 0), 'driver': (190, 0),
+}
+
+
 def zoom(game, steps):
     # kiosk.c's SDL action ends. Always use A for quick interactions: C
     # should open the full editor even while facing a usable target.
@@ -38,7 +48,7 @@ class Kiosk(Finale):
         self.clock = world + 4 + 8 * 42  # Crew.job, then eight CrewActors
         self.glyphs = glyphs
         self.duration = 1
-        self.starford = False  # Finale.wait is used on Justin's editable track
+        self.starford = False  # team commands begin with Switch
         end = gx.START
         if not direct:
             end = game.actor('plan')
@@ -64,13 +74,28 @@ class Kiosk(Finale):
     def totals(self, slot, walk, wait, work):
         actual = struct.unpack_from('>III', self.actor(slot), 16)
         check(actual == (walk, wait, work), f'actor {slot}: walk/wait/work ticks {actual}')
+        if not (walk or wait or work):
+            # At the end of replay CrewActor.next equals the track's byte length.
+            check(self.actor(slot)[32:34] == b'\0\0', f'actor {slot}: expected an empty track')
 
-    def escape(self, tick, positions):
+    def take(self, tick, target, item, total, slot=0):
+        self.route('A', tick)
+        self.action(6, 9, target, item, slot)
+        self.text(8, 1, f'{total:<3}')
+
+    def close_reopen(self, target, slot=0):
+        tick = self.ticks()
+        self.route('CU3A', tick + 9)
+        self.action(9, 9, target, slot=slot)
+        self.route('A', tick + 18)
+        self.action(8, 9, target, slot=slot)
+
+    def escape(self, tick, positions, *, loot=190):
         self.replay(tick, 0, 0, positions)
         self.text(1, 0, 'KIOSK / ERGEBNIS')
-        self.text(2, 2, 'Mit der Beute entkommen!')
+        self.text(2, 2, 'Mit der Beute entkommen!' if loot else 'Ohne Beute entkommen.')
         self.text(23, 3, str(tick // 3))
-        self.text(23, 4, '190')
+        self.text(23, 4, str(loot))
         self.text(4, 6, 'Zum Titel' if len(positions) == 1 else 'Weiter')
 
 
@@ -109,36 +134,43 @@ def shortcut(game, title, world, glyphs, route):
     plan.route('CU3A', 179)
     plan.action(7, 9, 9701, 9602)  # DROP into the first bag
     plan.text(8, 1, '0  ')
+    plan.text(4, 3, 'Keine Aktion in Reichweite')
+    plan.route('L5D5U', 190)  # face the bag at (100,100) from (90,108)
     plan.text(4, 3, 'Geld nehmen')
-    plan.route('A', 188)
+    plan.route('A', 199)
     plan.action(6, 9, 9701, 9602)  # TAKE from the bag, not the register
     plan.text(8, 1, '190')
-    plan.route('L5D37L23', 253)
+    plan.route('D33L23', 255)
     plan.text(30, 1, 'Am Auto')
-    plan.escape(254, [(44, 174)])
-    plan.totals(0, 130, 3, 120)
+    plan.escape(256, [(44, 174)])
+    plan.totals(0, 132, 3, 120)
     taps(game, 'A')
     check(game.screen() == title, 'shortcut result did not return to title')
-    print(f'{game.hz} Hz: solo wait, crowbar, close/reopen, drop/recover, escape at 254 OK', flush=True)
+    print(f'{game.hz} Hz: solo wait, crowbar, close/reopen, drop/recover, escape at 256 OK', flush=True)
 
 
 def organize(game, purchases='A'):
     game.tap(*(['a'] * 7), *gx.HOTEL, *(['a'] * 12), wait=25)
-    taps(game, 'A' + purchases + 'BA4S')  # Mary, Justin White, Fiat, start planning
+    if purchases:
+        taps(game, 'A' + purchases + 'BA4S')  # Mary, Justin White, Fiat, start planning
+    else:
+        taps(game, 'DA2D2A2S2')  # Justin, Fiat, confirm missing tools
 
 
-def justin_tools(game, world, glyphs, *, crowbar):
+def justin_tools(game, world, glyphs, *, crowbar, reopen=False):
     # Mary's list stays in ID order after purchase. From the crowbar go up
     # past the gloves to the axe (£5), then up again to the hammer (£2).
     organize(game, ('A' if crowbar else '') + 'U2AUA')
     if crowbar:
         game.expect(gx.EDIT, gx.START, 'organization with all three tools')
     plan = Kiosk(game, world, glyphs, direct=not crowbar)
+    if reopen:  # desktop AXE: Matt waits a minute while Justin does the job
+        plan.wait(180)
     plan.route('CA', 0)
     plan.text(11, 0, 'Justin White')
     for walk, tick, name, tool, target, seconds in (
-            ('R13U5', 18, 'Axt', 9504, 20032, 31),
-            ('U32R5', 148, 'Hammer', 9503, 20039, 15)):
+            ('R13U5', 18, 'Axt', 9504, DOOR, 31),
+            ('U32R5', 166 if reopen else 148, 'Hammer', 9503, TILL, 15)):
         plan.route(walk, tick)
         game.tap('c+a', wait=55)
         if crowbar:
@@ -148,6 +180,8 @@ def justin_tools(game, world, glyphs, *, crowbar):
         plan.text(12, 3, str(seconds))
         plan.route('A', tick + 3 * seconds)
         plan.action(5, 3 * seconds, target, tool, slot=1)
+        if reopen:
+            plan.close_reopen(target, slot=1)
     plan.text(4, 3, 'Geld nehmen')
     return plan
 
@@ -162,11 +196,13 @@ def tools(game, title, world, glyphs):
     print(f'{game.hz} Hz: Justin selected axe and hammer, cancelled to empty zoom plan OK', flush=True)
 
 
-def checkpoint(game, *, crowbar):
+def checkpoint(game, case):
     data = gx.campaign(game)
+    crowbar = case not in ('driver', 'axe', 'empty')
+    cash, cigars = TAKES[case]
     # Campaign.shop.owned follows 131 two-byte history entries and stock.
     tools, = struct.unpack_from('>I', data, 262 + 8)
-    bought = (9510,) if crowbar else (9504, 9503)
+    bought = () if case == 'empty' else (9510,) if crowbar else (9504, 9503)
     expected = sum(1 << (tool - 9501) for tool in (9501, 9525, *bought))  # hand, foot, purchases
     check(tools == expected, f'expected tools {expected:#x}, got {tools:#x}')
     check(data[730:732] == bytes([0, 1]) and data[862:866] == bytes([1, 1, 0, 0]),
@@ -174,14 +210,20 @@ def checkpoint(game, *, crowbar):
     money, gross, payout = struct.unpack_from('>III', data, 512)
     share = data[861]
     clock = struct.unpack_from('>IH', data, 720)
-    check(not any(data[524:720]), 'loot remained after Maloya sale')
-    check(0 < share < 100 and 0 < gross <= 190 and payout == max(1, gross * share // 100),
-          f'Maloya sale: £{gross} at {share}% paid £{payout}')
-    cost = 6 if crowbar else 5 + 2
+    inventory = {9600 + i: value for i, value in enumerate(struct.unpack_from('>49I', data, 524)) if value}
+    check(inventory == ({CIGARS: cigars} if cigars else {}), f'{case}: London loot {inventory}')
+    check(0 < share < 100, f'{case}: invalid share {share}%')
+    if cash:
+        check(0 < gross <= cash and payout == max(1, gross * share // 100),
+              f'Maloya sale: £{gross} at {share}% paid £{payout}')
+        if case != 'driver':
+            check(gross == cash, f'{case}: expected £{cash} from Maloya, got £{gross}')
+    else:
+        check(gross == payout == 0, f'{case}: unexpected sale £{gross}, payout £{payout}')
+    cost = 0 if case == 'empty' else 6 if crowbar else 5 + 2
     check(money == 18 - cost + payout, f'£18 less £{cost} plus £{payout} left £{money}')
-    if crowbar:
-        check(gross == 190 and share == 62 and clock == (712897, 892),
-              'expected £190 sale, 62% share and hotel at 14:52')
+    if case == 'standard':
+        check(share == 62 and clock == (712897, 892), 'expected 62% share and hotel at 14:52')
     return tools, money, gross, payout, share, clock
 
 
@@ -202,7 +244,7 @@ def driver_job(game, title, world, glyphs):
     taps(game, 'SA')  # skip to Maloya and accept the offer
     panel.capture(game, 'driver job settlement')
     taps(game, 'AS')  # hotel, London
-    state = checkpoint(game, crowbar=False)
+    state = checkpoint(game, 'driver')
     _, money, gross, payout, share, _ = state
     for y, value in ((172, gross), (184, gross - payout), (196, payout)):
         amount = f'${value}'
@@ -259,7 +301,7 @@ def adventure(game, title, world, glyphs, route):
     panel.text(220, 188, '90', panel.gold, 6)  # Fiat strike
     panel.text(214, 198, '62', panel.gold, 6)
     taps(game, 'SA2S')  # dealer shortcut, accept Maloya's offer, continue to London
-    state = checkpoint(game, crowbar=True)
+    state = checkpoint(game, 'standard')
     code = gx.password(game)
     check(code == 'CJAE8BG56EBH2ASFEZAAKT', f'unexpected Justin/Maloya password: {code}')
     taps(game, 'B')
@@ -268,30 +310,218 @@ def adventure(game, title, world, glyphs, route):
     return code, state
 
 
-def restore(core, rom, symbols, hz, code, crowbar):
+def open_door(game, world, glyphs, *, justin=False):
+    organize(game)
+    game.expect(gx.EDIT, gx.START, 'crowbar job organization')
+    plan = Kiosk(game, world, glyphs)
+    if justin:
+        plan.wait(180)
+        plan.route('CA', 0)
+        plan.text(11, 0, 'Justin White')
+        plan.route('R13U5A', 63)
+    else:
+        plan.route('R23U5A', 73)
+    plan.action(5, 45, DOOR, 9510, slot=int(justin))
+    return plan
+
+
+def open_safe(game, world, glyphs, *, justin=False):
+    plan = open_door(game, world, glyphs, justin=justin)
+    plan.route('U39A', 126 if justin else 136)
+    plan.action(5, 24, SAFE, 9510, slot=int(justin))
+    # TOBAETA0.REL lists the cigar box before cash at safe 20036.
+    plan.text(4, 3, 'Eine Zigarren')
+    return plan
+
+
+def london(game, title, case):
+    cash, cigars = TAKES[case]
+    taps(game, 'A')
+    panel = Panel(title)
+    panel.capture(game, f'{case} police report')
+    panel.text(58, 168, 'Matt Stuvysunt', panel.paper, 6)
+    panel.text(58, 178, 'Justin White', panel.paper, 6)
+    taps(game, 'S')  # skip the call and sailor
+    if cash:
+        taps(game, 'A')  # Maloya buys only the cash
+        panel.capture(game, f'{case} settlement')
+        amount = f'${cash}'
+        panel.text(256 - 6 * len(amount), 172, amount, panel.paper, 6)
+        taps(game, 'A')
+    panel.capture(game, f'{case} hotel summary')
+    if not cigars:
+        panel.text(142, 172, '0', panel.gold, 6)
+    else:
+        panel.text(142, 168, '100', panel.gold, 6)
+        panel.text(46, 178, 'Zigarren: beim Hehler in London', panel.paper, 6)
+    taps(game, 'S')  # hotel summary → London, including both no-cash exits
+    state = checkpoint(game, case)
+    code = gx.password(game)
+    taps(game, 'B')
+    check(game.screen() == title, f'{case}: hotel did not return to title')
+    return code, state
+
+
+def register_job(game, title, world, glyphs):
+    plan = open_door(game, world, glyphs)
+    plan.route('U32R5A', 140)
+    plan.action(5, 30, TILL, 9510)
+    plan.take(149, TILL, CASH, 190)
+    plan.route('L5D37L23', 214)
+    plan.route('CA', 0)  # desktop REGISTER switches but leaves Justin idle
+    plan.text(11, 0, 'Justin White')
+    plan.escape(215, [(44, 174), (64, 174)])
+    plan.totals(0, 130, 0, 84)
+    plan.totals(1, 0, 0, 0)
+    return london(game, title, 'register')
+
+
+def safe_only_job(game, title, world, glyphs):
+    plan = open_safe(game, world, glyphs, justin=True)
+    plan.take(135, SAFE, CIGARS, 100, slot=1)
+    plan.take(144, SAFE, CASH, 190, slot=1)
+    plan.route('D7D37L13', 201)
+    plan.escape(202, [(44, 174), (64, 174)])
+    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
+    plan.totals(0, 0, 180, 0)
+    plan.totals(1, 114, 0, 87)
+    return london(game, title, 'safe')
+
+
+def axe_job(game, title, world, glyphs):
+    plan = justin_tools(game, world, glyphs, crowbar=False, reopen=True)
+    plan.take(238, TILL, CASH, 190, slot=1)
+    plan.route('L5D37L13', 293)
+    plan.escape(294, [(44, 174), (64, 174)])
+    plan.totals(0, 0, 180, 0)
+    plan.totals(1, 110, 0, 183)
+    return london(game, title, 'axe')
+
+
+def both_containers(game, world, glyphs, *, handoff=False):
+    # BOTH and HANDOFF take the safe cash first, then the cigars and till.
+    plan = open_safe(game, world, glyphs)
+    game.tap('c+a', wait=55)
+    plan.text(3, 2, 'Nehmen')
+    plan.text(12, 2, 'Eine Zigarren')
+    for key, name in (('R', 'Geld'), ('L', 'Eine Zigarren'), ('R', 'Geld')):
+        plan.route(key, 136)
+        plan.text(12, 2, name)
+    plan.take(145, SAFE, CASH, 90)
+    plan.take(154, SAFE, CIGARS, 190)
+    if handoff:
+        plan.close_reopen(SAFE)
+    plan.route('D7R5A', 214 if handoff else 196)
+    plan.action(5, 30, TILL, 9510)
+    plan.take(223 if handoff else 205, TILL, CASH, 380)
+    return plan
+
+
+def both_job(game, title, world, glyphs):
+    plan = both_containers(game, world, glyphs)
+    plan.route('L5D37L23', 270)
+    plan.route('CA', 0)
+    plan.wait(180)
+    plan.escape(271, [(44, 174), (64, 174)], loot=380)
+    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
+    plan.totals(0, 144, 0, 126)
+    plan.totals(1, 0, 180, 0)
+    return london(game, title, 'both')
+
+
+def handoff_job(game, title, world, glyphs):
+    plan = both_containers(game, world, glyphs, handoff=True)
+    plan.route('CU2', 223)
+    plan.text(20, 2, 'Eine Zigarren')
+    plan.route('R', 223)
+    plan.text(20, 2, 'Geld')
+    plan.route('A', 232)
+    plan.action(7, 9, BAG, CASH)
+    plan.text(8, 1, '100')  # Matt keeps the cigar box, drops both cash links
+    plan.text(4, 3, 'Keine Aktion in Reichweite')
+    plan.route('L5D37L23', 297)
+    plan.route('CA', 0)
+    plan.wait(180)
+    plan.route('R13U33', 226)
+    plan.text(8, 1, '380')
+    plan.text(4, 3, 'Keine Aktion in Reichweite')
+    plan.wait(6)  # Matt's drop completes at 232
+    plan.text(8, 1, '100')
+    plan.text(4, 3, 'Geld nehmen')
+    plan.wait(3)
+    plan.take(244, BAG, CASH, 380, slot=1)
+    plan.route('D33L13', 290)
+    plan.escape(298, [(44, 174), (64, 174)], loot=380)
+    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
+    plan.totals(0, 144, 0, 153)
+    plan.totals(1, 92, 189, 9)
+    return london(game, title, 'handoff')
+
+
+def cigars_job(game, title, world, glyphs):
+    plan = open_safe(game, world, glyphs)
+    plan.take(145, SAFE, CIGARS, 100)
+    plan.text(4, 3, 'Geld nehmen')  # leave all the cash behind
+    plan.route('D7D37L23', 212)
+    plan.route('CA', 0)
+    plan.wait(180)
+    plan.escape(213, [(44, 174), (64, 174)], loot=100)
+    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
+    plan.totals(0, 134, 0, 78)
+    plan.totals(1, 0, 180, 0)
+    return london(game, title, 'cigars')
+
+
+def empty_job(game, title, world, glyphs):
+    # Desktop EMPTY: no tools, one second for Matt, no actions for Justin.
+    organize(game, '')
+    plan = Kiosk(game, world, glyphs, direct=True)
+    plan.wait(3)
+    plan.action(2, 3, 0)
+    plan.route('CA', 0)
+    plan.escape(4, [(44, 174), (64, 174)], loot=0)
+    plan.totals(0, 0, 3, 0)
+    plan.totals(1, 0, 0, 0)
+    return london(game, title, 'empty')
+
+
+def restore(core, rom, symbols, hz, code, case):
     with console(core, rom, symbols, hz) as (game, title):
         gx.enter(game, code)  # also read the hotel password back through the UI
-        state = checkpoint(game, crowbar=crowbar)
+        state = checkpoint(game, case)
         taps(game, 'B')
         check(game.screen() == title, 'restored hotel did not return to title')
         return state
 
 
+def hud_font(rom, symbols):
+    font, = addresses(symbols, 'speech_font')
+    return rom.read_bytes()[font:font + 98 * 7]
+
+
 def run(core, rom, symbols, hz):
     world = world_offset(symbols)
-    font, = addresses(symbols, 'speech_font')
-    glyphs = rom.read_bytes()[font:font + 98 * 7]
+    glyphs = hud_font(rom, symbols)
     route = gx.read_route()
     with console(core, rom, symbols, hz) as (game, title):
         shortcut(game, title, world, glyphs, route)
         tools(game, title, world, glyphs)
-        standard = adventure(game, title, world, glyphs, route)
-        driver = driver_job(game, title, world, glyphs)
-    for crowbar, (code, before) in ((True, standard), (False, driver)):
+        saves = {
+            'standard': adventure(game, title, world, glyphs, route),
+            'driver': driver_job(game, title, world, glyphs),
+            'register': register_job(game, title, world, glyphs),
+            'safe': safe_only_job(game, title, world, glyphs),
+            'both': both_job(game, title, world, glyphs),
+            'handoff': handoff_job(game, title, world, glyphs),
+            'axe': axe_job(game, title, world, glyphs),
+            'cigars': cigars_job(game, title, world, glyphs),
+            'empty': empty_job(game, title, world, glyphs),
+        }
+    for case, (code, before) in saves.items():
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-            after = pool.submit(restore, core, rom, symbols, hz, code, crowbar).result()
+            after = pool.submit(restore, core, rom, symbols, hz, code, case).result()
         check(after == before, f'{code}: checkpoint changed on restore: {before} -> {after}')
-        print(f'{hz} Hz: cold restore {code}, tools, wallet, share and clock OK', flush=True)
+        print(f'{hz} Hz: {case} cold restore {code}, tools, loot, wallet, share and clock OK', flush=True)
 
 
 if __name__ == '__main__':
