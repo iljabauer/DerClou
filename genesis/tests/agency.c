@@ -124,6 +124,41 @@ static void commerce(void)
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
 }
 
+static void shops(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    c.wallet.money = 18;
+    script = "DDDAB";
+    agencyVisit(&c, LONDON_TOOLS);
+    assert(!*script && c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
+    assert(c.minute == 543 + 9 && (marketContact(&c.contacts, MARKET_MARY)->flags & MARKET_KNOWS));
+    script = "B";
+    agencyVisit(&c, LONDON_PARKING);
+    assert(!*script && c.minute == 543 + 18);
+    assert(marketContact(&c.contacts, MARKET_MARC)->flags & MARKET_KNOWS);
+    unsigned shops = 0;
+    for (unsigned nr = 0; nr < LONDON_COUNT; ++nr)
+    {
+        if (agencyCanVisit(nr))
+        {
+            ++shops;
+            assert(londonLocation(nr)->actions & LONDON_TALK);
+            if (nr == LONDON_TOOLS || nr == LONDON_PARKING) continue;
+            const MarketDealer *dealer = marketDealer(nr);
+            assert(dealer);
+            script = "B";
+            agencyVisit(&c, nr);
+            assert(!*script && (marketContact(&c.contacts, dealer->person)->flags & MARKET_KNOWS));
+        }
+        else agencyVisit(&c, nr);
+    }
+    assert(shops == 5 && c.minute == 543 + 18 + 3 * (11 + 17));
+    c.phase = CAMPAIGN_FLIGHT;
+    agencyVisit(&c, LONDON_TOOLS);
+    assert(c.minute == 645);
+}
+
 static void teams(void)
 {
     Campaign c;
@@ -198,6 +233,7 @@ static void nine(void)
 int main(void)
 {
     commerce();
+    shops();
     teams();
     nine();
     puts("Agency: trades, crew validation and nine campaign organizations passed");

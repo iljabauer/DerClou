@@ -219,6 +219,25 @@ static void dealerVisit(Campaign *c, const MarketDealer *dealer)
     }
 }
 
+int agencyCanVisit(unsigned short location)
+{
+    return location == LONDON_TOOLS || location == LONDON_PARKING || marketDealer(location);
+}
+
+void agencyVisit(Campaign *c, unsigned short location)
+{
+    if (!c || c->phase != CAMPAIGN_LONDON || c->ending) return;
+    const MarketDealer *dealer = marketDealer(location);
+    if (dealer) dealerVisit(c, dealer);
+    else if (location == LONDON_TOOLS || location == LONDON_PARKING)
+    {
+        int cars = location == LONDON_PARKING;
+        marketContact(&c->contacts, cars ? MARKET_MARC : MARKET_MARY)->flags |= MARKET_KNOWS;
+        merchandise(c, cars, BUY, 0);
+        campaignAdvance(c, cars ? MARKET_CARS_MINUTES : MARKET_TOOLS_MINUTES);
+    }
+}
+
 void agencyTrade(Campaign *c)
 {
     if (!c || c->phase != CAMPAIGN_LONDON || c->ending) return;
@@ -236,14 +255,8 @@ void agencyTrade(Campaign *c)
         unsigned key = readKey("A Besuchen    B Zur" UE "ck");
         if (key & PAD_B) return;
         if (!(key & CONFIRM)) { cursor = navigate(cursor, COUNT, key); continue; }
-        if (cursor >= DEALERS) dealerVisit(c, &marketDealers[cursor - DEALERS]);
-        else
-        {
-            int cars = cursor == CARS;
-            marketContact(&c->contacts, cars ? MARKET_MARC : MARKET_MARY)->flags |= MARKET_KNOWS;
-            merchandise(c, cars, BUY, 0);
-            campaignAdvance(c, cars ? MARKET_CARS_MINUTES : MARKET_TOOLS_MINUTES);
-        }
+        agencyVisit(c, cursor == TOOLS ? LONDON_TOOLS : cursor == CARS ? LONDON_PARKING :
+                       marketDealers[cursor - DEALERS].location);
         travelScene(LONDON_WATLING);
     }
 }

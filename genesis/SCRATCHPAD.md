@@ -2,6 +2,16 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## London business locations — 2026-12-22
+
+- The hotel trade shortcuts now use the same location dispatch available to
+  the street menu. Mary trades at the tool shop, Marc at the parking lot and
+  each dealer at their own address. Business time is separate from the
+  departure charge, as in `src/scenes/done.c` and `src/gameplay/gp.c`.
+- Host `agency.c` passed with ASan/UBSan, including the five locations, a
+  crowbar purchase, empty dealer visits, and blocked trade during flight.
+  Next: walk to the shops with the three-button pad and compare elapsed time.
+
 ## Runtime comparison — 2026-12-22
 
 - `python3 -B genesis/tests/runtime.py` on `a7879fa5` matched 22 sections
