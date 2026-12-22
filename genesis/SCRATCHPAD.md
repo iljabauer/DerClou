@@ -1,5 +1,16 @@
 # Genesis port scratchpad
 
+## Alarm icons and collision — 2026-12-22
+
+- Stamp the alarm icon after both the closed and open frames, following
+  `lsShowOneObject`. Isolated converter comparison across 6,912 cell/state
+  combinations restored 126 solid pixels on 63 opened objects on 19 floors;
+  no default masks changed. Tables shrank by 720 bytes. `tests/buildings.c`
+  checks the two pixels at the Crown case and both movement directions.
+- Isolated host replay blocked the old left step at 4909 and allowed the
+  revised route through 5604. The nine main jobs and Starford were unchanged.
+  Next: replay the integrated cartridge and compare the captured plans.
+
 ## SDL lookout reference — 2026-12-22
 
 - `desktop/lookout_trace.py` reproduced the no-Crown route on glibc with

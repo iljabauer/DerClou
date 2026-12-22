@@ -130,6 +130,23 @@ static void checkShops(void)
     assert(linkValue(floor, 40075, BUILDING_LOOT, 9604) == 110); // repeated SetP
 }
 
+static void checkCrownCase(void)
+{
+    const BuildingFloor *floor = buildingArea(508043);
+    uint8_t states[183];
+    assert(floor && floor->objectCount == sizeof(states));
+    for (unsigned i = 0; i < floor->objectCount; ++i) states[i] = buildingObject(floor, i)->state;
+    int index = buildingObjectIndex(floor, 450163);
+    assert(index >= 0 && !(states[index] & BUILDING_OPEN));
+    // SDL redraws the alarm icon over the open case. Its two color-65 pixels
+    // still block Matt's left step after the Crown pickup.
+    states[index] |= BUILDING_OPEN;
+    assert(buildingSolid(floor, states, 286, 84) && buildingSolid(floor, states, 287, 84));
+    assert(!buildingSolid(floor, states, 286, 82) && !buildingSolid(floor, states, 287, 86));
+    assert(buildingBlocked(floor, states, 290, 84, BUILDING_LEFT));
+    assert(!buildingBlocked(floor, states, 290, 84, BUILDING_DOWN));
+}
+
 static void checkStarford(void)
 {
     const BuildingDef *job = buildingFind(509019);
@@ -161,7 +178,8 @@ int main(void)
 {
     checkTables();
     checkShops();
+    checkCrownCase();
     checkStarford();
-    printf("28 jobs, 38 floors, kiosk masks, Tante Emma route and Starford checks passed; %lu table bytes\n",
+    printf("28 jobs, 38 floors, kiosk masks, Tante Emma route, Crown case and Starford checks passed; %lu table bytes\n",
            (unsigned long)buildingRomBytes());
 }

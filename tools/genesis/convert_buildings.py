@@ -102,6 +102,17 @@ def stamp(cells, x, y, image):
                 cells[index][j % 32 * 32 + i % 32] = pixel
 
 
+def stamp_object(cells, sheets, obj, state):
+    # hardware.c: lsShowOneObject redraws the alarm icon after each frame,
+    # including the open container drawn by lsFastRefresh.
+    _, x, y, _, chained, item = obj
+    _, size, frame, _, _, dx, dy, w, h = item
+    stamp(cells, x, y, sprite(sheets[size], size, frame + (state & 3)))
+    if chained & 1:  # lsSetAlarmPict, C division truncates toward zero.
+        stamp(cells, x + dx + int((w - 6) / 2) - 1, y + dy + int((h - 7) / 2) + 2,
+              sprite(sheets[16], 16, 24))
+
+
 def intern(table, key):
     return table.setdefault(key, len(table))
 
@@ -144,24 +155,22 @@ class Collision:
         base = {i: bytearray(1024) if c & 32 else bytearray(b''.join(sprite(sheets[0], 32, c & 15)))
                 for i, c in enumerate(cells)}
         overlays = [[] for _ in cells]
-        for index, (_, x, y, state, chained, item) in enumerate(objects):
-            kind, size, frame, _, priority, dx, dy, w, h = item
+        for index, obj in enumerate(objects):
+            _, x, y, state, _, item = obj
+            kind, priority = item[0], item[4]
             if kind == 9261:  # Item_Sockel is not drawn.
                 continue
             cells[y // 32 * 20 + x // 32] |= 128 | (64 if kind == 9264 else 0)
             door = priority == 4
             target = {} if door else base
-            stamp(target, x, y, sprite(sheets[size], size, frame + (state & 3)))
-            if chained & 1:  # lsSetAlarmPict, C division truncates toward zero.
-                stamp(target, x + dx + int((w - 6) / 2) - 1, y + dy + int((h - 7) / 2) + 2,
-                      sprite(sheets[16], 16, 24))
+            stamp_object(target, sheets, obj, state)
             # lsFastRefresh restores the background for doors. Other opened
             # containers overpaint their closed image with transparency.
             if not door:
                 if kind not in openable or state & 2 or kind == 9306:
                     continue
                 target = {}
-                stamp(target, x, y, sprite(sheets[size], size, frame + (state & 1) + 2))
+                stamp_object(target, sheets, obj, state | 2)
             for cell, pixels in target.items():
                 overlays[cell].append((index, not door, pixels))
         self.grid.append([self.encode(base[i], layers) for i, layers in enumerate(overlays)])
