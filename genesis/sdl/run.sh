@@ -1,0 +1,27 @@
+#!/bin/sh
+# Standalone diagnostic. No SGDK project or desktop build tree needed.
+set -eu
+cd "$(dirname "$0")/../.."
+out=build/genesis/sdl
+mkdir -p "$out"
+for name in kiosk london market streets; do
+    python3 -B "tools/genesis/convert_$name.py" "$out"
+done
+python3 -B tools/genesis/convert_story.py "$out/narrative_data.h"
+for name in game starford; do
+    python3 -B "tools/genesis/convert_$name.py" "$out/${name}_data.h"
+done
+
+set -- sh -ec '
+    out=build/genesis/sdl
+    src=genesis/src
+    "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -I"$src" -I"$out" \
+        $(sdl2-config --cflags) genesis/sdl/*.c "$src"/game.c "$src"/market.c \
+        "$src"/london.c "$src"/travel.c "$src"/narrative.c "$src"/organize.c \
+        "$src"/plan.c "$src"/starford.c "$src"/crew.c $(sdl2-config --libs) -o "$out/preview"
+    exec "$out/preview" "$@"
+' preview "$@"
+if [ -n "${SDL_IMAGE:-}" ]; then
+    exec docker run --rm --pull=never --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo "$SDL_IMAGE" "$@"
+fi
+exec "$@"

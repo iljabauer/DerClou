@@ -1,0 +1,179 @@
+// SDL2 backend for the cartridge's panel and static London backdrops.
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "preview.h"
+#include "london.h"
+#include "travel.h"
+#include "panel.h"
+#include "panel_font.h"
+
+typedef struct {
+    const unsigned short *data;
+    unsigned short count;
+    unsigned char picture, animation, frames, x, y, width, height;
+} Street;
+#include "street_data.h"
+
+static SDL_Window *window;
+static SDL_Renderer *renderer;
+static SDL_Texture *texture;
+static SDL_GameController *pad;
+static Controller script;
+static Uint32 pixels[224][320];
+static char rows[10][41];
+static unsigned short height, held;
+
+static void fail(void)
+{
+    fprintf(stderr, "SDL: %s\n", SDL_GetError());
+    exit(EXIT_FAILURE);
+}
+
+static void shutdownPreview(void)
+{
+    if (pad) SDL_GameControllerClose(pad);
+    SDL_DestroyTexture(texture);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+}
+
+void previewInit(Controller controller)
+{
+    script = controller;
+    if (script)
+    {
+        SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    }
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) fail();
+    atexit(shutdownPreview);
+    if (script)
+    {
+        int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                                              SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+        if (index < 0 || !(pad = SDL_GameControllerOpen(index))) fail();
+    }
+    int scale = script ? 1 : 3;
+    window = SDL_CreateWindow("Der Clou! - Genesis SDL", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                              320 * scale, 224 * scale, script ? SDL_WINDOW_HIDDEN : 0);
+    if (!window || !(renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE))) fail();
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING, 320, 224);
+    if (!texture) fail();
+}
+
+// Two words per scanline, high nibble first. Genesis CRAM is 0BGR.
+static void tile(int x, int y, const Uint16 *words, const Uint16 *palette)
+{
+    for (int i = 0; i < 64; ++i)
+    {
+        int c = palette[(words[i / 4] >> (12 - 4 * (i % 4))) & 15];
+        pixels[8*y + i/8][8*x + i%8] = ((c & 14) << 16 | (c & 0xe0) << 4 | c >> 8) * 17;
+    }
+}
+
+void travelScene(unsigned short location)
+{
+    panelInit(0, 10);
+    memset(pixels, 0, sizeof pixels);
+    const LondonLocation *loc = londonLocation(location);
+    for (unsigned i = 0; loc && i < SDL_arraysize(streets); ++i)
+    {
+        const Street *s = &streets[i];
+        if (s->picture != loc->picture) continue;
+        const Uint16 *tiles = s->data + 32, *map = tiles + 16 * s->count;
+        // As in streets.c, two bits per tile: reused entry or next pattern on PAL0/2.
+        Uint16 flags = 0, next = 0;
+        for (int j = 0; j < 40 * 18; ++j)
+        {
+            if (!(j % 8)) flags = *map++;
+            Uint16 entry = flags & 0x8000 ? *map++ : (flags & 0x4000) | next++;
+            tile(j % 40, j / 40, tiles + 16 * (entry & 0x7ff), s->data + (entry & 0x4000 ? 16 : 0));
+            flags <<= 2;
+        }
+        return;
+    }
+}
+
+void panelInit(unsigned short firstTile, unsigned short count)
+{
+    (void)firstTile;
+    height = count < 10 ? count : 10;
+}
+
+void panelClear(void)
+{
+    for (int y = 0; y < height; ++y) memset(rows[y], ' ', 40);
+    memset(pixels + 224 - height * 8, 0x22, height * 8 * sizeof pixels[0]);
+}
+
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    static const Uint16 gold[] = {0, 0x222, 0x4ae}, paper[] = {0, 0x222, 0xcee};
+    if (y >= height) return;
+    while (*text && x < 40)
+    {
+        unsigned glyph = (unsigned char)*text++ - 32u;
+        if (glyph >= PANEL_FONT_COUNT) glyph = '?' - 32;
+        rows[y][x] = glyph + 32;
+        tile(x++, 28 - height + y, hud_tiles + 16 * glyph, color == GOLD ? gold : paper);
+    }
+}
+
+void panelShow(void)
+{
+    static int captured;
+    if (SDL_UpdateTexture(texture, NULL, pixels, sizeof pixels[0]) < 0 ||
+        SDL_RenderCopy(renderer, texture, NULL, NULL) < 0) fail();
+    if (script && !captured)
+    {
+        SDL_Surface *frame = SDL_CreateRGBSurfaceWithFormat(0, 320, 224, 32, SDL_PIXELFORMAT_RGB888);
+        if (!frame || SDL_RenderReadPixels(renderer, NULL, frame->format->format, frame->pixels, frame->pitch) < 0 ||
+            SDL_SaveBMP(frame, "build/genesis/sdl/station.bmp") < 0) fail();
+        SDL_FreeSurface(frame);
+        captured = 1;
+    }
+    SDL_RenderPresent(renderer);
+}
+
+unsigned short padRead(void) { return held; }
+
+unsigned short nextFrame(void)
+{
+    // Both tables follow the low-to-high bits in panel.h.
+    static const SDL_Scancode keys[] = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,
+        SDL_SCANCODE_RIGHT, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_SPACE, SDL_SCANCODE_RETURN};
+    static const SDL_GameControllerButton buttons[] = {SDL_CONTROLLER_BUTTON_DPAD_UP,
+        SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+        SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_START};
+    static Uint64 deadline;
+    if (script)
+    {
+        unsigned mask = script(rows);
+        for (unsigned i = 0; i < SDL_arraysize(buttons); ++i)
+            if (SDL_JoystickSetVirtualButton(SDL_GameControllerGetJoystick(pad), buttons[i], (mask >> i) & 1) < 0)
+                fail();
+    }
+    else
+    {
+        Uint64 now = SDL_GetTicks64() * 60;
+        if (deadline > now) SDL_Delay((deadline - now) / 60);
+        deadline = SDL_max(deadline, now) + 1000;
+    }
+    SDL_Event event;
+    while (SDL_PollEvent(&event))
+    {
+        if (event.type == SDL_QUIT) exit(script ? EXIT_FAILURE : EXIT_SUCCESS);
+        if (!script && !pad && event.type == SDL_CONTROLLERDEVICEADDED)
+            pad = SDL_GameControllerOpen(event.cdevice.which);
+        if (pad && !SDL_GameControllerGetAttached(pad)) { SDL_GameControllerClose(pad); pad = NULL; }
+    }
+    const Uint8 *keyboard = SDL_GetKeyboardState(NULL);
+    if (keyboard[SDL_SCANCODE_ESCAPE]) exit(EXIT_SUCCESS);
+    held = 0;
+    for (unsigned i = 0; i < SDL_arraysize(keys); ++i)
+        if (keyboard[keys[i]] || (pad && SDL_GameControllerGetButton(pad, buttons[i]))) held |= 1u << i;
+    return held;
+}
