@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Alternative kiosk equipment — 2026-12-22
+
+- At **Kiosk / Organisation** press A, Up twice, A, Up, A, B, A four times,
+  Start. GX 50/60 Hz on `f6f711fc` entered the full editor with £11, Justin
+  and the Fiat. Justin did the whole job with the axe and hammer in 258
+  ticks. £128 and both tools survived cold restore `CJAE8BG6GEAH2ASJJNZAATU`.
+  The host test also recovered an incomplete purchase with C. Next: check
+  both routes on hardware.
+
 ## Kiosk controller integration — 2026-12-22
 
 - GX 50/60 Hz on `f6f711fc`: A acts in the zoom view, C imports even

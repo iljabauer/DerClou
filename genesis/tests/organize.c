@@ -12,6 +12,7 @@ static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat, scene;
 static int inspected, soldOut, broke, refused, result, soldCar, boughtCar;
+static int axeOnly, hammerOnly, pair, reset, toolHint;
 
 void travelScene(unsigned short location) { scene = location; }
 void investigate(unsigned long buildingId)
@@ -46,6 +47,14 @@ void panelShow(void)
     if (strstr(rows[0], "ABRECHNUNG")) ++result;
     if (scene == LONDON_PARKING && strstr(rows[0], "$433")) ++soldCar;
     if (scene == LONDON_PARKING && strstr(rows[0], "$173")) ++boughtCar;
+    if (strstr(rows[0], "KIOSK / ORGANISATION"))
+    {
+        if (strstr(rows[2], "Nur Axt")) ++axeOnly;
+        if (strstr(rows[2], "Nur Hammer")) ++hammerOnly;
+        if (strstr(rows[2], "Axt und Hammer")) ++pair;
+        if (strstr(rows[0], "$1 ") && strstr(rows[9], "C Handel zur" UE "ck")) ++reset;
+    }
+    if (scene == LONDON_TOOLS && strstr(rows[8], "Brecheisen oder Axt und Hammer")) ++toolHint;
 }
 
 unsigned short padRead(void) { return held; }
@@ -67,12 +76,13 @@ unsigned short nextFrame(void)
     }
 }
 
-static GameState prepare(const char *keys, int commit)
+static GameState prepareTrip(const char *keys, int commit, unsigned char trip)
 {
     GameState game;
     gameNew(&game);
-    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && gameAccept(&game));
-    assert(game.minute == 660 && game.money == 18 && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(gameAdvance(&game, 77) && gamePub(&game, trip) && gameAccept(&game));
+    assert(game.minute == 660 && game.money == gameTripMoney(trip) + 15u);
+    assert(!gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     GameState original = game;
     script = keys;
     held = PAD_A;
@@ -81,13 +91,16 @@ static GameState prepare(const char *keys, int commit)
     if (!commit) assert(!memcmp(&game, &original, sizeof(game)));
     else
     {
-        assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+        assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) ||
+               (gameRelation(&game, GAME_HAS, 9504) && gameRelation(&game, GAME_HAS, 9503)));
         assert(game.driver != MARKET_MATT && marketPerson(game.driver)->ability[0]);
         assert(gameRelation(&game, GAME_JOINED_BY, game.driver));
         assert(!organize(&game));
     }
     return game;
 }
+
+static GameState prepare(const char *keys, int commit) { return prepareTrip(keys, commit, 0); }
 
 int main(void)
 {
@@ -101,6 +114,7 @@ int main(void)
     // and balance from tests/reference/pc_story.json, with a legal driver.
     GameState game = prepare("UUA" "AAB" "AA" "AA" "S", 1);
     assert(inspected == 1 && game.driver == 9840 && game.share == 53);
+    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
     assert(game.minute == 819 && game.money == 12);
     settle(&game); // no escape yet
@@ -128,6 +142,23 @@ int main(void)
     game = prepare("AAB" "AUA" "ACCACCDDDACCA" "C" "AAUAB" "AA" "A", 1);
     assert(soldCar && boughtCar && game.driver == 9851);
     assert(game.money == 10 && game.minute == 828 && gameRelation(&game, GAME_HAS, 9506));
-    puts("Organization: controller, transactions, crew, clock and settlement passed");
+
+    // Hire Justin and choose the Fiat first. Neither tool on its own can
+    // start the job, even when both other requirements are already met.
+    prepare("DAA" "DDAA" "AUUABSB", 0);
+    prepare("DAA" "DDAA" "AUUUABSB", 0);
+    assert(axeOnly && hammerOnly && toolHint);
+    game = prepare("AUUAUAB" "AA" "AA" "S", 1);
+    assert(pair && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(game.driver == 9840 && game.share == 53 && game.money == 11 && game.minute == 828);
+
+    // Danner's gift leaves £28 after Briggs. Battery, gloves and axe leave
+    // £1, too little for the hammer. C resets purchases and time, keeping Justin.
+    int before = broke;
+    game = prepareTrip("DAA" "ADAUUAUAUAB" "C" "AUUAUAB" "AA" "S", 1,
+                       GAME_FREE_RIDE | GAME_BADGE | GAME_DANNER | GAME_GIFT | GAME_PAID_ROOM);
+    assert(broke > before && reset && game.driver == 9840 && game.money == 21 && game.minute == 828);
+    assert(!gameRelation(&game, GAME_HAS, 9518) && !gameRelation(&game, GAME_HAS, 9506));
+    puts("Organization: both kiosk tool sets, trade reset, crew, clock and settlement passed");
     return 0;
 }

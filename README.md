@@ -29,6 +29,8 @@ steps into **Erweiterter Plan**. There, **C** opens commands to switch
 burglars, wait, close a door or register, drop loot or clear a track.
 Use **C+A** to compare tools, **A** to confirm and **Start** to replay.
 The pub shortcut is solo; hire a driver in the campaign to edit both tracks.
+Buy a crowbar for both locks, or an axe for the door and a hammer for the
+register. With just the axe and hammer you enter the full planner directly.
 
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
 to explore on foot or by taxi, or **A** for a short visit. Outside a target,

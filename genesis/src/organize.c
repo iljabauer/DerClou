@@ -15,6 +15,7 @@ typedef struct
 
 enum { TOOLS, DRIVER, CAR, INSPECT, PLAN_JOB, OPTIONS };
 enum { SELECT_CAR, BUY, SELL, LIST_ROWS = 5 };
+static const char toolHint[] = "Kiosk: Brecheisen oder Axt und Hammer";
 
 static unsigned short input(const char *footer)
 {
@@ -171,7 +172,8 @@ static void shopMenu(Preparation *job, int cars)
             number(23, 7, car->state * 100 / 255, '%', GOLD);
             number(35, 7, car->speed, 0, GOLD);
         }
-        else if (count) label(1, 7, "F" UE "r den Kiosk: Brecheisen", PAPER);
+        else if (!cars) label(1, 7, "Axt f" UE "r die T" UE "r, Hammer f" UE "r die Kasse.", PAPER);
+        if (!cars) label(1, 8, toolHint, PAPER);
         if (count > LIST_ROWS)
         {
             label(1, 1, "Seite", PAPER);
@@ -218,10 +220,17 @@ static void shopMenu(Preparation *job, int cars)
 
 static int missing(const Preparation *job)
 {
-    if (!marketHas(&job->shop.owned, GAME_CROWBAR)) return TOOLS;
+    if (!gameKioskTools(job->shop.owned.tools)) return TOOLS;
     if (!job->driver || job->driver == MARKET_MATT || !marketPerson(job->driver)->ability[0]) return DRIVER;
     if (!marketHas(&job->shop.owned, job->car) || marketCar(job->car)->seats < 2) return CAR;
     return PLAN_JOB;
+}
+
+static const char *toolStatus(const MarketInventory *owned)
+{
+    if (marketHas(owned, GAME_CROWBAR)) return "Brecheisen";
+    if (marketHas(owned, 9504)) return marketHas(owned, 9503) ? "Axt und Hammer" : "Nur Axt";
+    return marketHas(owned, 9503) ? "Nur Hammer" : "offen";
 }
 
 static void resetTrades(Preparation *job, const GameState *game)
@@ -252,7 +261,7 @@ int organize(GameState *game)
         int needed = missing(&job);
         heading("KIOSK / ORGANISATION", job.money);
         unsigned color = option(2, cursor == TOOLS, "Werkzeuge");
-        label(16, 2, needed == TOOLS ? "Brecheisen fehlt" : "Brecheisen", color);
+        label(16, 2, toolStatus(&job.shop.owned), color);
         color = option(3, cursor == DRIVER, "Fahrer");
         label(16, 3, job.driver ? marketPerson(job.driver)->name : "offen", color);
         color = option(4, cursor == CAR, "Fluchtwagen");
@@ -264,8 +273,10 @@ int organize(GameState *game)
             label(1, 7, "Matts Anteil", PAPER);
             number(19, 7, marketMattShare(&job.contacts), '%', GOLD);
         }
-        int traded = !marketHas(&job.shop.owned, GAME_FIAT);
+        int traded = !marketHas(&job.shop.owned, GAME_FIAT) ||
+                     (needed == TOOLS && job.money < game->money);
         if (refused) label(1, 8, "Dieser Auftrag braucht Briggs' Fiat.", PAPER);
+        else if (needed == TOOLS) label(1, 8, toolHint, PAPER);
         unsigned key = input(traded ? "A W" AE "hlen   C Handel zur" UE "ck   B Titel" :
                                       "A W" AE "hlen   Start Plan   B Titel");
         if (key & PAD_B) return 0;
