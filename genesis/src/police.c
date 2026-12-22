@@ -1,4 +1,5 @@
 #include "police.h"
+#include "game.h"
 
 // src/data/datacalc.c: CalcValue, including both signed truncations.
 static int32_t adjust(int32_t value, int32_t limit, int32_t factor, int32_t percent)
@@ -267,34 +268,96 @@ int policeResolve(PoliceReport *r, const PoliceJob *j)
     return r->escape;
 }
 
-// Headless plPlayer(srand(1)) -> tcStartEvidence. Offsets from CalcRandomNr's
-// lower bound, excluding AddVTime's incidental London NPC movement draws.
+// Headless plPlayer -> tcStartEvidence. Offsets from CalcRandomNr's lower
+// bound, excluding scene selection and incidental NPC movement draws.
+typedef struct
+{
+    const uint8_t *draws;
+    unsigned index, count;
+} KioskTrace;
+
 static uint16_t kioskDraw(void *context, uint16_t bound)
 {
-    static const uint8_t draws[] = {1, 0, 53, 0, 0, 1, 0, 5, 0, 5, 0, 6, 3,
-                                    0, 4, 0, 2, 0, 0, 2, 0, 6, 5, 96, 179};
-    unsigned *index = context;
-    return *index < sizeof(draws) ? draws[(*index)++] % bound : bound / 2;
+    KioskTrace *trace = context;
+    return trace->index < trace->count ? trace->draws[trace->index++] % bound : bound / 2;
 }
 
-int policeKiosk(PoliceReport *report, uint16_t ticks)
+static int kiosk(PoliceReport *report, uint16_t ticks, uint16_t driver)
 {
     // This adapter is for the fixed 45 + 30 + 9 work, no waits or delays.
     enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
     if (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3) return POLICE_INVALID;
-    static const BuildingDef kiosk = {.id = 509000UL, .carX = 35, .carY = 175, .policeSeconds = 600,
-                                      .guardRate = 10, .escapeRoute = 1, .routeLength = 10};
-    static const MarketCar fiat = {.speed = 88, .power = 13, .tyres = 90, .motor = 80, .body = 70,
-                                   .color = 7, .strike = 50};
-    static const MarketPerson matt = {.skill = 100, .stamina = 120, .health = 210, .strength = 200,
-                                      .panic = 80, .known = 200, .intelligence = 218, .popularity = 50};
-    static const CrewTrack solo = {.id = MARKET_MATT, .area = 508001UL};
-    unsigned index = 0;
-    CrewJob job = {.burglars = 1, .tracks = &solo, .randomBelow = kioskDraw, .context = &index};
-    Crew crew = {.job = &job, .ticks = ticks, .actors = {{.area = solo.area, .x = 44, .y = 174,
-                 .walkTicks = ticks - FIXED, .workTicks = WORK}}};
-    PoliceJob j = {.crew = &crew, .building = &kiosk, .car = &fiat, .people = {&matt},
-                   .startArea = solo.area, .driver = -1, .carId = 15, .carAge = 13,
-                   .buildingStrike = 5, .teamMood = 237};
+    const BuildingDef *building = buildingFind(GAME_KIOSK);
+    const BuildingFloor *floor = buildingFloor(building, 0);
+    const MarketCar *fiat = marketCar(GAME_FIAT);
+    const MarketPerson *matt = marketPerson(MARKET_MATT), *partner = marketPerson(driver);
+    if (!floor || !fiat || !matt) return POLICE_INVALID;
+    if (driver && (!partner || driver == MARKET_MATT || !partner->ability[0] ||
+                   !(partner->talkBits & MARKET_JOB))) return POLICE_INVALID;
+
+    static const uint8_t solo[] = {1, 0, 53, 0, 0, 1, 0, 5, 0, 5, 0, 6, 3,
+                                   0, 4, 0, 2, 0, 0, 2, 0, 6, 5, 96, 179};
+    // tests/reference/driver.json: PlayStory seed 3, movement 23, plan 1.
+    // Chase, two photo/learning groups, 14 review pairs (delays 7 and 4),
+    // betrayal check, then the two car recognition draws.
+    static const uint8_t team[] = {1, 9, 54, 0, 1, 1, 0, 1,
+                                   1, 4, 0, 5, 0, 6, 0, 0, 6,
+                                   1, 0, 1, 4, 0, 3, 1, 5, 0, 4, 1, 6, 3,
+                                   1, 6, 1, 4, 0, 6, 0, 6, 5, 168, 74};
+    KioskTrace trace = {driver ? team : solo, 0, driver ? sizeof(team) : sizeof(solo)};
+    CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = driver}};
+    CrewJob job = {.burglars = driver ? 2 : 1, .tracks = tracks, .randomBelow = kioskDraw, .context = &trace};
+    Crew crew = {.job = &job, .ticks = ticks, .actors = {
+        {.area = floor->id, .x = floor->startX[0], .y = floor->startY[0],
+         .walkTicks = ticks - FIXED, .workTicks = WORK},
+        {.area = floor->id, .x = floor->startX[1], .y = floor->startY[1], .waitTicks = ticks - 1}
+    }};
+    // tcGetTeamMood for a perfect plan (no warnings or timing drift).
+    int mood = driver ? (matt->mood + partner->mood) / 2 : matt->mood;
+    PoliceJob j = {.crew = &crew, .building = building, .car = fiat, .people = {matt, partner},
+                   .startArea = floor->id, .driver = driver ? partner->ability[0] : -1,
+                   .carId = GAME_FIAT, .carAge = 1953 - fiat->year, .buildingStrike = 5,
+                   .teamMood = adjust(mood, 255, 255 * 20 / 35, 100), .jobOffers = driver != 0, .profidisk = 1};
     return policeResolve(report, &j);
+}
+
+int policeKiosk(PoliceReport *report, uint16_t ticks)
+{
+    return kiosk(report, ticks, 0);
+}
+
+// plPersonLearns records two crowbar uses against Matt's locks skill. In
+// tcPersonLearns every existing ability grows, including the waiting driver's.
+// tcGetPersOffer excludes combat and starts both capability totals at one.
+static uint16_t learnedCapability(uint16_t id)
+{
+    const MarketPerson *p = marketPerson(id);
+    uint16_t total = 1;
+    for (int i = 0; i < 6; ++i)
+    {
+        int skill = p->ability[i];
+        if (!skill) continue;
+        int growth = id == MARKET_MATT && i == 1 ? 7 + 2 * 4 : 10;
+        if (skill / 10 > growth) growth = skill / 10;
+        total += capped(skill + growth);
+    }
+    return total;
+}
+
+int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share)
+{
+    if (!driver || !share || !*share || *share >= 100) return POLICE_INVALID;
+    int result = kiosk(report, ticks, driver);
+    if (result == POLICE_ESCAPED)
+    {
+        // tcStartEvidence replaces the quote via tcCalcMattsPart before
+        // forgetting the crew. Only these two contacts enter marketShare.
+        MarketContacts contacts = {0};
+        contacts.people[0].capability = learnedCapability(MARKET_MATT);
+        MarketContact *other = marketContact(&contacts, driver);
+        other->capability = learnedCapability(driver);
+        other->known = report->people[1].known;
+        *share = 100 - marketShare(&contacts, driver, 2);
+    }
+    return result;
 }

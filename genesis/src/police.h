@@ -52,4 +52,9 @@ int policeResolve(PoliceReport *report, const PoliceJob *job);
 // including the terminal tick. Uses the Phase 2 loadout and SDL random trace.
 int policeKiosk(PoliceReport *report, uint16_t ticks);
 
+// First adventure job: driver is the recruited person's object ID. Pass
+// Matt's organization percentage in *share; successful escape replaces it
+// with his post-learning percentage. minutes excludes the 47-minute scene.
+int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share);
+
 #endif

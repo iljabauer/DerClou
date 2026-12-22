@@ -1,4 +1,4 @@
-// cc -std=c11 -Igenesis/src genesis/src/police.c genesis/tests/police.c -o build/genesis/check-police
+// cc -std=c11 -Igenesis/src -Ibuild/genesis/project/inc genesis/src/{police,market,buildings}.c genesis/tests/police.c -o build/genesis/check-police
 #include <assert.h>
 #include <stdio.h>
 #include "police.h"
@@ -26,7 +26,42 @@ static void kiosk(void)
     assert(r.people[0].trail[POLICE_WALK] > 41 && r.people[0].trail[POLICE_WORK] < 39);
 }
 
-// Second SDL fixture: inject Paul O'Conner (9802) into joined_by and Search
+// tests/reference/driver.json: the organized two-person job, including
+// Justin's 214-tick WAIT at (64,174), followed by tcStartEvidence.
+static void kioskTeam(void)
+{
+    PoliceReport r;
+    MarketContacts contacts;
+    marketInitContacts(&contacts);
+    assert(marketRecruit(&contacts, 9840, 1));
+    marketContact(&contacts, 9840)->flags |= MARKET_CREW;
+    uint8_t share = marketMattShare(&contacts);
+    assert(share == 53);
+    assert(policeKioskTeam(&r, 215, 9840, &share) == POLICE_ESCAPED);
+    assert(r.seconds == 71 && r.flags == POLICE_STANDARD && !r.caught);
+    assert(r.headStart == 5000 && r.speed == 9 && r.policeSpeed == 71);
+    checkTrails(&r.people[0], (uint32_t[]){41, 0, 39, 0, 0, 0, 0});
+    checkTrails(&r.people[1], (uint32_t[]){0, 47, 0, 0, 0, 0, 0});
+    assert(r.people[0].knownToPolice == 26 && r.people[1].knownToPolice == 15);
+    assert(r.people[1].known == 24 && marketPerson(9840)->ability[0] == 110);
+    assert(!r.carFound && r.carStrike == 90 && r.minutes == 11);
+    assert(share == 62 && marketPayout(190, share) == 117);
+
+    // Other initial drivers in organize.c. Each has a second ability,
+    // lookout, that also grows despite waiting for the whole plan.
+    share = 10;
+    assert(policeKioskTeam(&r, 215, MARKET_MALOYA, &share) == POLICE_ESCAPED);
+    assert(!r.caught && share == 10 && r.people[1].trail[POLICE_WAIT] == 9);
+    assert(policeKioskTeam(&r, 215, 9851, &share) == POLICE_ESCAPED);
+    assert(!r.caught && share == 10 && r.people[1].trail[POLICE_WAIT] == 11);
+    share = 53;
+    assert(policeKioskTeam(&r, 150, 9840, &share) == POLICE_INVALID);
+    assert(policeKioskTeam(&r, 215, MARKET_MATT, &share) == POLICE_INVALID);
+    assert(policeKioskTeam(&r, 215, 0, &share) == POLICE_INVALID);
+    assert(policeKioskTeam(&r, 215, 9840, NULL) == POLICE_INVALID && share == 53);
+}
+
+// Additional SDL fixture: inject Paul O'Conner (9802) into joined_by and Search
 // after the kiosk replay. Use midpoint CalcRandomNr in evidence.c/dataappl.c,
 // skip presentation/input, run tcCalcEscapeTime, tcCalcCarEscape (twice) and
 // tcStartEvidence. Changed building, car and action fields are below.
@@ -126,6 +161,7 @@ static void fourActors(void)
 int main(void)
 {
     kiosk();
+    kioskTeam();
     twoActors();
     fourActors();
     puts("Police: SDL kiosk and two-person traces, escape and arrest checks passed");
