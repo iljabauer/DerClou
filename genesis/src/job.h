@@ -3,12 +3,13 @@
 
 #include "buildings.h"
 #include "crew.h"
+#include "lookout.h"
 #include "market.h"
 
 // Positions come from the building, not the tracks. Matt first, followed by
 // other burglars and optional .GUA tracks (508500..508503). A null tracks
 // pointer selects a single live Matt with no guards. Tools = MarketInventory.tools.
-typedef struct
+typedef struct JobPlan
 {
     uint32_t building, tools;
     const CrewTrack *tracks;
@@ -16,6 +17,7 @@ typedef struct
     const MarketPerson *people[CREW_BURGLARS]; // optional current stats instead of ROM
     void *context;
     uint16_t (*randomBelow)(void *context, uint16_t exclusive); // null: no random patrol/radio
+    uint16_t lookoutSeed; // restartable and independent of police/patrol rolls
 } JobPlan;
 
 enum { JOB_OBJECTS = 768, JOB_LINKS = 144, JOB_ROOMS = 16, JOB_CLOCKS = 2,
@@ -44,6 +46,8 @@ typedef struct
     uint16_t killTicks[CREW_BURGLARS], skipped;
     uint8_t states[JOB_OBJECTS], owner[JOB_LINKS];
     uint8_t selected; // SDL CurrentPerson. jobInit selects Matt; set to the viewed slot before ticking.
+    Lookout lookout;
+    uint8_t warnings; // bit per burglar on the most recent tick
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.

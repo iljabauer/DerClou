@@ -16,7 +16,7 @@ enum { CREW_OFF_FLOOR = -1, CREW_CLEAR = 0, CREW_BLOCKED = 1 };
 // Search.EscapeBits (scenes/evidence.h). Dispatch uses whole seconds.
 enum {
     CREW_ALARM = 1, CREW_LOUD = 2, CREW_RADIO = 4, CREW_PATROL = 8,
-    CREW_SURROUNDED = 16, CREW_QUIET = 64, CREW_TOUCH = 256,
+    CREW_SURROUNDED = 16, CREW_EMERGENCY = 32, CREW_QUIET = 64, CREW_TOUCH = 256,
     CREW_TIMECLOCK = 512, CREW_POWER = 1024, CREW_TIMER = 2048,
     CREW_MICRO = 4096, CREW_GUARD = 8192
 };
@@ -95,6 +95,8 @@ typedef struct
     // area, position, noise or revise USE ticks on first tick. Return SKIP
     // for out of reach, RETRY for obstruction (neither commits effects).
     int (*work)(void *context, Crew *crew, uint8_t slot);
+    // Test morale after dispatch and before any action for this tick.
+    int (*flee)(void *context, const Crew *crew);
 } CrewJob;
 
 struct Crew

@@ -1,5 +1,25 @@
 # Genesis port scratchpad
 
+## Lookouts and crew mood — 2026-12-22
+
+- Waiting burglars can warn the crew about a silent alarm or give a false
+  report. Show the original warning and the speaker for two seconds of pad
+  updates. Check mood every 15 ticks before movement; below 40, display
+  `PLAYER_FLUCHT` and resolve an emergency escape. Starford is exempt. The
+  last mood sample now feeds the evidence calculation. A separate generator
+  restarts with each replay, leaving editor, patrol and police draws alone.
+- `check.py` passed, including settlement at tick 15 with low mood. Isolated
+  ASan/UBSan passed on lookout, planner and both Tower routes.
+  `desktop/lookout_trace.py --verify-port` supplied all 2,178 original SDL
+  draws to the host planner at 50 and 60 Hz. Both reproduced the warning
+  at 1718, 63 deviation seconds, mood 124 and escape at 2120. Retail draws
+  differ from glibc. Simultaneous interceptions and alarms use tick snapshots.
+  Exhaustion, interactive encouragement and training are still incomplete.
+- GX `e631bce1` passed solo/Sabien, alternate exits and both Tower routes at
+  both rates. The longplay test now waits for the burglary count: after 500
+  fast NTSC frames the Seniorenheim was at tick 357 of 384 on `5afda06f`.
+  Next: verify warning text, subsequent guard alarm and flight in GX.
+
 ## Alarm icons and collision — 2026-12-22
 
 - Stamp the alarm icon after both the closed and open frames, following

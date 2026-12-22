@@ -1,5 +1,5 @@
 // cc -std=c11 -Igenesis/src -Ibuild/genesis/buildings-check -Ibuild/genesis/project/inc
-//    genesis/src/{buildings,market,crew,job}.c genesis/tests/job.c -o build/genesis/check-job
+//    genesis/src/{buildings,market,crew,job,lookout}.c genesis/tests/job.c -o build/genesis/check-job
 #include "job.h"
 #include <assert.h>
 #include <stdio.h>
@@ -210,6 +210,29 @@ static void cooperation(void)
     assert(jobWorkTicks(&job, 1, CREW_DROP, 9701, 9602) == 9);
 }
 
+static uint16_t noPatrol(void *ctx, uint16_t limit)
+{
+    (void)ctx;
+    return limit - 1;
+}
+
+static void morale(void)
+{
+    JobPlan plan = {.building = 509000, .lookoutSeed = 42};
+    CrewAction wait = {CREW_WAIT, 30, 0, 0};
+    assert(jobInit(&job, &plan) && jobStart(&job, 0, wait));
+    run(30);
+    assert(job.lookout.seed == 42 && !job.lookout.ticks && !job.warnings);
+    plan.randomBelow = noPatrol;
+    assert(jobInit(&job, &plan) && jobStart(&job, 0, wait));
+    run(14);
+    assert(job.lookout.seed != 42 && job.lookout.ticks == 14);
+    job.lookout.deriTime = 6;
+    assert(jobTick(&job) == CREW_FINISHED && job.crew.flags == CREW_EMERGENCY);
+    assert(job.lookout.fled && !job.lookout.mood && matt->ended && matt->waitTicks == 14);
+    assert(jobInit(&job, &plan) && !job.lookout.fled && !job.lookout.deriTime);
+}
+
 static void tables(void)
 {
     assert(!jobInit(&job, &(JobPlan){.building = 0}));
@@ -244,5 +267,6 @@ int main(void)
     security();
     guards();
     cooperation();
+    morale();
     printf("Job world checks passed, sizeof(Job) = %zu bytes\n", sizeof job);
 }

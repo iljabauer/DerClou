@@ -14,9 +14,11 @@ With the local arm64 SDL2_image packages:
         LD_LIBRARY_PATH="$lib" python3 -B genesis/tests/desktop/lookout_trace.py
 """
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 
 import compare as pc
 
@@ -151,9 +153,18 @@ def extract(lines):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--verify-port', action='store_true',
+                        help='feed the captured draws to check-tower from genesis/tests/check.py')
+    args = parser.parse_args()
     result = extract(replay())
     if result != json.loads(FIXTURE.read_text()):
         print(json.dumps(result, indent=2))
         raise SystemExit(f'SDL trace differs from {FIXTURE}')
     print(f"SDL Tower matched: {result['checks']} checks, {result['lookout_draws']} draws, "
           f"{result['messages']}, final mood {result['checkpoints'][-1][-1]}")
+    if args.verify_port:
+        draws = json.loads((BUILD / 'lookout.json').read_text())['draws']
+        stream = ''.join(f'{tick} {hi-lo} {value-lo}\n' for tick, _, lo, hi, value, _ in draws)
+        # check-tower consumes the same draws at 50 Hz and then 60 Hz.
+        subprocess.run([BUILD.parent / 'check-tower', '--inject'], input=stream * 2, text=True, check=True)

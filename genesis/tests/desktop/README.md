@@ -92,7 +92,9 @@ same development libraries and absolute paths in any compiler flags. It
 builds two copies of the desktop player in `build/genesis/lookout-reference/`,
 checks that tracing leaves playback unchanged, then compares the warning,
 draw stream and mood samples to [the fixture](../reference/tower_lookout.json).
-`lookout.json` there contains the full sequence. Other C libraries can
+`lookout.json` there contains the full sequence. After building the host
+tests with `genesis/tests/check.py`, add `--verify-port` to feed every
+lookout draw into the same plan in `check-tower`. Other C libraries can
 produce different draws from the same seed.
 
 ## Tower with the Crown

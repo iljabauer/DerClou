@@ -336,6 +336,12 @@ int crewTick(Crew *c)
     if (c->result != CREW_RUNNING) return c->result;
     ++c->ticks;
     security(c);
+    if (c->result == CREW_RUNNING && j->flee && j->flee(j->context, c))
+    {
+        c->flags |= CREW_EMERGENCY;
+        c->result = CREW_FINISHED;
+        for (int i = 0; i < j->burglars; ++i) c->actors[i].ended = 1;
+    }
     for (uint8_t i = 0; i < count; ++i)
     {
         CrewActor *a = &c->actors[i];

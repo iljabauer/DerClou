@@ -271,6 +271,24 @@ static void playbackControls(unsigned rate)
     assert(world.crew.flags == POLICE_EMERGENCY && world.tracks[1].data == script);
 }
 
+static void moraleFlight(unsigned rate)
+{
+    MarketPerson matt = *marketPerson(MARKET_MATT);
+    matt.mood = 35;
+    JobPlan plan = {.building = 509000, .people = {&matt}, .randomBelow = roll};
+    begin(rate);
+    walk(PAD_RIGHT, 18);
+    tap(PAD_START);
+    shown(7, "Stimmung  39");
+    hold(PAD_C, rate);
+    shown(1, "Verdammt, alles");
+    shown(5, "hauen wir ab...");
+    tap(PAD_A);
+    run(&plan, 1);
+    assert(world.crew.ticks == 15 && world.crew.actors[0].walkTicks == 14);
+    assert(world.lookout.fled && world.crew.flags == CREW_EMERGENCY);
+}
+
 static void caught(void)
 {
     const BuildingFloor *f = buildingFloor(buildingFind(509105), 0);
@@ -298,6 +316,8 @@ int main(void)
     radio();
     playbackControls(50);
     playbackControls(60);
+    moraleFlight(50);
+    moraleFlight(60);
     longWait();
     caught();
     puts("Planner: PAL/NTSC replay, radio, capture and temporary crew plans passed");

@@ -645,6 +645,12 @@ static int placeGuard(const Job *j, CrewTrack *track)
     return 0;
 }
 
+static int flee(void *context, const Crew *crew)
+{
+    Job *j = context;
+    return lookoutClock(&j->lookout, crew);
+}
+
 int jobInit(Job *j, const JobPlan *plan)
 {
     if (!j || !plan || plan->guards > CREW_GUARDS || plan->burglars > CREW_BURGLARS) return 0;
@@ -678,15 +684,23 @@ int jobInit(Job *j, const JobPlan *plan)
         .guardRate = b->guardRate, .guardStrength = b->guardStrength,
         .maxVolume = b->maxVolume, .radioGuarding = b->radioGuarding, .softShoes = (uint8_t)has(j, SHOES),
         .context = j, .randomBelow = j->plan.randomBelow ? randomBelow : 0,
-        .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work
+        .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work,
+        .flee = j->plan.randomBelow ? flee : 0
     };
     for (unsigned i = 0; i < JOB_BAGS; ++i) j->bags[i] = (JobBag){0};
     j->skipped = 0;
     j->selected = 0;
-    return loadFloors(j) && crewInit(&j->crew, &j->scheduler);
+    j->warnings = 0;
+    return lookoutInit(&j->lookout, &j->plan, plan->lookoutSeed) &&
+           loadFloors(j) && crewInit(&j->crew, &j->scheduler);
 }
 
-int jobTick(Job *j) { return crewTick(&j->crew); }
+int jobTick(Job *j)
+{
+    int result = crewTick(&j->crew);
+    if (j->scheduler.flee) j->warnings = lookoutTick(&j->lookout, &j->crew);
+    return result;
+}
 
 int jobStart(Job *j, unsigned slot, CrewAction action)
 {

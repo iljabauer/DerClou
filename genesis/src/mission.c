@@ -45,7 +45,7 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
     m->car = *car;
     m->retained = m->discarded = 0;
     m->seed = (uint16_t)(c->day ^ (c->minute * 257UL) ^ crew->building);
-    m->plan = (JobPlan){.tracks = m->slots, .tools = c->shop.owned.tools,
+    m->plan = (JobPlan){.tracks = m->slots, .tools = c->shop.owned.tools, .lookoutSeed = m->seed,
                         .uncertainty = (uint8_t)(255 - b->exactlyness), .context = m, .randomBelow = draw};
     unsigned count = 0;
     int driver = 0;
@@ -148,19 +148,14 @@ static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceRepo
                         .carAge = age > 255 ? 255 : (uint8_t)age, .buildingStrike = b->strike,
                         .jobOffers = c->contacts.jobOffers, .profidisk = 1,
                         .gloves = marketHas(&c->shop.owned, 9506), .mask = marketHas(&c->shop.owned, 9508)};
-    unsigned mood = 0;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
     {
         const MarketPerson *p = &m->people[i];
         police.people[i] = p;
         police.killTicks[i] = j->killTicks[i];
-        mood += p->mood;
         if (m->crew.people[i] == m->crew.driver && p->ability[0]) police.driver = p->ability[0];
     }
-    // tcGetTeamMood, as in policeKiosk. The scheduler has no DeriTime.
-    mood /= m->plan.burglars;
-    mood += mood * ((255 * 20 / 35 - 128) * 100 / 127) / 100;
-    police.teamMood = mood > 255 ? 255 : (uint8_t)mood;
+    police.teamMood = j->lookout.mood;
     return policeResolve(r, &police);
 }
 

@@ -1,5 +1,5 @@
 // Host link: mission, campaign, narrative, police, job, patrols, market,
-// buildings, crew. Uses the normal generated headers in project/inc.
+// buildings, crew, lookout. Uses the normal generated headers in project/inc.
 #include "mission.h"
 #include "panel.h"
 #include <assert.h>
@@ -146,6 +146,14 @@ int main(void)
     assert(jobTick(&world) == CREW_FINISHED);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
+    setup(509000);
+    m.people[0].mood = m.people[1].mood = 35;
+    assert(jobInit(&world, &m.plan));
+    assert(jobStart(&world, 0, (CrewAction)GO(RIGHT, 20)));
+    for (unsigned i = 0; i < 14; ++i) assert(jobTick(&world) == CREW_RUNNING);
+    assert(jobTick(&world) == CREW_FINISHED && world.lookout.fled);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    assert(report.seconds == 5 && report.flags == POLICE_EMERGENCY && !m.ready);
     setup(509000);
     assert(jobInit(&world, &m.plan));
     world.crew.flags = CREW_SURROUNDED;

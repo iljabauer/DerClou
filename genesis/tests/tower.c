@@ -5,18 +5,39 @@
 #include "planner.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 static Campaign campaign;
 static Mission mission;
 static Job world;
 static unsigned short pad[6000];
 static unsigned length, frame, rate, upstairs;
+static int inject;
+static unsigned draws, warned, cleared;
+
+// Optional stdin from desktop/lookout_trace.py. Only substitute the
+// lookout rolls; patrol, radio and police retain the cartridge sequence.
+static uint16_t trace(void *context, uint16_t bound)
+{
+    unsigned tick, limit, value;
+    assert(context == &world && scanf("%u%u%u", &tick, &limit, &value) == 3);
+    assert(world.crew.ticks == tick && bound == limit && value < limit);
+    ++draws;
+    return (uint16_t)value;
+}
 
 void panelClear(void) {}
 void panelShow(void) {}
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
-    (void)x; (void)y; (void)text; (void)color;
+    (void)x; (void)color;
+    if (!inject || !world.plan.randomBelow) return;
+    if (y == 2 && !strcmp(text, "Achtung, Leute! Ich glaube,") && !warned)
+    {
+        assert(world.crew.ticks == 1718 || world.crew.ticks == 1719);
+        warned = frame;
+    }
+    if (y == 2 && !strcmp(text, "Blick:") && warned && !cleared) cleared = frame;
 }
 unsigned short padRead(void) { return 0; }
 unsigned short nextFrame(void)
@@ -28,6 +49,11 @@ unsigned short nextFrame(void)
 void plannerDraw(const Job *j, unsigned short slot)
 {
     assert(j == &world && !slot && !j->skipped && !j->crew.flags);
+    if (inject && j->plan.randomBelow && !j->crew.ticks)
+    {
+        world.lookout.context = &world;
+        world.lookout.randomBelow = trace;
+    }
     if (j->plan.randomBelow && j->crew.actors[0].area == 508042)
     {
         const CrewAction *a = &j->crew.actors[0].action;
@@ -70,6 +96,7 @@ static void replay(unsigned hz)
     assert(marketHas(&campaign.shop.owned, 9518) && !marketHas(&campaign.shop.owned, 9528));
 
     rate = hz;
+    draws = warned = cleared = 0;
     frame = length = upstairs = 0;
     // Let the east guard leave the stairs. Matt goes in; partners stay at the car.
     waitFor(4); waitFor(0); waitFor(-1); waitFor(-1); waitFor(-1); // 180+180+90+30+15
@@ -93,6 +120,12 @@ static void replay(unsigned hz)
     hold(PAD_C, (2120 * hz + 95) / 96);
     assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && upstairs);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 2120 && !world.crew.flags);
+    if (inject)
+    {
+        assert(draws == 2178 && world.lookout.warningCount == 1);
+        assert(world.lookout.deriTime == 63 && world.lookout.mood == 124);
+        assert(warned && cleared == warned + 2 * hz);
+    }
     assert(world.crew.actors[0].x == 104 && world.crew.actors[0].y == 232 && jobAtCar(&world));
     assert(world.crew.actors[4].x == 97 && world.crew.actors[5].y == 184);
     assert((jobState(&world, 430188) & (CREW_OFF | CREW_OPENED)) == CREW_OFF);
@@ -110,8 +143,10 @@ static void replay(unsigned hz)
     assert(jobInit(&world, &mission.plan) && jobTick(&world) == CREW_RUNNING);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    (void)argv;
+    inject = argc > 1;
     replay(50);
     replay(60);
     puts("Tower: PAL/NTSC controls, X3 off, quiet escape without Crown at tick 2120, Starford started");

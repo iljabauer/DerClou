@@ -27,6 +27,7 @@ typedef struct
     uint32_t musicTick;
     uint16_t phase;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
+    uint8_t warningFrames, lookout;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -103,6 +104,7 @@ static int restart(Planner *p, int replay)
     else if (p->job->tracks[p->slot].size) p->mode = SEEK;
     else ready(p);
     p->menu = 0;
+    p->warningFrames = 0;
     p->phase = 0;
     p->message = 0;
     return 1;
@@ -406,7 +408,8 @@ static void draw(const Planner *p, int fast)
     timeLabel(0, j->crew.ticks / 3, 0);
     label(1, 1, "Beute $", GOLD);
     number(8, 1, jobLoot(j, 0));
-    if (j->crew.flags & (CREW_ALARM | CREW_QUIET)) label(20, 1, "Alarm!", GOLD);
+    if (j->crew.flags & (playing ? CREW_ALARM : CREW_ALARM | CREW_QUIET))
+        label(20, 1, "Alarm!", GOLD);
     if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
     if (p->menu == ESCAPE_MENU)
     {
@@ -454,7 +457,15 @@ static void draw(const Planner *p, int fast)
             waiting = j->plan.people[i]->name;
             break;
         }
-        if (p->message)
+        if (p->warningFrames)
+        {
+            // PLAND.TXT PLAYER_WATCHDOG. A lookout can also be mistaken.
+            hudIcon(1, 2, HUD_ALARM);
+            label(3, 2, "Achtung, Leute! Ich glaube,", GOLD);
+            label(3, 3, "hier stimmt etwas nicht!", PAPER);
+            shortName(1, 4, j->plan.people[p->lookout]->name);
+        }
+        else if (p->message)
         {
             hudIcon(1, 2, HUD_ALARM);
             label(3, 2, p->message, GOLD);
@@ -468,21 +479,23 @@ static void draw(const Planner *p, int fast)
             label(30, 2, "Y", GOLD);
             number(32, 2, a->y);
         }
-        if (waiting)
+        if (waiting && !p->warningFrames)
         {
             unsigned short row = p->message ? 4 : 2;
             shortName(1, row, waiting);
             label(19, row, "wartet auf Funk", GOLD);
         }
-        if (!waiting || !p->message) hudRule(4);
+        if (!p->warningFrames && (!waiting || !p->message)) hudRule(4);
         if (p->mode == STUCK && !editable(p, p->slot)) label(1, 3, "Pflichtplan", PAPER);
-        else actionLine(p);
+        else if (!p->warningFrames) actionLine(p);
         if (playing)
         {
             hudHint(1, 5, "C", fast ? "Tempo x32" : "halten: Tempo x32");
             if (editor.burglars > 1) hudHint(22, 5, "A", " Person wechseln");
             hudHint(1, 6, "B", " Zur" UE "ck zum Plan");
             hudHint(22, 6, "S", " Flucht");
+            label(1, 7, "Stimmung", GOLD);
+            number(11, 7, j->lookout.mood);
         }
         else
         {
@@ -512,6 +525,27 @@ static unsigned direction(unsigned keys)
     if (keys & PAD_DOWN) return CREW_DOWN;
     if (keys & PAD_LEFT) return CREW_LEFT;
     return keys & PAD_RIGHT ? CREW_RIGHT : 0;
+}
+
+static void moraleFlight(unsigned held)
+{
+    // PLAND.TXT PLAYER_FLUCHT. The flight decision has already been made.
+    panelClear();
+    hudTitle(1, "Einbruch");
+    label(11, 0, "Matt Stuvysunt", PAPER);
+    label(1, 1, "Verdammt, alles l" AE "uft schief.", GOLD);
+    label(1, 2, "Verliert jetzt nicht die Nerven.", PAPER);
+    label(1, 3, "Lasst alles liegen und stehen und", PAPER);
+    label(1, 4, "verschwindet sofort. Schneeeell,", PAPER);
+    label(1, 5, "hauen wir ab...", PAPER);
+    hudHint(1, 6, "A", " Weiter");
+    panelShow();
+    for (;;)
+    {
+        unsigned keys = nextFrame();
+        if (keys & ~held & (PAD_A | PAD_B | PAD_START)) return;
+        held = keys;
+    }
 }
 
 int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
@@ -572,6 +606,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             // the editor's slot separate: even fixed partners can be viewed.
             int change = (pressed & PAD_A) && editor.burglars > 1;
             if (change) world->selected = p.slot = cycle(p.slot, editor.burglars, 0);
+            if (p.warningFrames && !--p.warningFrames) change = 1;
             p.phase += keys & PAD_C ? 96 : 3;
             if (!change && p.phase < hz && world->crew.ticks == lastDraw) continue;
             while (p.phase >= hz)
@@ -580,8 +615,20 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                 if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
                 int result = replayTick(world);
                 if (result == CREW_CAUGHT) return -1;
+                if (world->warnings)
+                {
+                    p.lookout = 0;
+                    while (!(world->warnings & (1u << p.lookout))) ++p.lookout;
+                    p.warningFrames = 2 * hz;
+                    change = 1;
+                }
                 if (result == CREW_FINISHED)
                 {
+                    if (world->lookout.fled)
+                    {
+                        moraleFlight(keys);
+                        return 1;
+                    }
                     // The final missions resolve their own objectives. Starford
                     // explicitly requires Matt to stay away from the car.
                     if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;

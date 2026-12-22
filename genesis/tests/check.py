@@ -13,6 +13,8 @@ SOURCES = ROOT / 'genesis/src'
 def run(test, *modules, flags=()):
     exe = BUILD / ('check-' + test)
     sources = [SOURCES / (module + '.c') for module in modules or (test,)]
+    if 'job' in modules:
+        sources.append(SOURCES / 'lookout.c')
     if 'narrative' in modules or test == 'narrative':
         sources.append(ROOT / 'genesis/tests/portrait.c')
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
@@ -37,6 +39,7 @@ if __name__ == '__main__':
     run('buildings')
     run('investigate', 'buildings')
     run('crew')
+    run('lookout', 'crew', 'lookout')
     run('replay_effects', 'crew', 'job', 'buildings', 'market', 'campaign', 'narrative', 'followup')
     run('editor', 'editor', 'buildings', 'crew')
     run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
