@@ -4,7 +4,7 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `b19eeb2d`, three-button campaigns from Victoria
+**Current status:** On `7c1ae904`, three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
@@ -13,7 +13,9 @@ Emma in both regions. Both emulators also pass the street, taxi and shop
 routes, timed observations, interior visits and campaign information.
 The original Profi SDL and cartridge logic agree across 26 observation
 schedules with controlled strike draws. GX verifies both Tower visits,
-dealer refusals, sales and live crew radio calls.
+dealer refusals, sales and live crew radio calls. The full kiosk planner
+matches the loot and timings of seven original Profi routes. The £380
+safe and register route also passes in BlastEm at both refresh rates.
 The local developer archive rebuilds the cartridge byte for byte.
 Release still requires [hardware tests](HARDWARE.md) and
 [distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
@@ -47,12 +49,14 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 4. Measure peak work RAM, pattern VRAM and transfer sizes during planning and
    playback. Check the same replay at 50 and 60 Hz before adding more actors.
 
-## Kiosk action parity
+## Kiosk action parity — emulator checks passed
 
 1. Check the original Profi object's actions and tools. Keep the zoomed
    route and import it into the campaign editor at any step.
 2. Allow separate Matt and driver tracks, waiting, tool choice, closing,
-   dropping and recovering loot. Use actual replay evidence at settlement.
+   dropping and recovering loot. Match the [seven reference plans](tests/desktop/README.md#kiosk-editor-and-playback),
+   including individual safe contents, transfer between actors and an empty
+   escape. Use actual replay evidence at settlement.
 3. Exercise both entry paths, cancellation, sale and password restoration
    with the three-button controller in GX at 50 and 60 Hz. Repeat the
    software and local packaging checks below.
@@ -95,8 +99,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 - ROM-only cartridge. The hotel and final job menus generate a versioned
   Base32 password with a CRC-10. Restore to the corresponding menu after
   validating the entire code. Test invalid
-  input, cold boots and identical passwords across PAL and NTSC. Each planner
-  session starts empty; editor tracks run directly from work RAM. Fixed patrols
+  input, cold boots and identical passwords across PAL and NTSC. Each new job
+  starts empty; the full kiosk editor can import the current zoom plan.
+  Editor tracks run directly from work RAM. Fixed patrols
   and mandatory Starford partner tracks stay in ROM.
 
 ## Video, controls and sound

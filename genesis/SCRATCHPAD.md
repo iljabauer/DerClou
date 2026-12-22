@@ -441,22 +441,20 @@
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
-`b19eeb2d18c090f9308c5f9b30a58f3485275ff8e984a6d5713137bccfa5e480`,
-header checksum `AFBA`. SGDK 2.11 linked 2,190,940 bytes and padded to
+`7c1ae9041d475ec192d2fcfbafe78afef4cb89e230359c708bb64d147e8d2d03`,
+header checksum `9DFA`. SGDK 2.11 linked 2,205,636 bytes and padded to
 2,228,224. Local Linux arm64 tests, using the patched image:
 
-- `python3 -B genesis/tests/validate.py --local-release -j 6` passed at
-  `701c363` (`build/genesis/validation-f6s8trg6/`). Verified all seven
-  digests. The ZIP hashes are specific to those indexed files. Use the
-  [new run's manifest](DISTRIBUTION.md#prepare-and-verify-offline) after
-  changing the tests, documentation or package instructions.
+- Run `python3 -B genesis/tests/validate.py --local-release -j 6` and check
+  all seven digests in the [run's manifest](DISTRIBUTION.md#prepare-and-verify-offline).
+  ZIP hashes depend on the exact index, including documentation and tests.
 - `python3 -B genesis/tests/check.py`, `sh genesis/sdl/run.sh --check` and
   `python3 -B genesis/tests/music.py` passed. The SDL panel test runs the
   portable cartridge logic. The separate [desktop comparisons](tests/desktop/README.md)
   use the original Profi SDL executable and data.
 - In `genesis/tests/`, run `cartridge.py`, `profile_rom.py` and `blastem.py`
   with Python 3. Each covers both regions. Run `desktop/capture.py` with
-  and without `--crown`, `cues.py`, `alternate.py`, `lookout.py` and
+  and without `--crown`, `cues.py`, `alternate.py`, `kiosk_ui.py`, `lookout.py` and
   `password_ui.py` with `--hz 50` and `--hz 60` separately. The captures
   exercise `longplay.py` and `crown.py`; the cue test runs `sabien.py`.
   GX passed both victories, alternate exits and the new radio commands.
@@ -476,8 +474,8 @@ header checksum `AFBA`. SGDK 2.11 linked 2,190,940 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,346 bytes static work RAM, minimum free heap
-  21,070 bytes, estimated stack 2,128 NTSC / 2,124 PAL of 2,560 bytes.
+- GX frame-end samples: 29,646 bytes static work RAM, minimum free heap
+  20,770 bytes, estimated stack 2,208 in both regions of 2,560 bytes.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.

@@ -159,10 +159,10 @@ and overscan separately on a television.
 
 ## Outstanding release checks
 
-The `b19eeb2d` cartridge passed the local [rebuild check](#rebuild-check),
-including the indexed file comparison and `INSTALL.txt` digest. The linked
-runtime components listed above were still present. Re-run these checks
-for every new image or archive. See [the work log](SCRATCHPAD.md) for the
+The `7c1ae904` cartridge still includes the runtime components listed above.
+Repeat the local [rebuild check](#rebuild-check), indexed file comparison
+and `INSTALL.txt` digest verification for every new image or archive.
+See [the work log](SCRATCHPAD.md) for the
 two emulators, memory profile and password tests.
 
 1. Complete [physical verification](HARDWARE.md) on both regions and

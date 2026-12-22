@@ -82,6 +82,19 @@ cores. Check the image on the flash cartridge against the ROM hash.
     opens the building record: knowledge 255, suspicion 255, police 700 s.
     Check page changes with Right and Left. Press B three times to return
     to the street at 17:00. Check that the selected exit has not changed.
+11. Repeat step 4 with the crowbar and Justin. At the kiosk press C, then
+    Right ×23, Up ×5, A, Up ×39, A. Check X 90, Y 86 and the cigar box.
+    Press C+A together, Right, A to take £90, then A for the cigars.
+    Down ×7, Right ×5, A twice takes the register cash. Verify £380.
+    Left ×5, Down ×37, Left ×23 returns Matt to the car. C, A selects
+    Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
+    hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
+    A, Start, A, A, Start sells the cash and enters London. Restore
+    `CJAE 8BG5 6F3W ATSL 49AC AWU6 AUS3 ALV` and check for the cigars.
+12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
+    Check the marker when Matt drops the bag and when Justin collects it.
+    Repeat with the axe and hammer, skipping the crowbar. Confirm that the
+    full editor opens directly and Justin can use both tools.
 
 ## Run record
 
@@ -104,5 +117,7 @@ Controller:
 8. Live radio pause, cancel, recipient, calls and mood:
 9. Timed observation, full knowledge password, register and exit time:
 10. Building information, page changes, time and return to street:
+11. Safe, register, sale and cigars after cold restore:
+12. Bag markers, handoff and axe/hammer route:
 Issues and evidence:
 ```

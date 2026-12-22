@@ -26,11 +26,17 @@ the title to enter it. Leaving a mission discards its plan.
 
 In the zoomed kiosk, **A** performs the action shown. **C** copies your
 steps into **Erweiterter Plan**. There, **C** opens commands to switch
-burglars, wait, close a door or register, drop loot or clear a track.
-Use **C+A** to compare tools, **A** to confirm and **Start** to replay.
+burglars, wait, close an object, drop loot or clear a track. Press **C+A**
+to choose a tool or loot, **Left/Right** to browse, **A** to confirm and
+**Start** to replay. **B** undoes a step. On an empty track it exits,
+preserving the original zoom plan if you came from there.
 The pub shortcut is solo; hire a driver in the campaign to edit both tracks.
-Buy a crowbar for both locks, or an axe for the door and a hammer for the
-register. With just the axe and hammer you enter the full planner directly.
+
+The **safe** is straight ahead past the door, facing up at X 90, Y 86.
+Use a crowbar in the full planner to take £90 and a £100 box of cigars.
+The register holds another £190. The first dealer buys cash; sell the
+cigars in London. A crowbar opens all three locks. An axe and hammer let
+you do the door and register and take you straight to the full planner.
 
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
 to explore on foot or by taxi, or **A** for a short visit. Outside a target,
