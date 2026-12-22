@@ -9,6 +9,7 @@
 typedef struct
 {
     const u16 *data;
+    const u8 *codes; // null for a static, 2x scaled survey preview
     u16 count;
     u8 picture, animation, frames, x, y, width, height;
 } Street;
@@ -51,7 +52,7 @@ void travelScene(u16 location)
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    if (!streetDraw(location)) streetDraw(LONDON_HOLLAND);
+    streetDraw(location);
     panelInit(TILE_USER_INDEX + 720, 10);
     Music track = locationMusic(location);
     if (currentMusic != (int)track) audioPlay(track);
@@ -61,12 +62,69 @@ void travelScene(u16 location)
     VDP_setEnable(TRUE);
 }
 
-// Eight 2-bit tags per word: new tile on PAL0/2 or a full reused map entry.
+// Expand directly into a small DMA batch, never a full screen in work RAM.
+static const u16 *loadPatterns(const Street *s)
+{
+    static u16 batch[16 * 16];
+    const u8 *codes = s->codes;
+    const u16 *dictionary = s->data + 32;
+    const u16 *src = codes ? dictionary + 512 : s->data + 16;
+    u32 frame = vtimer;
+    for (u16 first = 0; first < s->count; first += 16)
+    {
+        u16 count = min(16, s->count - first);
+        u16 *out = batch;
+        if (codes)
+        {
+            // Each tile starts with a mask: dictionary index or literal row.
+            for (u16 i = 0; i < count; ++i)
+            {
+                u16 mask = *codes++;
+                for (u16 j = 0; j < 8; ++j)
+                {
+                    if (mask & 128)
+                    {
+                        const u16 *line = dictionary + 2 * *codes++;
+                        *out++ = line[0];
+                        *out++ = line[1];
+                    }
+                    else
+                    {
+                        *out++ = *src++;
+                        *out++ = *src++;
+                    }
+                    mask <<= 1;
+                }
+            }
+        }
+        else
+        {
+            for (u16 i = 0; i < count * 4; ++i)
+            {
+                u16 line = *src++;
+                out[0] = out[2] = widePixels[line >> 8];
+                out[1] = out[3] = widePixels[line & 255];
+                out += 4;
+            }
+        }
+        VDP_loadTileData((const u32 *)batch, TILE_USER_INDEX + first, count, DMA);
+        // Decompression may cross several VBlanks with the display disabled.
+        if (frame != vtimer)
+        {
+            frame = vtimer;
+            audioTick();
+        }
+    }
+    return src;
+}
+
+// Eight 2-bit tags per word: new tile on PAL0/2, explicit entry or repeat.
 // Patterns are already in display order. Only one map row needs scratch RAM.
 static const u16 *drawMap(const u16 *data)
 {
     u16 row[40];
     u16 next = TILE_USER_INDEX;
+    u16 last = 0;
     for (u16 y = 0; y < 18; ++y)
     {
         for (u16 x = 0; x < 40; x += 8)
@@ -74,8 +132,9 @@ static const u16 *drawMap(const u16 *data)
             u16 flags = *data++;
             for (u16 i = 0; i < 8; ++i)
             {
-                if (flags & 0x8000) row[x + i] = TILE_USER_INDEX + *data++;
-                else row[x + i] = (flags & 0x4000) | next++;
+                if (!(flags & 0x8000)) last = (flags & 0x4000) | next++;
+                else if (!(flags & 0x4000)) last = TILE_USER_INDEX + *data++;
+                row[x + i] = last;
                 flags <<= 2;
             }
         }
@@ -88,16 +147,23 @@ int streetDraw(unsigned short location)
 {
     const LondonLocation *loc = londonLocation(location);
     active = 0;
-    if (!loc || !loc->picture) return 0;
+    if (!loc) return 0;
+    // Prison is a composite in story.c, not a regular ANIMD entry. Building
+    // interiors (including Starford 65) have a single exit to their facade.
+    u16 picture = location == 64 ? 169 : loc->picture;
+    if (!picture && loc->exitCount == 1)
+    {
+        const LondonLocation *outside = londonLocation(londonExit(location, 0));
+        if (outside) picture = outside->picture;
+    }
+    if (!picture) return 0;
     for (u16 i = 0; i < sizeof(streets) / sizeof(streets[0]); ++i)
     {
         const Street *s = &streets[i];
-        if (s->picture != loc->picture) continue;
+        if (s->picture != picture) continue;
         PAL_setPalette(PAL0, s->data, CPU);
-        PAL_setPalette(PAL2, s->data + 16, CPU);
-        const u16 *tiles = s->data + 32;
-        VDP_loadTileData((const u32 *)tiles, TILE_USER_INDEX, s->count, DMA);
-        insets = drawMap(tiles + s->count * 16);
+        if (s->codes) PAL_setPalette(PAL2, s->data + 16, CPU);
+        insets = drawMap(loadPatterns(s));
         if (s->frames && loc->animation == s->animation)
         {
             active = s;

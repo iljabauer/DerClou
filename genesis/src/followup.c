@@ -161,7 +161,7 @@ int followupEnding(const Campaign *c, int starford, const FollowupView *view)
     {
         case CAMPAIGN_PRISON:
             if (starford) LINES(F_ST_28_OLD_1);
-            if (show(view, NARRATIVE_VISIT, 0, 7) < 0) return FOLLOWUP_CANCEL;
+            if (show(view, NARRATIVE_VISIT, 0, 64) < 0) return FOLLOWUP_CANCEL;
             LINES(F_THE_END_PRISON);
             break;
         case CAMPAIGN_DEADLOCK:
