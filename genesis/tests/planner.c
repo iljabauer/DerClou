@@ -1,14 +1,15 @@
-// Host modules: planner, editor, job, crew, buildings, market. No video backend.
+// Host modules: planner, editor, planfile, storage and the mission test modules.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "planner.h"
 #include "panel.h"
+#include "storage.h"
 
 #define TOOL(id) (1UL << ((id) - MARKET_TOOL))
 static Job world;
 static char panel[6][41];
-static unsigned hz, frame, selected, replayStart, playing, rolls, draws;
+static unsigned hz, frame, selected, replayStart, playing, rolls, draws, prompts;
 static unsigned short pad[6000];
 static unsigned length;
 
@@ -41,6 +42,7 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
+    if (strstr(panel[3], "berschreiben?")) ++prompts;
     if (strstr(panel[0], "Einbruch"))
     {
         if (!playing) { replayStart = frame; assert(!world.crew.ticks); }
@@ -89,7 +91,7 @@ static void walk(unsigned short button, unsigned steps) { hold(button, steps * (
 static void begin(unsigned rate)
 {
     hz = rate;
-    frame = length = count = cursor = playing = replayStart = draws = rolls = 0;
+    frame = length = count = cursor = playing = replayStart = draws = rolls = prompts = 0;
     tap(PAD_A);
 }
 
@@ -97,6 +99,17 @@ static void run(const JobPlan *plan, int expected)
 {
     assert(playPlan(plan, (unsigned short)hz, &world) == expected);
     assert(cursor == count && draws);
+}
+
+static void file(int multi, int load, int shift)
+{
+    tap(PAD_C);
+    if (!multi) tap(PAD_UP); // Wait -> Switch
+    tap(PAD_UP); // Clear
+    tap(PAD_DOWN); // Save
+    if (load) tap(PAD_DOWN);
+    if (shift) tap(shift < 0 ? PAD_LEFT : PAD_RIGHT);
+    tap(PAD_A);
 }
 
 static void kiosk(unsigned rate, int fast)
@@ -140,6 +153,11 @@ static void kiosk(unsigned rate, int fast)
     walk(PAD_DOWN, 37);
     walk(PAD_LEFT, 23);
     check(0, 214, 190, NULL);
+    if (rate == 50 && !fast)
+    {
+        file(0, 0, 0);
+        check(0, 214, 190, "gespeichert");
+    }
     hold(PAD_START, 1);
     unsigned speed = fast ? 96 : 3;
     unsigned frames = (215 * hz + speed - 1) / speed;
@@ -199,6 +217,141 @@ static void caught(void)
     assert(playing && world.crew.result == CREW_CAUGHT && (world.crew.flags & CREW_SURROUNDED));
 }
 
+static void loadSolo(void)
+{
+    JobPlan plan = {.building = 509000, .tools = TOOL(9510) | TOOL(9527)};
+    begin(60);
+    file(0, 1, 0);
+    hold(0, 15);
+    check(0, 214, 190, "geladen");
+    tap(PAD_START);
+    hold(PAD_C, 140);
+    run(&plan, 1);
+    assert(world.crew.ticks == 215 && jobLoot(&world, 0) == 190);
+}
+
+static void rejectLoad(const JobPlan *plan, int multi, int shift, const char *why)
+{
+    begin(60);
+    tap(PAD_RIGHT);
+    file(multi, 1, shift);
+    check(0, 1, 0, why);
+    tap(PAD_B);
+    check(0, 0, 0, NULL);
+    tap(PAD_B);
+    run(plan, 0);
+}
+
+static void files(void)
+{
+    static const uint8_t wait[] = {CREW_WAIT, 0, 60};
+    static CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9803},
+                               {.id = 9805, .data = wait, .size = sizeof wait}, {.id = 9832}};
+    JobPlan plan = {.building = 509000, .tools = TOOL(9510)};
+    static uint8_t campaign[876] = {'C', 'A', 1}, scratch[STORAGE_PLAN_CAPACITY];
+    assert(storageWrite(1, STORAGE_GAME, campaign, sizeof campaign));
+    loadSolo(); // full route from a previous playPlan, extra tools are fine
+    plan.tools = 0;
+    rejectLoad(&plan, 0, 0, "Werkzeug fehlt");
+    plan.tools = TOOL(9510);
+    plan.building = 509001;
+    rejectLoad(&plan, 0, 0, "Falsches Ziel");
+    plan.building = 509000;
+    rejectLoad(&plan, 0, -1, "Kein Plan");
+
+    // Slot 2: campaign and plan records coexist. Edit two tracks, leave one
+    // empty and keep one ROM script. Left wraps back to the full kiosk route.
+    plan.tracks = cast;
+    plan.burglars = 4;
+    begin(60);
+    tap(PAD_RIGHT);
+    tap(PAD_C); tap(PAD_A);
+    walk(PAD_RIGHT, 2);
+    file(1, 0, 1);
+    check(1, 2, 0, "gespeichert");
+    tap(PAD_B); tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+    assert(storageRead(1, STORAGE_GAME, scratch, sizeof scratch) == sizeof campaign);
+    assert(!memcmp(scratch, campaign, sizeof campaign));
+    begin(50);
+    file(1, 1, 1);
+    check(0, 1, 0, "geladen");
+    tap(PAD_C); tap(PAD_A);
+    check(1, 2, 0, NULL);
+    tap(PAD_B); tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+    assert(world.tracks[0].size == 4 && world.tracks[2].data == wait);
+    cast[1].id = 9804;
+    rejectLoad(&plan, 1, 1, "andere Bande");
+    cast[1].id = 9803;
+    cast[2].size = 0;
+    rejectLoad(&plan, 1, 1, "andere Bande");
+
+    // Slot 3: never confirm on held A, cancellation or selection change.
+    plan.burglars = 2;
+    begin(50);
+    walk(PAD_RIGHT, 2);
+    file(1, 0, -1);
+    check(0, 2, 0, "gespeichert");
+    tap(PAD_RIGHT);
+    file(1, 0, 0);
+    tap(PAD_RIGHT); tap(PAD_A); // change to occupied slot 1, must ask again
+    tap(PAD_B);
+    file(1, 1, -1);
+    check(0, 2, 0, "geladen");
+    tap(PAD_RIGHT);
+    file(1, 0, 0);
+    tap(PAD_A); // explicit overwrite
+    check(0, 3, 0, "gespeichert");
+    tap(PAD_B); tap(PAD_B); tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+    assert(prompts == 3);
+    loadSolo();
+    begin(60);
+    file(1, 1, -1);
+    check(0, 3, 0, "geladen");
+    tap(PAD_B); tap(PAD_B); tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+
+    // Storage CRC can be valid while the editor payload is truncated.
+    unsigned short n = storageRead(2, STORAGE_PLAN, scratch, sizeof scratch);
+    assert(n > 1 && storageWrite(2, STORAGE_PLAN, scratch, n - 1));
+    rejectLoad(&plan, 1, -1, "Speicherfehler");
+}
+
+static void protectedSlots(void)
+{
+    const JobPlan plan = {.building = 509000};
+    uint8_t record[40] = {1, 0, 0, 0, 5, 0};
+    memset(storageHostSRAM, 0, sizeof storageHostSRAM);
+    assert(storageWrite(0, STORAGE_GAME, record, 29)); // even with a missing plan
+    record[0] = 2;
+    assert(storageWrite(1, STORAGE_GAME, record, 40));
+    assert(storageWrite(1, STORAGE_PLAN, record, 6));
+    assert(storageWrite(2, STORAGE_PLAN, record, 6)); // orphan kiosk record
+    storageHostWritesLeft = 100;
+    begin(60);
+    tap(PAD_RIGHT);
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        file(0, 0, i != 0);
+        check(0, 1, 0, "gesch");
+    }
+    tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+    assert(!prompts && storageHostWritesLeft == 100);
+    storageHostWritesLeft = -1;
+    assert(storageWrite(1, STORAGE_GAME, (const uint8_t *)"CA\1", 3));
+    begin(60);
+    tap(PAD_RIGHT);
+    file(0, 0, 1);
+    tap(PAD_A);
+    check(0, 1, 0, "gespeichert");
+    tap(PAD_B); tap(PAD_B);
+    run(&plan, 0);
+    assert(prompts == 1);
+}
+
 int main(void)
 {
     kiosk(50, 0);
@@ -207,5 +360,7 @@ int main(void)
     kiosk(60, 1);
     radio();
     caught();
-    puts("Planner: PAL/NTSC kiosk replay, x32, blocked/undo, radio, mandatory track and capture passed");
+    files();
+    protectedSlots();
+    puts("Planner: PAL/NTSC replay, radio, capture, crew slots and kiosk protection passed");
 }

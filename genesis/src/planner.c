@@ -1,12 +1,14 @@
 // Live editing of one handler against the other handlers' recorded streams.
 #include "planner.h"
-#include "editor.h"
+#include "mission.h"
 #include "panel.h"
+#include "planfile.h"
+#include "storage.h"
 
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
-enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
+enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, SAVE, LOAD, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1 Schritt", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
 
@@ -16,7 +18,7 @@ typedef struct
     Job *job;
     const char *message;
     uint16_t phase;
-    uint8_t slot, mode, menu, command, peer, wait, other;
+    uint8_t slot, mode, menu, command, peer, wait, other, file, confirm;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -67,6 +69,7 @@ static int restart(Planner *p, int replay)
     plan.tracks = p->job->tracks;
     if (!replay) plan.randomBelow = 0; // editing must not consume campaign rolls
     if (!jobInit(p->job, &plan)) return 0;
+    p->job->selected = p->slot;
     if (replay) p->mode = PLAY;
     else if (!editable(p, p->slot)) p->mode = STUCK;
     else p->mode = p->job->tracks[p->slot].size ? SEEK : READY;
@@ -168,19 +171,50 @@ static int extra(const Planner *p, CrewAction *a)
     return 0;
 }
 
+static int fileCommand(Planner *p)
+{
+    int save = p->command == SAVE;
+    int result = planFile(&editor, p->config, p->file, save, p->confirm);
+    p->confirm = result == PLANFILE_CONFIRM;
+    p->menu = p->confirm;
+    switch (result)
+    {
+        case PLANFILE_CONFIRM: break;
+        case PLANFILE_OK:
+            if (!save && !restart(p, 0)) return 0;
+            p->message = save ? "Plan gespeichert" : "Plan geladen";
+            break;
+        case PLANFILE_EMPTY: p->message = "Kein Plan gefunden"; break;
+        case PLANFILE_PROTECTED: p->message = "Speicherplatz gesch" UE "tzt"; break;
+        case PLANFILE_MISMATCH: p->message = "Falsches Ziel oder andere Bande"; break;
+        case PLANFILE_TOOLS: p->message = "Werkzeug fehlt"; break;
+        case PLANFILE_FULL: p->message = "Plan zu gross"; break;
+        default: p->message = "Speicherfehler"; break;
+    }
+    return 1;
+}
+
 static int command(Planner *p, unsigned keys)
 {
     int left = keys & PAD_LEFT;
+    if (keys & (PAD_C | PAD_B | PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT)) p->confirm = 0;
     if (keys & (PAD_C | PAD_B)) p->menu = 0;
-    else if (keys & (PAD_UP | PAD_DOWN)) p->command = (uint8_t)cycle(p->command, COMMANDS, keys & PAD_UP);
+    else if (keys & (PAD_UP | PAD_DOWN))
+    {
+        // Keep the original Up shortcut to Clear. Continue Down to Save/Load.
+        if (p->command == SWITCH && (keys & PAD_UP)) p->command = CLEAR;
+        else p->command = (uint8_t)cycle(p->command, COMMANDS, keys & PAD_UP);
+    }
     else if (keys & (PAD_LEFT | PAD_RIGHT))
     {
         if (p->command == SWITCH) p->other = partner(p, p->other, left, 1);
         if (p->command == WAIT) p->wait = (uint8_t)cycle(p->wait, sizeof waits / sizeof *waits, left);
         if (p->command == SEND || p->command == RECEIVE) p->peer = partner(p, p->peer, left, 0);
+        if (p->command == SAVE || p->command == LOAD) p->file = (uint8_t)cycle(p->file, STORAGE_SLOTS, left);
     }
     else if (keys & PAD_A)
     {
+        if (p->command == SAVE || p->command == LOAD) return fileCommand(p);
         p->menu = 0;
         if (p->command == SWITCH)
         {
@@ -235,7 +269,8 @@ static void name(const Planner *p, unsigned short x, unsigned short y, unsigned 
 static void draw(const Planner *p, int fast)
 {
     static const char *const options[] = {"Wechseln", "Warten", "Funken an", "Signal von",
-                                         "Schliessen", "Beute ablegen", "Spur l" OE "schen"};
+                                         "Schliessen", "Beute ablegen", "Spur l" OE "schen",
+                                         "Plan speichern", "Plan laden"};
     const Job *j = p->job;
     int playing = p->mode == PLAY;
     plannerDraw(j, p->slot);
@@ -252,14 +287,19 @@ static void draw(const Planner *p, int fast)
     {
         label(1, 2, options[p->command], GOLD);
         if (p->command == WAIT) label(20, 2, durations[p->wait], PAPER);
+        if (p->command == SAVE || p->command == LOAD)
+        {
+            label(20, 2, "Platz", PAPER);
+            number(26, 2, p->file + 1);
+        }
         if (p->command <= RECEIVE && p->command != WAIT)
         {
             unsigned i = p->command == SWITCH ? p->other : p->peer;
             if (i == p->slot) label(20, 2, "Kein Partner", PAPER);
             else name(p, 20, 2, i);
         }
-        label(1, 3, "Oben/Unten: Befehl", PAPER);
-        label(1, 4, "Links/Rechts: Auswahl", PAPER);
+        label(1, 3, p->confirm ? UE "berschreiben? A erneut dr" UE "cken" : "Oben/Unten: Befehl", PAPER);
+        label(1, 4, p->command == CLEAR ? "Unten: Speichern und Laden" : "Links/Rechts: Auswahl", PAPER);
         label(1, 5, "A Best" AE "tigen   B Abbruch", GOLD);
     }
     else
@@ -341,14 +381,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                     // explicitly requires Matt to stay away from the car.
                     if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;
                     int atCar = jobAtCar(world);
-                    if (atCar)
-                    {
-                        // Downing Street's document is a genuine zero-value take.
-                        const BuildingFloor *last = buildingFloor(world->building, world->building->floorCount - 1);
-                        unsigned links = last->firstLink + last->linkCount - world->start->firstLink;
-                        for (unsigned i = 0; i < links; ++i)
-                            if (world->owner[i] && world->owner[i] <= CREW_BURGLARS) return 1;
-                    }
+                    if (atCar && missionHasLoot(world)) return 1;
                     if (!restart(&p, 0)) return 0;
                     p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
                     break;

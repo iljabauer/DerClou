@@ -39,10 +39,12 @@ if __name__ == '__main__':
     run('investigate', 'buildings')
     run('crew')
     run('editor', 'editor', 'buildings', 'crew', 'storage')
-    run('planner', 'planner', 'editor', 'job', 'crew', 'buildings', 'market')
+    run('planner', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
+        'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('job', 'job', 'market', 'crew', 'buildings')
     run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')
     run('mission', 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    run('starford_world', 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('police', 'police', 'market', 'crew', 'buildings')
     for pal in (0, 1):
         run('starford', 'starford', 'crew', flags=[f'-DIS_PAL_SYSTEM={pal}'])
