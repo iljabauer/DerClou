@@ -1,0 +1,109 @@
+#include "audio.h"
+
+typedef struct
+{
+    u8 ticks, drums;
+    u8 voices[12]; // Six note / attenuation pairs. 0 holds; 127 releases.
+} Row;
+
+#include "music.h"
+
+static const Row *song, *row;
+static const u16 *notes;
+static u16 clockRate, untilRow;
+static u8 click, hat, kick;
+
+// Algorithm 4: use the first modulator/carrier pair and leave the other
+// pair keyed off. The register order is operator 1, 3, 2, 4.
+static const u8 patchRegs[] = {0x30, 0x38, 0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70, 0x78, 0x80, 0x88, 0xb0};
+static const u8 patches[][13] = {
+    {2, 1, 32, 22, 31, 29, 15, 11, 6, 5, 0x5a, 0x49, 0x14}, // keys
+    {1, 1, 28, 17, 26, 22, 12, 10, 5, 4, 0x49, 0x38, 0x1c}, // lead
+    {1, 1, 36, 24, 26, 22, 12, 10, 5, 4, 0x49, 0x38, 0x14}, // echo
+    {1, 1, 22, 14, 31, 31, 17, 12, 9, 8, 0x6a, 0x49, 0x24}  // bass
+};
+static const u8 patchForVoice[] = {0, 0, 0, 1, 2, 3};
+static const u8 key[] = {0, 1, 2, 4, 5, 6};
+
+void audioInit(void)
+{
+    PSG_reset();
+    PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK2);
+    YM2612_reset();
+    notes = IS_PAL_SYSTEM ? palNotes : ntscNotes;
+    clockRate = IS_PAL_SYSTEM ? 500 : 600;
+    bool taken = Z80_getAndRequestBus(TRUE);
+    for (u16 i = 0; i < 6; i++)
+        for (u16 j = 0; j < sizeof(patchRegs); j++)
+            YM2612_writeReg(i / 3, patchRegs[j] + i % 3, patches[patchForVoice[i]][j]);
+    if (!taken) Z80_releaseBus();
+    audioPlay(FALSE);
+}
+
+static void resetVoices(void)
+{
+    for (u16 i = 0; i < 6; i++)
+    {
+        YM2612_writeReg(0, 0x28, key[i]);
+        YM2612_writeReg(i / 3, 0x48 + i % 3, patches[patchForVoice[i]][3]);
+    }
+    row = song;
+}
+
+void audioPlay(bool pub)
+{
+    song = pub ? pubMusic : titleMusic;
+    bool taken = Z80_getAndRequestBus(TRUE);
+    resetVoices();
+    if (!taken) Z80_releaseBus();
+    untilRow = 0;
+    hat = kick = 0;
+    PSG_setEnvelope(2, 15);
+    PSG_setEnvelope(3, 15);
+}
+
+static void playRow(void)
+{
+    bool taken = Z80_getAndRequestBus(TRUE);
+    if (!row->ticks) resetVoices();
+    for (u16 i = 0; i < 6; i++)
+    {
+        u8 note = row->voices[i * 2], level = row->voices[i * 2 + 1];
+        u16 port = i / 3, channel = i % 3;
+        if (level != 255)
+            YM2612_writeReg(port, 0x48 + channel, patches[patchForVoice[i]][3] + level * 2);
+        if (!note) continue;
+        YM2612_writeReg(0, 0x28, key[i]);
+        if (note == 127) continue;
+        note--;
+        u16 pitch = ((note / 12) << 11) | notes[note % 12];
+        YM2612_writeReg(port, 0xa4 + channel, pitch >> 8);
+        YM2612_writeReg(port, 0xa0 + channel, pitch & 255);
+        YM2612_writeReg(0, 0x28, 0x30 | key[i]);
+    }
+    if (!taken) Z80_releaseBus();
+    if (row->drums & 1) hat = 4;
+    if (row->drums & 2) kick = 5;
+    untilRow += clockRate * row->ticks;
+    row++;
+}
+
+void audioClick(bool back, bool moving)
+{
+    PSG_setFrequency(0, moving ? 880 : (back ? 440 : 660));
+    click = moving ? 3 : 5;
+}
+
+void audioTick(void)
+{
+    // HSC ticks at 18.2 Hz, including frames spent uploading dialogue tiles.
+    if (untilRow <= 182) playRow();
+    untilRow -= 182;
+    if (click) PSG_setEnvelope(0, 15 - 2 * --click);
+    if (hat) PSG_setEnvelope(3, 15 - 2 * --hat);
+    if (kick)
+    {
+        PSG_setTone(2, 1020 - (kick - 1) * 112);
+        PSG_setEnvelope(2, 15 - 2 * --kick);
+    }
+}

@@ -1,7 +1,13 @@
 #import <Cocoa/Cocoa.h>
+#import <AudioToolbox/AudioToolbox.h>
 
-// Libretro callbacks used by the silent, three-button Genesis demo.
+// Libretro callbacks used by the three-button Genesis demo.
 struct Game { const char *path; const void *data; size_t size; const char *meta; };
+struct AVInfo {
+    struct { unsigned width, height, maxWidth, maxHeight; float aspect; } geometry;
+    struct { double fps, sampleRate; } timing;
+};
+extern void retro_get_system_av_info(struct AVInfo *);
 extern void retro_set_environment(bool (*)(unsigned, void *));
 extern void retro_set_video_refresh(void (*)(const void *, unsigned, unsigned, size_t));
 extern void retro_set_input_poll(void (*)(void));
@@ -53,8 +59,28 @@ static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id
 }
 
 static void pollInput(void) {}
-static void sample(int16_t left, int16_t right) {}
-static size_t batch(const int16_t *samples, size_t count) { return count; }
+
+// Queue callbacks and retro_run both run on the main run loop. Each queue
+// buffer holds one emulated frame, which can vary by a few stereo samples.
+static AudioQueueRef output;
+static AudioQueueBufferRef writing;
+static bool muted;
+
+static size_t batch(const int16_t *samples, size_t count)
+{
+    if (!writing) return count;
+    size_t available = writing->mAudioDataBytesCapacity - writing->mAudioDataByteSize;
+    size_t bytes = MIN(count * 4, available);
+    memcpy((uint8_t *)writing->mAudioData + writing->mAudioDataByteSize, samples, bytes);
+    writing->mAudioDataByteSize += bytes;
+    return bytes / 4;
+}
+
+static void sample(int16_t left, int16_t right)
+{
+    int16_t pair[] = {left, right};
+    batch(pair, 1);
+}
 
 static unsigned button(unsigned keyCode)
 {
@@ -70,13 +96,53 @@ static unsigned button(unsigned keyCode)
 }
 
 @interface Screen : NSView <NSWindowDelegate>
+- (void)tick:(NSTimer *)timer;
 @end
+
+static void fillAudio(void *context, AudioQueueRef queue, AudioQueueBufferRef buffer)
+{
+    buffer->mAudioDataByteSize = 0;
+    writing = buffer;
+    [(__bridge Screen *)context tick:nil];
+    writing = NULL;
+    AudioQueueEnqueueBuffer(queue, buffer, 0, NULL);
+}
+
+static bool startAudio(Screen *screen, double rate)
+{
+    AudioStreamBasicDescription format = {
+        .mSampleRate = rate, .mFormatID = kAudioFormatLinearPCM,
+        .mFormatFlags = kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+        .mBytesPerPacket = 4, .mFramesPerPacket = 1, .mBytesPerFrame = 4,
+        .mChannelsPerFrame = 2, .mBitsPerChannel = 16
+    };
+    if (AudioQueueNewOutput(&format, fillAudio, (__bridge void *)screen,
+                            CFRunLoopGetMain(), kCFRunLoopCommonModes, 0, &output)) return false;
+    for (int i = 0; i < 4; i++) {
+        AudioQueueBufferRef buffer;
+        if (AudioQueueAllocateBuffer(output, 4096 * 4, &buffer)) return false;
+        fillAudio((__bridge void *)screen, output, buffer);
+        if (!buffer->mAudioDataByteSize) return false;
+    }
+    return AudioQueueStart(output, NULL) == noErr;
+}
+
+static void stopAudio(void)
+{
+    if (output) AudioQueueDispose(output, true);
+    output = NULL;
+}
 
 @implementation Screen
 - (BOOL)acceptsFirstResponder { return YES; }
 - (void)keyDown:(NSEvent *)event {
     if (event.keyCode == 53) [NSApp terminate:nil];
     if (event.isARepeat) return;
+    if (event.keyCode == 46 && output) { // M
+        muted = !muted;
+        AudioQueueSetParameter(output, kAudioQueueParam_Volume, muted ? 0 : 1);
+        return;
+    }
     held |= button(event.keyCode);
     tapped |= button(event.keyCode);
 }
@@ -122,7 +188,7 @@ int main(void)
                       NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
             backing:NSBackingStoreBuffered defer:NO];
         window.releasedWhenClosed = NO;
-        window.title = @"Der Clou!   •   Return: Start    Space: Next    ↑ ↓: Choose    B: Back    Esc: Quit";
+        window.title = @"Der Clou!   •   Return: Start    Space: Next    ↑ ↓: Choose    B: Back    M: Mute    Esc: Quit";
         window.contentAspectRatio = NSMakeSize(320, 224);
         Screen *screen = [[Screen alloc] initWithFrame:window.contentView.bounds];
         window.contentView = screen;
@@ -131,8 +197,21 @@ int main(void)
         [window center];
         [window makeKeyAndOrderFront:nil];
         [NSApp activate];
-        [NSTimer scheduledTimerWithTimeInterval:1.0/60 target:screen selector:@selector(tick:)
-                                      userInfo:nil repeats:YES];
+        struct AVInfo av;
+        retro_get_system_av_info(&av);
+        // Let the audio device pace emulation to avoid drift and underruns.
+        if (!startAudio(screen, av.timing.sampleRate)) {
+            stopAudio();
+            window.title = @"Der Clou! — Audio unavailable";
+            [NSTimer scheduledTimerWithTimeInterval:1.0/av.timing.fps target:screen
+                                           selector:@selector(tick:) userInfo:nil repeats:YES];
+        }
+        [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification
+            object:NSApp queue:nil usingBlock:^(NSNotification *note) {
+                stopAudio();
+                retro_unload_game();
+                retro_deinit();
+            }];
         [NSApp run];
     }
     return 0;

@@ -32,7 +32,7 @@ if [ ! -x "$app/Contents/MacOS/DerClou" ] || [ "$rom" -nt "$app/Contents/Resourc
     cp "$src/Info.plist" "$contents/"
     cp "$rom" PublicLicenceContract.txt "$contents/Resources/"
     cp "$cache/$core" "$contents/Frameworks/"
-    clang -O2 -Wall -fobjc-arc -framework Cocoa "$src/player.m" "$contents/Frameworks/$core" \
+    clang -O2 -Wall -fobjc-arc -framework Cocoa -framework AudioToolbox "$src/player.m" "$contents/Frameworks/$core" \
         -Wl,-headerpad_max_install_names -o "$contents/MacOS/DerClou"
     install_name_tool -change "$core" "@executable_path/../Frameworks/$core" "$contents/MacOS/DerClou"
     codesign --force --sign - "$app"

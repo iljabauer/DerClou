@@ -31,7 +31,7 @@ back, Up/Down switches responses. A on the last page returns to the title.
   (decline) → B → Up → A (accept) → A → A (title). Reviewed screenshots and
   confirmed all 18 checkpoints matched after finalizing the header. Local smoke
   harness and captures are in `build/genesis/test/` (ignored, macOS arm64).
-- This demo ends at Briggs's reply. No persistent inventory, audio, kiosk or
+- This demo ends at Briggs's reply. No persistent inventory, kiosk or
   hardware test yet. For the full dialogue system, replace pre-rendered pages
   with ROM strings and reusable glyph tiles to reduce cartridge usage.
 
@@ -41,10 +41,23 @@ Next planned milestone: [Phase 2, kiosk prototype](PLAN.md#milestones).
 
 Double-click `build/genesis/Der Clou.app` on Apple Silicon. The local bundle
 contains the demo ROM and Genesis Plus GX, and works offline. Return starts,
-Space advances, Up/Down selects, B goes back, and Escape quits. After rebuilding
+Space advances, Up/Down selects, B goes back, M toggles sound, and Escape quits. After rebuilding
 the ROM, double-click `Play Genesis.command` to refresh and open the app.
 The packaging script checks the cached Libretro core against the tested SHA-256;
 newer nightly downloads require review if the original cache is missing.
 
 Verified the app signature and bundled ROM, and exercised Return → dialogue → B
 → title with the native player's input and video callbacks.
+
+## Audio pass
+
+- `tools/genesis/convert_music.py` arranges `TITLE.BK` and `BAR2.BK` for
+  six FM voices. The pub starts at the full-band passage. `genesis/src/audio.c`
+  plays the scores at 18.2 tracker ticks/sec and adds PSG percussion and
+  selection, forward and back cues. These are demo arrangements, not a general
+  HSC player: patches are hand-tuned and pitch slides are omitted.
+- The Mac launcher uses AudioToolbox to play the core's stereo output at its
+  reported rate (44.1 kHz here). Playback and mute/unmute passed the native
+  harness. Captured both loops in Genesis Plus GX, with no clipping, and
+  matched all 18 original video checkpoints. Rebuilt ROM: 256 KiB, checksum
+  `A0C7`, 2,398 bytes linked data + BSS.

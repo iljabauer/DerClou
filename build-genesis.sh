@@ -5,10 +5,11 @@ cd "$(dirname "$0")"
 # SGDK generates boot sources and intermediates in its project directory.
 project="$PWD/build/genesis/project"
 mkdir -p "$project/src/boot" "$project/inc" "$project/res"
-cp genesis/src/main.c "$project/src/"
+cp genesis/src/main.c genesis/src/audio.c genesis/src/audio.h "$project/src/"
 cp genesis/src/boot/rom_head.c "$project/src/boot/"
 python3 -B tools/genesis/convert_art.py "$project/inc/art.h"
 python3 -B tools/genesis/convert_dialogue.py "$project/inc/dialogue.h"
+python3 -B tools/genesis/convert_music.py "$project/inc/music.h"
 
 # SGDK 2.11, multi-architecture image for arm64 and amd64.
 image=docker.io/ewrogers/sgdk@sha256:1d8dd3f289ef9ed1c7186b68b47a1977bc02b2bcbd72903e7682f6b19ce7d0df

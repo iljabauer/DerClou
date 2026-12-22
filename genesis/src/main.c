@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "art.h"
+#include "audio.h"
 
 typedef enum { NONE, BRIGGS, MATT } Speaker;
 typedef struct
@@ -45,6 +46,7 @@ static void showPage(const Page *page)
         u16 count = min(96, page->count - i);
         VDP_loadTileData((const u32 *)(page->tiles + i * 16), bank + i, count, DMA_QUEUE);
         SYS_doVBlankProcess();
+        audioTick();
     }
     for (u16 i = 0; i < 40 * 10; ++i)
         map[i] = TILE_ATTR_FULL(PAL3, 0, 0, 0, bank + page->map[i]);
@@ -60,6 +62,7 @@ static void showPage(const Page *page)
     }
     VDP_setTileMapDataRect(BG_A, map, 0, 18, 40, 10, 40, DMA_QUEUE);
     SYS_doVBlankProcess();
+    audioTick();
     bank = (bank == PANEL_TILE) ? PANEL_TILE + PANEL_TILES : PANEL_TILE;
 }
 
@@ -89,16 +92,21 @@ int main(bool hardReset)
     u16 page = 0;
     u16 held = 0;
     initPub();
+    audioInit();
     showPage(&pages[page]);
     VDP_setEnable(TRUE);
     while (TRUE)
     {
         SYS_doVBlankProcess();
+        audioTick();
         u16 buttons = JOY_readJoypad(JOY_1);
-        u16 next = navigate(page, buttons & ~held);
+        u16 pressed = buttons & ~held;
+        u16 next = navigate(page, pressed);
         held = buttons;
         if (next != page)
         {
+            if (!page || !next) audioPlay(next != 0);
+            audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
             page = next;
             showPage(&pages[page]);
         }
