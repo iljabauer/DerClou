@@ -27,6 +27,7 @@ if __name__ == '__main__':
     run('london')
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
+    run('organize', 'organize', 'game', 'market')
     run('buildings')
     run('crew')
     run('police', 'police', 'market', 'crew', 'buildings')

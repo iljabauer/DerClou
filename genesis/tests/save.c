@@ -55,5 +55,17 @@ int main(void)
     assert(!saveRestore(1, &loaded, &restored));
     assert(storageWrite(1, STORAGE_PLAN, data, size));
     assert(saveRestore(1, &loaded, &restored) && loaded.loot == 190);
+    gameNew(&game);
+    assert(gameAdvance(&game, 77) && gamePub(&game) && gameAccept(&game));
+    assert(!saveStore(0, &game, &plan));
+    assert(gameOrganize(&game, 12, game.tools | (1UL << 9), game.cars, 9802, 30, 152));
+    assert(saveStore(0, &game, &plan));
+    assert(saveRestore(0, &loaded, &restored));
+    assert(loaded.driver == 9802 && loaded.share == 30 && loaded.money == 12);
+    assert(loaded.cars == game.cars && loaded.tools == game.tools && loaded.minute == 812);
+    assert(gameFinish(&loaded, 190, 215) && gameSettle(&loaded, 64));
+    assert(saveStore(0, &loaded, &restored));
+    assert(saveRestore(0, &game, &plan) && !gameSettle(&game, 64));
+    assert(!game.loot && game.money == 64 && game.burglaries == 1);
     puts("Save pairs: three slots, power cut, malformed command, spent job and v1 migration passed");
 }

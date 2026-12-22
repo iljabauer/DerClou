@@ -1,0 +1,133 @@
+// Host pad/panel harness. Link with organize.c, game.c and market.c.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "london.h"
+#include "market.h"
+#include "organize.h"
+#include "panel.h"
+#include "travel.h"
+
+static const char *script;
+static char rows[10][41];
+static unsigned short held, repeat, scene;
+static int inspected, soldOut, broke, refused, result, soldCar, boughtCar;
+
+void travelScene(unsigned short location) { scene = location; }
+void investigate(unsigned long buildingId)
+{
+    assert(buildingId == GAME_KIOSK);
+    ++inspected;
+}
+
+void panelClear(void)
+{
+    for (unsigned i = 0; i < 10; ++i) memset(rows[i], ' ', 40);
+}
+
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    assert(y < 10 && x + strlen(text) <= 40);
+    assert(color == GOLD || color == PAPER);
+    while (*text)
+    {
+        unsigned char glyph = *text++;
+        assert(glyph >= 32 && glyph < PANEL_FONT_COUNT + 32);
+        assert(rows[y][x] == ' ');
+        rows[y][x++] = glyph;
+    }
+}
+
+void panelShow(void)
+{
+    if (strstr(rows[7], "Ausverkauft")) ++soldOut;
+    if (strstr(rows[7], "Nicht genug")) ++broke;
+    if (strstr(rows[7], "Kein Interesse")) { assert(scene == LONDON_PARKER); ++refused; }
+    if (strstr(rows[0], "ABRECHNUNG")) ++result;
+    if (scene == LONDON_PARKING && strstr(rows[0], "$433")) ++soldCar;
+    if (scene == LONDON_PARKING && strstr(rows[0], "$173")) ++boughtCar;
+}
+
+unsigned short padRead(void) { return held; }
+unsigned short nextFrame(void)
+{
+    // A held button across a scene change must not confirm again.
+    if (repeat) { --repeat; return held; }
+    if (held) return held = 0;
+    repeat = 2;
+    switch (*script++)
+    {
+        case 'U': return held = PAD_UP;
+        case 'D': return held = PAD_DOWN;
+        case 'A': return held = PAD_A;
+        case 'B': return held = PAD_B;
+        case 'C': return held = PAD_C;
+        case 'S': return held = PAD_START;
+        default: fprintf(stderr, "Unexpected prompt: %s\n", rows[0]); assert(0); return 0;
+    }
+}
+
+static GameState prepare(const char *keys, int commit)
+{
+    GameState game;
+    gameNew(&game);
+    assert(gameAdvance(&game, 77) && gamePub(&game) && gameAccept(&game));
+    assert(game.minute == 660 && game.money == 18 && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    GameState original = game;
+    script = keys;
+    held = PAD_A;
+    repeat = 2;
+    assert(organize(&game) == commit && !*script && gameValid(&game));
+    if (!commit) assert(!memcmp(&game, &original, sizeof(game)));
+    else
+    {
+        assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+        assert(game.driver != MARKET_MATT && marketPerson(game.driver)->ability[0]);
+        assert(gameRelation(&game, GAME_JOINED_BY, game.driver));
+        assert(!organize(&game));
+    }
+    return game;
+}
+
+int main(void)
+{
+    // Early Start cannot bypass the required purchase, driver or car choice.
+    prepare("SB", 0);
+    prepare("AABSB", 0);
+    prepare("AABAASB", 0);
+    prepare("AABAA" "ACCABB", 0); // sell the car then cancel the whole draft
+
+    // Inspect; buy the crowbar; Justin White and the 1940 Fiat. SDL clock
+    // and balance from tests/reference/pc_story.json, with a legal driver.
+    GameState game = prepare("UUA" "AAB" "AA" "AA" "S", 1);
+    assert(inspected == 1 && game.driver == 9840 && game.share == 53);
+    assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
+    assert(game.minute == 812 && game.money == 12);
+    settle(&game); // no escape yet
+    assert(gameFinish(&game, 190, 215));
+    script = "UAB"; // Parker refuses money, leave the loot intact
+    settle(&game);
+    assert(refused && !*script && game.money == 12 && game.loot == 190);
+    script = "AA"; // Maloya: 175 gross, 92 for Matt
+    settle(&game);
+    assert(!*script && result == 1 && !game.loot && game.money == 104 && gameValid(&game));
+    settle(&game);
+    assert(result == 1 && game.money == 104);
+
+    // Duplicate and unaffordable purchases; sell and rebuy the crowbar.
+    game = prepare("AAADACACDDDAB" "ADA" "AA" "A", 1);
+    assert(soldOut && broke && game.money == 12 && game.minute == 812 + 18);
+    assert(game.driver == MARKET_MALOYA && game.share == 10);
+    assert(gameFinish(&game, 190, 215));
+    script = "DAA"; // Pooly: 143 gross, 14 for Matt
+    settle(&game);
+    assert(!*script && result == 2 && game.money == 26 && gameValid(&game));
+
+    // Sell the gifted car and purchase the 1936 Fiat. Undo the trades from
+    // the job menu, keeping the driver. Buy a pair of gloves as well.
+    game = prepare("AAB" "AUA" "ACCACCDDDACCA" "C" "AAUAB" "AA" "A", 1);
+    assert(soldCar && boughtCar && game.driver == 9851);
+    assert(game.money == 10 && game.minute == 821 && gameRelation(&game, GAME_HAS, 9506));
+    puts("Organization: controller, transactions, crew, clock and settlement passed");
+    return 0;
+}
