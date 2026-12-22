@@ -1,5 +1,14 @@
 # Genesis port scratchpad
 
+## Forced rest in Genesis Plus GX — 2026-12-22
+
+- On `a7879fa5`, `python3 -B genesis/tests/fatigue.py --hz 50` and `--hz 60`
+  passed. Unlike the pad-only campaign tests this deliberately sets Matt's
+  exhaustion to 241 in emulated work RAM during a short Tower walk. At 32×,
+  checked one forced rest, resumed steps, both German message lines and
+  Matt's name on screen, then dismissal and full recovery while waiting.
+  The ROM is unchanged. The validation command includes both cases.
+
 ## Software validation command — 2026-12-22
 
 - `python3 -B genesis/tests/validate.py -j 6` passed on the isolated
