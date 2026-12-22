@@ -8,6 +8,7 @@ for name in kiosk london market streets buildings portraits; do
     python3 -B "tools/genesis/convert_$name.py" "$out"
 done
 python3 -B tools/genesis/convert_story.py "$out/narrative_data.h"
+python3 -B tools/genesis/convert_tools.py "$out/tool_text.h"
 for name in game starford; do
     python3 -B "tools/genesis/convert_$name.py" "$out/${name}_data.h"
 done

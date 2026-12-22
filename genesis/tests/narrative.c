@@ -55,6 +55,14 @@ static void reader(void)
 {
     assert(!narrativeText(0) && !narrativeText("HOTEL_MATT") && !narrativeSection(118));
     assert(narrativeRead("missing") == -1);
+    pad("as");
+    assert(explainTool(9502) == 0 && !*buttons && pageCount == 2);
+    assert(strstr(pages[0], "Ein Dietrich") && strcmp(pages[0], pages[1]));
+    pad("sbb");
+    assert(explainTool(9502) == -1 && !*buttons && pageCount == 3);
+    assert(!strcmp(pages[0], pages[2]));
+    pad("");
+    assert(explainTool(0) == -1 && explainTool(9501) == -1 && !pageCount);
     unsigned answers = 0;
     for (unsigned i = 0; i < NARRATIVE_SECTIONS; ++i)
     {

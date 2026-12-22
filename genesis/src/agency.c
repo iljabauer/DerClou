@@ -1,8 +1,8 @@
 #include "agency.h"
 #include "chapters.h"
+#include "narrative.h"
 #include "panel.h"
 #include "travel.h"
-#include "tool_text.h"
 
 enum { PAGE = 5, CONFIRM = PAD_A | PAD_START };
 
@@ -87,14 +87,6 @@ static void carDetails(const MarketCar *car)
     amount(8, 7, car->seats, 0, GOLD);
     amount(19, 7, car->speed, 0, GOLD);
     amount(34, 7, car->state * 100 / 255, '%', GOLD);
-}
-
-static void explainTool(uint16_t id)
-{
-    const MarketPerson *mary = marketPerson(MARKET_MARY);
-    NarrativeText speech = {.speaker = mary->name, .portrait = mary->picture,
-                            .text = explanations[id - MARKET_TOOL]};
-    if (speech.text) narrativePanel(0, &(NarrativeEvent){.kind = NARRATIVE_SAY, .text = &speech});
 }
 
 static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)

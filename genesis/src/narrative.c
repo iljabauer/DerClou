@@ -1,6 +1,8 @@
 #include "narrative.h"
+#include "market.h"
 #include "panel.h"
 #include "narrative_data.h"
+#include "tool_text.h"
 
 const NarrativeScene *narrativeScene(uint32_t id)
 {
@@ -208,6 +210,15 @@ static int readText(const NarrativeText *t)
 int narrativeRead(const char *key)
 {
     return readText(narrativeText(key));
+}
+
+int explainTool(uint16_t id)
+{
+    if (!marketTool(id) || !explanations[id - MARKET_TOOL]) return -1;
+    const MarketPerson *mary = marketPerson(MARKET_MARY);
+    NarrativeText speech = {.speaker = mary->name, .portrait = mary->picture,
+                            .text = explanations[id - MARKET_TOOL]};
+    return readText(&speech);
 }
 
 int narrativePanel(void *context, const NarrativeEvent *event)

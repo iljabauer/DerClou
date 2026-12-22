@@ -1,4 +1,4 @@
-// Host pad/panel harness. Link with organize.c, game.c and market.c.
+// Host pad/panel harness. Link with organize, game, market, narrative and the portrait stub.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -13,6 +13,8 @@ static char rows[10][41];
 static unsigned short held, repeat, scene;
 static int inspected, soldOut, broke, refused, result, soldCar, boughtCar;
 static int axeOnly, hammerOnly, pair, reset, toolHint, warnings;
+static int crowbarInfo, axeInfo;
+extern unsigned short shownPortrait;
 
 void travelScene(unsigned short location) { scene = location; }
 void investigate(unsigned long buildingId)
@@ -41,6 +43,14 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
+    if (strstr(rows[0], "Mary Bolton"))
+    {
+        assert(scene == LONDON_TOOLS && shownPortrait == 136);
+        if (strstr(rows[2], "Brecheisen")) ++crowbarInfo;
+        if (strstr(rows[1], "Axt")) ++axeInfo;
+    }
+    if (strstr(rows[0], "MARY / WERKZEUGE")) assert(strstr(rows[9], "S Info"));
+    else assert(!strstr(rows[9], "S Info"));
     if (strstr(rows[7], "Ausverkauft")) ++soldOut;
     if (strstr(rows[7], "Nicht genug")) ++broke;
     if (strstr(rows[7], "Kein Interesse")) { assert(scene == LONDON_PARKER); ++refused; }
@@ -139,6 +149,13 @@ int main(void)
     assert(!*script && result == 1 && !game.loot && game.money == 104 && gameValid(&game));
     settle(&game);
     assert(result == 1 && game.money == 104);
+
+    // Cancel crowbar info, finish axe info with Start, buy the axe. Switch
+    // with C, sell with Start, then read the crowbar text to the end with A.
+    game = prepare("ASB" "UUSSA" "CSC" "DDDSAAB" "AA" "AS" "S", 1);
+    assert(crowbarInfo == 2 && axeInfo == 1 && !soldOut);
+    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && !gameRelation(&game, GAME_HAS, 9504));
+    assert(game.money == 12 && game.minute == 819 + 18);
 
     // Duplicate and unaffordable purchases; sell and rebuy the crowbar.
     game = prepare("AAADACACDDDAB" "ADA" "AA" "A", 1);

@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk purchase list — 2026-12-22
+
+- Start opens the same explanations during kiosk organization. GX 60 Hz
+  on `8da205cd` checked the crowbar text and return to the purchase list
+  before Justin's axe and hammer route. BlastEm 60 Hz repeated the London
+  shop route. Host organization, narrative and SDL panel checks passed.
+
 ## Tool requirements and base times — 2026-12-22
 
 - **Information → Eigene Werkzeuge** shows 7 equipment requirements,

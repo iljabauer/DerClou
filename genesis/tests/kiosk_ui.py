@@ -149,18 +149,26 @@ def shortcut(game, title, world, glyphs, route):
     print(f'{game.hz} Hz: solo wait, crowbar, close/reopen, drop/recover, escape at 256 OK', flush=True)
 
 
-def organize(game, purchases='A'):
+def organize(game, purchases='A', *, preview=None):
     game.tap(*(['a'] * 7), *gx.HOTEL, *(['a'] * 12), wait=25)
     if purchases:
-        taps(game, 'A' + purchases + 'BA4S')  # Mary, Justin White, Fiat, start planning
+        taps(game, 'A')
+        if preview:
+            shop = game.screen()[-320*80*game.pixel_size:]
+            taps(game, 'S')
+            preview.capture(game, 'Mary before the kiosk')
+            preview.text(80, 160, 'Darüber gibt es nicht viel zu sagen.', preview.paper, 6)
+            taps(game, 'B')
+            check(game.screen().endswith(shop), 'crowbar explanation changed the purchase list')
+        taps(game, purchases + 'BA4S')  # Mary, Justin White, Fiat, start planning
     else:
         taps(game, 'DA2D2A2S2')  # Justin, Fiat, confirm missing tools
 
 
-def justin_tools(game, world, glyphs, *, crowbar, reopen=False):
+def justin_tools(game, world, glyphs, *, crowbar, reopen=False, preview=None):
     # Mary's list stays in ID order after purchase. From the crowbar go up
     # past the gloves to the axe (£5), then up again to the hammer (£2).
-    organize(game, ('A' if crowbar else '') + 'U2AUA')
+    organize(game, ('A' if crowbar else '') + 'U2AUA', preview=preview)
     if crowbar:
         game.expect(gx.EDIT, gx.START, 'organization with all three tools')
     plan = Kiosk(game, world, glyphs, direct=not crowbar)
@@ -187,7 +195,7 @@ def justin_tools(game, world, glyphs, *, crowbar, reopen=False):
 
 
 def tools(game, title, world, glyphs):
-    plan = justin_tools(game, world, glyphs, crowbar=True)
+    plan = justin_tools(game, world, glyphs, crowbar=True, preview=Panel(title))
     plan.route('CA', 0)  # Matt's track is still empty
     taps(game, 'B')
     game.expect(gx.EDIT, gx.START, 'cancel Justin tool route')
