@@ -27,6 +27,7 @@ if __name__ == '__main__':
     run('london')
     run('narrative')
     run('campaign', 'campaign', 'market', 'narrative')
+    run('progress', 'progress', 'campaign', 'storage', 'market', 'narrative')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
