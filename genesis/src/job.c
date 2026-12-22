@@ -63,7 +63,7 @@ static int wired(const Job *j, const Target *t)
     return 0;
 }
 
-uint16_t jobState(const Job *j, uint32_t id)
+static uint16_t state(const Job *j, uint32_t id, uint32_t alarmArea)
 {
     Target t;
     if (!find(j, id, &t)) return 0;
@@ -71,21 +71,42 @@ uint16_t jobState(const Job *j, uint32_t id)
     if (panel(t.item)) s |= CREW_PANEL;
     if ((s & BUILDING_TAKE) && (t.object->state & BUILDING_ACCESS) && !(s & BUILDING_ACCESS))
         s |= CREW_MISSING;
-    if (wired(j, &t)) s |= CREW_WIRED;
+    if ((!alarmArea || alarmArea == t.floor->id) && wired(j, &t)) s |= CREW_WIRED;
     return s;
 }
 
-static uint16_t inspect(void *ctx, uint32_t id) { return jobState(ctx, id); }
+uint16_t jobState(const Job *j, uint32_t id) { return state(j, id, 0); }
+
+// plPlayerAction uses the displayed floor for collisions, microphones and
+// alarm/power relations. A stair moves the living on tick one but changes
+// the displayed floor on the last tick. Only stairs pass an area as param.
+static uint32_t activeArea(const Job *j)
+{
+    unsigned count = j->plan.burglars + j->plan.guards;
+    const CrewActor *a = &j->crew.actors[j->selected < count ? j->selected : 0];
+    if (a->action.type == CREW_USE && a->elapsed < a->action.ticks && area(j, a->action.param))
+        return a->action.param;
+    return a->area;
+}
+
+static uint16_t inspect(void *ctx, uint32_t id)
+{
+    return state(ctx, id, activeArea(ctx));
+}
 
 static int blocked(void *ctx, const CrewActor *a, uint16_t x, uint16_t y)
 {
     const Job *j = ctx;
+    if (x >= 640 || y >= 256) return 1;
+    // SDL calls UnableToWork for a failed step only in the active area.
+    if (a->area != activeArea(j)) return 0;
     const BuildingFloor *f = area(j, a->area);
-    return x >= 640 || y >= 256 || buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, a->action.target);
+    return buildingBlocked(f, jobFloorStates(j, f), a->x, a->y, a->action.target);
 }
 
 static uint8_t microphone(void *ctx, const CrewActor *a)
 {
+    if (a->area != activeArea(ctx)) return 255;
     return buildingMicroLimit(area(ctx, a->area), a->x, a->y);
 }
 
@@ -450,7 +471,7 @@ static int togglePanel(Job *j, const Target *t)
     j->states[t->index] ^= BUILDING_OFF;
     if (!(j->states[t->index] & BUILDING_OFF)) return CREW_RESTORED;
     if (t->item == TOP) return CREW_TOP_OFF;
-    if (t->item == POWER)
+    if (t->item == POWER && t->floor->id == activeArea(j))
         for (unsigned i = 0; i < t->floor->linkCount; ++i)
         {
             const BuildingLink *l = buildingLink(t->floor, i);
@@ -632,6 +653,7 @@ int jobInit(Job *j, const JobPlan *plan)
     };
     for (unsigned i = 0; i < JOB_BAGS; ++i) j->bags[i] = (JobBag){0};
     j->skipped = 0;
+    j->selected = 0;
     return loadFloors(j) && crewInit(&j->crew, &j->scheduler);
 }
 

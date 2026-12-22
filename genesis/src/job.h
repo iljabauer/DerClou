@@ -43,6 +43,7 @@ typedef struct
     JobBag bags[JOB_BAGS];
     uint16_t killTicks[CREW_BURGLARS], skipped;
     uint8_t states[JOB_OBJECTS], owner[JOB_LINKS];
+    uint8_t selected; // SDL CurrentPerson. jobInit selects Matt; set to the viewed slot before ticking.
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.
@@ -51,7 +52,8 @@ int jobTick(Job *job); // crewTick codes. Blocked movement/waiting can stall ind
 int jobAtCar(const Job *job); // position check, independent of finish/police result
 uint32_t jobLoot(const Job *job, uint16_t loot); // combined carried value, 0 selects all IDs
 
-// Renderer/planner queries. jobState includes CREW_WIRED/PANEL/MISSING.
+// Renderer/planner queries use the object's/actor's own floor, even off-screen.
+// jobState includes CREW_WIRED/PANEL/MISSING.
 const uint8_t *jobFloorStates(const Job *job, const BuildingFloor *floor);
 uint16_t jobState(const Job *job, uint32_t target);
 int jobCanMove(const Job *job, unsigned slot, unsigned direction);
