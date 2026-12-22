@@ -34,7 +34,7 @@ static void draw(const Job *job, int fast, int won)
     int done = crew->result != CREW_RUNNING;
     plannerDraw(job, 0);
     panelClear();
-    label(1, 0, "Starford - Musterplan", GOLD);
+    hudTitle(1, "Starford / Musterplan");
     char time[] = "00:00  #0000";
     unsigned seconds = crew->ticks / 3;
     digits(time + 2, seconds / 60, 2);
@@ -63,13 +63,14 @@ static void draw(const Job *job, int fast, int won)
     if (done)
     {
         label(1, 6, won ? "Ziel erreicht! Drei am Fluchtwagen." : "Ziel verfehlt!", GOLD);
-        label(1, 7, "A/B Zur" UE "ck          Start Neustart", PAPER);
+        hudHint(1, 7, "A/B", "Zur" UE "ck");
     }
     else
     {
-        label(1, 6, fast ? "Tempo x32" : "C halten: Tempo x32", GOLD);
-        label(1, 7, "B Zur" UE "ck            Start Neustart", PAPER);
+        hudHint(1, 6, "C", fast ? "Tempo x32" : "halten: Tempo x32");
+        hudHint(1, 7, "B", "Zur" UE "ck");
     }
+    hudHint(21, 7, "S", "Neustart");
     panelShow();
 }
 

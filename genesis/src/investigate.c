@@ -14,7 +14,7 @@ enum { ART = TILE_USER_INDEX, CURSOR = ART + sizeof(surveyTiles) / 32,
        FONT = CURSOR + 4 + MARK_COUNT - 1 };
 enum { WIRED = 1, LOCK = 2, LOOT = 4, POWER = 8, DOOR = 16, REMOVABLE = 32,
        OMIT_OBJECT = 64, CHECK_MARK = 128 };
-_Static_assert((FONT + PANEL_FONT_COUNT + FONT_LEN) * 32 <= 0xc000, "Investigation VRAM full");
+_Static_assert((FONT + HUD_TILES + FONT_LEN) * 32 <= 0xc000, "Investigation VRAM full");
 
 // PAL1 entries 1 and 2 are reserved for the shared panel. 3 = dark keyline,
 // 4 = cursor, 5 = entrance, 6 = valuables, 7 = alarm, 8 = guard, 9 = power.
@@ -35,8 +35,9 @@ static const uint32_t marks[][8] = {
     {0,0x00000330,0x00003443,0x33034430,0x34344300,0x34443000,0x03330000,0}
 };
 _Static_assert(sizeof(marks) == (FONT - CURSOR) * 32, "Wrong marker atlas size");
+// Both floor ramps start at 3. Use PAL0[1..2] for the planner's selection.
 static const uint16_t floorInk[16] = {
-    0x200,0,0,0x420,0x422,0x622,0x642,0x644,0x844,0x864,0x866,0xa66,0xa86,0xa88,0xc88,0xca8
+    0x200,0x226,0x6ce,0x420,0x422,0x622,0x642,0x644,0x844,0x864,0x866,0xa66,0xa86,0xa88,0xc88,0xca8
 };
 static const uint16_t roomInk[13] = {
     0x442,0x462,0x662,0x664,0x684,0x884,0x886,0x8a6,0xaa6,0xaa8,0xac8,0xcc8,0xcca
@@ -331,7 +332,15 @@ static void position(int row, unsigned current, unsigned total)
     number(slash + 1, row, total);
 }
 
-static const char legend[] = "Gr" UE "n Zugang    Rot Alarm    Gold Beute";
+static void legend(unsigned short y)
+{
+    hudIcon(1, y, HUD_ENTRY);
+    label(3, y, "Gr" UE "n Zugang", PAPER);
+    hudIcon(15, y, HUD_ALARM);
+    label(17, y, "Rot Alarm", PAPER);
+    hudIcon(27, y, HUD_LOOT);
+    label(29, y, "Gold Beute", PAPER);
+}
 
 static void details(const Survey *s)
 {
@@ -342,7 +351,7 @@ static void details(const Survey *s)
         label(1, 4, buildingCell(floor, s->x, s->y) & BUILDING_NO_FLOOR ? "Aussenbereich" : "Boden", PAPER);
         unsigned limit = buildingMicroLimit(floor, s->x, s->y);
         if (limit != 255) { label(1, 5, "Mikrophon / Grenze", GOLD); number(20, 5, limit); }
-        else if (s->browse) label(1, 5, legend, PAPER);
+        else if (s->browse) legend(5);
         return;
     }
     const BuildingItem *item = buildingItem(o);
@@ -380,7 +389,7 @@ static void details(const Survey *s)
             return;
         }
     }
-    if (s->browse) label(1, 5, legend, PAPER);
+    if (s->browse) legend(5);
 }
 
 static void drawSurvey(Survey *s)
@@ -389,15 +398,15 @@ static void drawSurvey(Survey *s)
     drawMarkers(s);
     panelClear();
     number(1, 0, s->index + 1);
-    label(4, 0, surveyBuildings[s->index], GOLD);
-    label(30, 0, "Etage  /", GOLD);
+    hudTitle(4, surveyBuildings[s->index]);
+    label(31, 0, "Et.   /", PAPER);
     number(36, 0, s->level + 1);
     number(38, 0, s->job->floorCount);
-    label(1, 1, "Wert $         Polizei     s  Wachen", PAPER);
+    label(1, 1, "Wert $         Polizei     s  Wachen", GOLD);
     number(7, 1, s->job->value);
     number(24, 1, s->job->policeSeconds);
     number(38, 1, s->guards);
-    label(1, 2, "Raum           L" AE "rm       X      Y", PAPER);
+    label(1, 2, "Raum           L" AE "rm       X      Y", GOLD);
     position(2, s->room + 1, s->floor->roomCount);
     number(21, 2, s->job->maxVolume);
     number(29, 2, s->x);
@@ -412,11 +421,20 @@ static void drawSurvey(Survey *s)
         ++total;
         if (i == s->selected) target = total;
     }
-    label(1, 3, "Ziel           A vor    Links+A zur" UE "ck", GOLD);
+    label(1, 3, "Ziel           ", GOLD);
     position(3, target, total);
+    hudHint(16, 3, "A", "vor    ");
+    hudHint(25, 3, "<+A", "zur" UE "ck");
     details(s);
-    label(1, 6, s->browse ? "Start Haus vor      Links+Start zur" UE "ck" : legend, PAPER);
-    label(1, 7, "Kreuz Lupe     C Etage          B Ende", GOLD);
+    if (s->browse)
+    {
+        hudHint(1, 6, "S", "Haus vor     ");
+        hudHint(20, 6, "<+S", "zur" UE "ck");
+    }
+    else legend(6);
+    hudHint(1, 7, "*", "Lupe");
+    hudHint(16, 7, "C", "Etage");
+    hudHint(32, 7, "B", "Ende");
     panelShow();
 }
 
@@ -434,7 +452,7 @@ static void initVideo(void)
     VDP_setVerticalScroll(BG_B, 0);
     VDP_setHorizontalScroll(BG_A, 0);
     VDP_setHorizontalScroll(BG_B, 0);
-    panelInit(FONT, FLOOR_PANEL_ROWS);
+    hudInit(FONT, FLOOR_PANEL_ROWS);
     PAL_setPalette(PAL0, floorInk, CPU);
     PAL_setPalette(PAL2, surveyPalette, CPU);
     PAL_setColors(16 * GOLD + 3, inks, 7, CPU);

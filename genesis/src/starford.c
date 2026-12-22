@@ -99,7 +99,7 @@ static void actorRow(const CrewActor *a, unsigned short row)
         label(23, row, names[who], who == MATT ? GOLD : PAPER);
     }
     if (waiting(a)) label(34, row, "Funk", GOLD);
-    else if (type) timeLabel(33, row, (a->action.ticks - a->elapsed + 2u) / 3u);
+    else if (type) timeLabel(32, row, (a->action.ticks - a->elapsed + 2u) / 3u);
 }
 
 static const char *hint(const Practice *p)
@@ -121,7 +121,7 @@ static void draw(const Practice *p, int fast)
 {
     const CrewActor *a = p->crew.actors;
     panelClear();
-    label(1, 0, "Starford - Funk" UE "bung", GOLD);
+    hudTitle(1, "Starford / Funk" UE "bung");
     label(26, 0, fast ? "x32" : " x1", GOLD);
     timeLabel(33, 0, p->crew.ticks / 3);
     label(1, 1, "Pflichtplan: nur Synchronisation", PAPER);
@@ -133,6 +133,7 @@ static void draw(const Practice *p, int fast)
         if (i == p->selected) label(1, i + 1, ">", GOLD);
         label(3, i + 1, names[i], i == p->selected ? GOLD : PAPER);
         actorRow(a + i, i + 1);
+        if (i == p->selected) hudSelect(i + 1);
     }
     label(1, 5, "Wachen:", PAPER);
     for (unsigned short i = 0; i < job.guards; ++i)
@@ -152,8 +153,11 @@ static void draw(const Practice *p, int fast)
         if (busy) timeLabel(33, 6, (m->action.ticks - m->elapsed + 2u) / 3u);
     }
     label(1, 7, hint(p), GOLD);
-    label(1, 8, "Oben/Unten Ziel   A Funken   C x32", PAPER);
-    label(1, 9, "B Zur" UE "ck                Start Neustart", PAPER);
+    hudHint(1, 8, "^v", " Ziel");
+    hudHint(12, 8, "A", "Funken");
+    hudHint(25, 8, "C", "x32");
+    hudHint(1, 9, "B", "Zur" UE "ck");
+    hudHint(25, 9, "S", "Neustart");
     panelShow();
 }
 

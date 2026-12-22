@@ -25,6 +25,38 @@ enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER };
 void panelPortrait(unsigned short picture, unsigned short hints);
 void panelShow(void);
 
+// Live game panels use resident patterns only. Buttons: A/B/C, S (Start),
+// + or / for chords or alternatives, * for the pad, ^v and <> for arrows.
+enum { HUD_TILES = PANEL_FONT_COUNT + 30 };
+enum { HUD_ENTRY, HUD_ALARM, HUD_LOOT, HUD_CHECK };
+#ifdef __m68k__
+void hudInit(unsigned short firstTile, unsigned short height);
+void hudTitle(unsigned short x, const char *text);
+void hudHint(unsigned short x, unsigned short y, const char *buttons, const char *text);
+void hudRule(unsigned short y);
+void hudSelect(unsigned short y);
+void hudIcon(unsigned short x, unsigned short y, unsigned short mark);
+void hudProgress(unsigned short filled);
+#else
+#define hudInit panelInit
+#define hudTitle(x, title) label(x, 0, title, GOLD)
+#define hudRule(y) ((void)0)
+#define hudSelect(y) ((void)0)
+#define hudIcon(x, y, mark) ((void)0)
+static inline void hudHint(unsigned short x, unsigned short y, const char *buttons, const char *text)
+{
+    while (*buttons)
+    {
+        char key[] = {*buttons++, 0};
+        const char *s = *key == '<' ? "Links" : *key == '>' ? "Rechts" : *key == 'S' ? "Start" : key;
+        label(x, y, s, GOLD);
+        while (*s++) ++x;
+    }
+    label(x, y, " ", PAPER);
+    label(x+1, y, text, PAPER);
+}
+#endif
+
 // Modal menus: title at (1,0), optional right-aligned fields after a gap,
 // body on rows 2..8. A '>' in column 1 marks a choice starting in column 3.
 // Separate button commands by two spaces: "A Kaufen  C Verkaufen  B Zurück".

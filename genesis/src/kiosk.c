@@ -17,7 +17,7 @@ enum
     VIEW_ROWS = 22
 };
 enum { EDIT, PLAY, RESULT };
-_Static_assert((HUD + PANEL_FONT_COUNT + FONT_LEN) * 32 <= 0xC000, "VRAM full");
+_Static_assert((HUD + HUD_TILES + 18*32 + FONT_LEN) * 32 <= 0xC000, "VRAM full");
 
 static Plan plan;
 static Replay replay;
@@ -57,20 +57,16 @@ static void showPlayback(bool fast)
     label(2, 2, steps[action], PAPER);
     if (action >= OPEN_DOOR && action != NO_ACTION)
     {
-        static const char bar[] = "#######################";
-        enum { WIDTH = sizeof(bar) - 1 };
         u16 ticks = planDuration[action];
         u16 left = (ticks - replay.elapsed + 2) / 3;
-        u16 filled = WIDTH * replay.elapsed / ticks;
         char number[8];
         uintToStr(left, number, 1);
-        label(2, 3, "[-----------------------]", PAPER);
-        label(3, 3, bar + WIDTH - filled, GOLD);
+        hudProgress(23 * replay.elapsed / ticks);
         label(29, 3, "noch    s", PAPER);
         label(left < 10 ? 35 : 34, 3, number, GOLD);
     }
-    label(2, 5, fast ? "Tempo x32" : "C halten: Tempo x32", fast ? GOLD : PAPER);
-    label(27, 5, "B Zum Plan", GOLD);
+    hudHint(2, 4, "C", fast ? "Tempo x32" : "halten: Tempo x32");
+    hudHint(27, 4, "B", "Zum Plan");
 }
 
 static void showPanel(const Burglar *actor, bool fast, bool onward)
@@ -81,6 +77,7 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
     const char *title = mode == EDIT ? "KIOSK / PLAN" : mode == PLAY ? "EINBRUCH" : "ERGEBNIS";
     if (practice) title = mode == EDIT ? "TEST / PLAN" : mode == PLAY ? "PROBELAUF" : "TESTERGEBNIS";
     label(2, 0, title, GOLD);
+    hudRule(1);
     uintToStr(seconds / 60, number, 2);
     number[2] = ':';
     uintToStr(seconds % 60, number + 3, 2);
@@ -94,24 +91,29 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
     else if (mode == EDIT)
     {
         u16 action = editAction();
-        label(2, 2, editHint(action), PAPER);
-        if (plan.count < sizeof(plan.actions)) label(2, 4, "Kreuz Gehen", GOLD);
-        label(21, 4, plan.count ? "B Schritt zur" UE "ck" : onward ? "B Weiter" : "B Zum Titel", GOLD);
-        label(2, 5, action == NO_ACTION ? "C Speichern" : "A/C Aktion", GOLD);
-        if (plan.count) label(21, 5, practice ? "Start Probelauf" : "Start Einbruch", GOLD);
+        label(2, 2, editHint(action), action == NO_ACTION ? PAPER : GOLD);
+        if (plan.count < sizeof(plan.actions)) hudHint(2, 4, "*", "Gehen");
+        hudHint(21, 4, "B", plan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
+        if (action == NO_ACTION) hudHint(2, 5, "C", "Speichern");
+        else hudHint(2, 5, "A/C", "Aktion");
+        if (plan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
     }
     else
     {
         const char *hint = escaped ? "Mit der Beute entkommen!" :
                            !actor->loot ? "Keine Beute! Erst zur Kasse." :
                            !atCar(actor) ? "Zu weit vom Fiat. Beute verloren!" : "Auftrag nicht abgeschlossen.";
-        label(2, 2, hint, PAPER);
-        label(2, 4, onward ? "A Weiter" : "A Zum Titel", GOLD);
-        label(21, 4, "B Zum Plan", GOLD);
-        label(2, 5, "C Speichern", GOLD);
-        label(21, 5, "Start Wiederholen", GOLD);
+        label(2, 2, hint, GOLD);
+        hudHint(2, 4, "A", onward ? "Weiter" : "Zum Titel");
+        hudHint(21, 4, "B", "Zum Plan");
+        hudHint(2, 5, "C", "Speichern");
+        hudHint(21, 5, "S", "Wiederholen");
     }
-    if (saved) label(2, 3, "Spielstand und Plan gespeichert.", PAPER);
+    if (saved)
+    {
+        hudIcon(2, 3, HUD_CHECK);
+        label(4, 3, "Spielstand und Plan gespeichert.", PAPER);
+    }
     panelShow();
 }
 
@@ -150,7 +152,7 @@ static void initKiosk(const GameState *game)
     PAL_setPalette(PAL2, actor_palette, CPU);
     VDP_loadTileData((const u32 *)floor_tiles, FLOOR, ACTOR - FLOOR, DMA);
     VDP_loadTileData((const u32 *)actor_tiles, ACTOR, HUD - ACTOR, DMA);
-    panelInit(HUD, 28 - VIEW_ROWS);
+    hudInit(HUD, 28 - VIEW_ROWS);
     for (u16 i = 0; i < 32; ++i) cachedRows[i] = 0xffff;
     mode = EDIT;
     saved = 0;

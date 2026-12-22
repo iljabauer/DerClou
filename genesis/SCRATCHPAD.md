@@ -11,6 +11,10 @@
   `build/genesis/menus2/panels.png`. Packing the 24 opening tilemaps left
   23,608 bytes before SRAM. Portable, SDL and GX cartridge/full-route checks
   passed at both rates with matching SRAM. Next: compact gameplay panels.
+- Planner, kiosk, survey and Starford: reviewed `build/genesis/hud3/panels.png`.
+  The 128-tile resident HUD leaves 15,828 ROM bytes free. GX cartridge,
+  longplay through credits and memory profiles passed at 50/60 Hz with the
+  original timing checks. Next: intro hint, credits and end card.
 
 ## Dialogue portraits — 2026-12-22
 

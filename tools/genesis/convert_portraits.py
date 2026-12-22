@@ -78,6 +78,39 @@ def font(out):
             out.write('    ' + ', '.join('0x' + data[i:i+8] for i in range(0, len(row), 8)) + ',\n')
         out.write('};\n')
 
+    # Give the MENU strokes a slightly heavier leading edge in an 8px cell.
+    out.write('static const unsigned int hud_masks[] = {\n')
+    for mask in range(32):
+        bits = [1] + [2 if mask & i else 1 for i in (16, 16, 8, 4, 2, 1)] + [1]
+        out.write('    0x' + ''.join(map(str, bits)) + ',\n')
+    out.write('};\n')
+
+    # Resident 8px-high keycaps. Fit Start in five tiles and each letter in
+    # two. Even the dark pixels must be opaque over the moving floor.
+    # Keep one scanline between adjacent buttons, with a solid cap above
+    # and below each letter so A and B don't open into the background.
+    letters = {'A': (14, 17, 31, 17, 17), 'B': (30, 17, 30, 17, 30),
+               'C': (15, 16, 16, 16, 15), 'S': (15, 16, 14, 1, 30),
+               'T': (31, 4, 4, 4, 4), 'R': (30, 17, 30, 18, 17)}
+    buttons = []
+    for key in ('A', 'B', 'C', 'START'):
+        width = 6 * len(key) + 5
+        rows = [bytearray([2] * width) for _ in range(8)]
+        rows[0][:] = bytes([1, 1] + [15] * (width-4) + [1, 1])
+        rows[6][:] = bytes([1, 1] + [2] * (width-4) + [1, 1])
+        rows[7][:] = bytes([1] * width)
+        for i, char in enumerate(key):
+            for y, mask in enumerate(letters[char]):
+                for x in range(5):
+                    if mask & (16 >> x):
+                        rows[y+1][3+6*i+x] = INK
+        for x in range(0, len(rows[0]), 8):
+            for row in rows:
+                tile = row[x:x+8].ljust(8, b'\x01')
+                for a, b, c, d in zip(*[iter(tile)] * 4):
+                    buttons.append(a << 12 | b << 8 | c << 4 | d)
+    write_array(out, 'hud_buttons', buttons)
+
 
 def generate(path):
     faces = list(portraits())

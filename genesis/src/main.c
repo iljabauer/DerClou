@@ -231,15 +231,19 @@ int main(bool hardReset)
         if (page < ARRIVAL && (pressed & (BUTTON_C | BUTTON_LEFT | BUTTON_RIGHT)))
         {
             VDP_setEnable(FALSE);
-            panelInit(PORTRAIT, 10);
             if (pressed & BUTTON_LEFT)
             {
                 investigate(0);
                 audioPlay(MUSIC_TITLE);
             }
-            else if (pressed & BUTTON_RIGHT) extras();
+            else if (pressed & BUTTON_RIGHT)
+            {
+                hudInit(PORTRAIT, 10);
+                extras();
+            }
             else
             {
+                panelInit(PORTRAIT, 10);
                 int loaded = loadKiosk(&game);
                 if (loaded)
                 {

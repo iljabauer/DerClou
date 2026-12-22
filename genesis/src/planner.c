@@ -12,6 +12,7 @@ enum { NO_MENU, COMMAND_MENU, TOOL_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, SAVE, LOAD, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
+static const char savedPlan[] = "Plan gespeichert", loadedPlan[] = "Plan geladen";
 
 typedef struct
 {
@@ -193,7 +194,7 @@ static int fileCommand(Planner *p)
         case PLANFILE_CONFIRM: break;
         case PLANFILE_OK:
             if (!save && !restart(p, 0)) return 0;
-            p->message = save ? "Plan gespeichert" : "Plan geladen";
+            p->message = save ? savedPlan : loadedPlan;
             break;
         case PLANFILE_EMPTY: p->message = "Kein Plan gefunden"; break;
         case PLANFILE_PROTECTED: p->message = "Speicherplatz gesch" UE "tzt"; break;
@@ -338,7 +339,8 @@ static void actionLine(const Planner *p)
     if (!preview && actor->ended) { label(1, 3, "Spur beendet", PAPER); return; }
     if (!a->type)
     {
-        label(1, 3, preview ? "A: Keine Aktion in Reichweite" : "Bereit", PAPER);
+        if (preview) hudHint(1, 3, "A:", "Keine Aktion in Reichweite");
+        else label(1, 3, "Bereit", PAPER);
         return;
     }
     if (a->type == CREW_SIGNAL || a->type == CREW_WAIT_SIGNAL)
@@ -375,7 +377,7 @@ static void actionLine(const Planner *p)
     }
     if (preview)
     {
-        label(1, 3, "A:", GOLD);
+        hudHint(1, 3, "A:", "");
         unsigned short x = detail ? shortName(4, 3, detail) + 1 : 4;
         label(x, 3, verb, GOLD);
     }
@@ -393,15 +395,15 @@ static const char *commandHint(const Planner *p)
         return "Zurzeit nicht m" OE "glich";
     switch (p->command)
     {
-        case SWITCH: return p->other == p->slot ? "Keine weitere freie Spur" : "Links/Rechts: Einbrecher w" AE "hlen";
-        case WAIT: return "Links/Rechts: Dauer w" AE "hlen";
+        case SWITCH: return p->other == p->slot ? "Keine weitere freie Spur" : "Einbrecher w" AE "hlen";
+        case WAIT: return "Dauer w" AE "hlen";
         case SEND: case RECEIVE:
             if (p->peer == p->slot || !hasRadio(p)) return "Partner und Funkger" AE "t n" OE "tig";
-            return p->command == SEND ? "Links/Rechts: Empf" AE "nger w" AE "hlen" : "Links/Rechts: Sender w" AE "hlen";
+            return p->command == SEND ? "Empf" AE "nger w" AE "hlen" : "Sender w" AE "hlen";
         case CLOSE: return "Offenes Ziel vor dir schliessen";
         case DROP: return "Beute in einem Sack ablegen";
         case CLEAR: return "Unten: Plan speichern oder laden";
-        default: return "Links/Rechts: Speicherplatz w" AE "hlen";
+        default: return "Speicherplatz w" AE "hlen";
     }
 }
 
@@ -414,7 +416,7 @@ static void draw(const Planner *p, int fast)
     int playing = p->mode == PLAY;
     plannerDraw(j, p->slot);
     panelClear();
-    label(1, 0, playing ? "Einbruch" : "Planung", GOLD);
+    hudTitle(1, playing ? "Einbruch" : "Planung");
     shortName(11, 0, j->plan.people[p->slot]->name);
     if (j->crew.ticks < 100 * 60 * 3) label(29, 0, "Zeit", GOLD);
     timeLabel(0, j->crew.ticks / 3, 0);
@@ -424,18 +426,19 @@ static void draw(const Planner *p, int fast)
     if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
     if (p->menu == TOOL_MENU)
     {
-        label(1, 2, "Werkzeug", GOLD);
+        label(3, 2, "Werkzeug", GOLD);
         label(12, 2, marketTool((uint16_t)p->tool.param)->name, PAPER);
-        label(1, 3, "Dauer (s)", GOLD);
+        hudSelect(2);
+        label(3, 3, "Dauer (s)", GOLD);
         number(12, 3, p->tool.ticks / 3);
         label(20, 3, "Lautst" AE "rke", GOLD);
         number(32, 3, p->noise);
-        label(1, 5, "Links/Rechts: Werkzeug wechseln", PAPER);
-        label(1, 6, "A Best" AE "tigen   B Abbruch", GOLD);
+        hudRule(4);
+        hudHint(1, 5, "<>", " Werkzeug wechseln");
     }
     else if (p->menu)
     {
-        label(1, 2, options[p->command], GOLD);
+        label(3, 2, options[p->command], GOLD);
         if (p->command == WAIT) label(20, 2, durations[p->wait], PAPER);
         if (p->command == SAVE || p->command == LOAD)
         {
@@ -449,9 +452,19 @@ static void draw(const Planner *p, int fast)
             else shortName(20, 2, j->plan.people[i]->name);
         }
         if (p->command == CLEAR) shortName(20, 2, j->plan.people[p->slot]->name);
-        label(1, 3, p->confirm ? "Plan " UE "berschreiben? A erneut dr" UE "cken" : "Oben/Unten: Befehle, Speichern, Laden", PAPER);
-        label(1, 5, commandHint(p), PAPER);
-        label(1, 6, "A Best" AE "tigen   B Abbruch", GOLD);
+        if (p->confirm)
+        {
+            label(3, 3, "Plan " UE "berschreiben?", GOLD);
+            hudSelect(3);
+        }
+        else
+        {
+            hudSelect(2);
+            hudHint(1, 3, "^v", " Befehle, Speichern, Laden");
+        }
+        hudRule(4);
+        if (p->command <= RECEIVE || p->command >= SAVE) hudHint(1, 5, "<> ", commandHint(p));
+        else label(1, 5, commandHint(p), PAPER);
     }
     else
     {
@@ -464,7 +477,11 @@ static void draw(const Planner *p, int fast)
             waiting = j->plan.people[i]->name;
             break;
         }
-        if (p->message) label(1, 2, p->message, GOLD);
+        if (p->message)
+        {
+            hudIcon(1, 2, p->message == savedPlan || p->message == loadedPlan ? HUD_CHECK : HUD_ALARM);
+            label(3, 2, p->message, GOLD);
+        }
         else if (!waiting)
         {
             label(1, 2, "Blick:", GOLD);
@@ -480,25 +497,32 @@ static void draw(const Planner *p, int fast)
             shortName(1, row, waiting);
             label(19, row, "wartet auf Funk", GOLD);
         }
+        if (!waiting || !p->message) hudRule(4);
         if (p->mode == STUCK && !editable(p, p->slot)) label(1, 3, "Pflichtplan", PAPER);
         else actionLine(p);
         if (playing)
         {
-            label(1, 5, fast ? "Tempo x32" : "C halten: Tempo x32", PAPER);
-            label(1, 6, "B Zur" UE "ck zur Planung", GOLD);
+            hudHint(1, 5, "C", fast ? "Tempo x32" : "halten: Tempo x32");
+            hudHint(1, 6, "B", "Zur" UE "ck zur Planung");
         }
         else
         {
             if (p->mode == SEEK) label(1, 5, "Vorschau ...", PAPER);
             else if (p->mode == READY)
             {
-                label(1, 5, "Kreuz: Gehen", PAPER);
+                hudHint(1, 5, "*", "Gehen");
                 if (p->suggested.type == CREW_USE && p->suggested.param - MARKET_TOOL < MARKET_TOOLS)
-                    label(17, 5, "C+A: Werkzeug w" AE "hlen", PAPER);
+                    hudHint(17, 5, "C+A", "Werkzeug w" AE "hlen");
             }
-            label(1, 6, editor.actors[p->slot].size ? "B R" UE "ckg" AE "ngig" : "B Ende", GOLD);
-            label(14, 6, "C Befehle  Start Einbruch", GOLD);
+            hudHint(1, 6, "B", editor.actors[p->slot].size ? "R" UE "ckg" AE "ngig" : "Ende");
+            hudHint(14, 6, "C", "Befehle");
+            hudHint(25, 6, "S", "Einbruch");
         }
+    }
+    if (p->menu)
+    {
+        hudHint(1, 6, "A", p->confirm ? "Erneut best" AE "tigen" : "Best" AE "tigen");
+        hudHint(23, 6, "B/C", "Abbruch");
     }
     panelShow();
 }
