@@ -1,5 +1,16 @@
 # Genesis port scratchpad
 
+## Alternate exits — 2026-12-22
+
+- `python3 -B genesis/tests/alternate.py --hz 50` and `--hz 60` passed on
+  GX `e098a9b3` and `6b279acc`. From genuine Baker Street, walk and Starford
+  passwords, tested Dart and monastery (ending 4), the family choice (5),
+  and prison after missing the power panels (2, tick 6090, 17 calls).
+  Verified distinct dialogue pages, time, flags and return to title.
+  Normal and Sabien victories passed on the illustrated ROM at both rates.
+  Reviewed the GX Tower briefing in `build/genesis/illustrated/review.png`.
+  Next: test Crown pickup and its briefing.
+
 ## Story illustrations — 2026-12-22
 
 - The Tower briefing uses picture 168 until the visit to the villa. The

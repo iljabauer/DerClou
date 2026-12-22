@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Play the Dart, family and Starford prison endings on a three-button GX pad.
+
+Run python3 -B genesis/tests/alternate.py --hz 60 and repeat with --hz 50.
+"""
+
+import argparse
+from pathlib import Path
+import struct
+
+import cartridge as gx
+import longplay
+from cartridge import check
+from longplay import taps
+from sabien import scenes
+
+
+# V1 hotel passwords obtained with pad input: longplay after Baker Street,
+# sabien after the walk and after the Tower (without the Crown).
+BAKER = 'DJAKBPAE7WCXDLJCRSFALKQAJKAG53ACUMALEA98N7F2ABH'
+WALK = 'DSMCABVBVZ5S5JF6ZXHNNV8CBCUMSCABUSUAP2T4A9JUAFEYAWJB9634V3Y2SA6Z'
+STARFORD = ('DSMCAB5KVZ5S567ALDHSCEXMDEEUGEH3Z9999EJ6TC'
+            'JSANWESDQENKPDWB8TEALKNBJSD93F4234ZTY2SAK3')
+
+
+def panel(game):
+    # Compare only the dialogue body within a run. Exclude animated scenery,
+    # speaker portraits, headers and controls; no fixed palette or art hashes.
+    frame = game.screen()
+    size = game.pixel_size
+    return b''.join(frame[(320*y+80)*size:(320*y+312)*size] for y in range(160, 204))
+
+
+def finish(game, title, pages, state, clock, label):
+    seen = set()
+    for i in range(pages):
+        body = panel(game)
+        pixels = memoryview(body).cast('H' if game.pixel_size == 2 else 'I')
+        check(body not in seen and len(set(pixels)) > 1, f'{label}: missing page {i+1}')
+        seen.add(body)
+        taps(game, 'A')
+    data = gx.campaign(game)
+    # Campaign.burglaries, milestone, phase, ending, then day and minute.
+    actual = tuple(data[862:866]), struct.unpack_from('>IH', data, 720)
+    check(actual == (state, clock), f'{label}: unexpected outcome {actual}')
+    check(game.screen() == title, f'{label}: did not return to title')
+    print(f'{game.hz} Hz: {label}, ending {state[-1]}, {pages} pages and title OK', flush=True)
+
+
+def dart(game, title):
+    gx.enter(game, BAKER)
+    longplay.checkpoint(game, 5, longplay.JOBS[2])
+    check(not gx.campaign(game)[860], 'expected Matt without a police badge')
+    taps(game, 'D2AL3A17')  # London visit: Gludo burns the office
+    scenes(game, 72)
+    taps(game, 'AR3A9')  # Walrus raid, first name, then Grull in prison
+    scenes(game, 81)
+    choice = panel(game)
+    taps(game, 'D')
+    check(panel(game) != choice, 'missing Dart choice')
+    taps(game, 'U')
+    check(panel(game) == choice, 'could not reselect the Dimensionsbrecher')
+    taps(game, 'A2')  # ask for it and accept Grull's reply
+    finish(game, title, 8, (5, 5, 0, 4), (712899, 632), 'Dart and monastery')
+    scenes(game, 82)
+
+
+def family(game, title):
+    gx.enter(game, WALK)
+    scenes(game, 100)
+    check(gx.campaign(game)[868] == 1, 'lost the walk with Sabien')
+    longplay.start_job(game, 9, longplay.JOBS[-1])
+    taps(game, 'A20')  # report through to ST_18_MATT_0
+    scenes(game, 102, 103)
+    first = panel(game)
+    taps(game, 'D')
+    check(panel(game) != first, 'missing second confession answer')
+    taps(game, 'A')  # give up burglary; ST_19_OLD_0
+    finish(game, title, 2, (9, 9, 1, 5), (712901, 605), 'Sabien and family')
+    scenes(game, 104)
+    check(not gx.campaign(game)[872], 'retirement continued to Southampton')
+
+
+def prison(game, title, world):
+    gx.enter(game, STARFORD)
+    check(gx.campaign(game)[864:866] == bytes([4, 0]), 'expected Starford available')
+    plan = longplay.Finale(game, world, True)
+    # Keep Matt at (13,32). Signal Ken and Briggs on schedule, but never
+    # switch the power panels. The team finishes and fails the objective.
+    plan.wait(2053)
+    plan.route('CDA', 2068)
+    plan.wait(630)
+    plan.route('CDRA', 2713)
+    plan.wait(3076)
+    plan.route('CDRA', 5804)
+    plan.replay(6090, 17, 0x143, [(13, 32), (299, 232), (289, 235), (275, 234)])
+    data = gx.campaign(game)
+    check(data[865] == 2 and not data[807], 'failed Starford marked complete or escaped prison')
+    scenes(game, 115)
+    # ST_28_OLD_1, THE_END_PRISON, THE_END_MONASTERY.
+    finish(game, title, 3, (9, 9, 4, 2), (719792, 977), 'Starford prison at tick 6090')
+
+
+def run(core, rom, symbols, hz):
+    with longplay.console(core, rom, symbols, hz) as (game, title):
+        dart(game, title)
+        family(game, title)
+        prison(game, title, longplay.world_offset(symbols))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
+    parser.add_argument('--core', type=Path, default=gx.CORE)
+    parser.add_argument('--rom', type=Path, default=gx.ROM)
+    parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
+    args = parser.parse_args()
+    run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
