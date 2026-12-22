@@ -1,5 +1,16 @@
 # Genesis port scratchpad
 
+## Review archive and notice checks — 2026-12-22
+
+- On `e098a9b3`, GX at both rates matched the two section III notices
+  against the original font after a full intro, a skipped intro and on the
+  end card. The local review packages passed manifest, indexed contents,
+  permissions, installation and byte-identical developer rebuild checks.
+  `profile_rom.py` measured 29,230 static bytes, 21,186 minimum free heap
+  bytes and estimated stack peaks of 2,064 NTSC / 2,060 PAL.
+- Repeat for the final candidate. This verifies visible emulator pixels and
+  packaged inputs. Television readability and distribution rights remain open.
+
 ## Final job menus — 2026-12-22
 
 - At Southampton and Starford choose **Einbruch planen**, **Objekt

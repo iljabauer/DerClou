@@ -99,8 +99,13 @@ public download or inclusion in the credits is not evidence of clearance.
 After creating both local packages, run `python3 -B genesis/tests/distribution.py`
 from the repository root. This executes the developer ZIP's build script in a
 fresh temporary directory under `build/genesis/packages/`. Use only the archives
-you just built locally. The check compares the shared notices, `INSTALL.txt`
-hash, binary archive, current ROM and cleanly rebuilt cartridge.
+you just built locally. The check verifies `SHA256SUMS`, both installation
+notices, the file lists and the contents and modes of every indexed developer
+input, then compares the archived, local and cleanly rebuilt cartridge.
+Repackage after any index changes. On GX, `cartridge.py` checks the notice
+glyphs against `MENU.FNT` after skipping the intro and on the end card;
+`profile_rom.py` checks them after letting the intro play. Verify readability
+and overscan separately on a television.
 
 ## Outstanding release checks
 

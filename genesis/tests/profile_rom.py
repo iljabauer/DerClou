@@ -126,6 +126,7 @@ class Profiler(cart.Console):
         self.until_set('second', self.hz * 180)  # first title panel bank swap
         self.finish('intro')
         title = self.screen()
+        cart.PanelStyle(title).notices(title)
         self.tap('down', 'a', *(['a'] * 12))
         self.expect(cart.EDIT, cart.START, 'Briggs shortcut')
         self.finish('Briggs -> edit')

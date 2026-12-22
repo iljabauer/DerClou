@@ -205,6 +205,29 @@ class PanelStyle:
         self.wine = colors(title, 90, 148, 230, 155).most_common(1)[0][0]
         check(len({self.ink, self.paper, self.gold, self.wine}) == 4, 'missing title colors')
 
+    def notices(self, frame, end_card=False):
+        # Compare visible pixels with the two lines required by section III
+        # of PublicLicenceContract.txt, independently of the tile converter.
+        sys.path.insert(0, str(TESTS.parents[1] / 'tools/genesis'))
+        try:
+            from convert_art import read_ilbm
+        finally:
+            sys.path.pop(0)
+        font = read_ilbm('MENU.FNT', indexed=True)
+        pixels = memoryview(frame).cast('H' if len(frame) == 320 * 224 * 2 else 'I')
+        lines = ('basierend auf der Originalversion von neo Software',
+                 'Details darüber finden Sie unter www.neo.at')
+        for y, line in zip((172, 184) if end_card else (200, 210), lines):
+            left = (320 - 6 * len(line)) // 2
+            for i, code in enumerate(line.encode('cp437')):
+                row, col = divmod(code - 32, 64)
+                for dy in range(9):
+                    start = (y + dy) * 320 + left + i * 6
+                    glyph = font[row * 9 + dy][col * 5:col * 5 + 5]
+                    expected = [bool(value) for value in glyph] + [False]
+                    check([p == self.paper for p in pixels[start:start+6]] == expected,
+                          f'notice at y={y}, character {i+1} differs from MENU.FNT')
+
     def footer(self, frame, name):
         strip = colors(frame, 0, 208, 320, 224)
         check(strip[self.ink] > 2500 and strip[self.gold] > 120 and strip[self.paper] > 90,
@@ -506,6 +529,7 @@ def exercise(game, saved):
     title = game.screen()
     style = PanelStyle(title)
     style.footer(intro, 'intro')
+    style.notices(title)
     route = read_route()
     if saved is not None:
         hotel_cursor(game, title, saved)
@@ -528,6 +552,10 @@ def exercise(game, saved):
         check(game.screen() != title, 'ending did not open')
         game.tap('start', wait=45)
         style.footer(game.screen(), 'credits')
+        # 37 credit lines and 14 empty lines, 16 pixels each. Hold A for
+        # 100 pixels/s, long enough to reach the fully faded-in end card.
+        game.frames(9 * game.hz, 'a')
+        style.notices(game.screen(), end_card=True)
         game.tap('b', wait=45)
         check(game.screen() == title, 'credits did not return to title')
         game.tap('right', 'a')

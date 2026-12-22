@@ -35,8 +35,8 @@ Read PublicLicenceContract.doc (original) and PublicLicenceContract.txt
 Installation: extract the binary ZIP, then load DerClou.bin in a compatible
 Genesis / Mega Drive emulator or copy it to a compatible flash cartridge.
 Use a three-button pad in port 1. Start skips the intro; use the D-pad to
-select, A to confirm and B to go back. Press C in the campaign hotel to
-view your password. Write it down, then press C at the title to enter it.
+select, A to confirm and B to go back. Press C in the campaign hotel or
+final mission menu to view your password. Press C at the title to enter it.
 Use A to type, B to erase, C to cancel and Start to continue.
 Burglary plans last only for the current mission. No battery is required.
 No emulator is supplied.
