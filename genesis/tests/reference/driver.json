@@ -1,0 +1,44 @@
+{
+  "source": "SDL Profi, normal money, headless Linux. Scripted dialogue/menu inputs, serialized actions, direct plPlayerAction ticks. No driver, roster, skill, inventory or reward overrides.",
+  "seeds": {"PlayStory": 3, "before_AddVTime_at_end_of_Briggs": 23, "plan_construction": 1},
+  "availability": "NPC movement is random. Seed 23 selects Justin in tcMovePersons at minute 660. Also observed him here without reseeding. His preferred locations are 4 and 49.",
+  "locations": {
+    "0": "Holland Street", "2": "Watling Street", "3": "Hotelzimmer", "4": "Fat Man's Pub",
+    "5": "Cars & Vans Büro", "6": "Werkzeughändler", "8": "Taxi", "9": "Kiosk", "10": "Kiosk, Fulham",
+    "48": "Ugley Dog Hotel", "49": "Walrus & the yellow shades", "53": "Mr. Maloya", "54": "Mr. Pooly",
+    "58": "Victoria Station", "59": "Polizei, Büro"
+  },
+  "recruit": {
+    "route": "As pc_story.json through Briggs acceptance, then Talk at the pub, Justin White, job offer, PERS_ANZ=0, NEW_THEEF=0, goodbye. Continue via shop to room as before.",
+    "location": 4, "minute": 660, "person": 9840, "name": "Justin White", "driving_173": 110,
+    "talk_minutes": 7, "upfront_cost": 0, "cash": 18, "quoted_driver_percent": 47,
+    "knows": true, "has": true, "join": true, "joined_by": false, "talk_bits": 14, "job_offer_count": 1
+  },
+  "organization": {
+    "minute": 819, "location": 3, "cash": 12, "crowbar_cost": 6, "car": 15, "seats": 2,
+    "joined_by_sorted": [9801, 9840], "driver": 9840, "check": 1, "displayed_matt_percent": 53,
+    "player_matts_part_before_evidence": 100, "radio_owned": false
+  },
+  "plan": {
+    "building": 509000, "area": 508001, "matt": "Phase 2, 214 ticks, unchanged", "driver": "WAIT 214",
+    "start_and_end_xy": [[44, 174], [64, 174]], "walk_ticks": [130, 0], "work_ticks": [84, 0], "wait_ticks": [0, 214],
+    "radio_calls": 0, "end_tick": 215, "seconds": 71, "escape_bits": 128, "plPlayer": 2
+  },
+  "evidence": {
+    "event": 24641536, "location": 59, "day": 712897, "start_minute": 622, "end_minute": 680,
+    "burglaries": 1, "cash": 12, "loot": {"9602": 190}, "caught": 0,
+    "matt": {"walk": 41, "work": 39, "known_to_police": 26},
+    "justin": {"wait": 47, "known_to_police": 15, "driving_173": 121, "knows": true, "has": true, "join": false, "joined_by": false, "talk_bits": 15},
+    "car_strike_before": 50, "car_strike_after": 90, "car_state": 80, "player_matts_part_after_learning": 62
+  },
+  "after_evidence": [
+    {"event": 24903680, "name": "SCENE_1ST_BURG", "location": 3, "end_minute": 697, "taxi_added": [22, 16, 75]},
+    {"event": 25427968, "name": "SCENE_CALL_BRIGGS", "location": 3, "end_minute": 847},
+    {"event": 25165824, "name": "SCENE_GLUDO_SAILOR", "location": 0, "SAILOR_MATT_1": 1, "end_minute": 884}
+  ],
+  "sale": {
+    "event": 17825792, "location": 53, "dealer": 9814, "minute": 892, "offer_varies_with_rng": true,
+    "observed_offer": 190, "matt_percent": 62, "received": 117, "cash_after": 129, "loot_removed": 9602
+  },
+  "radio": {"tool": 9527, "price": 140, "stock_after_first_job": false, "stock_after_direct_tcDone2ndBurglary_call": true}
+}
