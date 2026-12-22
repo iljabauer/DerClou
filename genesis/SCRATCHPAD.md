@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## Story illustrations — 2026-12-22
+
+- The Tower briefing uses picture 168 until the visit to the villa. The
+  Walrus kiss (157 over 141) accompanies Matt's narration in place of SDL's
+  timed pause. The walk uses 165 over Lisson Grove (158), and only the stay
+  choice shows 152 over Southampton (163). No extra button presses.
+- Isolated `check.py` passed. A host VDP stub rendered the four pictures and
+  Lisson Grove; every pixel matched the desktop `gfxMCGABlit` composites
+  after Genesis palette fitting (`build/genesis/illustrations/comparison.png`).
+  Street tables: 535,350 bytes (+42,280), 720 tiles maximum. SGDK `6b279acc`
+  uses 2,119,988 linked bytes, 2,228,224 padded. GX passed the solo route
+  at both rates. Next: verify the story cues. No full SDL scene or hardware test.
+
 ## Sabien route — 2026-12-22
 
 - `python3 -B genesis/tests/sabien.py --hz 60` and `--hz 50` passed on GX

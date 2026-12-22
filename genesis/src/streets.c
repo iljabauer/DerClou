@@ -148,21 +148,11 @@ static const u16 *drawMap(const u16 *data)
     return data;
 }
 
-int streetDraw(unsigned short location)
+static int drawPicture(u16 picture, u16 animation)
 {
-    const LondonLocation *loc = londonLocation(location);
-    // Direct draws (e.g. the epilogue) don't install the travel panel.
+    // Only travelScene installs a reusable location backdrop.
     currentLocation = LONDON_NONE;
     active = 0;
-    if (!loc) return 0;
-    // Prison is a composite in story.c, not a regular ANIMD entry. Building
-    // interiors (including Starford 65) have a single exit to their facade.
-    u16 picture = location == 64 ? 169 : loc->picture;
-    if (!picture && loc->exitCount == 1)
-    {
-        const LondonLocation *outside = londonLocation(londonExit(location, 0));
-        if (outside) picture = outside->picture;
-    }
     if (!picture) return 0;
     for (u16 i = 0; i < sizeof(streets) / sizeof(streets[0]); ++i)
     {
@@ -171,7 +161,7 @@ int streetDraw(unsigned short location)
         PAL_setPalette(PAL0, s->data, CPU);
         if (s->codes) PAL_setPalette(PAL2, s->data + 16, CPU);
         insets = drawMap(loadPatterns(s));
-        if (s->frames && loc->animation == s->animation)
+        if (s->frames && animation == s->animation)
         {
             active = s;
             phase = elapsed = 0;
@@ -179,6 +169,29 @@ int streetDraw(unsigned short location)
         return 1;
     }
     return 0;
+}
+
+int streetDraw(unsigned short location)
+{
+    const LondonLocation *loc = londonLocation(location);
+    if (!loc) return drawPicture(0, 0);
+    // Prison is a composite in story.c, not a regular ANIMD entry. Building
+    // interiors (including Starford 65) have a single exit to their facade.
+    u16 picture = location == 64 ? 169 : loc->picture;
+    if (!picture && loc->exitCount == 1)
+    {
+        const LondonLocation *outside = londonLocation(londonExit(location, 0));
+        if (outside) picture = outside->picture;
+    }
+    return drawPicture(picture, loc->animation);
+}
+
+void streetIllustration(unsigned short picture)
+{
+    VDP_setEnable(FALSE);
+    VDP_clearPlane(BG_A, TRUE);
+    drawPicture(picture, 0);
+    VDP_setEnable(TRUE);
 }
 
 void streetAnimate(void)

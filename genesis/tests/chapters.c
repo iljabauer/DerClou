@@ -1,12 +1,19 @@
 #include "chapters.h"
 #include "panel.h"
 #include "password.h"
+#include "streets.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 static unsigned shown, scenes[82], choice, nextButton, frame;
+static unsigned pictures[256];
 static const char *taps;
+void streetIllustration(unsigned short picture)
+{
+    assert(picture < 256);
+    ++pictures[picture];
+}
 void travelScene(unsigned short location)
 {
     assert(location < 82);
@@ -280,7 +287,9 @@ static void forced(Campaign *c, int romance)
     chaptersNext(c, 3);
     assert(shown == before);
     assert(campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
+    unsigned briefings = pictures[168];
     chaptersNext(c, 66);
+    assert(pictures[168] == briefings + 1);
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
     checkpoint(c);
     Campaign failed = *c;
@@ -319,7 +328,7 @@ int main(void)
     chaptersNext(&c, 49);
     assert(!c.ending && !choice);
     chaptersNext(&c, 49);
-    assert(narrativeCount(&c.history, 35913728));
+    assert(narrativeCount(&c.history, 35913728) && pictures[157] == 1);
     job(&c, 509008, 6);
     assert(c.present);
     chaptersNext(&c, 7);
@@ -328,13 +337,15 @@ int main(void)
     chaptersNext(&c, 61);
     job(&c, 509017, 8);
     chaptersNext(&c, 61);
-    assert(c.inLove);
+    assert(c.inLove && pictures[165] == 1);
     assert(marketBuy(&c.shop, &c.wallet.money, 10, marketCar(10)->state) == MARKET_OK);
     Campaign family = c;
     choice = 1;
     job(&family, 509007, 9);
     assert(family.ending == CAMPAIGN_FAMILY && !family.southStarted);
+    assert(pictures[152] == 1);
     job(&c, 509007, 9);
+    assert(pictures[152] == 1);
     forced(&c, 1);
     decline();
     puts("Chapters: kiosk, London jobs, Dart, family, Tower, Starford and both monastery branches passed");

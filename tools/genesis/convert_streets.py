@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert London backgrounds and their animated insets to resident VDP tiles."""
+"""Convert London backgrounds, animated insets and story illustrations to VDP tiles."""
 
 import argparse
 import struct
@@ -13,7 +13,10 @@ from convert_intro import chunks, unpack_tile
 # LOCATION.LST numbers with full-resolution travel or story art. All other
 # ANIMD exteriors are static survey previews at half resolution on each axis.
 FULL = (*range(9), 10, 12, 14, 25, 47, *range(48, 55), *range(58, 64), 66, 75)
-ROM_LIMIT = 435652 + 60 * 1024
+# story.c gfxShow: inset picture -> underlying picture. Only FAMILY uses
+# GFX_OVERLAY (transparent index 0); the others copy the entire rectangle.
+INSETS = {152: 163, 157: 141, 165: 158, 169: 161}
+ROM_LIMIT = 560 * 1024
 TILES = 40 * 18
 
 
@@ -41,6 +44,9 @@ def scenes():
         pic, *anim = descriptions[key]
         if anim or pic not in pictures:
             pictures[pic] = anim if nr in FULL else None
+    pictures[168] = []  # tcDoneMafia, full screen
+    for pic in INSETS:
+        pictures[pic] = None if pic == 169 else []  # retain the prison preview
     return pictures
 
 
@@ -149,12 +155,23 @@ def preview(background):
     return data, b'', (len(patterns) // 4, 0, 0, 0, 0, 0, 0)
 
 
-def encode(name, anim, collections):
+def encode(pic, anim, pics, collections):
+    name = collections[int(pics[INSETS.get(pic, pic)][1])][1].upper()
     image, colors = read_ilbm(name, with_palette=True)
     # WERKZEUG and REZEPTIO lack the rightmost pixel, HOTEL the last row.
     background = [[BLACK] * 320 for _ in range(144)]
     for dest, row in zip(background[:140], image):
         dest[:len(row)] = row
+    if pic in INSETS:
+        coll, sx, sy, width, height, x, y = map(int, pics[pic][1:])
+        inset = read_ilbm(collections[coll][1].upper(), indexed=True)
+        if x + width > 320 or y + height > 140 or sx + width > len(inset[0]) or sy + height > len(inset):
+            raise ValueError(f'Invalid story inset {pic}')
+        # gfxShow without GFX_BLEND_UP keeps the backdrop's palette.
+        for dy, row in enumerate(inset[sy:sy + height], y):
+            for dx, index in enumerate(row[sx:sx + width], x):
+                if pic != 152 or index:
+                    background[dy][dx] = colors[index]
     if anim is None:
         return preview(background)
     if anim:
@@ -190,18 +207,9 @@ def generate(folder):
     entries = []
     size = 512  # horizontal doubling table
     for pic, anim in scenes().items():
-        name = collections[int(pics[pic][1])][1].upper()
-        data, codes, info = encode(name, anim, collections)
+        data, codes, info = encode(pic, anim, pics, collections)
         entries.append((pic, data, codes, info))
         size += len(data) * 2 + len(codes) + (len(codes) & 1) + 18
-    # tcDonePrison: picture 169 at (50,50) on the police backdrop. Location
-    # 64 has no ANIMD entry; give it a static composite for the prison ending.
-    police = read_ilbm('POLICE')
-    for y, row in enumerate(read_ilbm('PRISON'), 50):
-        police[y][50:130] = row
-    data, codes, info = preview(police)
-    entries.append((169, data, codes, info))
-    size += 2 * len(data) + 18
     if size > ROM_LIMIT - 2048:  # reserve room for the C loader
         raise ValueError(f'Street art exceeds ROM budget: {size} bytes')
     folder.mkdir(parents=True, exist_ok=True)

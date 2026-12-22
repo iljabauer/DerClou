@@ -1,6 +1,7 @@
 #include "chapters.h"
 #include "followup.h"
 #include "panel.h"
+#include "streets.h"
 #include "travel.h"
 
 enum { LISSON = 61, SABIEN = 62, SOUTH = 63, STARFORD = 66 };
@@ -192,6 +193,7 @@ static int display(void *context, const NarrativeEvent *e)
 {
     Visit *visit = context;
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT && e->value == CAMPAIGN_TOWER) travelScene(47);
     int answer = narrativePanel(0, e);
     if (e->kind == NARRATIVE_CHOICE) visit->choice = answer;

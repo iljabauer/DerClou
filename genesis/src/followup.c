@@ -51,8 +51,18 @@ int followupRead(const char *key)
 
 static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count)
 {
+    // Keep the SDL illustrations on the existing pages. Its timed kiss
+    // follows the narration; here it accompanies that same narration.
+    static const uint8_t pictures[FOLLOWUP_SECTIONS] = {
+        [F_ST_3_OLD_0] = 157, [F_ST_13_OLD_0] = 165,
+        [F_ST_19_OLD_0] = 152, [F_ST_25_PATE_0] = 168
+    };
     for (unsigned i = 0; i < count; ++i)
+    {
+        uint8_t pic = pictures[ids[i]];
+        if (pic && show(view, NARRATIVE_PICTURE, 0, pic) < 0) return FOLLOWUP_CANCEL;
         if (speak(view, followupSection(ids[i])) < 0) return FOLLOWUP_CANCEL;
+    }
     return 0;
 }
 

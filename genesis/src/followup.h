@@ -11,7 +11,7 @@ const NarrativeText *followupText(const char *key);
 int followupRead(const char *key); // same controls and result as narrativeRead
 
 // Presentation only. Null view (or sink) uses narrativePanel, panelInit(..., 10).
-// Custom sinks receive SAY/CHOICE, VISIT and PRESENT. A birthday greeting's
+// Custom sinks receive SAY/CHOICE, VISIT, PICTURE and PRESENT. A birthday greeting's
 // value is the guest's object ID. Event and text valid during the callback.
 typedef struct {
     NarrativeSink sink;

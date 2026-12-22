@@ -48,7 +48,7 @@ static void checkBook(void)
 typedef struct {
     const char *lines[24];
     int answer;
-    unsigned n, cancelAt, guest, rolled;
+    unsigned n, cancelAt, guest, rolled, picture, pictureAt;
     uint32_t visit, present;
 } Trace;
 
@@ -56,6 +56,13 @@ static unsigned seen[FOLLOWUP_SECTIONS];
 static int collect(void *context, const NarrativeEvent *e)
 {
     Trace *t = context;
+    if (e->kind == NARRATIVE_PICTURE)
+    {
+        assert(!e->text && !t->picture);
+        t->picture = e->value;
+        t->pictureAt = t->n;
+        return 0;
+    }
     if (e->kind == NARRATIVE_VISIT) { t->visit = e->value; return 0; }
     if (e->kind == NARRATIVE_PRESENT) { t->present = e->value; return 0; }
     assert(e->kind == NARRATIVE_SAY || e->kind == NARRATIVE_CHOICE);
@@ -96,6 +103,12 @@ static void checkScenes(void)
     }
     assert(count == 28);
     t = (Trace){0};
+    assert(!followupPlay(&c, 35913728, &view) && t.n == 2);
+    assert(t.picture == 157 && t.pictureAt == 1 && !strcmp(t.lines[1], "ST_3_OLD_0"));
+    t = (Trace){0};
+    assert(!followupPlay(&c, 39059456, &view) && t.n == 1);
+    assert(t.picture == 165 && !t.pictureAt && !strcmp(t.lines[0], "ST_13_OLD_0"));
+    t = (Trace){0};
     assert(!followupPlay(&c, 38010880, &view) && t.n == 2);
     assert(!strcmp(t.lines[0], "A_CALL_FOR_YOU") && !strcmp(t.lines[1], "ST_10_SABIEN"));
     t = (Trace){.cancelAt = 3};
@@ -122,6 +135,8 @@ static void checkScenes(void)
         t = (Trace){.answer = answer};
         int choice = followupPlay(&c, 40632320, &view);
         assert(!c.ending && !narrativeCount(&c.history, 40632320));
+        assert(t.picture == (answer == 1 ? 152 : 0));
+        if (answer == 1) assert(t.pictureAt == 5 && !strcmp(t.lines[5], "ST_19_OLD_0"));
         if (answer == 2) { assert(choice == FOLLOWUP_CANCEL); continue; }
         assert(choice == answer && t.n == 5u + answer);
         assert(campaignScene(&c, 40632320, 62, choice) == (answer ? LONDON_NONE : 63));
@@ -149,6 +164,7 @@ static void checkFinal(void)
         c.loot[CAMPAIGN_CROWN - MARKET_LOOT] = love;
         assert(campaignFinal(&c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
         assert(!followupTower(&c, &view) && t.n == 10 && t.visit == 25);
+        assert(t.picture == 168 && t.pictureAt == 1 && !strcmp(t.lines[1], "ST_25_PATE_0"));
         assert(!strcmp(t.lines[0], love ? "ST_25_OLD_0" : "ST_25O_OLD_0"));
         assert(!strcmp(t.lines[8], "KEN_PLAN"));
         t = (Trace){0};

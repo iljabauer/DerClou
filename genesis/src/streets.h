@@ -7,6 +7,10 @@
 // VDP for an unknown location or a name with no illustration.
 int streetDraw(unsigned short location);
 
+// Between dialogue panels, replace the backdrop with a static gfxShow
+// picture. Keep the travel panel tiles and music; no arrival effects.
+void streetIllustration(unsigned short picture);
+
 // Optional: call once per frame while the London backdrop is visible.
 // Queues only tilemap changes. Safe after a failed streetDraw.
 void streetAnimate(void);
