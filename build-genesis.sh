@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+# SGDK generates boot sources and intermediates in its project directory.
+project="$PWD/build/genesis/project"
+mkdir -p "$project/src/boot" "$project/inc" "$project/res"
+cp genesis/src/main.c "$project/src/"
+cp genesis/src/boot/rom_head.c "$project/src/boot/"
+python3 -B tools/genesis/convert_art.py "$project/inc/art.h"
+python3 -B tools/genesis/convert_dialogue.py "$project/inc/dialogue.h"
+
+# SGDK 2.11, multi-architecture image for arm64 and amd64.
+image=docker.io/ewrogers/sgdk@sha256:1d8dd3f289ef9ed1c7186b68b47a1977bc02b2bcbd72903e7682f6b19ce7d0df
+docker run --rm --user "$(id -u):$(id -g)" -v "$project:/workspace" "$image" build
+# Set the inclusive end address and word checksum on the padded cartridge image.
+python3 - "$project/out/rom.bin" <<'PY'
+from pathlib import Path
+import struct
+import sys
+
+rom = bytearray(Path(sys.argv[1]).read_bytes())
+checksum = sum(word for word, in struct.iter_unpack('>H', rom[0x200:])) & 0xffff
+struct.pack_into('>H', rom, 0x18e, checksum)
+struct.pack_into('>I', rom, 0x1a4, len(rom) - 1)
+Path('build/genesis/DerClou.bin').write_bytes(rom)
+PY
+echo 'ROM: build/genesis/DerClou.bin'
