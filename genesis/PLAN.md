@@ -4,7 +4,7 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `e631bce1`, three-button campaigns from Victoria
+**Current status:** On `a7879fa5`, three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay

@@ -58,7 +58,7 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
-with ROM `e631bce1…` and the matching longplay at `e027684` gave identical
+with ROM `a7879fa5…` and the matching longplay at `1a619aa` gave identical
 job records at 50 and 60 Hz. All 24 desktop object checks were in reach and
 matched the recorded timings. All nine scenes returned `2`, `0x80` (standard
 escape), zero alarm time and zero calls. Start/end positions, burglar time

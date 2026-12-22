@@ -144,7 +144,7 @@ and overscan separately on a television.
 
 ## Outstanding release checks
 
-The `e631bce1` cartridge passed the local [rebuild check](#rebuild-check),
+The `a7879fa5` cartridge passed the local [rebuild check](#rebuild-check),
 including the indexed file comparison and `INSTALL.txt` digest. The linked
 runtime components listed above were still present. Re-run these checks
 for every new image or archive. See [the work log](SCRATCHPAD.md) for the

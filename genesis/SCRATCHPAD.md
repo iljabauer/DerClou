@@ -1,5 +1,7 @@
 # Genesis port scratchpad
 
+[Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
+
 ## Runtime comparison — 2026-12-22
 
 - `python3 -B genesis/tests/runtime.py` on `a7879fa5` matched 22 sections
@@ -25,9 +27,8 @@
   emulators, compares PAL and NTSC captures against both route fixtures,
   runs the desktop player and verifies the Tower lookout draws. The ROM,
   SGDK symbols and both emulator core hashes remained unchanged during play.
-- [Prerequisites and console run sheet](HARDWARE.md). This command leaves
-  packages alone. Next: repeat with the integrated code and verify the
-  local drafts separately before moving to consoles.
+- [Prerequisites and console run sheet](HARDWARE.md). Verify the local
+  drafts separately before moving to consoles.
 
 ## Crew exhaustion — 2026-12-22
 
@@ -42,9 +43,9 @@
   and step at 1912 share one accelerated update. The host HUD test checked
   his name and the `PLAYER_UTW_EXHAUST` text while following Matt, then
   dismissal after two seconds of pad updates. Lookout reports take priority.
-- Host Tower replays finished at 2120 and 5604. Next: verify the combined
-  cartridge in GX and BlastEm. The forced-rest case uses a scripted host
-  plan; the ordinary campaign routes need not trigger the warning.
+- Host and GX Tower replays finished at 2120 and 5604. The forced-rest
+  case uses a scripted host plan; the ordinary campaign routes need not
+  trigger the warning.
 
 ## Linked runtime and package notices — 2026-12-22
 
@@ -56,8 +57,7 @@
   Isolated package tests rejected altered notices, missing sound sources
   and changed installation instructions. `distribution.py --archives-only`
   checks the local ZIPs without executing the archived build.
-- Next: verify the replacement ROM and rebuild the final developer ZIP.
-  Contributed code and artwork rights and GCC exception eligibility still
+- Contributed code and artwork rights and GCC exception eligibility still
   require review. Access to the original aPLib site required host approval.
 
 ## HSC detuning and slides — 2026-12-22
@@ -70,8 +70,12 @@
   driver at 50 and 60 Hz. Matched 25,648 mapped attacks including 3,409
   detuned notes, 853 slides, releases, drum timing and loop lengths.
   TITLE still attacks at tick 8 and loops after 2,217 ticks. Six FM voices
-  omit 3,390 source attacks and use different patches. Next: repeat cue
-  and PCM tests in GX and listen on real hardware.
+  omit 3,390 source attacks and use different patches.
+- On `a7879fa5`, sampled the live TITLE score pointer, regional pitch
+  table and row pointer in GX at the title screen. Between two successive
+  wraps, measured 654 packed rows in 7,309 NTSC / 6,091 PAL frames, within
+  one frame of 2,217 ticks at 18.2 Hz. Cue and PCM request tests passed
+  in both regions. Next: listen on real hardware.
 
 ## Apple Silicon launcher check — 2026-12-22
 
@@ -99,18 +103,22 @@
   `RAID_MATT_1` → hotel with the badge. Skipped intervening jobs and menus.
   Host travel, game, organization and chapter tests passed, including a
   restored campaign through job five and the Walrus raid without Dart.
-- GX `alternate.py` on isolated `c5dd5d74` passed at 50/60 Hz:
+- GX `alternate.py` on isolated `c5dd5d74` and combined `a7879fa5` passed at 50/60 Hz:
   after password entry Matt kept the badge and either £13 plus the £320
   ring or £139 after the kiosk sale. The regular Dart, family, prison and
-  emergency flight paths passed. Next: repeat on the integrated cartridge.
+  emergency flight paths passed.
 
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
-`e631bce1e3cd0f913a163da4a6182d1cf980728475d1d316980da2eb437acc2a`,
-header checksum `203E`. SGDK 2.11 linked 2,128,888 bytes and padded to
+`a7879fa572c3feb49e543dcc52d08493a3c23438a69aeda969cd1c2067e7855c`,
+header checksum `CCF8`. SGDK 2.11 linked 2,137,848 bytes and padded to
 2,228,224. Local Linux arm64 tests, using the patched image:
 
+- `python3 -B genesis/tests/validate.py -j 6` passed, with `fatigue.py`
+  run separately in both regions before its inclusion in the command.
+  Logs and hashes: `build/genesis/validation-t2e1z21j/`. Rechecked
+  `SHA256SUMS` for the ROM, symbols, GX and BlastEm.
 - `python3 -B genesis/tests/check.py`, `sh genesis/sdl/run.sh --check` and
   `python3 -B genesis/tests/music.py` passed. The SDL panel test runs the
   portable cartridge logic. The separate [desktop comparisons](tests/desktop/README.md)
@@ -129,8 +137,8 @@ header checksum `203E`. SGDK 2.11 linked 2,128,888 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,306 bytes static work RAM, minimum free heap
-  21,110 bytes, estimated stack 2,080 NTSC / 2,076 PAL of 2,560 bytes.
+- GX frame-end samples: 29,326 bytes static work RAM, minimum free heap
+  21,090 bytes, estimated stack 2,080 NTSC / 2,076 PAL of 2,560 bytes.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
@@ -143,7 +151,7 @@ header checksum `203E`. SGDK 2.11 linked 2,128,888 bytes and padded to
 
 The hotel condenses London travel. Some skill, fatigue, evidence and sale
 rules are approximations. The kiosk uses a fixed driver track. The reduced
-FM arrangements omit some notes and detuning; full speech is absent.
+FM arrangements omit some notes and use different patches; full speech is absent.
 Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
 and [release-owner review](DISTRIBUTION.md#outstanding-release-checks).
 
