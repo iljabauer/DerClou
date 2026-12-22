@@ -158,14 +158,20 @@ def shop(game, saved, title):
     # A two-frame tap as soon as the detail panel appears must survive
     # the remaining VBlanks used to load the truck.
     stock = game.screen()
-    game.frames(2, 'start')
-    for _ in range(20):
-        if game.screen() != stock:
-            break
-    else:
-        raise RuntimeError('truck details never appeared')
-    game.tap('b', wait=25)
-    gx.check(game.screen() == stock, 'B lost while loading the truck')
+    for key, delay in (('b', 0), ('start', 5)):
+        game.frames(2, 'start')
+        for _ in range(20):
+            if game.screen() != stock:
+                break
+        else:
+            raise RuntimeError('truck details never appeared')
+        game.frames(delay)
+        game.tap(key, wait=25)
+        if key == 'start':
+            panel.capture(game, 'truck condition after second Start')
+            panel.text(52, 193, 'Motor', panel.paper, 6)
+            game.tap('b', wait=25)
+        gx.check(game.screen() == stock, 'B lost while loading the truck')
     gx.check(gx.campaign(game) == before, 'truck preview changed the campaign')
     taps(game, 'BBB')
     gx.check(game.screen() == title, 'car shop did not return to title')

@@ -9,8 +9,10 @@ static const char *const categories[CATEGORIES] = {
 
 static unsigned prompt(const char *hint, unsigned mask)
 {
-    unsigned held = padRead();
     unsigned buffered = panelMenu(MENU_NORMAL, hint) & mask;
+    // The button that opened the page may have been released while
+    // the car was loading. Use the latest sample for the next edge.
+    unsigned held = padRead();
     for (;;)
     {
         unsigned now = nextFrame(), pressed = now & ~held & mask;
