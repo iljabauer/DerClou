@@ -183,6 +183,9 @@ class Console:
               f'{label}: expected mode {mode} {expected}, got mode {self.mode()} {actual}')
 
 
+HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
+
+
 def pub(game, title):
     game.tap('down', 'a')
     briggs = game.screen()
@@ -194,10 +197,9 @@ def pub(game, title):
     game.tap('b', 'a')
     # Background animation is time dependent. Compare the menu only via
     # the subsequent route: Holland St, hotel, Goldberg, Mami, pub.
-    route = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
-    game.tap(*route, wait=25)
+    game.tap(*HOTEL, wait=25)
     check(game.screen() == briggs, 'station did not lead to pub')
-    game.tap('b', 'a', *route, wait=25)
+    game.tap('b', 'a', *HOTEL, wait=25)
     check(game.screen() == briggs, 'station backtracking')
     game.tap(*(['a'] * 9))
     choice = game.screen()
@@ -264,6 +266,27 @@ def record(game, route):
         previous = end
 
 
+def adventure(game, route, title, sram):
+    game.tap(*(['a'] * 7), *HOTEL, *(['a'] * 12), wait=25)
+    game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
+    game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
+    record(game, route)
+    playback(game, route)
+    game.tap('c', 'a', wait=45)
+    # GX exposes both bus lanes. Find the odd-byte lane by its record magic.
+    lanes = [bytes(sram)[i::2] for i in (0, 1)]
+    data = next((lane for lane in lanes if lane[30720:30722] == b'DC'), None)
+    check(data is not None, 'missing adventure save in slot 1')
+    check(struct.unpack_from('>II', data, 5) == (712897, 12), 'adventure day/balance')
+    check(struct.unpack_from('>HHHB', data, 17) == (622, 190, 215, 59), 'office clock/loot/ticks')
+    check(data[28] == 1 and data[39] == 53, 'expected first job and Justin White share')
+    game.tap('a', wait=40)
+    check(game.screen() != title, 'skipped dealer')
+    game.tap('a', 'a', wait=40)
+    check(game.screen() == title, 'adventure did not return after settlement')
+    print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
+
+
 def slot_three(game):
     before = game.screen()
     game.tap('c')
@@ -298,6 +321,10 @@ def exercise(game, saved):
     title = game.screen()
     route = read_route()
     if saved is None:
+        game.tap('left', wait=40)
+        check(game.screen() != title, 'building atlas did not open')
+        game.tap('a', 'start', 'c', 'b', wait=40)
+        check(game.screen() == title, 'building atlas did not return to title')
         game.tap('right')
         check(game.screen() != title, 'Starford radio exercise did not open')
         game.tap('down', 'a', 'c', 'start', 'b', wait=25)
@@ -312,6 +339,8 @@ def exercise(game, saved):
     frames = playback(game, route)
     game.tap('a', wait=45)
     check(game.screen() == title, 'escape did not return to title')
+    if saved is None:
+        adventure(game, route, title, sram)
     print(f'{game.hz} Hz: {"restored SRAM" if saved else "both pub branches, recorded plan"}; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, title OK', flush=True)
     return bytes(sram)

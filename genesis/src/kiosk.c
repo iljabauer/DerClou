@@ -4,6 +4,8 @@
 #include "kiosk.h"
 #include "kiosk_art.h"
 #include "panel.h"
+#include "organize.h"
+#include "streets.h"
 #include "plan.h"
 #include "save.h"
 
@@ -22,6 +24,7 @@ static Replay replay;
 static u16 mode;
 static u16 cachedRows[32];
 static u16 saved;
+static bool adventure;
 
 static void showPanel(const Burglar *actor)
 {
@@ -62,7 +65,8 @@ static void showPanel(const Burglar *actor)
     }
     else
     {
-        keys = "A Titel  B Plan  C Sichern  START Neu";
+        keys = adventure && actor->loot && atCar(actor) ? "A Weiter  B Plan  C Sichern" :
+               "A Titel  B Plan  C Sichern  START Neu";
         hint = !atCar(actor) ? "Matt hat den Fiat nicht erreicht." :
                actor->loot ? "Mit der Beute entkommen!" : "Keine Beute. Versuch es nochmal!";
     }
@@ -123,6 +127,7 @@ void playKiosk(GameState *game, int resume)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
+    adventure = (game->events & GAME_ADVENTURE) != 0;
     if (!resume) planReset(&plan);
     audioPlay(MUSIC_HOTEL);
     initKiosk();
@@ -210,4 +215,9 @@ void playKiosk(GameState *game, int resume)
     VDP_setVerticalScroll(BG_B, 0);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
+    if (adventure && (game->events & GAME_ESCAPED))
+    {
+        settle(game);
+        streetStop();
+    }
 }

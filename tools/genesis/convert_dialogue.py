@@ -107,7 +107,7 @@ def generate(header):
 
     menu = ['Neues Spiel starten', 'Direkt zum Pub', 'Intro ansehen']
     for option in range(len(menu)):
-        page('NONE', '', menu, 'A Wählen   C Laden   Rechts Starford-Funk', option)
+        page('NONE', '', menu, 'A Wählen   C Laden   Links Pläne   Rechts Funk', option)
     header.write(f'#define ARRIVAL {len(entries)}\n')
     speech('ST_30_OLD')
     header.write(f'#define STATION {len(entries)}\n')
@@ -125,7 +125,7 @@ def generate(header):
     for option in range(2):
         page('MATT', 'MATT STUVYSUNT', choices, 'Oben/Unten    A  Wählen    B  Zurück', option)
     header.write(f'#define ACCEPT {len(entries)}\n')
-    speech('BRIGGS_BRIGGS_4', final='Zum Kiosk')
+    speech('BRIGGS_BRIGGS_4', final='Auftrag starten')
     header.write(f'#define DECLINE {len(entries)}\n')
     speech('BRIGGS_BRIGGS_5', final='Zum Titel')
 

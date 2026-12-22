@@ -316,11 +316,8 @@ int travel(GameState *game)
     {
         if (here == LONDON_PUB && trip.hotel == 2)
         {
-            // gameMeet includes the shortcut's 20 minutes. The real clock
-            // already paid them on leaving Victoria, so retain its timestamp.
-            if (!(game->events & GAME_MET_BRIGGS) && !gameMeet(game)) return 0;
-            game->day = trip.clock.day;
-            game->minute = trip.clock.minute;
+            if (!gamePub(&trip.clock)) return 0;
+            *game = trip.clock;
             return 1;
         }
         travelScene(here);

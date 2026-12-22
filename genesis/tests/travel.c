@@ -88,6 +88,7 @@ static void run(const char *actions, int expected)
         assert(game.minute == expected % 1440 && game.day == start + expected / 1440);
         assert(gameAccept(&game) && gameValid(&game));
         assert(game.minute == (expected + 33) % 1440); // don't pay station twice
+        assert((game.events & GAME_ADVENTURE) && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     }
     else
     {

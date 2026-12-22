@@ -2,7 +2,9 @@
 #include "art.h"
 #include "audio.h"
 #include "intro.h"
+#include "investigate.h"
 #include "kiosk.h"
+#include "organize.h"
 #include "panel.h"
 #include "streets.h"
 #include "starford.h"
@@ -160,11 +162,16 @@ int main(bool hardReset)
     {
         u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
-        if (page < ARRIVAL && (pressed & (BUTTON_C | BUTTON_RIGHT)))
+        if (page < ARRIVAL && (pressed & (BUTTON_C | BUTTON_LEFT | BUTTON_RIGHT)))
         {
             VDP_setEnable(FALSE);
             panelInit(PORTRAIT, 10);
-            if (pressed & BUTTON_RIGHT)
+            if (pressed & BUTTON_LEFT)
+            {
+                investigate(0);
+                audioPlay(MUSIC_TITLE);
+            }
+            else if (pressed & BUTTON_RIGHT)
             {
                 panelClear();
                 panelShow();
@@ -207,8 +214,12 @@ int main(bool hardReset)
                 }
                 if (next == KIOSK_JOB)
                 {
-                    gameAccept(&game);
-                    playKiosk(&game, 0);
+                    if (gameAccept(&game) && (shortcut || organize(&game)))
+                    {
+                        streetStop();
+                        playKiosk(&game, 0);
+                    }
+                    streetStop();
                     next = NEW_GAME;
                 }
                 Location scene = location(next);
