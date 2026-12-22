@@ -8,11 +8,12 @@
 #include "panel.h"
 #include "investigate_data.h"
 
-enum { COLS = 40, ROWS = 20, MAX_OBJECTS = 340, MAX_MARKS = 64 };
-enum { ENTRY = 1, CACHE, WARNING, STAIR, SWITCH, GUARD, MARK_COUNT };
+enum { COLS = 40, ROWS = 28 - FLOOR_PANEL_ROWS, MAX_OBJECTS = 340, MAX_MARKS = 64 };
+enum { ENTRY = 1, CACHE, WARNING, STAIR, SWITCH, GUARD, BURGLAR, CHECKED, MARK_COUNT };
 enum { ART = TILE_USER_INDEX, CURSOR = ART + sizeof(surveyTiles) / 32,
        FONT = CURSOR + 4 + MARK_COUNT - 1 };
-enum { WIRED = 1, LOCK = 2, LOOT = 4, POWER = 8 };
+enum { WIRED = 1, LOCK = 2, LOOT = 4, POWER = 8, DOOR = 16, REMOVABLE = 32,
+       OMIT_OBJECT = 64, CHECK_MARK = 128 };
 _Static_assert((FONT + PANEL_FONT_COUNT + FONT_LEN) * 32 <= 0xc000, "Investigation VRAM full");
 
 // PAL1 entries 1 and 2 are reserved for the shared panel. 3 = dark keyline,
@@ -29,8 +30,11 @@ static const uint32_t marks[][8] = {
     {0x00333300,0x00377300,0x00377300,0x00377300,0x00333300,0x00377300,0x00377300,0x00333300},
     {0x00003333,0x00003553,0x00333553,0x00355553,0x33355333,0x35555300,0x35533300,0x33330000},
     {0x00033300,0x00399300,0x03993000,0x39999930,0x03399300,0x00393000,0x03930000,0x03300000},
-    {0x00333300,0x03888830,0x03888830,0x00388300,0x03388330,0x38888883,0x38888883,0x33333333}
+    {0x00333300,0x03888830,0x03888830,0x00388300,0x03388330,0x38888883,0x38888883,0x33333333},
+    {0x00333300,0x03999930,0x03433430,0x03999930,0x33399333,0x39999993,0x39933993,0x33333333},
+    {0,0x00000330,0x00003443,0x33034430,0x34344300,0x34443000,0x03330000,0}
 };
+_Static_assert(sizeof(marks) == (FONT - CURSOR) * 32, "Wrong marker atlas size");
 static const uint16_t floorInk[16] = {
     0x200,0,0,0x420,0x422,0x622,0x642,0x644,0x844,0x864,0x866,0xa66,0xa86,0xa88,0xc88,0xca8
 };
@@ -51,6 +55,14 @@ typedef struct
 // not the 80x32-tile world. BG_A is transparent except for objects and HUD.
 static uint16_t ground[ROWS * COLS], overlay[ROWS * COLS];
 static uint8_t features[MAX_OBJECTS], symbols[MAX_OBJECTS];
+
+static struct
+{
+    Survey view;
+    uint16_t x[FLOOR_ACTORS], y[FLOOR_ACTORS];
+    uint16_t count, selected, burglars, pins;
+    uint16_t watched[MAX_OBJECTS], watchCount;
+} plan;
 
 static int bound(int n, int high) { return n < 0 ? 0 : n > high ? high : n; }
 
@@ -183,15 +195,9 @@ static const uint16_t *frame(unsigned sheet, unsigned index)
     return surveyMap + surveyOffsets[surveyBases[sheet] + index];
 }
 
-static void drawMaps(Survey *s)
+static void drawGround(const Survey *s)
 {
-    int left = camera(s->x, s->minX, s->maxX, COLS);
-    int top = camera(s->y, s->minY, s->maxY, ROWS);
-    int room = roomAt(s);
-    if (s->left == left && s->top == top && room == s->room) return;
-    s->left = left;
-    s->top = top;
-    s->room = room;
+    int left = s->left, top = s->top, room = s->room;
     const BuildingFloor *floor = s->floor;
     const BuildingRoom *r = room < 0 ? 0 : buildingRoom(floor, room);
     for (int y = 0; y < ROWS; ++y)
@@ -209,13 +215,21 @@ static void drawMaps(Survey *s)
             int active = r && wx * 8 + 4 >= r->left && wx * 8 + 4 <= r->left + r->width &&
                          wy * 8 + 4 >= r->top && wy * 8 + 4 <= r->top + r->height;
             ground[y * COLS + x] = row ? (ART + row[wx & 3]) | (active ? 0x6000 : 0) : 0;
-            overlay[y * COLS + x] = 0;
         }
     }
+    VDP_setTileMapDataRect(BG_B, ground, 0, 0, COLS, ROWS, COLS, DMA_QUEUE);
+}
+
+static void drawObjects(const Survey *s)
+{
+    const BuildingFloor *floor = s->floor;
+    int left = s->left, top = s->top;
+    for (unsigned i = 0; i < ROWS * COLS; ++i) overlay[i] = 0;
     // Draw the original transparent frames in landscape layer order. Only the
     // artwork is snapped to tiles; target markers retain exact coordinates.
     for (unsigned i = 0; i < floor->objectCount; ++i)
     {
+        if (features[i] & OMIT_OBJECT) continue;
         const BuildingObject *o = buildingObject(floor, i);
         int x = ((o->x + 4) >> 3) - left, y = ((o->y + 4) >> 3) - top;
         if (x >= COLS || y >= ROWS || x <= -6 || y <= -6) continue;
@@ -232,8 +246,24 @@ static void drawMaps(Survey *s)
                     overlay[(y + j) * COLS + x + k] = 0x4000 | (ART + tile);
             }
     }
-    VDP_setTileMapDataRect(BG_B, ground, 0, 0, COLS, ROWS, COLS, DMA_QUEUE);
     VDP_setTileMapDataRect(BG_A, overlay, 0, 0, COLS, ROWS, COLS, DMA_QUEUE);
+}
+
+// Each plane costs 1600 bytes and 20 DMA rows. Rebuild both only after
+// scrolling or switching floors; room lighting and doors are independent.
+static int drawMaps(Survey *s, int objectsChanged)
+{
+    int left = camera(s->x, s->minX, s->maxX, COLS);
+    int top = camera(s->y, s->minY, s->maxY, ROWS);
+    int room = roomAt(s);
+    int moved = left != s->left || top != s->top;
+    int lighting = room != s->room;
+    s->left = left;
+    s->top = top;
+    s->room = room;
+    if (moved || lighting) drawGround(s);
+    if (moved || objectsChanged) drawObjects(s);
+    return moved;
 }
 
 static void pin(int *count, int x, int y, int icon)
@@ -244,19 +274,31 @@ static void pin(int *count, int x, int y, int icon)
     ++*count;
 }
 
-static void drawMarkers(const Survey *s)
+static void cursor(const Survey *s)
 {
-    int left = s->left * 8, top = s->top * 8, count = 1;
-    VDP_setSpriteFull(0, s->x - left - 8, s->y - top - 8, SPRITE_SIZE(2, 2),
+    VDP_setSpriteFull(0, s->x - s->left * 8 - 8, s->y - s->top * 8 - 8, SPRITE_SIZE(2, 2),
                       TILE_ATTR_FULL(GOLD, 0, 0, 0, CURSOR), 1);
+}
+
+static int drawTargets(const Survey *s, int count)
+{
     for (unsigned i = 0; i < s->floor->objectCount; ++i)
-        if (symbols[i])
+        if (symbols[i] && !(features[i] & OMIT_OBJECT))
         {
             const BuildingObject *o = buildingObject(s->floor, i);
             const BuildingItem *item = buildingItem(o);
-            pin(&count, o->x + item->dx + item->width / 2 - left,
-                o->y + item->dy + item->height / 2 - top, symbols[i]);
+            pin(&count, o->x + item->dx + item->width / 2 - s->left * 8,
+                o->y + item->dy + item->height / 2 - s->top * 8,
+                features[i] & CHECK_MARK ? CHECKED : symbols[i]);
         }
+    return count;
+}
+
+static void drawMarkers(const Survey *s)
+{
+    int left = s->left * 8, top = s->top * 8;
+    cursor(s);
+    int count = drawTargets(s, 1);
     for (int i = 0; i < 4; ++i)
         if (s->floor->guardMask & (1 << i))
         {
@@ -318,7 +360,7 @@ static void details(const Survey *s)
 
 static void drawSurvey(Survey *s)
 {
-    drawMaps(s);
+    drawMaps(s, 0);
     drawMarkers(s);
     panelClear();
     number(1, 0, s->index + 1);
@@ -343,6 +385,157 @@ static void drawSurvey(Survey *s)
     panelShow();
 }
 
+static void initVideo(void)
+{
+#ifndef INVESTIGATE_HOST
+    streetStop();
+#endif
+    VDP_setEnable(FALSE);
+    VDP_clearSprites();
+    VDP_updateSprites(1, DMA);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    VDP_setVerticalScroll(BG_A, 0);
+    VDP_setVerticalScroll(BG_B, 0);
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setHorizontalScroll(BG_B, 0);
+    panelInit(FONT, FLOOR_PANEL_ROWS);
+    PAL_setPalette(PAL0, floorInk, CPU);
+    PAL_setPalette(PAL2, surveyPalette, CPU);
+    PAL_setColors(16 * GOLD + 3, inks, 7, CPU);
+    PAL_setColors(16 * PAPER + 3, roomInk, 13, CPU);
+    VDP_loadTileData((const uint32_t *)surveyTiles, ART, CURSOR - ART, DMA);
+    VDP_loadTileData(marks[0], CURSOR, FONT - CURSOR, DMA);
+}
+
+int floorBegin(unsigned long buildingId)
+{
+    for (unsigned i = 0; i < buildingCount(); ++i)
+        if (buildingAt(i)->id == buildingId)
+        {
+            plan.view.index = i;
+            plan.view.job = buildingAt(i);
+            plan.view.floor = 0;
+            plan.count = 0;
+            initVideo();
+            return 1;
+        }
+    return 0;
+}
+
+static int selectArea(unsigned long area)
+{
+    Survey *s = &plan.view;
+    unsigned level = 0;
+    while (level < s->job->floorCount && buildingFloor(s->job, level)->id != area) ++level;
+    if (level == s->job->floorCount || !openFloor(s, s->index, level)) return 0;
+    plan.watchCount = 0;
+    for (unsigned i = 0; i < s->floor->objectCount; ++i)
+    {
+        const BuildingObject *o = buildingObject(s->floor, i);
+        if ((o->state & (BUILDING_TAKE | BUILDING_ACCESS)) == (BUILDING_TAKE | BUILDING_ACCESS))
+            features[i] |= REMOVABLE;
+        if (!symbols[i] && !(features[i] & REMOVABLE)) continue;
+        if (buildingItem(o)->layer == BUILDING_DOOR) features[i] |= DOOR;
+        plan.watched[plan.watchCount++] = i;
+    }
+    return 1;
+}
+
+// Poll only marked objects and removable exhibits, even if the caller mutates
+// state in place. No alternate art for opened containers: show a check mark.
+static unsigned updateObjects(const unsigned char *states)
+{
+    unsigned dirty = 0;
+    for (unsigned j = 0; j < plan.watchCount; ++j)
+    {
+        unsigned i = plan.watched[j];
+        unsigned old = features[i], flags = old & ~(OMIT_OBJECT | CHECK_MARK);
+        if (states)
+        {
+            unsigned state = states[i];
+            if (flags & REMOVABLE)
+            {
+                if (!(state & BUILDING_ACCESS)) flags |= OMIT_OBJECT;
+            }
+            else if ((flags & DOOR) && (state & BUILDING_OPEN)) flags |= OMIT_OBJECT;
+            else if (state & (BUILDING_OPEN | BUILDING_OFF)) flags |= CHECK_MARK;
+        }
+        if (old == flags) continue;
+        features[i] = flags;
+        const BuildingObject *o = buildingObject(plan.view.floor, i);
+        int x = (int)o->x - plan.view.left * 8, y = o->y - plan.view.top * 8;
+        if (x >= -48 && x < 320 && y >= -48 && y < 160) dirty |= old ^ flags;
+    }
+    return dirty;
+}
+
+static void drawActors(int refreshPins)
+{
+    // SAT 0: cursor; 1..8: selected, teammates, then guards. Skip unused
+    // slots via the final link. The unchanged target suffix stays in VRAM.
+    const int firstPin = 1 + FLOOR_ACTORS;
+    Survey *s = &plan.view;
+    cursor(s);
+    int count = 1;
+    for (unsigned n = 0; n < plan.count; ++n)
+    {
+        unsigned i = !n ? plan.selected : n <= plan.selected ? n - 1 : n;
+        if (plan.x[i] >= 640 || plan.y[i] >= 256) continue;
+        int x = bound(plan.x[i] + 7, 639) - s->left * 8;
+        int y = bound(plan.y[i] + 7, 255) - s->top * 8;
+        pin(&count, x, y, i < plan.burglars ? BURGLAR : GUARD);
+    }
+    if (refreshPins)
+    {
+        plan.pins = drawTargets(s, firstPin) - firstPin;
+        if (plan.pins) VDP_setSpriteLink(firstPin + plan.pins - 1, 0);
+    }
+    VDP_setSpriteLink(count - 1, plan.pins ? firstPin : 0);
+    VDP_updateSprites(refreshPins && plan.pins ? firstPin + plan.pins : count, DMA_QUEUE);
+}
+
+int floorDraw(unsigned long area, const unsigned short *x, const unsigned short *y,
+              unsigned short count, unsigned short selected, unsigned short burglars,
+              const unsigned char *states)
+{
+    Survey *s = &plan.view;
+    if (!s->job || !x || !y || count > FLOOR_ACTORS || burglars > count || selected >= count ||
+        x[selected] >= 640 || y[selected] >= 256) return 0;
+    int changedArea = !s->floor || s->floor->id != area;
+    if (changedArea && !selectArea(area)) return 0;
+    unsigned dirty = updateObjects(states);
+    int actors = count != plan.count || selected != plan.selected || burglars != plan.burglars;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        if (plan.x[i] == x[i] && plan.y[i] == y[i]) continue;
+        actors = 1;
+        plan.x[i] = x[i];
+        plan.y[i] = y[i];
+    }
+    if (!actors && !dirty && !changedArea) return 1;
+    int first = !plan.count;
+    plan.count = count;
+    plan.selected = selected;
+    plan.burglars = burglars;
+    s->x = bound(x[selected] + 7, 639);
+    s->y = bound(y[selected] + 7, 255);
+    int moved = drawMaps(s, dirty & OMIT_OBJECT);
+    drawActors(moved || dirty);
+    if (first) VDP_setEnable(TRUE);
+    return 1;
+}
+
+void floorEnd(void)
+{
+    plan.view.job = 0;
+    VDP_setEnable(FALSE);
+    VDP_clearSprites();
+    VDP_updateSprites(1, DMA);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+}
+
 void investigate(unsigned long buildingId)
 {
     unsigned index = 0;
@@ -350,24 +543,8 @@ void investigate(unsigned long buildingId)
     Survey s = {0};
     s.browse = buildingId == 0;
     if (!openFloor(&s, index, 0)) return;
-#ifndef INVESTIGATE_HOST
-    streetStop();
-#endif
+    initVideo();
     audioPlay(MUSIC_INVEST);
-    VDP_setEnable(FALSE);
-    VDP_clearPlane(BG_A, TRUE);
-    VDP_clearPlane(BG_B, TRUE);
-    VDP_setVerticalScroll(BG_A, 0);
-    VDP_setVerticalScroll(BG_B, 0);
-    VDP_setHorizontalScroll(BG_A, 0);
-    VDP_setHorizontalScroll(BG_B, 0);
-    panelInit(FONT, 28 - ROWS);
-    PAL_setPalette(PAL0, floorInk, CPU);
-    PAL_setPalette(PAL2, surveyPalette, CPU);
-    PAL_setColors(16 * GOLD + 3, inks, 7, CPU);
-    PAL_setColors(16 * PAPER + 3, roomInk, 13, CPU);
-    VDP_loadTileData((const uint32_t *)surveyTiles, ART, CURSOR - ART, DMA);
-    VDP_loadTileData(marks[0], CURSOR, FONT - CURSOR, DMA);
     drawSurvey(&s);
     unsigned held = nextFrame(), repeat = 0;
     VDP_setEnable(TRUE);
@@ -398,9 +575,5 @@ void investigate(unsigned long buildingId)
         audioClick(FALSE, FALSE);
         drawSurvey(&s);
     }
-    VDP_setEnable(FALSE);
-    VDP_clearSprites();
-    VDP_updateSprites(1, DMA);
-    VDP_clearPlane(BG_A, TRUE);
-    VDP_clearPlane(BG_B, TRUE);
+    floorEnd();
 }

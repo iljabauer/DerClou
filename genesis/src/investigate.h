@@ -5,4 +5,20 @@
 // restores its own scene and music after B; invalid IDs leave it untouched.
 void investigate(unsigned long buildingId);
 
+// Nonblocking plan view. Begin stops street animation and initializes the
+// 40x8 panel; the caller owns its contents, music, input and frame pacing.
+// Queue at most one draw and one panelShow() per nextFrame(). End after
+// flushing the last frame. Begin/draw return zero for invalid arguments.
+enum { FLOOR_ACTORS = 8, FLOOR_PANEL_ROWS = 8 };
+int floorBegin(unsigned long buildingId);
+
+// Parallel arrays of absolute sprite top-left positions; burglars first,
+// guards last. Use 0xffff for actors on another floor. The selected slot
+// must be on this floor. states is NULL (original layout) or objectCount
+// raw BUILDING_* bytes in local floor order. No input pointers are retained.
+int floorDraw(unsigned long area, const unsigned short *x, const unsigned short *y,
+              unsigned short count, unsigned short selected, unsigned short burglars,
+              const unsigned char *states);
+void floorEnd(void);
+
 #endif
