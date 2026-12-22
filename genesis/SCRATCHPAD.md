@@ -11,7 +11,8 @@
 - `alternate.py` also checked the Holland Street menu after Maloya's refusal
   and after cancelling the taxi. In both GX regions the clock reached 10:32.
   The separate hotel route paid out to £407 in hand, £641 total stolen and
-  £395 Matt's share. Next: repeat the package checks with these tests included.
+  £395 Matt's share. See [cartridge validation](#cartridge-validation--2026-12-22)
+  for package verification and outstanding checks.
 
 ## Live crew radio — 2026-12-22
 
@@ -215,14 +216,15 @@
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
-`a7879fa572c3feb49e543dcc52d08493a3c23438a69aeda969cd1c2067e7855c`,
-header checksum `CCF8`. SGDK 2.11 linked 2,137,848 bytes and padded to
+`a4c5edf932827be1de431a8b1370521b2ef9d82322b31c32bc6c37beff290cfc`,
+header checksum `A7BA`. SGDK 2.11 linked 2,146,564 bytes and padded to
 2,228,224. Local Linux arm64 tests, using the patched image:
 
-- `python3 -B genesis/tests/validate.py -j 6` passed, with `fatigue.py`
-  run separately in both regions before its inclusion in the command.
-  Logs and hashes: `build/genesis/validation-t2e1z21j/`. Rechecked
-  `SHA256SUMS` for the ROM, symbols, GX and BlastEm.
+- `python3 -B genesis/tests/validate.py --local-release -j 6` passed at
+  `858f8f9` (`build/genesis/validation-to8gxubn/`). Verified all seven
+  digests. The ZIP hashes are specific to those indexed files. Use the
+  [new run's manifest](DISTRIBUTION.md#prepare-and-verify-offline) after
+  changing the tests, documentation or package instructions.
 - `python3 -B genesis/tests/check.py`, `sh genesis/sdl/run.sh --check` and
   `python3 -B genesis/tests/music.py` passed. The SDL panel test runs the
   portable cartridge logic. The separate [desktop comparisons](tests/desktop/README.md)
@@ -232,8 +234,9 @@ header checksum `CCF8`. SGDK 2.11 linked 2,137,848 bytes and padded to
   and without `--crown`, `cues.py`, `alternate.py`, `lookout.py` and
   `password_ui.py` with `--hz 50` and `--hz 60` separately. The captures
   exercise `longplay.py` and `crown.py`; the cue test runs `sabien.py`.
-  GX passed both victories, alternate exits and the extended hardware
-  checklist below. BlastEm passed the split routes through Tante Emma.
+  GX passed both victories, alternate exits and the new radio commands.
+  BlastEm passed the split routes through Tante Emma. Both emulators also
+  passed the [street trips](#london-on-both-emulator-cores--2026-12-22).
 - GX 50/60 Hz produced identical job records and campaign passwords.
   The checked-in GX records match the 60 Hz captures. `desktop/compare.py`
   matched all 24 interactions across the main nine scenes and 31 on the
@@ -241,8 +244,8 @@ header checksum `CCF8`. SGDK 2.11 linked 2,137,848 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,326 bytes static work RAM, minimum free heap
-  21,090 bytes, estimated stack 2,080 NTSC / 2,076 PAL of 2,560 bytes.
+- GX frame-end samples: 29,332 bytes static work RAM, minimum free heap
+  21,084 bytes, estimated stack 2,148 NTSC / 2,144 PAL of 2,560 bytes.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
@@ -253,8 +256,9 @@ header checksum `CCF8`. SGDK 2.11 linked 2,137,848 bytes and padded to
   rebuild. Both packages stay under `build/genesis/packages/`. No release
   uploaded or licensor contacted.
 
-The hotel condenses London travel. Some skill, fatigue, evidence and sale
-rules are approximations. The kiosk uses a fixed driver track. The reduced
+Hotel shortcuts coexist with street travel. Surveys use fixed increments
+and some interiors reuse exterior art. Skill, fatigue, evidence and sale
+rules include approximations. The kiosk uses a fixed driver track. The reduced
 FM arrangements omit some notes and use different patches; full speech is absent.
 Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
 and [release-owner review](DISTRIBUTION.md#outstanding-release-checks).
@@ -654,6 +658,10 @@ adventure jobs go to the police report instead. A through the call and choose
 the second answer to the sailor, or Start at the police report for a shortcut
 to the dealers. A accepts Maloya's offer. At the post-kiosk summary, press
 **Start** to continue to London. A exits to the title.
+
+**London:** In **London besuchen**, A takes a short visit. Press Start to
+[explore from the hotel](#exploring-london--2026-12-22). During crew
+playback with a radio, Up opens the [radio menu](#live-crew-radio--2026-12-22).
 
 **Passwords:** In the campaign hotel, press **C** or select **Passwort anzeigen**.
 Write down all groups in order; Left/Right changes pages for long codes.

@@ -24,6 +24,10 @@ Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
+After the kiosk, choose **London besuchen** at the hotel. Press **Start**
+to explore on foot or by taxi, or **A** for a short visit. During crew
+playback with a radio, press **Up** to pause and choose a message.
+
 See the [controls and opening route](genesis/SCRATCHPAD.md#current-build--2026-12-22),
 [port status](genesis/PLAN.md) and [distribution review](genesis/DISTRIBUTION.md).
 The local review packages are unpublished.

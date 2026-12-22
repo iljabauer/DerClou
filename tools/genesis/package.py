@@ -53,6 +53,10 @@ Use a three-button pad in port 1. Start skips the intro; use the D-pad to
 select, A to confirm and B to go back. Press C in the campaign hotel or
 final mission menu to view your password. Press C at the title to enter it.
 Use A to type, B to erase, C to cancel and Start to continue.
+After the kiosk, choose London besuchen at the hotel. Start opens street
+and taxi travel. A makes a short visit instead. B returns to the hotel.
+During crew playback with a radio, Up pauses. Left/Right selects who to
+call, Up/Down selects a message, A sends and B cancels.
 Burglary plans last only for the current mission. No battery is required.
 No emulator is supplied.
 

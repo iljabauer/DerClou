@@ -54,6 +54,19 @@ cores. Check the image on the flash cartridge against the ROM hash.
    watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
    flight dialogue at 12:05. Listen for the siren. A continues to the
    Starford briefing. See [the emulator route](tests/lookout.py).
+7. Restore the £129 checkpoint from step 4. Select **London besuchen** and
+   press Start. From the hotel room press A, Down, A for a taxi, then Down
+   ×4, A for Tante Emma. Check 15:30. Press Up, A to survey, B to close
+   the map, then Down, A, A to enter and leave. Check 16:42. Press C twice:
+   at 18:42 expect **Geschlossen**. A should leave the menu and clock
+   unchanged. B returns to the hotel. Verify the password
+   `CJAE 8BHD CEBH 2ASF EZAC DSAC S68` and restore it on the other console.
+8. Restore the Southampton checkpoint from step 6. Give Matt one 30-second
+   wait. Start playback and press Up. Check **Funken an alle** and a frozen
+   clock. B cancels without adding a call. Press Up, Down, A, then Up,
+   Right, Down twice, A to send the Gludo remark to Herbert Briggs. If both
+   calls went out before 00:05, expect two calls and mood 158 → 140 at
+   00:05. Check the recipient, long message and bottom row for clipping.
 
 ## Run record
 
@@ -72,5 +85,7 @@ Controller:
 4. Hotel, invalid entry, cold restore and other region's code:
 5. Atlas, Starford and credits:
 6. Tower warning, alarm, flight and briefing:
+7. Street travel, taxi, survey, closing time and restore:
+8. Live radio pause, cancel, recipient, calls and mood:
 Issues and evidence:
 ```

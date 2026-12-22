@@ -4,13 +4,15 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `a7879fa5`, three-button campaigns from Victoria
+**Current status:** On `a4c5edf9`, three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
 checks, including the £850,000 Crown pickup. BlastEm passes through Tante
-Emma in both regions. The local developer archive rebuilds the cartridge
-byte for byte. Release still requires [hardware tests](HARDWARE.md) and
+Emma in both regions. Both emulators also pass the street, taxi and shop
+routes. GX verifies dealer refusals, sales and live crew radio calls.
+The local developer archive rebuilds the cartridge byte for byte.
+Release still requires [hardware tests](HARDWARE.md) and
 [distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
 for the tested scope and gameplay differences.
 
@@ -49,11 +51,13 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
    flash-cartridge startup and password restoration across power cycles.
 2. Verify the optional launcher on Apple Silicon. Complete the rights,
    publication and delivery review in [DISTRIBUTION.md](DISTRIBUTION.md).
-3. If the ROM changes, run `python3 -B genesis/tests/validate.py` with the
-   [local prerequisites](HARDWARE.md#before-flashing). This repeats the
-   [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22) and
-   [desktop comparisons](tests/desktop/README.md). Rebuild the packages and
-   identify the replacement image by its SHA-256 before hardware testing.
+3. If the ROM or package inputs change, run
+   `python3 -B genesis/tests/validate.py --local-release` with the
+   [local prerequisites](DISTRIBUTION.md#prepare-and-verify-offline). This
+   runs the [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22),
+   repeats the [desktop comparisons](tests/desktop/README.md) and rebuilds
+   both packages. Verify all seven digests and identify the replacement
+   image by its SHA-256 before hardware testing.
 
 ## Architecture and budgets
 
