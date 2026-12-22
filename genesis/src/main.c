@@ -2,6 +2,7 @@
 #include "art.h"
 #include "audio.h"
 #include "intro.h"
+#include "ending.h"
 #include "investigate.h"
 #include "kiosk.h"
 #include "organize.h"
@@ -148,6 +149,42 @@ static u16 navigate(u16 page, u16 pressed, bool shortcut)
     return page;
 }
 
+static void extras(void)
+{
+    u16 held = padRead(), cursor = 0;
+    while (TRUE)
+    {
+        panelClear();
+        label(3, 1, "DER CLOU! / EXTRAS", GOLD);
+        label(3, 3, "Starford: Funk" UE "bung", cursor == 0 ? GOLD : PAPER);
+        label(3, 5, "Abspann ansehen (Spoiler)", cursor == 1 ? GOLD : PAPER);
+        label(1, 3 + cursor * 2, ">", GOLD);
+        label(3, 8, "Oben/Unten    A Start    B Titel", PAPER);
+        panelShow();
+        u16 pressed;
+        do
+        {
+            u16 buttons = nextFrame();
+            VDP_setEnable(TRUE);
+            pressed = buttons & ~held;
+            held = buttons;
+        } while (!pressed);
+        if (pressed & BUTTON_B) return;
+        if (pressed & (BUTTON_UP | BUTTON_DOWN)) cursor ^= 1;
+        if (pressed & (BUTTON_A | BUTTON_START))
+        {
+            if (cursor) playEnding();
+            else
+            {
+                audioPlay(MUSIC_FINAL);
+                starfordPractice();
+            }
+            audioPlay(MUSIC_TITLE);
+            return;
+        }
+    }
+}
+
 int main(bool hardReset)
 {
     static GameState game;
@@ -171,16 +208,7 @@ int main(bool hardReset)
                 investigate(0);
                 audioPlay(MUSIC_TITLE);
             }
-            else if (pressed & BUTTON_RIGHT)
-            {
-                panelClear();
-                panelShow();
-                nextFrame();
-                VDP_setEnable(TRUE);
-                audioPlay(MUSIC_FINAL);
-                starfordPractice();
-                audioPlay(MUSIC_TITLE);
-            }
+            else if (pressed & BUTTON_RIGHT) extras();
             else if (loadKiosk(&game))
             {
                 playKiosk(&game, 1);

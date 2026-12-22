@@ -107,7 +107,7 @@ def generate(header):
 
     menu = ['Neues Spiel starten', 'Direkt zum Pub', 'Intro ansehen']
     for option in range(len(menu)):
-        page('NONE', '', menu, 'A Wählen   C Laden   Links Pläne   Rechts Funk', option)
+        page('NONE', '', menu, 'A Wählen  C Laden  Links Pläne  Rechts Extras', option)
     header.write(f'#define ARRIVAL {len(entries)}\n')
     speech('ST_30_OLD')
     header.write(f'#define STATION {len(entries)}\n')
