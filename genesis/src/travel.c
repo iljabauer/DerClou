@@ -73,9 +73,13 @@ static void say(const Trip *trip, Speaker speaker, const char *text)
             text += n;
             while (*text == ' ') ++text;
         }
-        label(1, 9, "A Weiter", GOLD);
-        if (speaker.picture) panelPortrait(speaker.picture, HINT_SPEAK);
-        panelShow();
+        if (speaker.picture)
+        {
+            label(1, 9, "A Weiter", GOLD);
+            panelPortrait(speaker.picture, HINT_SPEAK);
+            panelShow();
+        }
+        else panelMenu(MENU_WALK, "A Weiter");
         press(PAD_A | PAD_START);
     }
 }
@@ -83,9 +87,6 @@ static void say(const Trip *trip, Speaker speaker, const char *text)
 static int choose(const Trip *trip, Speaker title, const char *const *items,
                   int count, int cursor, int wait, unsigned short hints)
 {
-    const char *footer = hints == HINT_REPLY ? "A Antworten    B Abbruch" :
-                         hints == HINT_TAXI ? "A Fahren    B Doch nicht" :
-                         wait ? "A Gehen    C Warten 1h    B Abbruch" : "A Gehen    B Abbruch";
     while (1)
     {
         heading(trip, title.name);
@@ -94,9 +95,13 @@ static int choose(const Trip *trip, Speaker title, const char *const *items,
             if (cursor == i) label(1, i + 2, ">", GOLD);
             label(3, i + 2, items[i], cursor == i ? GOLD : PAPER);
         }
-        label(1, 9, footer, GOLD);
-        if (title.picture) panelPortrait(title.picture, hints);
-        panelShow();
+        if (title.picture)
+        {
+            label(1, 9, hints == HINT_REPLY ? "A Antworten    B Abbruch" : "A Fahren    B Doch nicht", GOLD);
+            panelPortrait(title.picture, hints);
+            panelShow();
+        }
+        else panelMenu(MENU_WALK, wait ? "A Gehen  C Warten 1h  B Abbruch" : "A Gehen  B Abbruch");
         unsigned short key = press(PAD_UP | PAD_DOWN | PAD_A | PAD_START | PAD_B | (wait ? PAD_C : 0));
         if (key & PAD_B) return CANCEL;
         if (key & PAD_C) return WAIT_HOUR;

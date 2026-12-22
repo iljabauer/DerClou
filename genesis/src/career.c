@@ -53,14 +53,14 @@ static void digits(u16 x, u16 y, unsigned long value)
     label(x, y, n, GOLD);
 }
 
-static u16 choose(void)
+static u16 choose(const char *keys, u16 mask)
 {
     u16 held = padRead();
-    panelShow();
+    panelMenu(MENU_NORMAL, keys);
     for (;;)
     {
         u16 buttons = nextFrame();
-        u16 pressed = buttons & ~held;
+        u16 pressed = buttons & ~held & mask;
         held = buttons;
         if (pressed) return pressed;
     }
@@ -69,9 +69,9 @@ static u16 choose(void)
 static void notice(const char *text)
 {
     panelClear();
-    label(1, 2, text, GOLD);
-    label(1, 9, "A Weiter", PAPER);
-    while (!(choose() & (PAD_A | PAD_B | PAD_START))) {}
+    label(1, 0, "HINWEIS", GOLD);
+    label(2, 2, text, PAPER);
+    choose("A Weiter", PAD_A | PAD_B | PAD_START);
 }
 
 static void runMission(const CampaignCrew *crew)
@@ -99,7 +99,7 @@ static void runMission(const CampaignCrew *crew)
         return;
     }
     panelClear();
-    label(2, 0, "FAHNDUNG", GOLD);
+    label(1, 0, "FAHNDUNG", GOLD);
     label(2, 2, "Zeit (Sekunden)", PAPER);
     digits(27, 2, report.seconds);
     label(2, 3, "Beute ($)", PAPER);
@@ -107,8 +107,7 @@ static void runMission(const CampaignCrew *crew)
     label(2, 4, "Verdacht gegen Matt", PAPER);
     digits(27, 4, report.people[0].knownToPolice);
     label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
-    label(2, 9, "A Weiter", PAPER);
-    while (!(choose() & (PAD_A | PAD_B | PAD_START))) {}
+    choose("A Weiter", PAD_A | PAD_B | PAD_START);
     if (location != LONDON_NONE) chaptersNext(&campaign, location);
 }
 
@@ -140,18 +139,21 @@ static void buildings(void)
         const CampaignBuilding *info = campaignBuilding(&campaign, b->id);
         travelScene(b->location);
         panelClear();
-        label(1, 0, "<", GOLD);
-        label(3, 0, londonName(b->location), GOLD);
-        label(38, 0, ">", GOLD);
-        label(2, 2, "Wert ($)", PAPER);
-        digits(26, 2, b->value);
-        label(2, 3, "Kenntnis / 255", PAPER);
-        digits(26, 3, info->exactlyness);
-        label(2, 4, "Polizei (Sek.)", PAPER);
-        digits(26, 4, b->policeSeconds);
-        label(2, 6, "A Besichtigen   START Organisieren", GOLD);
-        label(2, 9, "Links/Rechts Objekt    B Hotel", PAPER);
-        u16 pressed = choose();
+        // Some facades have addresses longer than the entire text plane.
+        const char *address = londonName(b->location);
+        char name[39];
+        u16 n = 0;
+        while (*address && *address != ',' && n < 38) name[n++] = *address++;
+        name[n] = 0;
+        label(1, 0, name, GOLD);
+        if (*address == ',') label(2, 2, address + 2, GOLD);
+        label(2, 3, "Wert ($)", PAPER);
+        digits(26, 3, b->value);
+        label(2, 4, "Kenntnis / 255", PAPER);
+        digits(26, 4, info->exactlyness);
+        label(2, 5, "Polizei (Sek.)", PAPER);
+        digits(26, 5, b->policeSeconds);
+        u16 pressed = choose("<>  A Besichtigen  START Plan  B Hotel", 0xffff);
         if (pressed & PAD_B) return;
         if (pressed & (PAD_LEFT | PAD_RIGHT))
         {
@@ -188,10 +190,10 @@ static void visit(void)
         u16 nr = stops[cursor];
         travelScene(nr);
         panelClear();
-        label(2, 1, londonName(nr), GOLD);
-        label(2, 4, "A Besuchen   C Eine Stunde warten", PAPER);
-        label(2, 8, "Links/Rechts Ort   B Hotel", GOLD);
-        u16 key = choose();
+        label(1, 0, "LONDON / BESUCH", GOLD);
+        label(2, 2, londonName(nr), GOLD);
+        label(2, 3, "Besuch: 10 Minuten", PAPER);
+        u16 key = choose("<> Ort  A Besuch  C 1h warten  B Hotel", 0xffff);
         if (key & PAD_B) return;
         if (key & (PAD_LEFT | PAD_RIGHT))
         {
@@ -216,8 +218,8 @@ void careerResume(void)
         const CampaignCrew *forced = campaignForced(&campaign);
         travelScene(LONDON_ROOM);
         panelClear();
-        label(2, 0, "EINBR" UE "CHE", GOLD);
-        digits(13, 0, campaign.burglaries);
+        label(1, 0, "EINBR" UE "CHE: ", GOLD);
+        digits(12, 0, campaign.burglaries);
         label(21, 0, "Geld: $", PAPER);
         digits(28, 0, campaign.wallet.money);
         for (u16 i = 0; i < 4; ++i)
@@ -225,11 +227,10 @@ void careerResume(void)
             const char *text = options[i];
             if (!i && forced) text = forced->mandatoryPlan ? "Starford Kaserne" : "Tower of London";
             else if (!i && campaign.phase != CAMPAIGN_LONDON) text = "Reise fortsetzen";
-            label(4, i+2, text, i == row ? GOLD : PAPER);
+            label(3, i+2, text, i == row ? GOLD : PAPER);
         }
-        label(2, row + 2, ">", GOLD);
-        label(2, 8, "A W" AE "hlen    C Sichern    B Titel", PAPER);
-        u16 key = choose();
+        label(1, row + 2, ">", GOLD);
+        u16 key = choose("A W" AE "hlen  C Sichern  B Titel", 0xffff);
         if (key & PAD_B) break;
         if (key & (PAD_UP | PAD_DOWN))
         {

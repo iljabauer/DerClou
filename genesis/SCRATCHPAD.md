@@ -7,6 +7,10 @@
   checks, SDL diagnostics and GX cartridge/full-route profiling at 50/60 Hz.
   The two regions produced identical SRAM. Next: menus and smaller overlays;
   check dense text and bottom-edge readability on hardware.
+- Adventure and save menus: reviewed the GX contact sheet in
+  `build/genesis/menus2/panels.png`. Packing the 24 opening tilemaps left
+  23,608 bytes before SRAM. Portable, SDL and GX cartridge/full-route checks
+  passed at both rates with matching SRAM. Next: compact gameplay panels.
 
 ## Dialogue portraits — 2026-12-22
 

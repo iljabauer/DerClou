@@ -20,10 +20,25 @@ extern PanelBatch panelBatch;
 void panelInit(unsigned short firstTile, unsigned short height);
 void panelClear(void);
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color);
-// After labels, before panelShow: place the original Say picture beside them.
+// After labels, before panelShow: add the Say picture (0 centers text only).
 enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER };
 void panelPortrait(unsigned short picture, unsigned short hints);
 void panelShow(void);
+
+// Modal menus: title at (1,0), optional right-aligned fields after a gap,
+// body on rows 2..8. A '>' in column 1 marks a choice starting in column 3.
+// Separate button commands by two spaces: "A Kaufen  C Verkaufen  B Zurück".
+// Row 1 is reserved for pagination. Call once in place of panelShow().
+enum { MENU_NORMAL, MENU_WALK, MENU_SLOT };
+#ifdef __m68k__
+void panelMenu(unsigned short layout, const char *keys);
+#else
+static inline void panelMenu(unsigned short layout, const char *keys)
+{
+    label(1, layout == MENU_SLOT ? 5 : 9, keys, GOLD);
+    panelShow();
+}
+#endif
 unsigned short padRead(void);
 unsigned short nextFrame(void);
 

@@ -17,6 +17,7 @@ typedef struct {
 #define BRONZE 0x55555555u
 #define WINE   0x66666666u
 #define RED    0x77777777u
+#define SILVER 0xffffffffu
 
 static u32 *scan(Strip s, s16 y)
 {
@@ -32,6 +33,7 @@ static void rule(Strip s, s16 y, u16 width, u32 color)
 
 static void stamp(Strip s, u16 x, s16 y, const u32 *src, u16 width, u16 height)
 {
+    if (x + width > s.width) return;
     for (u16 i = 0; i < height; ++i, ++y, src += width)
     {
         if (y < 0 || y >= s.height) continue;
@@ -72,7 +74,7 @@ static void lettering(Strip s, u16 x, s16 y, const char *text, u32 color, bool b
     for (u16 i = first; i < end; ++i) lines[i] = scan(s, y+i);
     if (!bold)
     {
-        while (*text)
+        while (*text && x < s.width)
         {
             const u8 *a = speech_font[(u8)*text++ - 32];
             const u8 *b = *text ? speech_font[(u8)*text++ - 32] : speech_font[0];
@@ -91,7 +93,7 @@ static void lettering(Strip s, u16 x, s16 y, const char *text, u32 color, bool b
         return;
     }
     // Headings have one extra pixel of tracking and a bronze edge.
-    for (u16 shift = 0; *text; ++text)
+    for (u16 shift = 0; *text && x < s.width; ++text)
     {
         if (*text != ' ')
         {
@@ -103,7 +105,7 @@ static void lettering(Strip s, u16 x, s16 y, const char *text, u32 color, bool b
                 bits |= (mask >> 4) & ~mask & (BRONZE ^ INK);
                 u32 *dst = lines[i] + 8*x;
                 *dst ^= bits >> shift;
-                if (shift > 8) dst[8] ^= bits << (32 - shift);
+                if (shift > 8 && x+1 < s.width) dst[8] ^= bits << (32 - shift);
             }
         }
         shift += 28;
@@ -115,6 +117,61 @@ static void hint(Strip s, u16 x, s16 y, const u32 *key, u16 width, const char *a
 {
     stamp(s, x, y-2, key, width, 10);
     lettering(s, x+width+(key == skin_confirm), y, action, INK ^ IVORY, FALSE);
+}
+
+// Measure before placing commands. Use the full A/START cap where they
+// share an action and there's room, otherwise show the three-button key.
+static void legend(Strip s, s16 y, const char *keys, bool arrows)
+{
+    // At most four commands in a 32-tile strip. Keep the text in one
+    // buffer, terminating each action at the double-space separator.
+    struct { const u32 *cap; const char *action; u16 tiles, span; } commands[4];
+    char text[40];
+    u16 width = 0, count = 0, pos = 0;
+    bool combined = *keys == 'A';
+    if (arrows)
+    {
+        commands[0].cap = skin_arrows;
+        commands[0].action = "";
+        commands[0].tiles = commands[0].span = width = 3;
+        ++count;
+    }
+    while (*keys && count < 4 && pos < sizeof text)
+    {
+        char key = *keys;
+        if (key == 'S') combined = FALSE;
+        commands[count].cap = key == 'A' ? skin_accept : key == 'B' ? skin_back :
+                              key == 'C' ? skin_action : key == '<' ? skin_horizontal : skin_start;
+        u16 tiles = key == '<' ? 3 : key == 'S' ? 5 : 2;
+        commands[count].tiles = tiles;
+        while (*keys && *keys != ' ') ++keys;
+        if (*keys) ++keys;
+        u16 start = pos;
+        commands[count].action = text+start;
+        if (key == '<' && *keys && *keys != ' ' && pos < sizeof text-1) text[pos++] = ' ';
+        while (*keys && pos < sizeof text-1 && (*keys != ' ' || (pos > start && keys[1] != ' ')))
+            text[pos++] = *keys++;
+        while (*keys == ' ') ++keys;
+        u16 span = tiles + ((pos-start)*6+7)/8;
+        text[pos++] = 0;
+        commands[count++].span = span;
+        width += span;
+    }
+    // Outside selection lists, only a lone A (continue) also accepts Start.
+    if (combined && (arrows || count == 1) && width + count + 5 <= s.width)
+    {
+        u16 a = arrows ? 1 : 0;
+        commands[a].cap = skin_confirm;
+        commands[a].tiles = 7;
+        commands[a].span += 6;
+        width += 6;
+    }
+    u16 gap = width + count*2 - 2 <= s.width ? 2 : 1;
+    for (u16 i = 0, x = 0; i < count; ++i)
+    {
+        hint(s, x, y, commands[i].cap, commands[i].tiles, commands[i].action);
+        x += commands[i].span + gap;
+    }
 }
 
 #endif

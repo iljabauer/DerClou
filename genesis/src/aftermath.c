@@ -15,10 +15,10 @@ static void value(unsigned short x, unsigned short y, unsigned long n)
     label(x, y, end, GOLD);
 }
 
-static unsigned short readKey(void)
+static unsigned short readKey(const char *keys)
 {
-    panelShow();
     unsigned short held = padRead();
+    panelMenu(MENU_NORMAL, keys);
     for (;;)
     {
         unsigned short keys = nextFrame();
@@ -35,7 +35,7 @@ static int inquiry(GameState *game)
     if (!policeKioskTeam(&report, game->ticks, game->driver, &share)) return 0;
     travelScene(LONDON_POLICE_OFFICE);
     panelClear();
-    label(2, 0, "FAHNDUNG / POLIZEI", GOLD);
+    label(1, 0, "FAHNDUNG / POLIZEI", GOLD);
     label(2, 2, "Bekanntheitsgrad bei der Polizei", PAPER);
     label(4, 3, marketPerson(MARKET_MATT)->name, PAPER);
     label(4, 4, marketPerson(game->driver)->name, PAPER);
@@ -46,14 +46,12 @@ static int inquiry(GameState *game)
     if (report.caught)
     {
         label(2, 7, "Matt wurde verhaftet!", GOLD);
-        label(2, 9, "A Zum Titel", PAPER);
-        readKey();
+        readKey("A Zum Titel");
         return 0;
     }
     label(2, 7, "Matts Anteil nach der Tat:    %", PAPER);
     value(30, 7, share);
-    label(2, 9, "A Weiter   START Direkt zum Hehler", GOLD);
-    unsigned short key = readKey();
+    unsigned short key = readKey("A Weiter  START Zum Hehler  B Titel");
     if (key & PAD_B) return 0;
 
     // Measured search scene plus the evidence delay. The room event and
@@ -86,7 +84,7 @@ int aftermath(GameState *game, Plan *plan)
     for (;;)
     {
         panelClear();
-        label(2, 0, "HOTELZIMMER / NACH DEM KIOSK", GOLD);
+        label(1, 0, "HOTELZIMMER / NACH DEM KIOSK", GOLD);
         label(2, 2, "Bargeld:       $", PAPER);
         value(18, 2, game->money);
         label(2, 3, "Beute:         $", PAPER);
@@ -94,8 +92,7 @@ int aftermath(GameState *game, Plan *plan)
         label(2, 5, "Fahrer:", PAPER);
         label(11, 5, marketPerson(game->driver)->name, PAPER);
         if (saved) label(2, 7, "Spielstand gespeichert.", GOLD);
-        label(2, 9, game->loot ? "A Hehler   C Sichern   B Titel" : "START London   C Sichern   A Titel", GOLD);
-        unsigned short key = readKey();
+        unsigned short key = readKey(game->loot ? "A Hehler  C Sichern  B Titel" : "START London  C Sichern  A Titel");
         if (key & PAD_C) saved = slotMenu(game, plan, 1);
         else if (game->loot && (key & PAD_A))
         {

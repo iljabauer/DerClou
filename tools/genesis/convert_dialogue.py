@@ -156,6 +156,31 @@ def draw(font, heading, lines, footer, selected=None):
     return pixels
 
 
+def pack_map(indices):
+    # Local patterns are numbered by first use. Encode runs of new tiles,
+    # repeats of the last cell and single references (extended above 127).
+    out = bytearray()
+    i = new = 0
+    while i < len(indices):
+        tile = indices[i]
+        n = 1
+        if tile == new:
+            while n < 64 and i+n < len(indices) and indices[i+n] == new+n:
+                n += 1
+            out.append(128 + n - 1)
+            new += n
+        elif tile == indices[i-1]:
+            while n < 63 and i+n < len(indices) and indices[i+n] == tile:
+                n += 1
+            out.append(192 + n - 1)
+        elif tile < 128:
+            out.append(tile)
+        else:
+            out.extend((255, tile - 128))
+        i += n
+    return out
+
+
 def emit_page(header, name, pixels, speaker, patterns):
     # Each page has a local tile dictionary; only two pages need VRAM.
     tiles = {}
@@ -165,7 +190,11 @@ def emit_page(header, name, pixels, speaker, patterns):
             tile = bytes(v for row in pixels[y:y+8] for v in row[x:x+8])
             indices.append(tiles.setdefault(tile, len(tiles)))
     write_array(header, name + '_tiles', [patterns.setdefault(t, len(patterns)) for t in tiles])
-    write_array(header, name + '_map', indices)
+    packed = pack_map(indices)
+    header.write(f'static const unsigned char {name}_map[] = {{\n')
+    for i in range(0, len(packed), 24):
+        header.write('    ' + ','.join(map(str, packed[i:i+24])) + ',\n')
+    header.write('};\n')
     return f'    {{{name}_tiles, {name}_map, {len(tiles)}, {speaker}}},\n', len(tiles)
 
 

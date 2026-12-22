@@ -6,9 +6,8 @@ enum { PAGE = 5, CONFIRM = PAD_A | PAD_START };
 
 static unsigned readKey(const char *hint)
 {
-    label(1, 9, hint, GOLD);
-    panelShow();
     unsigned held = padRead();
+    panelMenu(MENU_NORMAL, hint);
     for (;;)
     {
         unsigned now = nextFrame();
@@ -47,9 +46,9 @@ static void heading(const Campaign *c, const char *name, int cursor, int count)
     amount(38, 0, c->wallet.money, '$', PAPER);
     if (count > PAGE)
     {
-        label(1, 1, "< Seite     /    >", PAPER);
-        amount(10, 1, 1 + cursor / PAGE, 0, PAPER);
-        amount(15, 1, (count + PAGE - 1) / PAGE, 0, PAPER);
+        label(1, 1, "<   /   >", PAPER);
+        amount(4, 1, 1 + cursor / PAGE, 0, PAPER);
+        amount(7, 1, (count + PAGE - 1) / PAGE, 0, PAPER);
     }
 }
 

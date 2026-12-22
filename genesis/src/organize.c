@@ -18,9 +18,8 @@ enum { SELECT_CAR, BUY, SELL, LIST_ROWS = 5 };
 
 static unsigned short input(const char *footer)
 {
-    label(1, 9, footer, GOLD);
-    panelShow();
     unsigned short held = padRead();
+    if (footer) panelMenu(MENU_NORMAL, footer);
     for (;;)
     {
         unsigned short buttons = nextFrame();
@@ -175,8 +174,8 @@ static void shopMenu(Preparation *job, int cars)
         else if (count) label(1, 7, "F" UE "r den Kiosk: Brecheisen", PAPER);
         if (count > LIST_ROWS)
         {
-            label(32, 1, "Seite", PAPER);
-            number(38, 1, first / LIST_ROWS + 1, 0, GOLD);
+            label(1, 1, "Seite", PAPER);
+            number(7, 1, first / LIST_ROWS + 1, 0, GOLD);
         }
         unsigned key = input(!cars && mode == SELL ? "A Verkaufen   C Kaufen   B Zur" UE "ck" : hints[mode]);
         message = 0;
@@ -327,7 +326,7 @@ void settle(GameState *game)
             number(36, 7, marketPayout(offer, game->share), '$', GOLD);
         }
         else label(3, 7, "Kein Interesse an Bargeld.", PAPER);
-        unsigned key = input("Oben/Unten   A Verkaufen   B Zur" UE "ck");
+        unsigned key = input("A Verkaufen  B Zur" UE "ck");
         if (key & PAD_B) return;
         if (!offer || !(key & (PAD_A | PAD_START)))
         {
@@ -345,7 +344,8 @@ void settle(GameState *game)
         number(36, 5, wallet.stolen - wallet.myStolen, '$', PAPER);
         label(3, 6, "Matts Gewinn", GOLD);
         number(36, 6, wallet.myStolen, '$', GOLD);
-        while (!(input("A Weiter") & (PAD_A | PAD_B | PAD_START))) {}
+        panelMenu(MENU_NORMAL, "A Weiter");
+        while (!(input(0) & (PAD_A | PAD_B | PAD_START))) {}
         return;
     }
 }

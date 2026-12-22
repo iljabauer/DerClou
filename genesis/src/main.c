@@ -18,7 +18,7 @@ typedef enum { TITLE_SCREEN, BAHNHOF, FAT_MANS } Location;
 typedef struct
 {
     const u16 *tiles;
-    const u16 *map;
+    const u8 *map;
     u16 count;
     Speaker speaker;
 } Page;
@@ -101,8 +101,24 @@ static void showPage(const Page *page)
         SYS_doVBlankProcess();
         audioTick();
     }
-    for (u16 i = 0; i < 40 * 10; ++i)
-        map[i] = TILE_ATTR_FULL(PAL3, 0, 0, 0, bank + page->map[i]);
+    // See convert_dialogue.pack_map. The first use of each local pattern
+    // is implicit; runs of new and repeated cells need just one byte each.
+    const u8 *src = page->map;
+    const u16 base = TILE_ATTR_FULL(PAL3, 0, 0, 0, bank);
+    u16 next = base;
+    for (u16 i = 0; i < 40 * 10; )
+    {
+        u16 tag = *src++;
+        if (tag < 128) map[i++] = base + tag;
+        else if (tag == 255) map[i++] = base + 128 + *src++;
+        else if (tag < 192)
+            for (u16 n = tag-127; n; --n) map[i++] = next++;
+        else
+        {
+            u16 last = map[i-1];
+            for (u16 n = tag-191; n; --n) map[i++] = last;
+        }
+    }
 
     if (page->speaker != NONE)
     {
@@ -166,13 +182,12 @@ static void extras(void)
     while (TRUE)
     {
         panelClear();
-        label(3, 1, "DER CLOU! / EXTRAS", GOLD);
-        label(3, 3, "Starford: Funk" UE "bung", cursor == 0 ? GOLD : PAPER);
-        label(3, 5, "Abspann ansehen (Spoiler)", cursor == 1 ? GOLD : PAPER);
-        label(3, 7, "Starford: Musterplan (Spoiler)", cursor == 2 ? GOLD : PAPER);
-        label(1, 3 + cursor * 2, ">", GOLD);
-        label(3, 9, "Oben/Unten    A Start    B Titel", PAPER);
-        panelShow();
+        label(1, 0, "DER CLOU! / EXTRAS", GOLD);
+        label(3, 2, "Starford: Funk" UE "bung", cursor == 0 ? GOLD : PAPER);
+        label(3, 3, "Abspann ansehen (Spoiler)", cursor == 1 ? GOLD : PAPER);
+        label(3, 4, "Starford: Musterplan (Spoiler)", cursor == 2 ? GOLD : PAPER);
+        label(1, 2 + cursor, ">", GOLD);
+        panelMenu(MENU_NORMAL, "A W" AE "hlen  B Titel");
         u16 pressed;
         do
         {

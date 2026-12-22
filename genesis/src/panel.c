@@ -13,13 +13,15 @@ _Static_assert(PAD_UP == BUTTON_UP && PAD_DOWN == BUTTON_DOWN && PAD_LEFT == BUT
 
 static u16 panel[10 * 40];
 static u16 font, rows;
-static bool dialogue, portraitPage;
+static bool dialogue, styled, speechBank;
 static const u16 paper[16] = {0, 0x222, 0xcee};
 PanelBatch panelBatch;
 
 // Borrow the last dozen HUD glyphs for the footer and restore them on
 // returning to a plain panel. Only those tiles and the face swap in place.
-enum { FOOT = 24, BORROW = 12 };
+enum { FOOT = 24, BORROW = 12, MENU_WIDTH = 32, BANK = 9 * SPEECH_WIDTH };
+_Static_assert(8 * MENU_WIDTH <= BANK && 2 * MENU_WIDTH <= FACE_TILES + FOOT,
+               "Menu does not fit the speech and portrait banks");
 _Static_assert((TILE_USER_INDEX + 720 + PANEL_FONT_COUNT - BORROW + FACE_TILES + FOOT +
                 2 * 9 * SPEECH_WIDTH + FONT_LEN) * 32 <= 0xc000, "Dialogue VRAM full");
 _Static_assert((FACE_TILES + FOOT) * 32 <= sizeof(PanelBatch), "Dialogue DMA full");
@@ -37,7 +39,7 @@ void panelInit(u16 firstTile, u16 height)
 
 void panelClear(void)
 {
-    portraitPage = FALSE;
+    styled = FALSE;
     for (u16 i = 0; i < rows * 40; ++i) panel[i] = TILE_ATTR_FULL(PAPER, 1, 0, 0, font);
 }
 
@@ -91,17 +93,8 @@ static void controls(Strip s, s16 y, u16 hints)
 
 static bool gold(u16 cell) { return (cell & TILE_ATTR_PALETTE_MASK) == (GOLD << 13); }
 
-static void heading(Strip s, char *text, s16 top, bool travel)
+static void caption(Strip s, char *text, s16 top, u16 limit)
 {
-    readLine(text, panel, 1);
-    if (travel)
-    {
-        // travel.c: columns 30..32 hold cash, 34..38 the clock.
-        text[32] = 0;
-        lettering(s, 21, 1, text+29, INK ^ IVORY, FALSE);
-        lettering(s, 25, 1, text+33, INK ^ GILT, FALSE);
-        text[29] = 0;
-    }
     u16 title = 0;
     for (u16 i = 0; text[i]; ++i)
     {
@@ -109,23 +102,48 @@ static void heading(Strip s, char *text, s16 top, bool travel)
         if (text[i] >= 'a' && text[i] <= 'z') text[i] -= 32;
     }
     text[title] = 0;
-    bool bold = title <= (travel ? 23 : 33);
+    bool bold = title <= limit;
     lettering(s, 0, top == 9 ? 0 : 1, text, INK ^ GILT, bold);
     s16 y = top > 15 ? 12 : top < 12 ? top-2 : top-3;
     rule(s, y, s.width, BRONZE);
     rule(s, y, (title*(bold ? 7 : 6)+4)/8, BRASS);
     static const u32 jewel[] = {0x11131111,0x11333111,0x55333555,0x11333111,0x11131111};
-    if (y >= 10) stamp(s, s.width-1, y-2, jewel, 1, 5);
+    if (y >= 10 && (s.width == SPEECH_WIDTH || y >= 11)) stamp(s, s.width-1, y-2, jewel, 1, 5);
+}
+
+static void heading(Strip s, char *text, s16 top, bool travel)
+{
+    readLine(text, panel, 1);
+    if (travel)
+    {
+        // travel.c: columns 30..32 hold cash, 34..38 the clock.
+        text[32] = 0;
+        lettering(s, s.width-8, 1, text+29, INK ^ IVORY, FALSE);
+        lettering(s, s.width-4, 1, text+33, INK ^ GILT, FALSE);
+        text[29] = 0;
+    }
+    caption(s, text, top, travel ? (s.width-8)*8/7 : 33);
+}
+
+static u16 hiddenBank(u16 base)
+{
+    speechBank = !speechBank;
+    return base + FACE_TILES + FOOT + speechBank * BANK;
+}
+
+static void upload(u16 tile, u16 count)
+{
+    VDP_loadTileData(panelBatch.lines, tile, count, DMA_QUEUE);
+    SYS_doVBlankProcess();
+    audioTick();
 }
 
 void panelPortrait(u16 picture, u16 hints)
 {
-    static bool speechBank;
     const Portrait *face = portraitFor(picture);
-    if (!face || rows != 10) return;
+    if (rows != 10) return;
     const u16 base = font + PANEL_FONT_COUNT - BORROW;
-    u16 tile = base + FACE_TILES + FOOT + speechBank * 9 * SPEECH_WIDTH;
-    speechBank = !speechBank;
+    u16 tile = hiddenBank(base);
 
     // Keep the original wrapping, continuation lines and button boundaries.
     char text[39];
@@ -165,11 +183,9 @@ void panelPortrait(u16 picture, u16 hints)
             rule(s, footer-offset-4, SPEECH_WIDTH, BRONZE);
             controls(s, footer-offset, hints);
         }
-        VDP_loadTileData(panelBatch.lines, tile + offset/8*SPEECH_WIDTH, 3 * SPEECH_WIDTH, DMA_QUEUE);
-        SYS_doVBlankProcess();
-        audioTick();
+        upload(tile + offset/8*SPEECH_WIDTH, 3 * SPEECH_WIDTH);
     }
-    portraitDecode(face, panelBatch.words);
+    if (face) portraitDecode(face, panelBatch.words);
     u16 extra = footer > 64 ? FOOT : 0;
     if (extra)
     {
@@ -177,33 +193,144 @@ void panelPortrait(u16 picture, u16 hints)
         for (u16 i = 0; i < FOOT*8; ++i) s.tiles[i] = INK;
         controls(s, footer-72, hints);
     }
-    VDP_loadTileData(panelBatch.lines, base, FACE_TILES + extra, DMA_QUEUE);
-    PAL_setPalette(PAL1, face->palette, DMA_QUEUE);
+    if (face)
+    {
+        VDP_loadTileData(panelBatch.lines, base, FACE_TILES + extra, DMA_QUEUE);
+        PAL_setPalette(PAL1, face->palette, DMA_QUEUE);
+    }
+    else if (extra) VDP_loadTileData(panelBatch.lines + FACE_TILES*8, base + FACE_TILES, extra, DMA_QUEUE);
     PAL_setPalette(PAL3, skin_palette, DMA_QUEUE);
-    portraitPage = TRUE;
+    styled = TRUE;
     const u16 blank = TILE_ATTR_FULL(PAPER, 1, 0, 0, TILE_SYSTEM_INDEX+1);
+    u16 left = face ? 10 : 5;
     for (u16 y = 0; y < 9; ++y)
     {
-        panel[y*40] = panel[y*40+9] = panel[y*40+39] = blank;
-        for (u16 x = 0; x < 8; ++x)
-            panel[y*40+1+x] = TILE_ATTR_FULL(PAL1, 1, 0, 0, base + y*8 + x);
+        if (face)
+        {
+            panel[y*40] = panel[y*40+9] = panel[y*40+39] = blank;
+            for (u16 x = 0; x < 8; ++x)
+                panel[y*40+1+x] = TILE_ATTR_FULL(PAL1, 1, 0, 0, base + y*8 + x);
+        }
+        else for (u16 x = 0; x < 40; ++x) panel[y*40+x] = blank;
         for (u16 x = 0; x < SPEECH_WIDTH; ++x)
-            panel[y*40+10+x] = TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
+            panel[y*40+left+x] = TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
     }
     for (u16 x = 0; x < 40; ++x) panel[9*40+x] = blank;
     for (u16 x = 0; x < extra; ++x)
-        panel[9*40+10+x] = TILE_ATTR_FULL(PAPER, 1, 0, 0, base + FACE_TILES + x);
+        panel[9*40+left+x] = TILE_ATTR_FULL(PAPER, 1, 0, 0, base + FACE_TILES + x);
+}
+
+// Gold title followed by the first non-gold field (balance or slot).
+// Keep pagination between title and balance, out of the list's line budget.
+static void menuHeading(Strip s, char *text, s16 top, u16 layout)
+{
+    if (layout == MENU_WALK) { heading(s, text, top, TRUE); return; }
+    u16 n = readLine(text, panel, 1), end = 0;
+    while (end < n && gold(panel[end+1])) ++end;
+    u16 right = end;
+    while (text[right] == ' ') ++right;
+    if (layout == MENU_SLOT)
+    {
+        Strip tab = {s.tiles + 21*8, 11, 8};
+        ribbon(tab, 1, TRUE, TRUE, FALSE);
+        lettering(tab, 3, 1, text+right, WINE ^ GILT, FALSE);
+    }
+    else if (right < n)
+        lettering(s, MENU_WIDTH - ((n-right)*6+7)/8, 1, text+right, INK ^ IVORY, FALSE);
+    text[end] = 0;
+    caption(s, text, top, 36);
+    if (readLine(text, panel+40, 1)) lettering(s, 15, 1, text, INK ^ GILT, FALSE);
+}
+
+// Preserve the six-pixel column grid even for mixed-color amounts and
+// percentages. Skip long runs of spaces, which otherwise dominate shop lists.
+static void menuLine(Strip s, s16 y, u16 row, u16 cursor, bool roomy, char *text)
+{
+    const u16 *cells = panel + 40*row;
+    bool selected = row == cursor;
+    u32 paperInk = cursor && row >= 7 && !selected ? SILVER : IVORY;
+    if (selected) ribbon(s, y, TRUE, TRUE, roomy);
+    u16 x = selected ? 3 : 1;
+    while (x <= 38)
+    {
+        if ((cells[x] & TILE_INDEX_MASK) == font) { ++x; continue; }
+        bool gilt = gold(cells[x]);
+        u16 start = x-1, n = start & 3;
+        for (u16 j = 0; j < n; ++j) text[j] = ' ';
+        do text[n++] = (cells[x++] & TILE_INDEX_MASK) - font + 32;
+        while (x <= 38 && gold(cells[x]) == gilt && (cells[x] & TILE_INDEX_MASK) != font);
+        text[n] = 0;
+        lettering(s, 1 + start/4*3, y, text, (selected ? WINE : INK) ^ (gilt ? GILT : paperInk), FALSE);
+    }
+}
+
+// Otherwise LTO emits one complete copy of the strip loop for each layout.
+__attribute__((noipa, optimize("Os")))
+void panelMenu(u16 layout, const char *keys)
+{
+    // The kiosk editor has only 48 pixels. Its slot preview uses the same
+    // logical rows, controls and saved fields as a full-height slot page.
+    const bool compact = rows == 6;
+    char text[39];
+    u16 lines[7], count = 0, selected = 0;
+    for (u16 i = 2; i < rows-1; ++i)
+    {
+        if (!readLine(text, panel + 40*i, 1)) continue;
+        lines[count++] = i;
+        if (text[0] == '>') selected = i;
+    }
+    static const u8 start[] = {16,33,25,19,16,14,13,12};
+    static const u8 step[] = {0,0,16,14,12,10,9,8};
+    static const u8 keysY[] = {66,66,66,66,66,66,69,71};
+    s16 top = compact ? 11 : start[count], pitch = compact ? 8 : step[count];
+    s16 footer = compact ? 39 : keysY[count];
+    const u16 base = font + PANEL_FONT_COUNT - BORROW;
+    u16 tile = hiddenBank(base);
+    // All but the last two rows go to the hidden bank. Swap those two in
+    // place of the portrait (including the borrowed glyphs) with the map.
+    for (u16 first = 0; first < rows; )
+    {
+        bool last = first == rows-2;
+        u16 height = last ? 2 : min(3, rows-2-first);
+        Strip s = {panelBatch.lines, MENU_WIDTH, height*8};
+        for (u16 i = 0; i < height*MENU_WIDTH*8; ++i) s.tiles[i] = INK;
+        if (!first) menuHeading(s, text, top, layout);
+        s16 y = top - first*8;
+        for (u16 i = 0; i < count; ++i, y += pitch)
+        {
+            if (y < -9 || y > s.height+1) continue;
+            menuLine(s, y, lines[i], selected, pitch >= 12, text);
+        }
+        rule(s, footer-4-first*8, MENU_WIDTH, BRONZE);
+        if (last)
+        {
+            legend(s, footer-first*8, keys, selected || layout == MENU_SLOT);
+            VDP_loadTileData(panelBatch.lines, base, 2 * MENU_WIDTH, DMA_QUEUE);
+        }
+        else upload(tile + first*MENU_WIDTH, height*MENU_WIDTH);
+        first += height;
+    }
+    PAL_setPalette(PAPER, skin_palette, DMA_QUEUE);
+    styled = TRUE;
+    const u16 blank = TILE_ATTR_FULL(PAPER, 1, 0, 0, TILE_SYSTEM_INDEX+1);
+    for (u16 y = 0; y < rows; ++y)
+    {
+        if (y == rows-2) tile = base;
+        for (u16 x = 0; x < 40; ++x)
+            panel[40*y+x] = x < 4 || x >= 36 ? blank : TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
+    }
+    panelShow();
 }
 
 void panelShow(void)
 {
-    if (dialogue && !portraitPage)
+    if (dialogue && !styled)
     {
         PAL_setPalette(PAPER, paper, DMA_QUEUE);
         VDP_loadTileData((const u32 *)hud_tiles + (PANEL_FONT_COUNT-BORROW)*8,
                          font + PANEL_FONT_COUNT-BORROW, BORROW, DMA_QUEUE);
     }
-    dialogue = portraitPage;
+    dialogue = styled;
     VDP_setTileMapDataRect(BG_A, panel, 0, 28 - rows, 40, rows, 40, DMA_QUEUE);
 }
 

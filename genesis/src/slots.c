@@ -103,19 +103,22 @@ int slotMenu(GameState *game, Plan *plan, int writing)
             char number[] = "Platz 1/3";
             number[6] += slot;
             panelClear();
-            label(2, 0, !writing ? "SPIEL LADEN" : game ? "KIOSK SPEICHERN" : "KARRIERE SPEICHERN", GOLD);
-            label(29, 0, number, GOLD);
+            label(1, 0, !writing ? "SPIEL LADEN" : game ? "KIOSK SPEICHERN" : "KARRIERE SPEICHERN", GOLD);
+            label(29, 0, number, PAPER);
             details(&info);
-            if (confirm) label(2, 4, replace(&info, game != 0), GOLD);
+            if (confirm)
+            {
+                label(1, 4, ">", GOLD);
+                label(3, 4, replace(&info, game != 0), GOLD);
+            }
             else if (failed) label(2, 4, writing ? "Schreibfehler" : "Kein Spielstand zum Laden", GOLD);
             else if (info.crew)
                 label(2, 4, !writing ? "Bandenplan im Planer laden" :
                             game ? "Bandenplan wird ersetzt" : "Bandenplan bleibt erhalten", PAPER);
-            label(2, 5, "Oben/Unten", PAPER);
+            const char *keys = "B Zur" UE "ck";
             if (writing || info.kind == KIOSK || info.kind == CAREER)
-                label(15, 5, confirm ? "A Ersetzen" : writing ? "A Sichern" : "A Laden", GOLD);
-            label(30, 5, "B Zur" UE "ck", PAPER);
-            panelShow();
+                keys = confirm ? "A Ersetzen  B Zur" UE "ck" : writing ? "A Sichern  B Zur" UE "ck" : "A Laden  B Zur" UE "ck";
+            panelMenu(MENU_SLOT, keys);
             redraw = FALSE;
         }
         u16 buttons = nextFrame();

@@ -58,7 +58,8 @@ def font(out):
         out.write('    {' + ', '.join(map(str, rows)) + '},\n')
     out.write('};\n')
     # Tile-aligned brushes in scanline order. A slash separates A and START.
-    for name, keys in [('arrows', '↑ ↓'), ('confirm', 'A / START'), ('back', 'B')]:
+    for name, keys in [('arrows', '↑ ↓'), ('confirm', 'A / START'), ('back', 'B'),
+                       ('horizontal', '← →'), ('accept', 'A'), ('action', 'C'), ('start', 'START')]:
         rows = [bytearray() for _ in range(10)]
         for key in keys.split():
             if key == '/':
