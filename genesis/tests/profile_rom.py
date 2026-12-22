@@ -16,6 +16,7 @@ import struct
 from tempfile import TemporaryDirectory
 
 import cartridge as cart
+import longplay
 from cartridge import check
 
 
@@ -111,7 +112,7 @@ class Profiler(cart.Console):
         self.rows.append((label, count, *peaks))
         del self.samples[:count]
 
-    def run(self):
+    def run(self, world):
         self.ram = self.memory(cart.SYSTEM_RAM)
         check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
         self.stack = memoryview(self.ram).cast('B')[-STACK:]
@@ -163,6 +164,19 @@ class Profiler(cart.Console):
         self.tap('b', wait=40)
         check(self.screen() == title, 'radio practice did not return')
         self.finish('Starford radio')
+        self.tap('right', 'up', 'a', wait=40)
+        # A simulation update can span multiple VBlanks on busy floors.
+        for _ in range(1500):
+            self.frames(16, 'c')
+            high, low = struct.unpack_from('=2H', self.ram, world + 4 + 8 * 42)
+            if high or low >= 6090:
+                break
+        self.frames(50)
+        high, low = struct.unpack_from('=2H', self.ram, world + 4 + 8 * 42)
+        check(high == 0 and low == 6090, f'Starford example stopped at {high * 65536 + low}')
+        self.tap('a', wait=50)
+        check(self.screen() == title, 'example replay did not return')
+        self.finish('Starford example')
         self.tap('left', wait=40)
         for _ in range(28):
             self.tap('a', 'c', 'c', 'start', wait=30)
@@ -175,12 +189,16 @@ class Profiler(cart.Console):
         self.finish('adventure')
         cart.second_job(self, sram, title)
         self.finish('Tante Emma')
+        longplay.continuing_jobs(self, sram, title)
+        self.finish('jobs 3-9')
+        longplay.final_jobs(self, sram, title, world)
+        self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
         return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), saved + bytes(sram)
 
 
-def profile(path, rom, symbols, hz):
+def profile(path, rom, symbols, hz, world):
     with TemporaryDirectory() as directory:
         game = Profiler(path, hz, symbols, directory)
         core = game.core
@@ -192,7 +210,7 @@ def profile(path, rom, symbols, hz):
             check(loaded, f'could not load {rom}')
             core.retro_set_controller_port_device(0, cart.PAD_3_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
-            return game.run()
+            return game.run(world)
         finally:
             if loaded:
                 core.retro_unload_game()
@@ -212,7 +230,8 @@ def main():
         for hz in (60, 50):
             # A fresh core and blank SRAM per region, as in cartridge.py.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-                job = pool.submit(profile, args.core.resolve(), args.rom.resolve(), symbols, hz)
+                job = pool.submit(profile, args.core.resolve(), args.rom.resolve(), symbols, hz,
+                                  longplay.world_offset(args.symbols))
                 rows, capacity, slots, saved = job.result()
             print(f'\n{hz} Hz, SGDK DMA limits: {capacity} units, {slots} entries')
             print('phase            frames  nominal s   heap B  stack* B   DMA  entries')
