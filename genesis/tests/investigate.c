@@ -96,18 +96,40 @@ static void surveyAll(void)
         {
             assert(openFloor(&s, b, f));
             ++floors;
-            int first = s.selected;
-            assert(first >= 0);
-            unsigned n = 0;
-            do
+            int order[MAX_OBJECTS], n = 0, first = -1;
+            for (int i = 0; i < s.floor->objectCount; ++i)
             {
-                drawSurvey(&s);
-                assert(s.x >= 8 * s.left && s.x < 8 * s.left + 320);
-                assert(s.y >= 8 * s.top && s.y < 8 * s.top + 160);
-                assert(++n <= s.floor->objectCount);
-                nextTarget(&s);
-            } while (s.selected != first);
+                if (!symbols[i]) continue;
+                if (i == s.selected) first = n;
+                order[n++] = i;
+            }
+            assert(first >= 0);
+            for (int step = 1; step >= -1; step -= 2)
+            {
+                s.browse = step < 0;
+                for (int j = 0; j < n; ++j)
+                {
+                    int k = (first + n + step * j) % n;
+                    assert(s.selected == order[k]);
+                    drawSurvey(&s);
+                    char text[40];
+                    snprintf(text, sizeof(text), "Ziel %d/%d ", k + 1, n);
+                    assert(!strncmp(panel[3] + 1, text, strlen(text)));
+                    assert(s.x >= 8 * s.left && s.x < 8 * s.left + 320);
+                    assert(s.y >= 8 * s.top && s.y < 8 * s.top + 160);
+                    cycleTarget(&s, step);
+                }
+                assert(s.selected == order[first]);
+            }
             targets += n;
+            // Panning also exposes long scenery names. Check their panel bounds.
+            for (int i = 0; i < s.floor->objectCount; ++i)
+            {
+                if (symbols[i]) continue;
+                s.selected = i;
+                panelClear();
+                details(&s);
+            }
             // Exercise every floor tile, including the scroll seams and extrema.
             for (int corner = 0; corner < 4; ++corner)
             {
@@ -119,8 +141,8 @@ static void surveyAll(void)
                 assert(s.y >= 8 * s.top && s.y < 8 * s.top + 160);
             }
         }
-    assert(floors == 38);
-    printf("Checked %u floors and %u targets\n", floors, targets);
+    assert(floors == 38 && targets == 955);
+    printf("Checked %u floors and %u targets in both directions\n", floors, targets);
 }
 
 static void run(unsigned long id, const unsigned *keys)
@@ -129,6 +151,33 @@ static void run(unsigned long id, const unsigned *keys)
     frames = 0;
     investigate(id);
     assert(*script == 256 && !enabled);
+}
+
+static void navigation(void)
+{
+    const unsigned prev = PAD_LEFT | PAD_A;
+    // Holding the chord must not pan or skip over the cash register.
+    run(0, (unsigned[]){0, prev, prev, PAD_LEFT, PAD_B, 256});
+    assert(frames == 2 && !strcmp(panel[4] + 1, "Kasse"));
+    assert(strstr(panel[3] + 1, "Ziel 2/3") && strstr(panel[3] + 1, "Links+A"));
+    assert(strstr(panel[6] + 1, "Links+Start"));
+    run(0, (unsigned[]){0, PAD_LEFT, prev, PAD_LEFT, prev, PAD_LEFT, prev, PAD_B, 256});
+    assert(frames == 5 && strstr(panel[3] + 1, "Ziel 3/3"));
+    // Pan down from the register onto the unmarked counter between targets.
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_B, 256});
+    assert(!strcmp(panel[4] + 1, "Tresen") && strstr(panel[3] + 1, "Ziel -/3"));
+    assert(strstr(panel[3] + 1, "Links+A") && !strstr(panel[6] + 1, "Start"));
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, prev, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 1/3"));
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_A, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 2/3"));
+    // Empty space south of the entrance has no object to cycle from.
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel -/3"));
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, prev, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 3/3"));
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_A, PAD_B, 256});
+    assert(strstr(panel[3] + 1, "Ziel 1/3"));
 }
 
 static void planning(void)
@@ -231,5 +280,6 @@ int main(void)
     assert(frames == 3 && !strcmp(panel[0] + 4, "Starford Kaserne") && panel[0][36] == '3');
     run(509000, (unsigned[]){0, PAD_A, 0, PAD_A, PAD_B, 256});
     assert(!strcmp(panel[4] + 1, "Kasse") && !strcmp(panel[5] + 15, "190"));
+    navigation();
     puts("Investigation: navigation, input edges, floor selection and kiosk loot passed");
 }

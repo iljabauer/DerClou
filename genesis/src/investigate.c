@@ -98,12 +98,16 @@ static void focus(Survey *s, int i)
     s->y = bound(o->y + item->dy + item->height / 2, 255);
 }
 
-static void nextTarget(Survey *s)
+static void cycleTarget(Survey *s, int step)
 {
+    // Keep an unmarked object's place in draw order. From empty space
+    // (selected == -1), start at the first or last object respectively.
     int count = s->floor->objectCount, i = s->selected;
     for (int n = 0; n < count; ++n)
     {
-        if (++i == count) i = 0;
+        i += step;
+        if (i < 0) i = count - 1;
+        else if (i == count) i = 0;
         if (symbols[i]) { focus(s, i); return; }
     }
 }
@@ -156,7 +160,7 @@ static int openFloor(Survey *s, unsigned index, unsigned level)
         if (entrance < 0 && (level ? item->id == 9238 : item->layer == BUILDING_DOOR)) entrance = i;
     }
     if (entrance >= 0) focus(s, entrance);
-    else nextTarget(s);
+    else cycleTarget(s, 1);
     return 1;
 }
 
@@ -316,6 +320,19 @@ static void number(int x, int y, uint32_t value)
     label(x, y, text, PAPER);
 }
 
+// Current room or target, with a dash outside the numbered set.
+static void position(int row, unsigned current, unsigned total)
+{
+    if (current) number(6, row, current);
+    else label(6, row, "-", PAPER);
+    if (!total) return;
+    int slash = current < 10 ? 7 : current < 100 ? 8 : 9;
+    label(slash, row, "/", PAPER);
+    number(slash + 1, row, total);
+}
+
+static const char legend[] = "Gr" UE "n Zugang    Rot Alarm    Gold Beute";
+
 static void details(const Survey *s)
 {
     const BuildingFloor *floor = s->floor;
@@ -325,6 +342,7 @@ static void details(const Survey *s)
         label(1, 4, buildingCell(floor, s->x, s->y) & BUILDING_NO_FLOOR ? "Aussenbereich" : "Boden", PAPER);
         unsigned limit = buildingMicroLimit(floor, s->x, s->y);
         if (limit != 255) { label(1, 5, "Mikrophon / Grenze", GOLD); number(20, 5, limit); }
+        else if (s->browse) label(1, 5, legend, PAPER);
         return;
     }
     const BuildingItem *item = buildingItem(o);
@@ -333,29 +351,36 @@ static void details(const Survey *s)
     if (flags & WIRED) label(24, 4, "Alarm", GOLD);
     if (flags & LOCK) label(30, 4, "Schloss", PAPER);
     else if (flags & POWER) label(30, 4, "Strom", PAPER);
-    if (item->id == 9213) label(1, 5, o->state & BUILDING_OFF ? "Aus" : "Ein", PAPER);
+    if (item->id == 9213)
+    {
+        label(1, 5, o->state & BUILDING_OFF ? "Strom aus" : "Strom ein", PAPER);
+        return;
+    }
     for (unsigned i = 0; i < floor->linkCount; ++i)
     {
         const BuildingLink *link = buildingLink(floor, i);
         if (link->offset != o->offset) continue;
         if (link->kind == BUILDING_STAIR)
         {
-            label(1, 5, "Nach Etage", PAPER);
-            number(12, 5, buildingArea(link->target)->index - s->job->firstFloor + 1);
+            label(1, 5, "Zur Etage", PAPER);
+            number(11, 5, buildingArea(link->target)->index - s->job->firstFloor + 1);
+            return;
         }
         if (link->kind == BUILDING_CLOCK)
         {
             label(1, 5, "Kontrolle alle      Sek.", PAPER);
             number(16, 5, link->value);
+            return;
         }
         if (link->kind == BUILDING_LOOT)
         {
             label(1, 5, "Beute:", PAPER);
             label(8, 5, surveyLoot[link->target - 9600], PAPER);
             if (link->target == 9602) { label(14, 5, "$", GOLD); number(15, 5, link->value); }
-            break;
+            return;
         }
     }
+    if (s->browse) label(1, 5, legend, PAPER);
 }
 
 static void drawSurvey(Survey *s)
@@ -368,20 +393,30 @@ static void drawSurvey(Survey *s)
     label(30, 0, "Etage  /", GOLD);
     number(36, 0, s->level + 1);
     number(38, 0, s->job->floorCount);
-    label(1, 1, "Wert $        Polizei     s  Wachen", PAPER);
+    label(1, 1, "Wert $         Polizei     s  Wachen", PAPER);
     number(7, 1, s->job->value);
-    number(23, 1, s->job->policeSeconds);
-    number(37, 1, s->guards);
-    label(1, 2, "Raum   /    L" AE "rm      X     Y", PAPER);
-    if (s->room < 0) label(6, 2, "-", PAPER);
-    else number(6, 2, s->room + 1);
-    number(9, 2, s->floor->roomCount);
-    number(18, 2, s->job->maxVolume);
-    number(25, 2, s->x);
-    number(31, 2, s->y);
+    number(24, 1, s->job->policeSeconds);
+    number(38, 1, s->guards);
+    label(1, 2, "Raum           L" AE "rm       X      Y", PAPER);
+    position(2, s->room + 1, s->floor->roomCount);
+    number(21, 2, s->job->maxVolume);
+    number(29, 2, s->x);
+    number(36, 2, s->y);
+
+    // Count the whole floor, not just pins inside the viewport. Keep this
+    // survey-only work off the planner's drawing path.
+    int target = 0, total = 0;
+    for (int i = 0; i < s->floor->objectCount; ++i)
+    {
+        if (!symbols[i]) continue;
+        ++total;
+        if (i == s->selected) target = total;
+    }
+    label(1, 3, "Ziel           A vor    Links+A zur" UE "ck", GOLD);
+    position(3, target, total);
     details(s);
-    label(1, 6, "Kreuz Lupe   A Ziel   C Etage   B Ende", GOLD);
-    label(1, 7, s->browse ? "START Haus   Rot Alarm   Gold Beute" : "Gr" UE "n Zugang   Rot Alarm   Gold Beute", PAPER);
+    label(1, 6, s->browse ? "Start Haus vor      Links+Start zur" UE "ck" : legend, PAPER);
+    label(1, 7, "Kreuz Lupe     C Etage          B Ende", GOLD);
     panelShow();
 }
 
@@ -562,9 +597,11 @@ void investigate(unsigned long buildingId)
         {
             if (!openFloor(&s, s.index, (s.level + 1) % s.job->floorCount)) break;
         }
-        else if (pressed & PAD_A) nextTarget(&s);
+        else if (pressed & PAD_A) cycleTarget(&s, keys & PAD_LEFT ? -1 : 1);
         else if (keys & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN))
         {
+            // Don't pan away from a newly focused target while holding the chord.
+            if ((keys & PAD_LEFT) && ((keys & PAD_A) || (s.browse && (keys & PAD_START)))) continue;
             if (!(pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN)) && repeat) { --repeat; continue; }
             repeat = pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN) ? 9 : 2;
             moveCursor(&s, keys);
@@ -572,6 +609,7 @@ void investigate(unsigned long buildingId)
             continue;
         }
         else continue;
+        if (keys & PAD_LEFT) repeat = 9;
         audioClick(FALSE, FALSE);
         drawSurvey(&s);
     }
