@@ -24,6 +24,12 @@ Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
+In the zoomed kiosk, **A** performs the action shown. **C** copies your
+steps into **Erweiterter Plan**. There, **C** opens commands to switch
+burglars, wait, close a door or register, drop loot or clear a track.
+Use **C+A** to compare tools, **A** to confirm and **Start** to replay.
+The pub shortcut is solo; hire a driver in the campaign to edit both tracks.
+
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
 to explore on foot or by taxi, or **A** for a short visit. Outside a target,
 choose **Beobachten** to follow patrols and events. **A** advances, **B**

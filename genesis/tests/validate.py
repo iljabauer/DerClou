@@ -82,7 +82,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
         for hz in ('60', '50'):
-            for name in ('alternate', 'lookout', 'fatigue', 'password_ui', 'cues'):
+            for name in ('alternate', 'lookout', 'fatigue', 'password_ui', 'cues', 'kiosk_ui'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
                 checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))

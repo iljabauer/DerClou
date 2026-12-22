@@ -63,7 +63,7 @@ def read_route():
         n, ticks, x, y, state, loot = map(str.strip, fields.split(','))
         count += int(n)
         landscape = ('LOCKED', 'INSIDE', 'REGISTER_OPEN').index(state)
-        button = action[3:].lower() if action.startswith('GO_') else 'c'
+        button = action[3:].lower() if action.startswith('GO_') else 'a'
         route.append((button, State(int(x), int(y), int(ticks), int(loot), landscape, count)))
     return route
 
@@ -355,7 +355,7 @@ def fast_playback(game, route):
     start_playback(game, fast=True)
     previous = 0
     for i, (button, end) in enumerate(route):
-        if button != 'c':
+        if button != 'a':
             continue
         begin = route[i - 1][1]
         middle = (begin.ticks + end.ticks) // 2
@@ -399,7 +399,7 @@ def record(game, route):
         if end.ticks == 73:
             game.tap('b')
             game.expect(EDIT, previous, 'undo door')
-            game.tap('c')
+            game.tap('a')
             game.expect(EDIT, end, 'reopen door')
         if end.ticks == 149:
             playback(game, route[:7])

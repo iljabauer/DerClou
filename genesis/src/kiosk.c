@@ -1,8 +1,12 @@
+#include "kiosk.h" // stdint.h before the SGDK aliases
 #include <genesis.h>
 #include "audio.h"
 #include "effects.h"
-#include "kiosk.h"
 #include "kiosk_art.h"
+#include "kiosk_plan.h"
+#include "kiosk_result.h"
+#include "investigate.h"
+#include "planner.h"
 #include "panel.h"
 #include "aftermath.h"
 #include "streets.h"
@@ -89,10 +93,11 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
     else if (mode == EDIT)
     {
         u16 action = editAction();
-        label(2, 2, editHint(action), action == NO_ACTION ? PAPER : GOLD);
+        if (action == NO_ACTION) label(2, 2, editHint(action), PAPER);
+        else hudHint(2, 2, "A", editHint(action));
         if (plan.count < sizeof(plan.actions)) hudHint(2, 4, "*", "Gehen");
         hudHint(21, 4, "B", plan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
-        if (action != NO_ACTION) hudHint(2, 5, "A/C", "Aktion");
+        if (!practice) hudHint(2, 5, "C", "Erweiterter Plan");
         if (plan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
     }
     else
@@ -179,12 +184,65 @@ static void playFrame(GameState *game, u16 hz, bool fast)
     }
 }
 
-int playKiosk(GameState *game)
+static int copySteps(Editor *editor)
+{
+    return kioskImport(editor, &plan);
+}
+
+// B on an empty track abandons this copy. The zoom editor still owns its
+// steps, including the ones that were undone in the full planner.
+static int expandedPlan(GameState *game, Job *world, u16 hz)
+{
+    KioskPlan session;
+    if (!kioskPrepare(&session, game) || !floorBegin(GAME_KIOSK)) return 0;
+    int result = playPlanFrom(&session.config, hz, world, copySteps);
+    nextFrame();
+    int success = result > 0 && kioskFinishPlan(game, world);
+    if (result)
+    {
+        audioPlay(success ? MUSIC_OK : MUSIC_FAILED);
+        effectsPlay(success ? SFX_CAR : SFX_KNOCK);
+        plannerDraw(world, world->selected);
+        panelClear();
+        hudTitle(1, "Kiosk / Ergebnis");
+        hudRule(1);
+        label(2, 2, success ? "Mit der Beute entkommen!" :
+              !jobLoot(world, 0) ? "Keine Beute! Erst zur Kasse." : "Flucht gescheitert.", GOLD);
+        char number[11];
+        uintToStr(world->crew.ticks / 3, number, 1);
+        label(2, 3, "Zeit (Sekunden)", PAPER);
+        label(23, 3, number, GOLD);
+        label(2, 4, "Beute ($)", PAPER);
+        uintToStr(success ? jobLoot(world, 0) : 0, number, 1);
+        label(23, 4, number, GOLD);
+        hudHint(2, 6, "A", success ? (toPolice(game) ? "Weiter" : "Zum Titel") : "Neu planen");
+        panelShow();
+        u16 held = padRead();
+        for (;;)
+        {
+            u16 buttons = nextFrame();
+            if (buttons & ~held & (BUTTON_A | BUTTON_START)) break;
+            held = buttons;
+        }
+    }
+    floorEnd();
+    return success ? 1 : result ? -1 : 0;
+}
+
+static void editKiosk(GameState *game, Job *world)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
     planReset(&plan);
     audioPlay(MUSIC_HOTEL);
+    // The quick actions are specifically timed and drawn for the crowbar.
+    // Alternative equipment goes directly to the shared tool-aware planner.
+    if (!gameRelation(game, GAME_HAS, GAME_CROWBAR))
+    {
+        int result;
+        do { result = expandedPlan(game, world, hz); } while (result < 0);
+        return;
+    }
     initKiosk(game);
     while (TRUE)
     {
@@ -226,7 +284,17 @@ int playKiosk(GameState *game)
             if (pressed & BUTTON_A) break;
             continue;
         }
-        else if (pressed & (BUTTON_C | BUTTON_A))
+        else if ((pressed & BUTTON_C) && !practice)
+        {
+            if (expandedPlan(game, world, hz) > 0) break;
+            effectsStop();
+            audioPlay(MUSIC_HOTEL);
+            initKiosk(game);
+            held = padRead();
+            repeat = 0;
+            continue;
+        }
+        else if (pressed & BUTTON_A)
         {
             if (editAction() == NO_ACTION) continue;
             audioClick(!planRecord(&plan, editAction()), FALSE);
@@ -248,11 +316,13 @@ int playKiosk(GameState *game)
     VDP_setVerticalScroll(BG_B, 0);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    if (toPolice(game))
-    {
-        int next = aftermath(game);
-        streetStop();
-        return next;
-    }
-    return 0;
+}
+
+int playKiosk(GameState *game, Job *world)
+{
+    editKiosk(game, world);
+    if (!toPolice(game)) return 0;
+    int next = aftermath(game);
+    streetStop();
+    return next;
 }

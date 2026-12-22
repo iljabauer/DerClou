@@ -153,7 +153,7 @@ def campaign(game, title):
         if end.ticks == 73:
             game.tap('b')
             game.expect(cart.EDIT, previous, 'undo door')
-            game.tap('c')
+            game.tap('a')
             game.expect(cart.EDIT, end, 'reopen door')
         if end.ticks == 149:
             fast_result(game, end._replace(ticks=150))

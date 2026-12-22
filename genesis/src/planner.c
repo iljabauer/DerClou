@@ -619,10 +619,16 @@ static void moraleFlight(unsigned held)
 
 int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
 {
+    return playPlanFrom(configuration, hz, world, 0);
+}
+
+int playPlanFrom(const JobPlan *configuration, unsigned short hz, Job *world, int (*prepare)(Editor *))
+{
     if ((hz != 50 && hz != 60) || !jobInit(world, configuration)) return 0;
     Planner p = {.config = configuration, .job = world, .wait = 1};
     world->tracks[0].size = 0;
     if (!editorInit(&editor, configuration->building, world->tracks, world->plan.burglars)) return 0;
+    if (prepare && !prepare(&editor)) return 0;
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
     if (!restart(&p, 0)) return 0;
     audioPlay(MUSIC_HOTEL);

@@ -22,8 +22,10 @@ cores. Check the image on the flash cartridge against the ROM hash.
    Replay the intro and use Start to skip. Check overscan on the bottom row.
 2. With a three-button pad on port 1, use Down and A for the pub shortcut.
    Check both answers, then enter the kiosk. Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
-   Right ×23, Up ×5, C, Up ×32, Right ×5, C, C, Left ×5, Down ×37, Left ×23.
-   Press C away from an interaction; the plan should stay on screen.
+   Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
+   Press C and wait for the full plan to show £190 at 01:11. Press C, Up
+   twice, A to clear Matt's track, then B. Check the original zoomed route
+   still shows £190 at 01:11.
 3. Replay with Start. Time normal playback from the start of the replay to
    the result: about 72 seconds in either region (215 ticks). Expect £190,
    01:11 and a successful escape. Listen for tool, door, till, loot and car sounds.

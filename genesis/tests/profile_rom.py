@@ -243,11 +243,14 @@ class Profiler(cart.Console):
                 self.tap(button, wait=3)
             self.expect(cart.EDIT, end, f'record {button}')
             previous = end
-        # Back at the car, with loot and a complete plan. C has no target.
+        # Import Matt's complete walk. Clear the full track and back out:
+        # the quick plan must still be ready to replay on the next frame.
         editor = self.screen()
-        self.tap('c')
-        self.expect(cart.EDIT, previous, 'C away from a kiosk interaction')
-        check(self.screen() == editor, 'C away from a target changed the kiosk editor')
+        self.tap('c', wait=100)
+        check(self.hud_text(1, 8, 3) == '190', 'import lost the register cash')
+        longplay.taps(self, 'CU2AB', wait=25)
+        self.expect(cart.EDIT, previous, 'cancel full kiosk plan')
+        check(self.screen() == editor, 'editing the crew changed the zoomed kiosk plan')
         self.finish('record')
 
         # cartridge.playback verifies both sides of each SDL action boundary.
@@ -268,7 +271,7 @@ class Profiler(cart.Console):
         self.finish('Starford example')
         self.atlas(title)
         self.finish('survey')
-        print(f'{self.hz} Hz: kiosk C ignored; Starford 3 KOs, 17 calls, win at 6090, '
+        print(f'{self.hz} Hz: kiosk import and cancel; Starford 3 KOs, 17 calls, win at 6090, '
               'restart and exit; atlas target and building wrap both ways OK', flush=True)
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')

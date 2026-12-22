@@ -14,6 +14,7 @@
 #include "career.h"
 #include "ending.h"
 #include "investigate.h"
+#include "kiosk.h"
 #include "panel.h"
 #include "streets.h"
 #include "travel.h"
@@ -317,9 +318,10 @@ int careerPassword(void)
     return 1;
 }
 
-void careerStart(const GameState *completed)
+void careerStart(GameState *game)
 {
-    if (chaptersResume(&campaign, completed)) careerResume();
+    // Reuse the same work RAM for the tutorial and all subsequent buildings.
+    if (playKiosk(game, &world) && chaptersResume(&campaign, game)) careerResume();
 }
 
 void careerDecline(const GameState *pub)

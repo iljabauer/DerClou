@@ -2,6 +2,16 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk controller integration — 2026-12-22
+
+- GX 50/60 Hz on `f6f711fc`: A acts in the zoom view, C imports even
+  while facing a usable target. B on an empty full track restored the exact
+  zoom display and plan bytes. The solo replay reached the car at tick 254.
+  Justin's 214-tick wait on the imported route led to the same police
+  report, 62% share, £129 balance and cold password `CJAE8BG56EBH2ASFEZAAKT`.
+- The crew editor shares the campaign's `Job` allocation. Next: verify safe
+  loot, correct bag reach and repeat profiling (PAL Starford restart failed).
+
 ## Kiosk police evidence — 2026-12-22
 
 - The full planner passes both burglars' walking, waiting, work and escape

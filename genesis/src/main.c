@@ -1,11 +1,10 @@
+#include "investigate.h"
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
 #include "career.h"
 #include "intro.h"
 #include "ending.h"
-#include "investigate.h"
-#include "kiosk.h"
 #include "organize.h"
 #include "panel.h"
 #include "streets.h"
@@ -297,7 +296,7 @@ int main(bool hardReset)
                     if (gameAccept(&game) && (shortcut || organize(&game)))
                     {
                         streetStop();
-                        if (playKiosk(&game)) careerStart(&game);
+                        careerStart(&game);
                     }
                     streetStop();
                     next = NEW_GAME;
