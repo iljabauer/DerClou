@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Observation schedules — 2026-12-22
+
+- Converted 457 `INVESTID.TXT` lines across 26 Profi targets, including the
+  Tower. The Palace has a warning instead of a schedule. Host checks cover
+  guarding rates, glyphs, the 13 duplicate-time pairs and eight timestamps
+  that cannot match the game clock. They still count toward knowledge gain.
+  Next: replay the patrol and event sequence against desktop `Investigate`.
+
 ## London on both emulator cores — 2026-12-22
 
 - Moved the two street trips to `longplay.streets`, shared by `profile_rom.py`
