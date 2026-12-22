@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Verify the live score changes during sabien.py in Genesis Plus GX."""
+
+import argparse
+from pathlib import Path
+import struct
+from unittest.mock import patch
+
+import cartridge as gx
+import longplay
+import sabien
+
+
+def run(core, rom, symbols, hz):
+    scores = {}
+    song = None
+    for line in symbols.read_text().splitlines():
+        fields = line.split()
+        if len(fields) != 3:
+            continue
+        address, kind, name = fields
+        name = name.split('.')[0]
+        if name.startswith('score_'):
+            scores[int(address, 16)] = name[6:]
+        if name == 'song' and kind.lower() == 'b':
+            song = int(address, 16) & 65535
+    gx.check(song is not None and len(scores) == 31, 'missing music symbols')
+    clock = longplay.world_offset(symbols) + 4 + 8 * 42
+    changes = []
+
+    class Listener(gx.Console):
+        def read_long(self, offset):
+            high, low = struct.unpack_from('=2H', self.ram, offset)
+            return high * 65536 + low
+
+        def frames(self, count, button=None):
+            for _ in range(count):
+                super().frames(1, button)
+                track = scores.get(self.read_long(song))
+                if track and (not changes or changes[-1][0] != track):
+                    changes.append((track, self.read_long(clock)))
+
+    with patch.object(gx, 'Console', Listener):
+        sabien.run(core, rom, symbols, hz)
+    names = [name for name, _ in changes]
+    # Ignore the kiosk's separate planner and its retries. From Tante Emma
+    # through the Tower, the longest nominal track in each fixture is Matt's.
+    pairs = [i for i, name in enumerate(names) if name == 'BRUCH2' and i > names.index('MALOYA')]
+    gx.check(len(pairs) == 9, 'expected nine crew replays before Starford')
+    print(f'{hz} Hz: BRUCH2 at', [changes[i][1] for i in pairs])
+    for i, duration in zip(pairs, (172, 243, 383, 153, 80, 156, 175, 358, 2119)):
+        gx.check(names[i-2:i] == ['HOTEL', 'BRUCH1'], f'wrong opening at {i}')
+        # A VBlank can fall during a tick or after two ticks at x32.
+        tick = changes[i][1]
+        gx.check(abs(tick - (duration // 5 + 1)) <= 1, f'BRUCH2 at {tick} for {duration}')
+    gx.check('SABIEN' in names[pairs[3]:pairs[4]] and 'SOUTH' in names[pairs[7]:pairs[8]],
+             'missing Sabien or Southampton score')
+    gx.check({'SND21', 'SND22', 'SND23', 'SND25', 'SND26', 'SND27', 'SND28'} <= set(names),
+             'missing Profi street score')
+    gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'], 'wrong Starford or ending score')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
+    parser.add_argument('--core', type=Path, default=gx.CORE)
+    parser.add_argument('--rom', type=Path, default=gx.ROM)
+    parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
+    args = parser.parse_args()
+    run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)

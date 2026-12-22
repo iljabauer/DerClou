@@ -3,6 +3,11 @@
 #include "editor.h"
 #include "mission.h"
 #include "panel.h"
+#ifdef __m68k__
+#include "audio.h"
+#else
+#define audioPlay(track) ((void)0)
+#endif
 
 static Editor editor;
 
@@ -18,6 +23,7 @@ typedef struct
     Job *job;
     const char *message;
     CrewAction suggested, tool;
+    uint32_t musicTick;
     uint16_t phase;
     uint8_t slot, mode, menu, command, peer, wait, other, noise;
 } Planner;
@@ -79,7 +85,18 @@ static int restart(Planner *p, int replay)
     if (!replay) plan.randomBelow = 0; // editing must not consume campaign rolls
     if (!jobInit(p->job, &plan)) return 0;
     p->job->selected = p->slot;
-    if (replay) p->mode = PLAY;
+    if (replay)
+    {
+        p->mode = PLAY;
+        // plPlayer measures the longest burglar track, excluding guards.
+        // plPlayerAction switches on the first tick strictly beyond 20%.
+        int final = plan.building == CAMPAIGN_STARFORD;
+        uint32_t longest = 0;
+        for (unsigned i = 0; i < editor.burglars; ++i)
+            if (editor.actors[i].ticks > longest) longest = editor.actors[i].ticks;
+        p->musicTick = final ? 0 : longest / 5 + 1;
+        audioPlay(final ? MUSIC_FINAL : MUSIC_BRUCH1);
+    }
     else if (!editable(p, p->slot)) p->mode = STUCK;
     else if (p->job->tracks[p->slot].size) p->mode = SEEK;
     else ready(p);
@@ -495,6 +512,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
     if (!editorInit(&editor, configuration->building, world->tracks, world->plan.burglars)) return 0;
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
     if (!restart(&p, 0)) return 0;
+    audioPlay(MUSIC_HOTEL);
     unsigned held = padRead(), repeat = 0;
     uint32_t lastDraw = 0;
     draw(&p, 0);
@@ -518,6 +536,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         }
         else if (pressed & PAD_B)
         {
+            if (p.mode == PLAY) audioPlay(MUSIC_HOTEL);
             if (p.mode != PLAY && !editorUndo(&editor, p.slot)) return 0;
             if (!restart(&p, 0)) return 0;
         }
@@ -528,6 +547,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             while (p.phase >= hz)
             {
                 p.phase -= hz;
+                if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
                 int result = jobTick(world);
                 if (result == CREW_CAUGHT) return -1;
                 if (result == CREW_FINISHED)
@@ -538,6 +558,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                     int atCar = jobAtCar(world);
                     if (atCar && missionHasLoot(world)) return 1;
                     if (!restart(&p, 0)) return 0;
+                    audioPlay(MUSIC_HOTEL);
                     p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
                     break;
                 }

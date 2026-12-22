@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## Campaign soundtrack — 2026-12-22
+
+- On SGDK `6efd8900` (`89E7`), `python3 -B genesis/tests/cues.py --hz 50`
+  and `--hz 60` ran the full Sabien route and sampled the current song
+  pointer each frame. Verified seven Profi streets, Sabien, Southampton,
+  HOTEL while editing, BRUCH1 → BRUCH2 after 20% of the longest burglar
+  track, FINAL for Starford replay, END and TITLE. First observed Tower
+  change: tick 424 PAL, 425 NTSC (32× can run two ticks per video frame).
+- Host, SDL panel, GX cartridge, solo and alternate endings, BlastEm and
+  profiling passed. 2,121,208 linked bytes, estimated stack 2,064/2,060
+  bytes, 21,186 minimum free heap bytes. Next: check the replay controls
+  and sound effects. Live pointer checks do not measure analog output.
+
 ## Desktop music timing — 2026-12-22
 
 - `python3 -B genesis/tests/music.py` compared all 31 packed arrangements

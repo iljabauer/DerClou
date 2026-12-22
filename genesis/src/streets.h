@@ -11,6 +11,9 @@ int streetDraw(unsigned short location);
 // picture. Keep the travel panel tiles and music; no arrival effects.
 void streetIllustration(unsigned short picture);
 
+// Apply any explicit story music after loading the location's backdrop.
+void streetStoryMusic(unsigned long scene);
+
 // Optional: call once per frame while the London backdrop is visible.
 // Queues only tilemap changes. Safe after a failed streetDraw.
 void streetAnimate(void);

@@ -78,7 +78,6 @@ static void runMission(const CampaignCrew *crew)
         notice("Plan nicht verf" UE "gbar.");
         return;
     }
-    audioPlay(crew->mandatoryPlan ? MUSIC_FINAL : MUSIC_HOTEL);
     int result = playPlan(&mission.plan, IS_PAL_SYSTEM ? 50 : 60, &world);
     nextFrame();
     floorEnd();

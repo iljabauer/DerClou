@@ -29,7 +29,7 @@ static Music locationMusic(u16 location)
         case LONDON_HOTEL: case LONDON_ROOM: return MUSIC_HOTEL;
         case LONDON_PUB: return MUSIC_PUB;
         case LONDON_TOOLS: return MUSIC_SHOP;
-        case LONDON_CARS: case LONDON_GARAGE: return MUSIC_CARS;
+        case LONDON_CARS: case LONDON_PARKING: case LONDON_GARAGE: return MUSIC_CARS;
         case LONDON_POOLY: return MUSIC_DEALER;
         case LONDON_PARKER: return MUSIC_PARKER;
         case LONDON_MALOYA: return MUSIC_MALOYA;
@@ -38,7 +38,42 @@ static Music locationMusic(u16 location)
         case LONDON_KIOSK: return MUSIC_INVEST;
         case LONDON_STATION: return MUSIC_STATION;
         case LONDON_WALRUS: return MUSIC_BAR1;
+        case 62: return MUSIC_SABIEN;
+        case 63: return MUSIC_SOUTH;
+        case 60: case 64: return MUSIC_END;
+    }
+    // tcPlayStreetSound: SCENE_PROFI_21..28 are not in building ID order.
+    switch (londonSceneId(location))
+    {
+        case 52428800UL: return MUSIC_SND21;
+        case 51380224UL: return MUSIC_SND22;
+        case 48496640UL: return MUSIC_SND23;
+        case 51904512UL: return MUSIC_SND24;
+        case 47972352UL: return MUSIC_SND25;
+        case 50855936UL: return MUSIC_SND26;
+        case 50069504UL: return MUSIC_SND27;
+        case 50593792UL: return MUSIC_SND28;
         default: return MUSIC_STREET1;
+    }
+}
+
+static void playMusic(Music track)
+{
+    if (currentMusic != (int)track) audioPlay(track);
+    currentMusic = track;
+}
+
+void streetStoryMusic(unsigned long scene)
+{
+    // story.c explicitly changes the score during these interruptions.
+    switch (scene)
+    {
+        case 35913728UL: case 36175872UL: case 36438016UL: case 39059456UL:
+            playMusic(MUSIC_SABIEN);
+            break;
+        case 44040192UL: case 41418752UL:
+            playMusic(MUSIC_SOUTH);
+            break;
     }
 }
 
@@ -59,9 +94,7 @@ void travelScene(u16 location)
     VDP_clearPlane(BG_B, TRUE);
     if (streetDraw(location)) currentLocation = location;
     panelInit(TILE_USER_INDEX + 720, 10);
-    Music track = locationMusic(location);
-    if (currentMusic != (int)track) audioPlay(track);
-    currentMusic = track;
+    playMusic(locationMusic(location));
     if (location == LONDON_TAXI) effectsPlay(SFX_TAXI);
     if (location == LONDON_ROOM) effectsPlay(SFX_RING);
     VDP_setEnable(TRUE);

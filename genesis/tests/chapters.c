@@ -9,6 +9,7 @@
 static unsigned shown, scenes[82], choice, nextButton, frame;
 static unsigned pictures[256];
 static const char *taps;
+void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
 void streetIllustration(unsigned short picture)
 {
     assert(picture < 256);

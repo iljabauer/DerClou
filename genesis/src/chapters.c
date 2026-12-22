@@ -299,6 +299,7 @@ void chaptersNext(Campaign *c, unsigned short location)
             return;
         }
         travelScene(location);
+        streetStoryMusic(scene);
         int answer = play(c, scene, &view);
         if (answer < 0) return;
         unsigned next = campaignScene(c, scene, location, answer);
