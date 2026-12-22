@@ -150,6 +150,7 @@ static GameState importKiosk(Campaign *c)
     MarketInventory items = {g.tools, g.cars};
     marketSet(&items, GAME_CROWBAR, 1);
     assert(gameOrganize(&g, 12, items.tools, items.cars, 9840, 53, 159));
+    GameState planner = g;
     assert(gameFinish(&g, 190, 215) && g.minute == 622 && g.day == 712897);
     assert(!chaptersResume(c, &g));
     assert(gameClear(&g, 62, 58 + 17 + 150 + 10 + 27) && g.minute == 884);
@@ -184,6 +185,17 @@ static GameState importKiosk(Campaign *c)
     checkpoint(c);
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(c, code) == 22 && !strcmp(code, "CJAE8BG56EBH2ASFEZAAKT"));
+    // The full planner uses the same V1 defaults for this exact route.
+    GameReplay replay = {.count = 2, .mood = 220, .known = {200, 20},
+                         .people = {{130, 0, 84, 44, 174}, {0, 214, 0, 64, 174}}};
+    assert(gameStageReplay(&planner, 190, 215, &replay));
+    assert(gameClear(&planner, 62, 262) && gameAdvance(&planner, 8) && gameSettle(&planner, 129));
+    assert(chaptersResume(c, &planner));
+    assert(passwordEncode(c, code) == 22 && !strcmp(code, "CJAE8BG56EBH2ASFEZAAKT"));
+    // A longer plan must survive the second review during London import.
+    planner.ticks += 1200;
+    planner.replay.people[0].wait = 1200;
+    assert(chaptersResume(c, &planner));
     return g;
 }
 

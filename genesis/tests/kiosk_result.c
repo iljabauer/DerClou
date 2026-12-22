@@ -1,0 +1,196 @@
+#include "kiosk_result.h"
+#include "police.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+enum { JUSTIN = 9840 };
+static Job world;
+static uint8_t bytes[2][128];
+
+static GameState prepare(int driver)
+{
+    GameState game;
+    gameNew(&game);
+    if (driver) assert(gameAdvance(&game, 77) && gamePub(&game, 0));
+    assert(gameAccept(&game));
+    if (driver)
+    {
+        MarketInventory items = {game.tools, game.cars};
+        marketSet(&items, GAME_CROWBAR, 1);
+        assert(gameOrganize(&game, 12, items.tools, items.cars, driver, 53, 159));
+    }
+    return game;
+}
+
+static void add(CrewTrack *t, unsigned slot, CrewAction a)
+{
+    uint16_t n = crewWrite(bytes[slot] + t->size, sizeof bytes[slot] - t->size, a);
+    assert(n);
+    t->size += n;
+}
+
+// The driver starts ten steps closer to the door and can do the whole job.
+static void start(const GameState *game, unsigned thief, unsigned wait, unsigned partnerWait)
+{
+    CrewTrack tracks[2] = {{.id = MARKET_MATT, .data = bytes[0]}, {.id = game->driver, .data = bytes[1]}};
+    CrewAction steps[] = {
+        {CREW_GO, thief ? 13 : 23, CREW_RIGHT, 0}, {CREW_GO, 5, CREW_UP, 0},
+        {CREW_USE, 45, 20032, GAME_CROWBAR}, {CREW_GO, 32, CREW_UP, 0},
+        {CREW_GO, 5, CREW_RIGHT, 0}, {CREW_USE, 30, 20039, GAME_CROWBAR},
+        {CREW_TAKE, 9, 20039, GAME_CASH}, {CREW_GO, 5, CREW_LEFT, 0},
+        {CREW_GO, 37, CREW_DOWN, 0}, {CREW_GO, thief ? 13 : 23, CREW_LEFT, 0}
+    };
+    if (!gameRelation(game, GAME_HAS, GAME_CROWBAR))
+    {
+        steps[2].param = 9504; // axe
+        steps[5].param = 9503; // hammer
+    }
+    if (wait) add(&tracks[thief], thief, (CrewAction){CREW_WAIT, wait, 0, 0});
+    for (unsigned i = 0; i < sizeof steps / sizeof *steps; ++i) add(&tracks[thief], thief, steps[i]);
+    if (partnerWait) add(&tracks[!thief], !thief, (CrewAction){CREW_WAIT, partnerWait, 0, 0});
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = game->driver ? 2 : 1,
+                    .tools = game->driver ? game->tools : 1UL << (GAME_CROWBAR - MARKET_TOOL)};
+    assert(jobInit(&world, &plan));
+}
+
+static void finish(void)
+{
+    while (jobTick(&world) == CREW_RUNNING) assert(world.crew.ticks < 70000);
+    assert(world.crew.result == CREW_FINISHED && jobAtCar(&world) && jobLoot(&world, GAME_CASH) == 190);
+}
+
+static void reject(GameState *game)
+{
+    GameState before = *game;
+    Job original = world;
+    assert(!kioskFinishPlan(game, &world));
+    assert(!memcmp(game, &before, sizeof before) && !memcmp(&world, &original, sizeof original));
+}
+
+static void adventure(void)
+{
+    GameState game = prepare(JUSTIN);
+    start(&game, 0, 0, 214);
+    finish();
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.ticks == 215 && game.minute == 622 && game.loot == 190 && game.burglaries == 1);
+    reject(&game);
+    memset(&world, 0, sizeof world); // the floor and tracks can be reused before inquiry
+    PoliceReport report;
+    uint8_t share;
+    assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+    assert(share == 62 && report.minutes == 11 && report.people[0].knownToPolice == 26 &&
+           report.people[1].knownToPolice == 15);
+    assert(gameClear(&game, share, 251 + report.minutes) && gameAdvance(&game, 8));
+    assert(gameSettle(&game, 129) && gameValid(&game) && game.minute == 892);
+
+    game = prepare(JUSTIN);
+    start(&game, 0, 0, 0);
+    finish();
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+    assert(!report.people[1].knownToPolice && report.minutes == 14);
+
+    game = prepare(JUSTIN);
+    start(&game, 1, 1200, 0);
+    finish();
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.ticks > 1106 && game.ticks == world.crew.ticks);
+    assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+    assert(!report.people[0].knownToPolice && report.people[1].trail[POLICE_WAIT] &&
+           report.people[1].trail[POLICE_WALK] && report.people[1].trail[POLICE_WORK]);
+    assert(gameClear(&game, share, 251 + report.minutes) && gameValid(&game));
+    GameState broken = game;
+    broken.ticks = 215;
+    assert(!gameValid(&broken));
+    broken = game;
+    broken.replay.people[1].wait = UINT32_MAX;
+    assert(!gameValid(&broken));
+    broken = game;
+    broken.replay.count = 1;
+    assert(!gameValid(&broken));
+}
+
+static void alternative(void)
+{
+    GameState game;
+    gameNew(&game);
+    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && gameAccept(&game));
+    MarketInventory items = {game.tools, game.cars};
+    marketSet(&items, 9504, 1);
+    assert(!gameKioskTools(items.tools));
+    marketSet(&items, 9503, 1);
+    assert(gameKioskTools(items.tools));
+    assert(gameOrganize(&game, 11, items.tools, items.cars, JUSTIN, 53, 168));
+    assert(!gameRelation(&game, GAME_HAS, GAME_CROWBAR) && !gameFinish(&game, 190, 215));
+    start(&game, 1, 0, 180);
+    finish();
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.replay.people[0].wait == 180 && !game.replay.people[0].work);
+    assert(game.replay.people[1].work == 93 + 45 + 9 && game.ticks == 258);
+}
+
+static void retry(void)
+{
+    GameState game = prepare(JUSTIN);
+    start(&game, 0, 0, 0);
+    assert(!kioskFinishPlan(NULL, &world) && !kioskFinishPlan(&game, NULL));
+    reject(&game);
+    world.crew.flags = CREW_EMERGENCY;
+    world.crew.result = CREW_FINISHED;
+    reject(&game); // fleeing without loot
+    start(&game, 0, 0, 0);
+    finish();
+    // Replace the register with both safe items. The total is still 190.
+    for (unsigned i = 0; i < world.start->linkCount; ++i)
+        world.owner[i] = buildingLink(world.start, i)->offset == 36;
+    assert(jobLoot(&world, 0) == 190 && jobLoot(&world, GAME_CASH) == 90);
+    reject(&game);
+    start(&game, 0, 0, 0);
+    finish();
+    world.tracks[1].id = MARKET_MALOYA;
+    reject(&game);
+    world.tracks[1].id = JUSTIN;
+    world.crew.result = CREW_CAUGHT;
+    reject(&game);
+    world.crew.result = CREW_FINISHED;
+    world.crew.flags = CREW_QUIET | CREW_PATROL;
+    world.crew.alarmSecond = 20;
+    reject(&game); // reached the car but the Fiat loses the chase
+    start(&game, 0, 0, 0);
+    for (unsigned i = 0; i < 149; ++i) assert(jobTick(&world) == CREW_RUNNING);
+    assert(!jobAtCar(&world) && jobLoot(&world, GAME_CASH) == 190);
+    reject(&game);
+    world.crew.result = CREW_FINISHED;
+    reject(&game); // stopped inside without confirming flight
+    world.crew.flags = CREW_EMERGENCY;
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game) && game.ticks == 149);
+    PoliceReport report;
+    uint8_t share;
+    assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+    assert(report.flags == POLICE_EMERGENCY && report.people[0].trail[POLICE_WALK] >= 80 &&
+           !report.people[1].trail[POLICE_WAIT]);
+}
+
+static void solo(void)
+{
+    GameState game = prepare(0);
+    start(&game, 0, UINT16_MAX, 0);
+    finish();
+    GameState adventure = prepare(JUSTIN);
+    reject(&adventure);
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.ticks == UINT16_MAX + 215UL && game.loot == 190 && !game.share && game.minute == 396);
+    assert(!gameClear(&game, 62, 1) && !gameSettle(&game, 129));
+    reject(&game);
+}
+
+int main(void)
+{
+    adventure();
+    alternative();
+    retry();
+    solo();
+    puts("Kiosk settlement: edited crew, long waits, flight, failed chase, retry and solo passed");
+}

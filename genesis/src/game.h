@@ -25,18 +25,36 @@ enum {
     GAME_GIFT = 16, GAME_PAID_ROOM = 32
 };
 
+// Only the shared planner records these inputs to Fahndung. The kiosk has
+// one floor, no guards and at most two burglars. Keep no pointers into Job.
+typedef struct
+{
+    GameU32 walk, wait, work;
+    unsigned short x, y;
+} GameTrail;
+
+typedef struct
+{
+    GameTrail people[2];
+    GameU32 alarmSecond;
+    unsigned short flags, calls;
+    unsigned char count, mood, known[2];
+} GameReplay;
+
 // Tutorial only. Relations is a mask indexed by the ROM table.
 // Loot is unsold Loot_Geld, separate from money.
 typedef struct
 {
     GameU32 day, money, relations;
-    unsigned short minute, loot, ticks;
+    GameU32 ticks;
+    unsigned short minute, loot;
     unsigned char location, events, exactlyness, strike, carState, burglaries;
     // Adventure only. Zero for shortcut states.
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
     unsigned char share; // Matt's percentage
     unsigned char trip;
+    GameReplay replay; // zero for gameFinish's quick route
 } GameState;
 
 void gameNew(GameState *game);
@@ -46,10 +64,13 @@ int gameMeet(GameState *game);
 unsigned short gameTripMoney(unsigned char trip);
 int gamePub(GameState *game, unsigned char trip); // Travel has already advanced the clock.
 int gameAccept(GameState *game); // Includes gameMeet for the pub shortcut.
+int gameKioskTools(GameU32 tools); // Crowbar or axe (door) plus hammer (till).
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
                  unsigned short driver, unsigned char share, unsigned short minutes);
 // Only call on successful escape; ticks includes replay's terminal tick.
 int gameFinish(GameState *game, unsigned short loot, unsigned short ticks);
+// Stage a planner result for police review. Only kioskFinishPlan commits it.
+int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay);
 int gameClear(GameState *game, unsigned char share, unsigned short minutes);
 int gameSettle(GameState *game, GameU32 money); // Total balance after the dealer sale.
 // 0 if absent, 1 for unparameterized relations, otherwise the value.

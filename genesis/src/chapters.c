@@ -140,7 +140,7 @@ int chaptersResume(Campaign *c, const GameState *game)
     if (!c || !game || !(game->events & GAME_CLEARED) || !gameValid(game)) return 0;
     static PoliceReport report;
     uint8_t share = game->share;
-    if (policeKioskTeam(&report, game->ticks, game->driver, &share) != POLICE_ESCAPED || report.caught) return 0;
+    if (policeKioskResult(&report, game, &share) != POLICE_ESCAPED || report.caught) return 0;
 
     if (!arrivalToPub(c, game->trip)) return 0;
     static const uint32_t story[] = {NARRATIVE_BRIGGS, 31457280UL, 46399488UL};

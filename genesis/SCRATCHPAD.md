@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk police evidence — 2026-12-22
+
+- The full planner passes both burglars' walking, waiting, work and escape
+  positions through the inquiry. The quick plan keeps its original defaults.
+  Host tests passed under ASan/UBSan, including a failed chase, emergency
+  flight, an idle Matt and a solo plan beyond 65,535 ticks. Next: carry the
+  safe's cash and cigars through the same settlement and into London.
+
 ## Kiosk replay sounds — 2026-12-22
 
 - Host playback (`tests/replay_effects.c`, ASan/UBSan) requested the tool

@@ -3,6 +3,7 @@
 
 #include "buildings.h"
 #include "crew.h"
+#include "game.h"
 #include "market.h"
 
 // scenes/evidence.h: other EscapeBits (including alarm sources) are CREW_*.
@@ -56,5 +57,9 @@ int policeKiosk(PoliceReport *report, uint16_t ticks);
 // Matt's organization percentage in *share; successful escape replaces it
 // with his post-learning percentage. minutes excludes the 47-minute scene.
 int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share);
+
+// Reproduce the investigation for a validated GAME_ESCAPED state. Uses the
+// recorded crew trails when available, otherwise the quick route above.
+int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *share);
 
 #endif

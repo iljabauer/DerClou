@@ -1,5 +1,4 @@
 #include "police.h"
-#include "game.h"
 
 // src/data/datacalc.c: CalcValue, including both signed truncations.
 static int32_t adjust(int32_t value, int32_t limit, int32_t factor, int32_t percent)
@@ -282,11 +281,11 @@ static uint16_t kioskDraw(void *context, uint16_t bound)
     return trace->index < trace->count ? trace->draws[trace->index++] % bound : bound / 2;
 }
 
-static int kiosk(PoliceReport *report, uint16_t ticks, uint16_t driver)
+static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const GameState *game)
 {
-    // This adapter is for the fixed 45 + 30 + 9 work, no waits or delays.
+    // Only the quick route has fixed work and no waits or delays.
     enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
-    if (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3) return POLICE_INVALID;
+    if (!game && (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3)) return POLICE_INVALID;
     const BuildingDef *building = buildingFind(GAME_KIOSK);
     const BuildingFloor *floor = buildingFloor(building, 0);
     const MarketCar *fiat = marketCar(GAME_FIAT);
@@ -313,22 +312,49 @@ static int kiosk(PoliceReport *report, uint16_t ticks, uint16_t driver)
     crew = (Crew){0};
     crew.job = &job;
     crew.ticks = ticks;
-    crew.actors[0] = (CrewActor){.area = floor->id, .x = floor->startX[0], .y = floor->startY[0],
-                                .walkTicks = ticks - FIXED, .workTicks = WORK};
-    crew.actors[1] = (CrewActor){.area = floor->id, .x = floor->startX[1], .y = floor->startY[1],
-                                .waitTicks = ticks - 1};
-    // tcGetTeamMood for a perfect plan (no warnings or timing drift).
-    int mood = driver ? (matt->mood + partner->mood) / 2 : matt->mood;
     PoliceJob j = {.crew = &crew, .building = building, .car = fiat, .people = {matt, partner},
                    .startArea = floor->id, .driver = driver ? partner->ability[0] : -1,
                    .carId = GAME_FIAT, .carAge = 1953 - fiat->year, .buildingStrike = 5,
-                   .teamMood = adjust(mood, 255, 255 * 20 / 35, 100), .jobOffers = driver != 0, .profidisk = 1};
+                   .jobOffers = driver != 0, .profidisk = 1};
+    if (game)
+    {
+        const GameReplay *r = &game->replay;
+        if (r->count != job.burglars) return POLICE_INVALID;
+        crew.flags = r->flags;
+        crew.alarmSecond = r->alarmSecond;
+        crew.calls = r->calls;
+        j.teamMood = r->mood;
+        j.buildingStrike = game->strike;
+        MarketInventory owned = {game->tools, game->cars};
+        j.gloves = marketHas(&owned, 9506);
+        j.mask = marketHas(&owned, 9508);
+        static MarketPerson people[2];
+        for (unsigned i = 0; i < r->count; ++i)
+        {
+            const GameTrail *a = &r->people[i];
+            crew.actors[i] = (CrewActor){.area = floor->id, .x = a->x, .y = a->y,
+                                        .walkTicks = a->walk, .waitTicks = a->wait, .workTicks = a->work};
+            people[i] = *j.people[i];
+            people[i].known = r->known[i];
+            j.people[i] = &people[i];
+        }
+    }
+    else
+    {
+        crew.actors[0] = (CrewActor){.area = floor->id, .x = floor->startX[0], .y = floor->startY[0],
+                                    .walkTicks = ticks - FIXED, .workTicks = WORK};
+        crew.actors[1] = (CrewActor){.area = floor->id, .x = floor->startX[1], .y = floor->startY[1],
+                                    .waitTicks = ticks - 1};
+        // tcGetTeamMood for a perfect plan (no warnings or timing drift).
+        int mood = driver ? (matt->mood + partner->mood) / 2 : matt->mood;
+        j.teamMood = adjust(mood, 255, 255 * 20 / 35, 100);
+    }
     return policeResolve(report, &j);
 }
 
 int policeKiosk(PoliceReport *report, uint16_t ticks)
 {
-    return kiosk(report, ticks, 0);
+    return kiosk(report, ticks, 0, 0);
 }
 
 // plPersonLearns records two crowbar uses against Matt's locks skill. In
@@ -349,20 +375,30 @@ static uint16_t learnedCapability(uint16_t id)
     return total;
 }
 
+static uint8_t learnedShare(const PoliceReport *report, uint16_t driver)
+{
+    // tcStartEvidence replaces the quote via tcCalcMattsPart before
+    // forgetting the crew. Only these two contacts enter marketShare.
+    MarketContacts contacts = {0};
+    contacts.people[0].capability = learnedCapability(MARKET_MATT);
+    MarketContact *other = marketContact(&contacts, driver);
+    other->capability = learnedCapability(driver);
+    other->known = report->people[1].known;
+    return 100 - marketShare(&contacts, driver, 2);
+}
+
 int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share)
 {
     if (!driver || !share || !*share || *share >= 100) return POLICE_INVALID;
-    int result = kiosk(report, ticks, driver);
-    if (result == POLICE_ESCAPED)
-    {
-        // tcStartEvidence replaces the quote via tcCalcMattsPart before
-        // forgetting the crew. Only these two contacts enter marketShare.
-        MarketContacts contacts = {0};
-        contacts.people[0].capability = learnedCapability(MARKET_MATT);
-        MarketContact *other = marketContact(&contacts, driver);
-        other->capability = learnedCapability(driver);
-        other->known = report->people[1].known;
-        *share = 100 - marketShare(&contacts, driver, 2);
-    }
+    int result = kiosk(report, ticks, driver, 0);
+    if (result == POLICE_ESCAPED) *share = learnedShare(report, driver);
+    return result;
+}
+
+int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *share)
+{
+    if (!game || !(game->events & GAME_ESCAPED) || !share) return POLICE_INVALID;
+    int result = kiosk(report, game->ticks, game->driver, game->replay.count ? game : 0);
+    if (result == POLICE_ESCAPED) *share = game->driver ? learnedShare(report, game->driver) : 100;
     return result;
 }

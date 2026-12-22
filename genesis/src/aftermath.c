@@ -32,7 +32,7 @@ static int inquiry(GameState *game)
 {
     static PoliceReport report;
     unsigned char share = game->share;
-    if (!policeKioskTeam(&report, game->ticks, game->driver, &share)) return 0;
+    if (policeKioskResult(&report, game, &share) != POLICE_ESCAPED) return 0;
     travelScene(LONDON_POLICE_OFFICE);
     panelClear();
     label(1, 0, "FAHNDUNG / POLIZEI", GOLD);
@@ -77,6 +77,7 @@ static int inquiry(GameState *game)
 
 int aftermath(GameState *game)
 {
+    if (!game || !(game->events & GAME_ORGANIZED) || !(game->events & GAME_ESCAPED) || !gameValid(game)) return 0;
     if (!(game->events & (GAME_CLEARED | GAME_SETTLED)) && !inquiry(game)) return 0;
     if (game->loot) settle(game);
     travelScene(LONDON_ROOM);

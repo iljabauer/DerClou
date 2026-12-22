@@ -1,4 +1,5 @@
 #include "game.h"
+#include "crew.h"
 #include "market.h"
 
 _Static_assert((unsigned char)-1 == 255 && (unsigned short)-1 == 65535 &&
@@ -115,6 +116,12 @@ static int acceptOffer(GameState *game)
     return 1;
 }
 
+int gameKioskTools(GameU32 tools)
+{
+    MarketInventory items = {tools, 0};
+    return marketHas(&items, GAME_CROWBAR) || (marketHas(&items, 9504) && marketHas(&items, 9503));
+}
+
 static int validOrganization(const GameState *game)
 {
     const MarketPerson *driver = marketPerson(game->driver);
@@ -125,7 +132,7 @@ static int validOrganization(const GameState *game)
     if (!game->share || game->share >= 100) return 0;
 
     MarketInventory owned = {game->tools, game->cars};
-    if (!marketHas(&owned, GAME_CROWBAR) || !marketHas(&owned, GAME_FIAT)) return 0;
+    if (!gameKioskTools(game->tools) || !marketHas(&owned, GAME_FIAT)) return 0;
     if ((game->tools & marketInitial.owned.tools) != marketInitial.owned.tools) return 0;
     if (game->tools & ~(marketInitial.owned.tools | marketInitial.stock.tools)) return 0;
     if (game->cars & ~(marketInitial.stock.cars | ((GameU32)1 << (GAME_FIAT - MARKET_CAR)))) return 0;
@@ -159,11 +166,11 @@ static void organize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars
     game->driver = driver;
     game->share = share;
     game->location = ROOM;
-    game->relations |= CROWBAR_EDGE;
+    if (gameRelation(game, GAME_HAS, GAME_CROWBAR)) game->relations |= CROWBAR_EDGE;
     game->events |= GAME_ORGANIZED;
 }
 
-static int escape(GameState *game, unsigned short ticks)
+static int escape(GameState *game, GameU32 ticks)
 {
     // StdHandle(PLAN) charges 27153 minutes on committing the organization.
     // Defer it to success here so editing/replaying is free. tcBurglary drops
@@ -188,7 +195,7 @@ static void settle(GameState *game, GameU32 money)
     game->events |= GAME_SETTLED;
 }
 
-static int validTicks(unsigned short ticks)
+static int validTicks(GameU32 ticks)
 {
     // plan.c: three mandatory actions, up to 1021 moves and one terminal tick.
     // At 2 px/step, reaching till 20039 requires x >= 96, y <= 120 from
@@ -198,10 +205,50 @@ static int validTicks(unsigned short ticks)
     return ticks >= FIXED + MIN_MOVES && ticks <= FIXED + 1024 - 3;
 }
 
+static int validReplay(const GameReplay *r, GameU32 ticks, unsigned short driver)
+{
+    if (!r->count)
+    {
+        if (r->flags || r->calls || r->alarmSecond || r->mood) return 0;
+    }
+    else if (r->count != (driver ? 2 : 1) || r->alarmSecond > ticks / 3 ||
+             (r->alarmSecond && !(r->flags & (CREW_ALARM | CREW_QUIET))) ||
+             (r->flags & ~(CREW_ALARM | CREW_QUIET | CREW_EMERGENCY | CREW_LOUD |
+                           CREW_PATROL | CREW_TOUCH | CREW_MICRO | CREW_RADIO))) return 0;
+
+    // A normal replay has a terminal tick. Manual flight can commit on
+    // the same tick as the pickup, with an action still in progress.
+    if (r->count && !(r->flags & CREW_EMERGENCY))
+    {
+        if (!ticks) return 0;
+        --ticks;
+    }
+    int pickup = 0;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        const GameTrail *a = &r->people[i];
+        if (i >= r->count)
+        {
+            if (a->walk || a->wait || a->work || a->x || a->y || r->known[i]) return 0;
+            continue;
+        }
+        // Tracks may end early, stall, signal, or be cut short by flight.
+        // Each tick can contribute to at most one trail for this person.
+        if (a->walk > ticks || a->wait > ticks - a->walk || a->work > ticks - a->walk - a->wait ||
+            a->x >= 640 || a->y >= 256) return 0;
+        // Reaching the register from (44,174) or (64,174), then taking
+        // the cash, is required even if the team flees immediately.
+        if (a->walk >= (i ? 16U : 26U) + 27U && a->work >= 9) pickup = 1;
+    }
+    return !r->count || pickup;
+}
+
 int gameValid(const GameState *game)
 {
     // Reconstruct the reachable inventory and earliest time for this story
     // prefix. Reject inconsistent states before they can reopen a spent job.
+    if (!validReplay(&game->replay, game->ticks, game->driver) ||
+        (game->replay.count && !(game->events & GAME_ESCAPED))) return 0;
     GameState expected;
     gameNew(&expected);
     if ((game->events & GAME_MET_BRIGGS) &&
@@ -220,7 +267,8 @@ int gameValid(const GameState *game)
     }
     if (game->events & GAME_ESCAPED)
     {
-        if (!(expected.events & GAME_ACCEPTED) || !validTicks(game->ticks)) return 0;
+        if (!(expected.events & GAME_ACCEPTED) || (!game->replay.count &&
+            (!(expected.relations & CROWBAR_EDGE) || !validTicks(game->ticks)))) return 0;
         if ((expected.events & GAME_ADVENTURE) && !(expected.events & GAME_ORGANIZED)) return 0;
         escape(&expected, game->ticks);
         if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_CLEARED))
@@ -279,11 +327,23 @@ int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
     return 1;
 }
 
-int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
+static int finish(GameState *game, GameU32 loot, GameU32 ticks)
 {
     if (!(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED)) return 0;
     if ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED)) return 0;
-    return loot == REGISTER_CASH && validTicks(ticks) && gameValid(game) && escape(game, ticks);
+    return loot == REGISTER_CASH && gameValid(game) && escape(game, ticks);
+}
+
+int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
+{
+    return (game->relations & CROWBAR_EDGE) && validTicks(ticks) && finish(game, loot, ticks);
+}
+
+int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay)
+{
+    if (!replay->count || !validReplay(replay, ticks, game->driver) || !finish(game, loot, ticks)) return 0;
+    game->replay = *replay;
+    return 1;
 }
 
 int gameClear(GameState *game, unsigned char share, unsigned short minutes)
