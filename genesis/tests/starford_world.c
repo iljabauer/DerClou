@@ -1,9 +1,68 @@
 // Host link as for tests/mission.c. Only Matt's track is supplied by the test.
-#include "mission.h"
+#include "starford_run.h"
 #include "panel.h"
 #include <assert.h>
 #include <stdio.h>
 
+static Mission mission;
+static Campaign campaign;
+static Job world;
+
+// For additional controller/timing checks link starford_run.c and compile
+// with -DIS_PAL_SYSTEM=0 or =1. Render calls are checked once per frame.
+#ifdef IS_PAL_SYSTEM
+#include "investigate.h"
+#include "planner.h"
+#include <string.h>
+enum { HZ = IS_PAL_SYSTEM ? 50 : 60, FAST_FRAMES = (6090 * HZ + 95) / 96 };
+static unsigned frame, active, queued, results;
+static char rows[FLOOR_PANEL_ROWS][41];
+
+int floorBegin(unsigned long id)
+{
+    assert(!active && id == CAMPAIGN_STARFORD);
+    active = 1;
+    return 1;
+}
+void floorEnd(void) { assert(active && !queued); active = 0; }
+void plannerDraw(const Job *job, unsigned short selected)
+{
+    assert(active && !queued && job == &world && !selected);
+    queued = 1;
+}
+void panelClear(void)
+{
+    for (unsigned i = 0; i < FLOOR_PANEL_ROWS; ++i) memset(rows[i], ' ', 40);
+}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)color;
+    assert(y < FLOOR_PANEL_ROWS && x + strlen(text) <= 40);
+    memcpy(rows[y] + x, text, strlen(text));
+}
+void panelShow(void)
+{
+    assert(queued == 1);
+    queued = 2;
+    if (world.crew.result == CREW_RUNNING) return;
+    assert(strstr(rows[0], "33:50  #6090") && strstr(rows[3], "3/3") && strstr(rows[3], "17"));
+    assert(strstr(rows[5], "Dokument gesichert") && strstr(rows[6], "Ziel erreicht"));
+    assert(campaign.ending == CAMPAIGN_ALONE && frame == HZ + 1 + FAST_FRAMES);
+    ++results;
+}
+unsigned short padRead(void) { return 0; }
+unsigned short nextFrame(void)
+{
+    assert(active && queued != 1);
+    queued = 0;
+    assert(frame <= HZ + 1 + FAST_FRAMES);
+    if (results) return PAD_A;
+    if (frame == HZ) assert(world.crew.ticks == 3);
+    if (frame == HZ + 1) assert(!world.crew.ticks);
+    ++frame;
+    return frame <= HZ ? 0 : frame == HZ + 1 ? PAD_START : PAD_C;
+}
+#else
 void panelClear(void) { assert(0); }
 void panelShow(void) { assert(0); }
 unsigned short padRead(void) { assert(0); return 0; }
@@ -14,41 +73,7 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     assert(0);
 }
 
-#define GO(dir,n) {CREW_GO,n,CREW_##dir,0}
-#define WAIT(n) {CREW_WAIT,n,0,0}
-#define CALL(id) {CREW_SIGNAL,15,id,0}
-#define OPEN(id,n) {CREW_OPEN,n,id,0}
-#define USE(id,tool,n) {CREW_USE,n,id,tool}
-
-// Matt is the empty 9801 ACLI in KASEETA1.PLN. Follow Briggs through his
-// window, reverse both power panels and disable the alarm on the exit doors.
-static const CrewAction entry[] = {
-    WAIT(775), GO(DOWN,1), GO(RIGHT,1), GO(DOWN,13), GO(RIGHT,2), GO(DOWN,83),
-    GO(RIGHT,177), GO(UP,1), GO(RIGHT,9), USE(440170,0,18),
-    GO(RIGHT,36), GO(UP,9), GO(RIGHT,1), GO(DOWN,3), GO(RIGHT,1), GO(UP,6),
-    GO(RIGHT,9), GO(UP,28), OPEN(440228,24), USE(440228,9520,78),
-    GO(DOWN,31), GO(LEFT,46), GO(UP,21), GO(LEFT,23), GO(UP,15), GO(LEFT,58),
-    GO(UP,14), GO(LEFT,24), GO(UP,1), GO(DOWN,1), OPEN(440221,24), USE(440221,9520,78),
-    GO(RIGHT,10), GO(UP,1), GO(DOWN,1), OPEN(440220,15), USE(440220,9520,150),
-    // Calls begin at 2054, 2699 and 5790.
-    WAIT(265), CALL(9803), WAIT(630), CALL(9805), WAIT(3076), CALL(9805)
-};
-
-static Mission mission;
-static Campaign campaign;
-static Job world;
-static uint8_t bytes[512];
-
-static void append(const CrewAction *actions, unsigned count)
-{
-    CrewTrack *matt = &mission.slots[0];
-    for (unsigned i = 0; i < count; ++i)
-    {
-        uint16_t n = crewWrite(bytes + matt->size, sizeof bytes - matt->size, actions[i]);
-        assert(n);
-        matt->size += n;
-    }
-}
+#endif
 
 static void run(unsigned tick)
 {
@@ -60,16 +85,8 @@ static void run(unsigned tick)
 // with Matt selected. Tick 6090: 17 calls, flags 0x62, result 2, KaserneOk=1.
 int main(void)
 {
-    campaignInit(&campaign);
-    campaign.phase = CAMPAIGN_SOUTH;
-    campaignEnterSouth(&campaign, 0, 0);
-    for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
-    assert(campaignFinal(&campaign, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
-    assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
-    assert(mission.plan.burglars == 4 && mission.plan.guards == 3 && !mission.slots[0].size);
-    mission.slots[0].data = bytes;
-    append(entry, sizeof entry / sizeof *entry);
-    assert(jobInit(&world, &mission.plan));
+    assert(starfordReference(&campaign, &mission, &world));
+    assert(mission.plan.burglars == 4 && mission.plan.guards == 3 && mission.slots[0].size);
     assert(!world.selected);
     Crew *c = &world.crew;
     CrewActor *a = c->actors;
@@ -111,5 +128,10 @@ int main(void)
     assert(!(world.scheduler.inspect(&world, 440148) & CREW_WIRED));
     run(3035);
     assert(c->flags == (CREW_ALARM | CREW_TOUCH));
+#ifdef IS_PAL_SYSTEM
+    starfordRun(&campaign, &mission, &world);
+    assert(!active && results == 1);
+    printf("%d Hz, %d fast frames after restart\n", HZ, FAST_FRAMES);
+#endif
     puts("Starford: three guards, 17 calls, document and successful ending at tick 6090");
 }

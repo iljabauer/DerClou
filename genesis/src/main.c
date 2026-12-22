@@ -159,8 +159,9 @@ static void extras(void)
         label(3, 1, "DER CLOU! / EXTRAS", GOLD);
         label(3, 3, "Starford: Funk" UE "bung", cursor == 0 ? GOLD : PAPER);
         label(3, 5, "Abspann ansehen (Spoiler)", cursor == 1 ? GOLD : PAPER);
+        label(3, 7, "Starford: Musterplan (Spoiler)", cursor == 2 ? GOLD : PAPER);
         label(1, 3 + cursor * 2, ">", GOLD);
-        label(3, 8, "Oben/Unten    A Start    B Titel", PAPER);
+        label(3, 9, "Oben/Unten    A Start    B Titel", PAPER);
         panelShow();
         u16 pressed;
         do
@@ -171,10 +172,12 @@ static void extras(void)
             held = buttons;
         } while (!pressed);
         if (pressed & BUTTON_B) return;
-        if (pressed & (BUTTON_UP | BUTTON_DOWN)) cursor ^= 1;
+        if (pressed & BUTTON_UP) cursor = (cursor + 2) % 3;
+        if (pressed & BUTTON_DOWN) cursor = (cursor + 1) % 3;
         if (pressed & (BUTTON_A | BUTTON_START))
         {
-            if (cursor) playEnding();
+            if (cursor == 2) careerDemo();
+            else if (cursor) playEnding();
             else
             {
                 audioPlay(MUSIC_FINAL);

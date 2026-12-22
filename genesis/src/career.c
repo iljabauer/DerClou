@@ -5,6 +5,7 @@
 #include "mission.h"
 #include "planner.h"
 #include "progress.h"
+#include "starford_run.h"
 #include <genesis.h>
 #include "audio.h"
 #include "career.h"
@@ -21,6 +22,12 @@ static Job world;
 
 int careerLoad(u16 slot) { return progressLoad(slot, &campaign); }
 int careerSave(u16 slot) { return progressSave(slot, &campaign); }
+
+void careerDemo(void)
+{
+    audioPlay(MUSIC_FINAL);
+    starfordRun(&campaign, &mission, &world);
+}
 
 void plannerDraw(const Job *job, unsigned short selected)
 {

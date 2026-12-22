@@ -9,5 +9,6 @@ void careerDecline(const GameState *pub);
 int careerLoad(unsigned short slot);
 int careerSave(unsigned short slot);
 void careerResume(void);
+void careerDemo(void);
 
 #endif
