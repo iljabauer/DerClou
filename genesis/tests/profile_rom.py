@@ -34,7 +34,7 @@ def layout(rom, symbols):
     check(checksum == struct.unpack_from('>H', image, 0x18e)[0], 'incorrect ROM checksum')
 
     offsets = cart.read_symbols(symbols)
-    names = {'_bend', '_edata', 'map', 'second', 'queueTransferSize',
+    names = {'_bend', '_edata', 'map', 'second', 'panel', 'font', 'queueTransferSize',
              'queueIndex', 'queueSize', 'maxTransferPerFrame'}
     sizes = {}
     for line in symbols.read_text().splitlines():
@@ -111,6 +111,90 @@ class Profiler(cart.Console):
         self.rows.append((label, count, *peaks))
         del self.samples[:count]
 
+    def hud_text(self, row, column, length):
+        # panel.c: plain HUD labels use font + character - 32. Mask off
+        # palette, flip and priority bits from the queued 40-column tilemap.
+        start = self.symbols['panel'] + 2 * (40 * row + column)
+        tiles = struct.unpack_from(f'={length}H', self.ram, start)
+        font = self.word('font')
+        return ''.join(chr(32 + i) if 0 <= i < 95 else '?' for i in
+                       ((tile & 0x7ff) - font for tile in tiles))
+
+    def starford_example(self, world, title):
+        # Crew layout as in longplay.Finale. guardState is the high byte
+        # of the last word of each 42-byte actor; result is the low byte.
+        actors = world + 4
+        clock = actors + 8 * 42
+
+        def state():
+            high, low, calls, status = struct.unpack_from('=2H6xH4xH', self.ram, clock)
+            guards = tuple(struct.unpack_from('=H', self.ram, actors + i * 42 + 40)[0] >> 8
+                           for i in range(4, 7))
+            return high * 65536 + low, calls, status & 255, guards
+
+        self.tap('right', 'up', 'a', wait=40)
+        # The result and mission settlement can span several VBlanks.
+        for _ in range(1500):
+            self.frames(16, 'c')
+            if state()[2] and self.hud_text(6, 1, 4) == 'Ziel':
+                break
+        final = state()
+        check(final == (6090, 17, 1, (2, 2, 2)), f'Starford ticks/calls/result/guards: {final}')
+        data = cart.campaign(self)
+        check(data[807] == 1 and data[865] == 6 and self.hud_text(6, 1, 14) == 'Ziel erreicht!',
+              'Starford example did not show a successful solo finish')
+        check(self.hud_text(3, 1, 15) == 'Wachen K.O. 3/3' and
+              self.hud_text(3, 21, 14) == 'Funksignale 17', 'incorrect Starford counters')
+        self.tap('a', wait=50)
+        check(self.screen() == title, 'example replay did not return')
+
+        # Restart during a second run after the first knockout. Check that
+        # the simulation actually advances again before leaving with B.
+        self.tap('right', 'up', 'a', wait=40)
+        for _ in range(200):
+            self.frames(16, 'c')
+            if state()[3][0] == 2:
+                break
+        check(state()[3][0] == 2, 'missing first guard knockout before restart')
+        self.tap('start')
+        for _ in range(self.hz * 2):
+            self.frames(1)
+            ticks, calls, result, guards = state()
+            if 0 < ticks < 363 and not calls and not result and guards == (0, 0, 0):
+                break
+        else:
+            raise RuntimeError(f'Starford example did not restart: {state()}')
+        self.tap('b', wait=50)
+        check(self.screen() == title, 'B did not exit the restarted example')
+
+    def atlas(self, title):
+        self.tap('left', wait=40)
+        first = self.screen()
+        # The entrance need not be the first marked object. Traverse the
+        # first floor's complete target list in both directions.
+        target = self.hud_text(3, 6, 7).strip()
+        current, total = map(int, target.split('/'))
+        check(1 <= current <= total and total > 1, f'unexpected atlas targets: {target}')
+        for button, step in (('a', 1), ('left+a', -1)):
+            for _ in range(total):
+                self.tap(button, wait=30)
+                current = (current - 1 + step) % total + 1
+                actual = self.hud_text(3, 6, 7).strip()
+                check(actual == f'{current}/{total}', f'{button}: expected {current}/{total}, got {actual}')
+            check(self.screen() == first, f'{button}: atlas target wrap left stale pixels')
+
+        for building in range(1, 29):
+            actual = self.hud_text(0, 1, 2).strip()
+            check(actual == str(building), f'expected atlas building {building}, got {actual}')
+            if building == 28:
+                last = self.screen()
+            self.tap('a', 'c', 'c', 'start', wait=30)
+        check(self.screen() == first, 'Start did not wrap from building 28 to 1')
+        self.tap('left+start', wait=30)
+        check(self.screen() == last, 'Left+Start did not wrap from building 1 to 28')
+        self.tap('b', wait=40)
+        check(self.screen() == title, 'atlas did not return')
+
     def run(self, world):
         self.ram = self.memory(cart.SYSTEM_RAM)
         check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
@@ -137,6 +221,11 @@ class Profiler(cart.Console):
                 self.tap(button, wait=3)
             self.expect(cart.EDIT, end, f'record {button}')
             previous = end
+        # Back at the car, with loot and a complete plan. C has no target.
+        editor = self.screen()
+        self.tap('c')
+        self.expect(cart.EDIT, previous, 'C away from a kiosk interaction')
+        check(self.screen() == editor, 'C away from a target changed the kiosk editor')
         self.finish('record')
 
         # cartridge.playback verifies both sides of each SDL action boundary.
@@ -153,25 +242,12 @@ class Profiler(cart.Console):
         self.tap('b', wait=40)
         check(self.screen() == title, 'radio practice did not return')
         self.finish('Starford radio')
-        self.tap('right', 'up', 'a', wait=40)
-        # A simulation update can span multiple VBlanks on busy floors.
-        for _ in range(1500):
-            self.frames(16, 'c')
-            high, low = struct.unpack_from('=2H', self.ram, world + 4 + 8 * 42)
-            if high or low >= 6090:
-                break
-        self.frames(50)
-        high, low = struct.unpack_from('=2H', self.ram, world + 4 + 8 * 42)
-        check(high == 0 and low == 6090, f'Starford example stopped at {high * 65536 + low}')
-        self.tap('a', wait=50)
-        check(self.screen() == title, 'example replay did not return')
+        self.starford_example(world, title)
         self.finish('Starford example')
-        self.tap('left', wait=40)
-        for _ in range(28):
-            self.tap('a', 'c', 'c', 'start', wait=30)
-        self.tap('b', wait=40)
-        check(self.screen() == title, 'atlas did not return')
+        self.atlas(title)
         self.finish('survey')
+        print(f'{self.hz} Hz: kiosk C ignored; Starford 3 KOs, 17 calls, win at 6090, '
+              'restart and exit; atlas target and building wrap both ways OK', flush=True)
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')
         codes.append(cart.second_job(self, codes[-1], title))

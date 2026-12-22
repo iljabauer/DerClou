@@ -1,5 +1,14 @@
 # Genesis port scratchpad
 
+## Hardware checklist in GX — 2026-12-22
+
+- Extended `tests/profile_rom.py` at 50/60 Hz on `5afda06f`. C away from
+  an interaction leaves the completed kiosk plan intact. The Starford
+  example checks all three KOs, 17 calls, victory at 6090 and restart after
+  the first knockout. The atlas wraps targets and buildings both ways,
+  returning to the same image. Next: repeat after the flight dialogue change,
+  then repeat the [checklist](HARDWARE.md) on physical consoles.
+
 ## Lookouts and crew mood — 2026-12-22
 
 - Waiting burglars can warn the crew about a silent alarm or give a false
