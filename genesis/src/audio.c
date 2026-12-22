@@ -1,14 +1,7 @@
 #include "audio.h"
-
-typedef struct
-{
-    u8 ticks, drums;
-    u8 voices[12]; // Six note / attenuation pairs. 0 holds; 127 releases.
-} Row;
-
 #include "music.h"
 
-static const Row *song, *row;
+static const u8 *song, *row;
 static const u16 *notes;
 static u16 clockRate, untilRow;
 static u8 click, hat, kick;
@@ -52,7 +45,6 @@ static void resetVoices(void)
 
 void audioPlay(Music track)
 {
-    static const Row *const tracks[] = {titleMusic, stationMusic, pubMusic};
     song = tracks[track];
     bool taken = Z80_getAndRequestBus(TRUE);
     resetVoices();
@@ -66,27 +58,34 @@ void audioPlay(Music track)
 static void playRow(void)
 {
     bool taken = Z80_getAndRequestBus(TRUE);
-    if (!row->ticks) resetVoices();
+    // Packed stream from convert_music.py. Zero duration loops; flags give
+    // six changed voices and two drum hits. No unaligned word reads.
+    if (!*row) resetVoices();
+    u8 ticks = *row++, flags = *row++;
     for (u16 i = 0; i < 6; i++)
     {
-        u8 note = row->voices[i * 2], level = row->voices[i * 2 + 1];
+        if (!(flags & (1 << i))) continue;
+        u8 note = *row++;
         u16 port = i / 3, channel = i % 3;
-        if (level != 255)
-            YM2612_writeReg(port, 0x48 + channel, patches[patchForVoice[i]][3] + level * 2);
+        if (note & 0x80)
+        {
+            YM2612_writeReg(port, 0x48 + channel, patches[patchForVoice[i]][3] + *row++);
+            note &= 0x7f;
+        }
         if (!note) continue;
         YM2612_writeReg(0, 0x28, key[i]);
         if (note == 127) continue;
         note--;
-        u16 pitch = ((note / 12) << 11) | notes[note % 12];
+        // DEALER and SND21 reach one note above block 7; double its F-number.
+        u16 pitch = note == 96 ? (7 << 11) | (notes[0] * 2) : ((note / 12) << 11) | notes[note % 12];
         YM2612_writeReg(port, 0xa4 + channel, pitch >> 8);
         YM2612_writeReg(port, 0xa0 + channel, pitch & 255);
         YM2612_writeReg(0, 0x28, 0x30 | key[i]);
     }
     if (!taken) Z80_releaseBus();
-    if (row->drums & 1) hat = 4;
-    if (row->drums & 2) kick = 5;
-    untilRow += clockRate * row->ticks;
-    row++;
+    if (flags & 0x40) hat = 4;
+    if (flags & 0x80) kick = 5;
+    untilRow += clockRate * ticks;
 }
 
 void audioClick(bool back, bool moving)

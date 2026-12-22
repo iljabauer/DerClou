@@ -163,7 +163,6 @@ int main(bool hardReset)
             panelInit(PORTRAIT, 10);
             if (loadKiosk(&game))
             {
-                audioPlay(MUSIC_PUB);
                 playKiosk(&game, 1);
                 audioPlay(MUSIC_TITLE);
                 page = NEW_GAME;

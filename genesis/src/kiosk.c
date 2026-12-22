@@ -123,6 +123,7 @@ void playKiosk(GameState *game, int resume)
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
     if (!resume) planReset(&plan);
+    audioPlay(MUSIC_HOTEL);
     initKiosk();
     while (TRUE)
     {
@@ -136,7 +137,11 @@ void playKiosk(GameState *game, int resume)
         }
         if (pressed & BUTTON_B)
         {
-            if (mode != EDIT) mode = EDIT;
+            if (mode != EDIT)
+            {
+                mode = EDIT;
+                audioPlay(MUSIC_HOTEL);
+            }
             else if (plan.count) planUndo(&plan);
             else break;
             audioClick(TRUE, FALSE);
@@ -147,10 +152,13 @@ void playKiosk(GameState *game, int resume)
             if (replayFrame(&replay, &plan, hz))
             {
                 mode = RESULT;
-                if (atCar(&replay.actor) && replay.actor.loot)
+                bool escaped = atCar(&replay.actor) && replay.actor.loot;
+                audioPlay(escaped ? MUSIC_OK : MUSIC_FAILED);
+                if (escaped)
                     gameFinish(game, replay.actor.loot, replay.actor.ticks);
             }
             if (before == replay.actor.ticks) continue;
+            if (mode == PLAY && before == plan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
         }
         else if ((pressed & BUTTON_C) && (mode == RESULT || planContext(&plan.end) == NO_ACTION))
         {
@@ -161,6 +169,7 @@ void playKiosk(GameState *game, int resume)
         {
             replayStart(&replay);
             mode = PLAY;
+            audioPlay(MUSIC_BRUCH1);
             audioClick(FALSE, FALSE);
         }
         else if (mode == RESULT)
