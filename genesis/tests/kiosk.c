@@ -57,6 +57,15 @@ int main(void)
         if (i == 6) playback(&plan, 60, 0);
         check(&plan.end, i);
     }
+    unsigned char data[sizeof(plan.actions) + 1];
+    unsigned short size = planPack(&plan, data, sizeof(data));
+    assert(size == 12 && !planPack(&plan, data, size - 1));
+    planReset(&plan);
+    assert(planUnpack(&plan, data, size));
+    check(&plan.end, 9);
+    data[size - 1] = OPEN_DOOR;
+    assert(!planUnpack(&plan, data, size));
+    assert(!planUnpack(&plan, data, 0));
     playback(&plan, 50, 1);
     playback(&plan, 60, 1);
     for (int i = 9; i >= 0; --i)
@@ -68,5 +77,11 @@ int main(void)
     for (unsigned i = 0; i < sizeof(plan.actions); ++i)
         assert(planRecord(&plan, i & 1 ? GO_LEFT : GO_RIGHT));
     assert(!planRecord(&plan, GO_RIGHT));
-    puts("SDL kiosk trace matched at 50/60 Hz; incomplete escape, collision, undo and capacity passed");
+    assert(planPack(&plan, data, sizeof(data)) == sizeof(data));
+    planReset(&plan);
+    assert(planUnpack(&plan, data, sizeof(data)));
+    data[sizeof(data)-1] |= 8;
+    assert(!planUnpack(&plan, data, sizeof(data)));
+    assert(plan.count == sizeof(plan.actions));
+    puts("SDL kiosk trace matched at 50/60 Hz; escape, collision, undo, capacity and plan codec passed");
 }

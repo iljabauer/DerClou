@@ -75,14 +75,19 @@ void planReset(Plan *plan)
     plan->count = 0;
 }
 
+static int advance(Burglar *actor, unsigned short action)
+{
+    if (action >= NO_ACTION) return 0;
+    if (action < OPEN_DOOR ? collision(actor, action) : planContext(actor) != action) return 0;
+    apply(actor, action);
+    actor->ticks += duration[action];
+    return 1;
+}
+
 int planRecord(Plan *plan, unsigned short action)
 {
-    if (action >= NO_ACTION || plan->count == sizeof(plan->actions)) return 0;
-    if (action < OPEN_DOOR ? collision(&plan->end, action) : planContext(&plan->end) != action)
-        return 0;
+    if (plan->count == sizeof(plan->actions) || !advance(&plan->end, action)) return 0;
     plan->actions[plan->count++] = action;
-    apply(&plan->end, action);
-    plan->end.ticks += duration[action];
     return 1;
 }
 
@@ -102,6 +107,50 @@ void planUndo(Plan *plan)
     }
     else if (action == TAKE_CASH) actor->loot = 0;
     else actor->landscape--;
+}
+
+// One byte per run: five bits for repeat count minus one, three for action.
+// The first byte identifies the kiosk map and command format, even if empty.
+enum { KIOSK_FORMAT = 1 };
+
+unsigned short planPack(const Plan *plan, unsigned char *data, unsigned short capacity)
+{
+    if (!capacity || plan->count > sizeof(plan->actions)) return 0;
+    unsigned short size = 1;
+    data[0] = KIOSK_FORMAT;
+    for (unsigned short i = 0; i < plan->count; )
+    {
+        unsigned short action = plan->actions[i++], repeats = 0;
+        if (action >= NO_ACTION || size == capacity) return 0;
+        while (repeats < 31 && i < plan->count && plan->actions[i] == action)
+        {
+            ++repeats;
+            ++i;
+        }
+        data[size++] = repeats << 3 | action;
+    }
+    return size;
+}
+
+int planUnpack(Plan *plan, const unsigned char *data, unsigned short size)
+{
+    if (!size || data[0] != KIOSK_FORMAT) return 0;
+    // Validate without touching the live plan or putting a second plan on the stack.
+    Burglar actor = start;
+    unsigned short count = 0;
+    for (unsigned short i = 1; i < size; ++i)
+    {
+        unsigned short action = data[i] & 7, run = (data[i] >> 3) + 1;
+        if (count + run > sizeof(plan->actions)) return 0;
+        count += run;
+        while (run--) if (!advance(&actor, action)) return 0;
+    }
+    plan->end = actor;
+    plan->count = count;
+    for (unsigned short i = 1, n = 0; i < size; ++i)
+        for (unsigned short j = 0; j <= data[i] >> 3; ++j)
+            plan->actions[n++] = data[i] & 7;
+    return 1;
 }
 
 void replayStart(Replay *replay)
