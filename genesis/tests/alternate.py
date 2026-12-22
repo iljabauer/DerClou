@@ -101,11 +101,42 @@ def prison(game, title, world):
     finish(game, title, 3, (9, 9, 4, 2), (719792, 977), 'Starford prison at tick 6090')
 
 
+def flight(game, title, world):
+    gx.enter(game, STARFORD)
+    plan = longplay.Finale(game, world, True)
+    plan.wait(180)
+    game.tap('start')
+    matt = game.screen()
+    game.tap('a', wait=25)
+    # Compare only the name in the first HUD row; ignore clock and scenery.
+    def name(frame):
+        size = game.pixel_size
+        return b''.join(frame[(320*y+88)*size:(320*y+224)*size] for y in range(160, 168))
+    check(name(game.screen()) != name(matt), 'partner view did not change')
+    game.tap('b', wait=55)
+    plan.expect(180)
+    game.tap('start', wait=25)
+    game.tap('start', wait=25)
+    tick = plan.ticks()
+    game.frames(game.hz)
+    check(plan.ticks() == tick, 'clock advanced during flight confirmation')
+    game.tap('b', wait=45)
+    check(plan.ticks() > tick, 'cancel did not resume replay')
+    game.tap('start', wait=25)
+    game.tap('a', wait=90)
+    flags = struct.unpack_from('=H', game.ram, plan.clock + 8)[0]
+    check(flags & 32 and gx.campaign(game)[865] == 2, 'missing emergency flight or prison')
+    taps(game, 'A3')
+    check(game.screen() == title, 'flight did not return to title')
+    print(f'{game.hz} Hz: partner view, return to plan, pause, resume and flight OK')
+
+
 def run(core, rom, symbols, hz):
     with longplay.console(core, rom, symbols, hz) as (game, title):
         dart(game, title)
         family(game, title)
         prison(game, title, longplay.world_offset(symbols))
+        flight(game, title, longplay.world_offset(symbols))
 
 
 if __name__ == '__main__':

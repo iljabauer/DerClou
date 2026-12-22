@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "planner.h"
+#include "police.h"
 #include "panel.h"
 
 #define TOOL(id) (1UL << ((id) - MARKET_TOOL))
@@ -19,6 +20,7 @@ static unsigned count, cursor;
 void plannerDraw(const Job *j, unsigned short slot)
 {
     assert(j == &world && slot < j->plan.burglars);
+    assert(slot == j->selected);
     selected = slot;
     ++draws;
 }
@@ -240,6 +242,35 @@ static void longWait(void)
     run(&plan, 0);
 }
 
+static void playbackControls(unsigned rate)
+{
+    static const uint8_t script[] = {CREW_WAIT, 0, 60};
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9803, .data = script, .size = sizeof script}};
+    JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2};
+    begin(rate);
+    walk(PAD_RIGHT, 2);
+    tap(PAD_START);
+    tap(PAD_A);
+    check(1, 0, 0, NULL);
+    tap(PAD_B); // back to Matt, never edit the fixed partner
+    check(0, 2, 0, NULL);
+    tap(PAD_START);
+    hold(PAD_A, rate); // single edge; clock continues
+    check(1, 3, 0, NULL);
+    tap(PAD_START);
+    hold(0, rate);
+    check(1, 3, 0, "fliehen?");
+    tap(PAD_B);
+    tap(PAD_A);
+    check(0, 3, 0, NULL);
+    hold(0, rate);
+    tap(PAD_START);
+    tap(PAD_A);
+    run(&plan, 1);
+    assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 6);
+    assert(world.crew.flags == POLICE_EMERGENCY && world.tracks[1].data == script);
+}
+
 static void caught(void)
 {
     const BuildingFloor *f = buildingFloor(buildingFind(509105), 0);
@@ -265,6 +296,8 @@ int main(void)
     kiosk(50, 1);
     kiosk(60, 1);
     radio();
+    playbackControls(50);
+    playbackControls(60);
     longWait();
     caught();
     puts("Planner: PAL/NTSC replay, radio, capture and temporary crew plans passed");

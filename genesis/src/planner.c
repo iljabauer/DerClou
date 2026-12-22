@@ -12,7 +12,7 @@
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
-enum { NO_MENU, COMMAND_MENU, TOOL_MENU };
+enum { NO_MENU, COMMAND_MENU, TOOL_MENU, ESCAPE_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -25,7 +25,7 @@ typedef struct
     CrewAction suggested, tool;
     uint32_t musicTick;
     uint16_t phase;
-    uint8_t slot, mode, menu, command, peer, wait, other, noise;
+    uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -88,6 +88,7 @@ static int restart(Planner *p, int replay)
     if (replay)
     {
         p->mode = PLAY;
+        p->editSlot = p->slot;
         // plPlayer measures the longest burglar track, excluding guards.
         // plPlayerAction switches on the first tick strictly beyond 20%.
         int final = plan.building == CAMPAIGN_STARFORD;
@@ -406,7 +407,13 @@ static void draw(const Planner *p, int fast)
     number(8, 1, jobLoot(j, 0));
     if (j->crew.flags & (CREW_ALARM | CREW_QUIET)) label(20, 1, "Alarm!", GOLD);
     if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
-    if (p->menu == TOOL_MENU)
+    if (p->menu == ESCAPE_MENU)
+    {
+        label(1, 2, "Einbruch abbrechen und fliehen?", GOLD);
+        label(1, 3, "Zur" UE "ck zum Plan ist dann unm" OE "glich.", PAPER);
+        hudRule(4);
+    }
+    else if (p->menu == TOOL_MENU)
     {
         label(3, 2, "Werkzeug", GOLD);
         label(12, 2, marketTool((uint16_t)p->tool.param)->name, PAPER);
@@ -472,7 +479,9 @@ static void draw(const Planner *p, int fast)
         if (playing)
         {
             hudHint(1, 5, "C", fast ? "Tempo x32" : "halten: Tempo x32");
-            hudHint(1, 6, "B", "Zur" UE "ck zur Planung");
+            if (editor.burglars > 1) hudHint(22, 5, "A", " Person wechseln");
+            hudHint(1, 6, "B", " Zur" UE "ck zum Plan");
+            hudHint(22, 6, "S", " Flucht");
         }
         else
         {
@@ -529,6 +538,17 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             if (!pressed) continue;
             chooseTool(&p, pressed);
         }
+        else if (p.menu == ESCAPE_MENU)
+        {
+            if (pressed & (PAD_B | PAD_C | PAD_START)) p.menu = NO_MENU;
+            else if (pressed & PAD_A)
+            {
+                world->crew.flags |= POLICE_EMERGENCY;
+                world->crew.result = CREW_FINISHED;
+                return 1;
+            }
+            else continue;
+        }
         else if (p.menu)
         {
             if (!pressed) continue;
@@ -536,14 +556,23 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         }
         else if (pressed & PAD_B)
         {
-            if (p.mode == PLAY) audioPlay(MUSIC_HOTEL);
+            if (p.mode == PLAY)
+            {
+                p.slot = p.editSlot;
+                audioPlay(MUSIC_HOTEL);
+            }
             if (p.mode != PLAY && !editorUndo(&editor, p.slot)) return 0;
             if (!restart(&p, 0)) return 0;
         }
+        else if (p.mode == PLAY && (pressed & PAD_START)) p.menu = ESCAPE_MENU;
         else if (p.mode == PLAY)
         {
+            // The desktop player follows the selected burglar's floor. Keep
+            // the editor's slot separate: even fixed partners can be viewed.
+            int change = (pressed & PAD_A) && editor.burglars > 1;
+            if (change) world->selected = p.slot = cycle(p.slot, editor.burglars, 0);
             p.phase += keys & PAD_C ? 96 : 3;
-            if (p.phase < hz && world->crew.ticks == lastDraw) continue;
+            if (!change && p.phase < hz && world->crew.ticks == lastDraw) continue;
             while (p.phase >= hz)
             {
                 p.phase -= hz;
@@ -557,6 +586,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
                     if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;
                     int atCar = jobAtCar(world);
                     if (atCar && missionHasLoot(world)) return 1;
+                    p.slot = p.editSlot;
                     if (!restart(&p, 0)) return 0;
                     audioPlay(MUSIC_HOTEL);
                     p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
@@ -566,7 +596,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             // At x32, scrolling and repainting on every walking step can
             // cost several VBlanks. Coalesce movement for up to one game
             // second, still polling the pad and simulating every tick.
-            if (p.mode == PLAY && (keys & PAD_C) && !(pressed & PAD_C) &&
+            if (!change && p.mode == PLAY && (keys & PAD_C) && !(pressed & PAD_C) &&
                 world->crew.actors[p.slot].action.type == CREW_GO && world->crew.ticks - lastDraw < 3) continue;
         }
         else if (pressed & PAD_START)

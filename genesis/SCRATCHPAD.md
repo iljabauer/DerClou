@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## Crew replay controls — 2026-12-22
+
+- During a crew replay, **A** cycles through the burglars, including fixed
+  partners. The displayed floor affects collision and alarm checks as on
+  desktop. **B** returns to the original editable track. **Start** pauses
+  for emergency flight: **A** commits to the escape and its consequences;
+  **B**, **C** or **Start** resumes. Holding C during playback accelerates.
+- Host `planner.c` and GX `alternate.py` on `081fff04` at 50/60 Hz confirmed
+  partner switching, return to Matt, a stopped clock while deciding, resume,
+  flight, Starford prison and title. Crown passed at both rates. Changed the
+  confirmation wording afterwards to cover forced jobs without an investigation.
+  Next: repeat these checks with the replay effects.
+
 ## Crown on cartridge — 2026-12-22
 
 - `python3 -B genesis/tests/crown.py --hz 60` and `--hz 50` passed in GX on

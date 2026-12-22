@@ -9,7 +9,7 @@ extern void plannerDraw(const Job *job, unsigned short selected);
 // C opens the command menu. Each call starts a new temporary plan.
 // hz = 50 or 60. Nonempty configuration tracks are read-only. Keep the
 // configuration and its streams separate from the caller-owned world. Returns
-// 1 after replay reaches the car with loot, -1 if caught, 0 on exit or bad
+// 1 for settlement (including confirmed flight), -1 if caught, 0 on exit or bad
 // configuration. Replay tracks in world live until the next call (one editor).
 int playPlan(const JobPlan *configuration, unsigned short hz, Job *world);
 
