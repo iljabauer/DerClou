@@ -1,4 +1,5 @@
 #include "audio.h"
+#include "effects.h"
 #include "music.h"
 
 static const u8 *song, *row;
@@ -16,10 +17,13 @@ static const u8 patches[][13] = {
     {1, 1, 22, 14, 31, 31, 17, 12, 9, 8, 0x6a, 0x49, 0x24}  // bass
 };
 static const u8 patchForVoice[] = {0, 0, 0, 1, 2, 3};
-static const u8 key[] = {0, 1, 2, 4, 5, 6};
+// Put the echo on FM6 so DAC one-shots never mask the bass. All six FM
+// voices keep advancing, including the hidden echo while the DAC is on.
+static const u8 key[] = {0, 1, 2, 4, 6, 5};
 
 void audioInit(void)
 {
+    effectsInit();
     PSG_reset();
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK2);
     YM2612_reset();
@@ -28,7 +32,7 @@ void audioInit(void)
     bool taken = Z80_getAndRequestBus(TRUE);
     for (u16 i = 0; i < 6; i++)
         for (u16 j = 0; j < sizeof(patchRegs); j++)
-            YM2612_writeReg(i / 3, patchRegs[j] + i % 3, patches[patchForVoice[i]][j]);
+            YM2612_writeReg(i / 3, patchRegs[j] + (key[i] & 3), patches[patchForVoice[i]][j]);
     if (!taken) Z80_releaseBus();
     audioPlay(MUSIC_TITLE);
 }
@@ -38,16 +42,18 @@ static void resetVoices(void)
     for (u16 i = 0; i < 6; i++)
     {
         YM2612_writeReg(0, 0x28, key[i]);
-        YM2612_writeReg(i / 3, 0x48 + i % 3, patches[patchForVoice[i]][3]);
+        YM2612_writeReg(i / 3, 0x48 + (key[i] & 3), patches[patchForVoice[i]][3]);
     }
     row = song;
 }
 
 void audioPlay(Music track)
 {
+    if (track == MUSIC_TITLE) effectsStop();
     song = tracks[track];
     bool taken = Z80_getAndRequestBus(TRUE);
     resetVoices();
+    YM2612_write(0, 0x2a); // restore DAC address before letting the Z80 run
     if (!taken) Z80_releaseBus();
     untilRow = 0;
     hat = kick = 0;
@@ -66,7 +72,7 @@ static void playRow(void)
     {
         if (!(flags & (1 << i))) continue;
         u8 note = *row++;
-        u16 port = i / 3, channel = i % 3;
+        u16 port = i / 3, channel = key[i] & 3;
         if (note & 0x80)
         {
             YM2612_writeReg(port, 0x48 + channel, patches[patchForVoice[i]][3] + *row++);
@@ -82,6 +88,7 @@ static void playRow(void)
         YM2612_writeReg(port, 0xa0 + channel, pitch & 255);
         YM2612_writeReg(0, 0x28, 0x30 | key[i]);
     }
+    YM2612_write(0, 0x2a);
     if (!taken) Z80_releaseBus();
     if (flags & 0x40) hat = 4;
     if (flags & 0x80) kick = 5;
@@ -99,6 +106,7 @@ void audioTick(void)
     // HSC ticks at 18.2 Hz, including frames spent uploading dialogue tiles.
     if (untilRow <= 182) playRow();
     untilRow -= 182;
+    effectsTick();
     if (click) PSG_setEnvelope(0, 15 - 2 * --click);
     if (hat) PSG_setEnvelope(3, 15 - 2 * --hat);
     if (kick)

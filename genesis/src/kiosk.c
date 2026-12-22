@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "audio.h"
+#include "effects.h"
 #include "kiosk.h"
 #include "kiosk_art.h"
 #include "panel.h"
@@ -140,6 +141,7 @@ void playKiosk(GameState *game, int resume)
             if (mode != EDIT)
             {
                 mode = EDIT;
+                effectsStop();
                 audioPlay(MUSIC_HOTEL);
             }
             else if (plan.count) planUndo(&plan);
@@ -149,15 +151,25 @@ void playKiosk(GameState *game, int resume)
         else if (mode == PLAY)
         {
             u16 before = replay.actor.ticks;
+            u16 cursor = replay.cursor;
             if (replayFrame(&replay, &plan, hz))
             {
                 mode = RESULT;
                 bool escaped = atCar(&replay.actor) && replay.actor.loot;
                 audioPlay(escaped ? MUSIC_OK : MUSIC_FAILED);
+                effectsPlay(escaped ? SFX_CAR : SFX_KNOCK);
                 if (escaped)
                     gameFinish(game, replay.actor.loot, replay.actor.ticks);
             }
             if (before == replay.actor.ticks) continue;
+            if (cursor < plan.count)
+            {
+                u16 action = plan.actions[cursor];
+                if (replay.elapsed == 1 && (action == OPEN_DOOR || action == OPEN_TILL))
+                    effectsPlay(SFX_TOOL);
+                if (replay.cursor != cursor && action >= OPEN_DOOR)
+                    effectsPlay(action == OPEN_DOOR ? SFX_DOOR : action == OPEN_TILL ? SFX_TILL : SFX_LOOT);
+            }
             if (mode == PLAY && before == plan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
         }
         else if ((pressed & BUTTON_C) && (mode == RESULT || planContext(&plan.end) == NO_ACTION))

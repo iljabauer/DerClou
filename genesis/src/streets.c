@@ -2,6 +2,7 @@
 #include "london.h"
 #include "streets.h"
 #include "audio.h"
+#include "effects.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -54,6 +55,8 @@ void travelScene(u16 location)
     Music track = locationMusic(location);
     if (currentMusic != (int)track) audioPlay(track);
     currentMusic = track;
+    if (location == LONDON_TAXI) effectsPlay(SFX_TAXI);
+    if (location == LONDON_ROOM) effectsPlay(SFX_RING);
     VDP_setEnable(TRUE);
 }
 
