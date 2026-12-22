@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the live score changes during sabien.py in Genesis Plus GX."""
+"""Verify live score changes and PCM requests during sabien.py in Genesis Plus GX."""
 
 import argparse
 from pathlib import Path
@@ -13,7 +13,8 @@ import sabien
 
 def run(core, rom, symbols, hz):
     scores = {}
-    song = None
+    pcm = {}
+    song = pending = None
     for line in symbols.read_text().splitlines():
         fields = line.split()
         if len(fields) != 3:
@@ -22,13 +23,21 @@ def run(core, rom, symbols, hz):
         name = name.split('.')[0]
         if name.startswith('score_'):
             scores[int(address, 16)] = name[6:]
+        if name.startswith('pcm_'):
+            pcm[int(address, 16)] = name[4:]
+        if name == 'pending' and kind.lower() == 'b':
+            pending = int(address, 16) & 65535
         if name == 'song' and kind.lower() == 'b':
             song = int(address, 16) & 65535
     gx.check(song is not None and len(scores) == 31, 'missing music symbols')
+    gx.check(pending is not None and len(pcm) == 11, 'missing sample symbols')
     clock = longplay.world_offset(symbols) + 4 + 8 * 42
     changes = []
+    effects = []
 
     class Listener(gx.Console):
+        sample_end = None
+
         def read_long(self, offset):
             high, low = struct.unpack_from('=2H', self.ram, offset)
             return high * 65536 + low
@@ -39,6 +48,13 @@ def run(core, rom, symbols, hz):
                 track = scores.get(self.read_long(song))
                 if track and (not changes or changes[-1][0] != track):
                     changes.append((track, self.read_long(clock)))
+                # pending.data advances as the 68000 fills the Z80 ring.
+                length, = struct.unpack_from('=H', self.ram, pending + 4)
+                end = self.read_long(pending) + length
+                if length and end != self.sample_end:
+                    start = max(address for address in pcm if address < end)
+                    effects.append(pcm[start])
+                self.sample_end = end if length else None
 
     with patch.object(gx, 'Console', Listener):
         sabien.run(core, rom, symbols, hz)
@@ -58,6 +74,9 @@ def run(core, rom, symbols, hz):
     gx.check({'SND21', 'SND22', 'SND23', 'SND25', 'SND26', 'SND27', 'SND28'} <= set(names),
              'missing Profi street score')
     gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'], 'wrong Starford or ending score')
+    print(f'{hz} Hz: PCM', ' '.join(effects))
+    gx.check(effects.count('CAR') >= 9 and effects.count('BLAST') == 1,
+             'missing chase or Jaguar explosion')
 
 
 if __name__ == '__main__':

@@ -3,6 +3,7 @@
 #include "editor.h"
 #include "mission.h"
 #include "panel.h"
+#include "replay_effects.h"
 #ifdef __m68k__
 #include "audio.h"
 #else
@@ -577,7 +578,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             {
                 p.phase -= hz;
                 if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
-                int result = jobTick(world);
+                int result = replayTick(world);
                 if (result == CREW_CAUGHT) return -1;
                 if (result == CREW_FINISHED)
                 {

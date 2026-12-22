@@ -37,6 +37,7 @@ if __name__ == '__main__':
     run('buildings')
     run('investigate', 'buildings')
     run('crew')
+    run('replay_effects', 'crew', 'job', 'buildings', 'market', 'campaign', 'narrative', 'followup')
     run('editor', 'editor', 'buildings', 'crew')
     run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')

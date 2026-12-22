@@ -4,6 +4,7 @@
 #include "followup.h"
 #include "mission.h"
 #include "planner.h"
+#include "replay_effects.h"
 #include "password.h"
 #include "starford_run.h"
 #include <genesis.h>
@@ -85,6 +86,7 @@ static void runMission(const CampaignCrew *crew)
     static PoliceReport report;
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
+    replayCarEffect(&report);
     if (campaign.ending) return;
     if (crew->building == CAMPAIGN_TOWER)
     {

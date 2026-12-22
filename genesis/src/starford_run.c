@@ -2,6 +2,7 @@
 #include "investigate.h"
 #include "panel.h"
 #include "planner.h"
+#include "replay_effects.h"
 
 #ifdef __m68k__
 #include <genesis.h>
@@ -106,7 +107,7 @@ void starfordRun(Campaign *c, Mission *m, Job *job)
         while (phase >= hz)
         {
             phase -= hz;
-            if (jobTick(job) != CREW_RUNNING) break;
+            if (replayTick(job) != CREW_RUNNING) break;
         }
         draw(job, keys & PAD_C, job->crew.result != CREW_RUNNING && finish(c, m, job));
     }

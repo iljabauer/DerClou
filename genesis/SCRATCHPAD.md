@@ -1,5 +1,17 @@
 # Genesis port scratchpad
 
+## Campaign effects — 2026-12-22
+
+- Restored SIRENE for audible dispatch, MARTHORN on capture, FLUCHT for
+  car chases and EXPLOSIO with the Jaguar's second narration page. Reminders
+  fire once at 119 seconds and every 120 seconds after that. No timed
+  explosion animation. Silent alarms alone do not trigger the siren.
+- Host `check.py` passed the alarm timing, overlapping horn, chase and story
+  checks. `cues.py` on GX `f2da32b1` saw PCM requests for the chases and
+  Jaguar on both full Sabien runs; `alternate.py` passed at both rates.
+  At 32× one sample can replace the previous one before it finishes. Next:
+  check the lookout warnings; verify audio quality on hardware.
+
 ## Crew replay controls — 2026-12-22
 
 - During a crew replay, **A** cycles through the burglars, including fixed

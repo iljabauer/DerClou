@@ -1,6 +1,7 @@
 #include "chapters.h"
 #include "followup.h"
 #include "panel.h"
+#include "replay_effects.h"
 #include "streets.h"
 #include "travel.h"
 
@@ -195,6 +196,7 @@ static int display(void *context, const NarrativeEvent *e)
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
     if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT && e->value == CAMPAIGN_TOWER) travelScene(47);
+    replayStoryEffect(e);
     int answer = narrativePanel(0, e);
     if (e->kind == NARRATIVE_CHOICE) visit->choice = answer;
     return answer;
