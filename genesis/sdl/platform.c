@@ -14,7 +14,7 @@ typedef struct {
     const unsigned short *data;
     const unsigned char *codes;
     unsigned short count;
-    unsigned char picture, animation, frames, x, y, width, height;
+    unsigned char picture, animation, frames, x, y, width, height, wait;
 } Street;
 #include "street_data.h"
 
@@ -81,25 +81,16 @@ static void tile(int x, int y, const Uint16 *words, const Uint16 *palette)
 static const Uint16 *patterns(const Street *s, Uint16 tiles[][16])
 {
     const Uint8 *codes = s->codes;
-    const Uint16 *src = s->data + (codes ? 32 + 512 : 16);
+    const Uint16 *dictionary = s->data + 32;
+    const Uint16 *src = dictionary + 512;
     for (unsigned i = 0; i < s->count; ++i)
     {
         Uint16 *out = tiles[i];
-        if (!codes) // 4x4 survey tile: double each pixel and row.
-        {
-            for (int j = 0; j < 16; j += 4)
-            {
-                Uint16 line = *src++;
-                out[j] = out[j + 2] = widePixels[line >> 8];
-                out[j + 1] = out[j + 3] = widePixels[line & 255];
-            }
-            continue;
-        }
         unsigned mask = *codes++;
         for (int j = 0; j < 8; ++j)
         {
             const Uint16 *row = src;
-            if (mask & (128 >> j)) row = s->data + 32 + 2 * *codes++;
+            if (mask & (128 >> j)) row = dictionary + 2 * *codes++;
             else src += 2;
             out[2*j] = row[0];
             out[2*j + 1] = row[1];
