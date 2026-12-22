@@ -1,5 +1,16 @@
 # Genesis port scratchpad
 
+## Software validation command — 2026-12-22
+
+- `python3 -B genesis/tests/validate.py -j 6` passed on the isolated
+  `c5dd5d74` build on Linux arm64 with glibc. It builds once, checks both
+  emulators, compares PAL and NTSC captures against both route fixtures,
+  runs the desktop player and verifies the Tower lookout draws. The ROM,
+  SGDK symbols and both emulator core hashes remained unchanged during play.
+- [Prerequisites and console run sheet](HARDWARE.md). This command leaves
+  packages alone. Next: repeat with the integrated code and verify the
+  local drafts separately before moving to consoles.
+
 ## Crew exhaustion — 2026-12-22
 
 - Successful steps on the displayed floor and tool use can increase

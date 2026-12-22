@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Rebuild and check a cartridge on Linux with SDL2, SDL2_image, GX and BlastEm.
+
+Run from the repository root with both local libretro cores installed as in
+cartridge.py and blastem.py. Desktop random-draw fixtures require glibc.
+Logs stay under build/genesis/. This does not create distribution packages.
+"""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import mkdtemp
+
+import blastem
+import cartridge as gx
+
+
+ROOT = gx.TESTS.parents[1]
+
+
+def compare_regions(prefix, fixture, digest):
+    reference = json.loads((gx.TESTS / 'reference' / fixture).read_text())
+    for hz in (60, 50):
+        path = gx.BUILD / 'desktop' / f'{prefix}-{hz}.json'
+        capture = json.loads(path.read_text())
+        gx.check(capture['rom'] == digest and capture['hz'] == hz, f'wrong cartridge or region: {path}')
+        gx.check(capture['jobs'] == reference['jobs'], f'{path} differs from {fixture}')
+
+
+def validate(work, jobs):
+    def run(name, *cmd):
+        log = work / f'{name}.log'
+        with log.open('wb') as out:
+            result = subprocess.run(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        if result.returncode:
+            print(log.read_text(errors='replace')[-1800:], file=sys.stderr, flush=True)
+            raise RuntimeError(f'{name} failed: {log}')
+        print(f'Passed: {name}', flush=True)
+
+    def test(name, script, *args):
+        run(name, sys.executable, '-B', gx.TESTS / script, *args)
+
+    run('build', 'sh', 'build-genesis.sh')
+    files = (gx.ROM, gx.SYMBOLS, gx.CORE, blastem.CORE)
+    hashes = {p: sha256(p.read_bytes()).hexdigest() for p in files}
+    print(f'Cartridge SHA-256: {hashes[gx.ROM]}', flush=True)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        checks = [pool.submit(test, name, name + '.py') for name in
+                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
+        checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
+        for hz in ('60', '50'):
+            for name in ('alternate', 'lookout', 'password_ui', 'cues'):
+                checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
+            for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
+                checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))
+        for check in checks:
+            check.result()
+
+    # compare.py shares a single desktop executable between the two routes.
+    # Each route has identical PAL and NTSC records, so replay it once.
+    for prefix, fixture, flags in (('gx', 'longplay_gx.json', ()),
+                                   ('crown-gx', 'crown_gx.json', ('--crown',))):
+        compare_regions(prefix, fixture, hashes[gx.ROM])
+        test(f'desktop-{prefix}', 'desktop/compare.py', '--gx', gx.BUILD / 'desktop' / f'{prefix}-60.json', *flags)
+    test('desktop-lookout', 'desktop/lookout_trace.py', '--verify-port')
+    for path, digest in hashes.items():
+        gx.check(sha256(path.read_bytes()).hexdigest() == digest, f'changed during validation: {path}')
+    (work / 'SHA256SUMS').write_text(''.join(f'{digest}  {path.relative_to(ROOT)}\n'
+                                             for path, digest in hashes.items()))
+    print(f'Software checks passed. Logs and hashes: {work}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('-j', type=int, default=4, help='maximum concurrent test processes (default 4)')
+    args = parser.parse_args()
+    if args.j < 1:
+        parser.error('-j must be positive')
+    for core in (gx.CORE, blastem.CORE):
+        if not core.is_file():
+            parser.error(f'missing local core: {core}')
+    work = Path(mkdtemp(prefix='validation-', dir=gx.BUILD))
+    print(f'Logs: {work}', flush=True)
+    try:
+        validate(work, args.j)
+    except (OSError, RuntimeError, ValueError) as error:
+        sys.exit(str(error))

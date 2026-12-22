@@ -49,9 +49,11 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
    flash-cartridge startup and password restoration across power cycles.
 2. Verify the optional launcher on Apple Silicon. Complete the rights,
    publication and delivery review in [DISTRIBUTION.md](DISTRIBUTION.md).
-3. If the ROM changes, repeat the [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22)
-   and [desktop comparisons](tests/desktop/README.md), rebuild the packages
-   and identify the replacement image by its SHA-256 before hardware testing.
+3. If the ROM changes, run `python3 -B genesis/tests/validate.py` with the
+   [local prerequisites](HARDWARE.md#before-flashing). This repeats the
+   [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22) and
+   [desktop comparisons](tests/desktop/README.md). Rebuild the packages and
+   identify the replacement image by its SHA-256 before hardware testing.
 
 ## Architecture and budgets
 
