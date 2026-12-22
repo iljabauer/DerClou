@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Dealer offers by category — 2026-12-22
+
+- Continuing campaign visits roll a price for each nonempty category in
+  `tcDealerOffer` order, including refusals. Sympathy applies when the first
+  offer in a category appears. Prices stay fixed while browsing. The seed
+  uses the dealer and arrival clock, independently of desktop `rand()`.
+  Items in a category use ID order. Tutorial quotes and V1 are unchanged.
+- Scripted draws in the original Profi SDL `tcDealerOffer` reproduced the
+  host quotes and settlements (`build/genesis/dealer/play.c`). For £128
+  from Tante Emma, Maloya offered £104 then £124 eleven minutes later.
+  Host market, agency, chapter and campaign tests passed. Next: test sales
+  through the pad, including the frightened dealer story interrupts.
+
 ## Combined local release check — 2026-12-22
 
 - `validate.py --local-release` adds runtime verification, repeat packaging,

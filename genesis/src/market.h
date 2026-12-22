@@ -95,6 +95,15 @@ void marketForgetCrew(MarketContacts *contacts); // after recording Matt's share
 // quote for every item of that type, even as the dealers' Known values change.
 typedef struct { uint8_t location, type, rate; } MarketQuote; // rate out of 255; 0 = refused
 typedef struct { uint32_t money, stolen, myStolen; } MarketWallet;
+// The continuing campaign can browse in either direction. Roll all present
+// categories on entry, but apply Known only when the first offer is shown.
+typedef struct {
+    uint8_t location, ids[MARKET_LOOTS]; // offsets from MARKET_LOOT, grouped by type
+    uint8_t draws[MARKET_TYPES], rates[MARKET_TYPES]; // UINT8_MAX draw = no pending quote
+} MarketVisit;
+int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *loot,
+                uint32_t day, uint16_t minute); // returns number of listed items
+MarketQuote marketVisitQuote(MarketVisit *visit, const MarketContacts *contacts, uint8_t lootIndex);
 MarketQuote marketQuote(const MarketContacts *contacts, uint16_t location, uint8_t type, uint32_t draw);
 uint32_t marketLootOffer(uint32_t value, uint8_t rate);
 uint32_t marketPayout(uint32_t offer, uint8_t mattShare);

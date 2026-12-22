@@ -109,16 +109,16 @@ static void commerce(void)
     trade(&c, "UAABB"); // Parker refuses cash
     assert(declined && c.loot[2] == 190);
     trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press
-    assert(!c.loot[2] && c.wallet.stolen == 175 && c.wallet.myStolen == 92 && result == 1);
-    assert(c.wallet.money == 271 && empty);
+    assert(!c.loot[2] && c.wallet.stolen == 178 && c.wallet.myStolen == 94 && result == 1);
+    assert(c.wallet.money == 273 && empty);
     campaignRetain(&c, 9633, 255);
     campaignRetain(&c, 9603, 255);
     trade(&c, "DDDAAABB"); // Pooly: common and named jewels at one frozen rate
-    assert(c.wallet.stolen == 175 + 2 * 236 && c.wallet.myStolen == 92 + 2 * 125);
+    assert(c.wallet.stolen == 178 + 2 * 234 && c.wallet.myStolen == 94 + 2 * 124);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 40);
     campaignRetain(&c, 9607, 100000);
     trade(&c, "UAABB"); // Parker buys historical art
-    assert(!c.loot[7] && c.wallet.money > 40000);
+    assert(!c.loot[7] && c.wallet.money == 46246 && c.wallet.stolen == 86920 && c.wallet.myStolen == 46067);
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
     trade(&c, "DDABB");
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);

@@ -124,11 +124,68 @@ static void dealers(void)
     assert(marketLootOffer(UINT32_MAX, 255) == UINT32_MAX);
 }
 
+static void visits(void)
+{
+    MarketContacts contacts;
+    marketInitContacts(&contacts);
+    MarketContact *maloya = marketContact(&contacts, MARKET_MALOYA);
+    MarketContact *pooly = marketContact(&contacts, MARKET_POOLY);
+    MarketContact *parker = marketContact(&contacts, MARKET_PARKER);
+    maloya->known = 31;
+    pooly->known = 29;
+    parker->known = 59;
+    MarketVisit visit;
+    uint32_t loot[MARKET_LOOTS] = {[2] = 128};
+    // Tante Emma checkpoint. Reopening from the same clock repeats the draw;
+    // declining and visiting again advances it. SDL tcDealerOffer with draws
+    // 1 and 38 out of 56 offered £104 and £124 for the same £128.
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094) == 1);
+        MarketQuote q = marketVisitQuote(&visit, &contacts, visit.ids[0]);
+        assert(q.rate == 208 && marketLootOffer(loot[2], q.rate) == 104);
+        assert(marketPayout(104, 62) == 64);
+    }
+    assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094 + MARKET_DEALER_MINUTES) == 1);
+    MarketQuote q = marketVisitQuote(&visit, &contacts, 2);
+    assert(q.rate == 248 && marketLootOffer(loot[2], q.rate) == 124);
+    assert(marketPayout(124, 62) == 76 && maloya->known == 31);
+
+    // Original Profi SDL tcDealerOffer(Pooly, 1), accepting every offer
+    // with MattsPart=63. CalcRandomNr returns 6/46, 10/56, 14/20, 0/1,
+    // 25/28. Historical art is refused but still consumes the fourth draw.
+    uint32_t mixed[MARKET_LOOTS] = {
+        [2] = 440, [3] = 255, [34] = 320, [4] = 255, [11] = 10, [7] = 1000, [8] = 20000
+    };
+    const uint8_t order[] = {2, 3, 34, 4, 11, 7, 8};
+    const uint16_t offers[] = {303, 218, 273, 89, 3, 0, 10117};
+    MarketWallet wallet = {129, 190, 117};
+    assert(marketVisit(&visit, marketDealer(54), mixed, 712899, 1156) == 7);
+    for (unsigned i = 0; i < sizeof(order); ++i) {
+        uint8_t index = visit.ids[i];
+        assert(index == order[i]);
+        q = marketVisitQuote(&visit, &contacts, index);
+        assert(marketLootOffer(mixed[index], q.rate) == offers[i]);
+        assert(marketSellLoot(&contacts, &wallet, q, MARKET_LOOT + index, &mixed[index], 63) ==
+               (offers[i] != 0));
+        assert(mixed[index] == (index == 7 ? 1000 : 0));
+    }
+    assert(wallet.money == 7057 && wallet.stolen == 11193 && wallet.myStolen == 7045);
+    assert(maloya->known == 7 && pooly->known == 53 && parker->known == 35);
+    // Browsing back to a previously displayed category must not reroll it.
+    assert(marketVisitQuote(&visit, &contacts, 3).rate == 218);
+    assert(marketVisitQuote(&visit, &contacts, 34).rate == 218);
+    assert(!marketVisitQuote(&visit, &contacts, 7).rate);
+    loot[2] = 0;
+    assert(!marketVisit(&visit, marketDealer(53), loot, 712899, 1167));
+    assert(!marketVisitQuote(&visit, &contacts, 3).rate);
+}
+
 int main(void)
 {
     shops();
     recruitment();
     dealers();
-    puts("Market: shops, recruitment and dealers passed");
+    visits();
+    puts("Market: shops, recruitment and dealer visits passed");
     return 0;
 }

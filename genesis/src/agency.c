@@ -160,10 +160,10 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
 
 static void dealerVisit(Campaign *c, const MarketDealer *dealer)
 {
-    uint8_t ids[MARKET_LOOTS];
-    MarketQuote quotes[MARKET_TYPES] = {0};
-    int count = 0, cursor = 0;
-    for (int i = 0; i < MARKET_LOOTS; ++i) if (c->loot[i]) ids[count++] = i;
+    MarketVisit visit;
+    int count = marketVisit(&visit, dealer, c->loot, c->day, c->minute);
+    uint8_t *ids = visit.ids;
+    int cursor = 0;
     travelScene(dealer->location);
     marketContact(&c->contacts, dealer->person)->flags |= MARKET_KNOWS;
     campaignAdvance(c, MARKET_DEALER_MINUTES + (count ? 0 : MARKET_EMPTY_MINUTES));
@@ -176,17 +176,12 @@ static void dealerVisit(Campaign *c, const MarketDealer *dealer)
         for (int i = first; i < count && i < first + PAGE; ++i)
             entry(i, cursor, marketLoot(MARKET_LOOT + ids[i])->name);
 
-        MarketQuote *quote = 0;
+        MarketQuote quote = {0};
         if (count)
         {
             int index = ids[cursor];
-            uint8_t type = marketLoot(MARKET_LOOT + index)->type;
-            if (type >= MARKET_TYPES) return;
-            // SDL quotes once per type, before this batch's sympathy changes.
-            quote = &quotes[type];
-            if (!quote->location)
-                *quote = marketQuote(&c->contacts, dealer->location, type, dealer->base[type] / 8);
-            uint32_t offer = marketLootOffer(c->loot[index], quote->rate);
+            quote = marketVisitQuote(&visit, &c->contacts, index);
+            uint32_t offer = marketLootOffer(c->loot[index], quote.rate);
             if (offer)
             {
                 label(1, 7, "Preis", PAPER);
@@ -208,7 +203,7 @@ static void dealerVisit(Campaign *c, const MarketDealer *dealer)
         {
             int index = ids[cursor];
             uint32_t before = c->wallet.money;
-            if (!marketSellLoot(&c->contacts, &c->wallet, *quote, MARKET_LOOT + index,
+            if (!marketSellLoot(&c->contacts, &c->wallet, quote, MARKET_LOOT + index,
                                 &c->loot[index], c->share)) continue;
             paid = c->wallet.money - before;
             --count;

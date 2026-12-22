@@ -215,6 +215,40 @@ MarketQuote marketQuote(const MarketContacts *contacts, uint16_t location, uint8
     return quote;
 }
 
+int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *loot,
+                uint32_t day, uint16_t minute)
+{
+    // Same local generator as mission.c. The arrival clock survives V1
+    // passwords; opening the menu again after the visit costs 11 minutes.
+    uint16_t seed = (uint16_t)(day ^ (minute * 257UL) ^ dealer->location);
+    visit->location = dealer->location;
+    int count = 0;
+    for (unsigned type = 0; type < MARKET_TYPES; ++type) {
+        // tcDealerOffer calls moreRandom even for a refusal (upper bound 1).
+        int first = count;
+        for (unsigned i = 0; i < MARKET_LOOTS; ++i)
+            if (loot[i] && marketLoots[i].type == type) visit->ids[count++] = i;
+        visit->rates[type] = 0;
+        visit->draws[type] = UINT8_MAX;
+        if (count == first) continue;
+        seed = (uint16_t)(seed * 25173u + 13849u);
+        visit->draws[type] = (uint32_t)seed * (dealer->base[type] / 4 + 1) >> 16;
+    }
+    return count;
+}
+
+MarketQuote marketVisitQuote(MarketVisit *visit, const MarketContacts *contacts, uint8_t lootIndex)
+{
+    if (lootIndex >= MARKET_LOOTS) return (MarketQuote){0};
+    uint8_t type = marketLoots[lootIndex].type;
+    // tcDealerSays applies sympathy once per category, before any sales in it.
+    if (visit->draws[type] != UINT8_MAX) {
+        visit->rates[type] = marketQuote(contacts, visit->location, type, visit->draws[type]).rate;
+        visit->draws[type] = UINT8_MAX;
+    }
+    return (MarketQuote){visit->location, type, visit->rates[type]};
+}
+
 // Divide first to avoid a 32-bit intermediate overflow for high loot values.
 static uint32_t portion(uint32_t value, uint8_t rate, uint8_t denominator)
 {
