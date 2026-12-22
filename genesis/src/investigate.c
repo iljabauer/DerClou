@@ -1,10 +1,9 @@
-#include "buildings.h" // stdint.h before SGDK's integer aliases
+#include "investigate.h" // job.h and stdint.h before SGDK's integer aliases
 #ifndef INVESTIGATE_HOST
 #include <genesis.h>
 #include "audio.h"
 #include "streets.h"
 #endif
-#include "investigate.h"
 #include "panel.h"
 #include "investigate_data.h"
 
@@ -63,6 +62,8 @@ static struct
     Survey view;
     uint16_t x[FLOOR_ACTORS], y[FLOOR_ACTORS];
     uint16_t count, selected, burglars, pins;
+    const JobBag *nextBags;
+    uint16_t bagX[JOB_BAGS], bagY[JOB_BAGS], bagCount;
     uint16_t watched[MAX_OBJECTS], watchCount;
 } plan;
 
@@ -533,6 +534,8 @@ int floorBegin(unsigned long buildingId)
             plan.view.job = buildingAt(i);
             plan.view.floor = 0;
             plan.count = 0;
+            plan.nextBags = 0;
+            plan.bagCount = 0;
             initVideo();
             return 1;
         }
@@ -586,6 +589,38 @@ static unsigned updateObjects(const unsigned char *states)
     return dirty;
 }
 
+void floorBags(const JobBag *bags)
+{
+    plan.nextBags = bags;
+}
+
+// The job reuses slots in place. Only occupied positions on this floor
+// affect the pins; taking a bag leaves its old coordinates behind.
+static int updateBags(const JobBag *bags, uint32_t area)
+{
+    unsigned count = 0;
+    int changed = 0;
+    if (bags)
+        for (unsigned i = 0; i < JOB_BAGS; ++i)
+        {
+            const JobBag *b = &bags[i];
+            if (!b->loot || b->area != area || b->x >= 640 || b->y >= 256) continue;
+            if (plan.bagX[count] != b->x || plan.bagY[count] != b->y)
+            {
+                plan.bagX[count] = b->x;
+                plan.bagY[count] = b->y;
+                changed = 1;
+            }
+            ++count;
+        }
+    if (plan.bagCount != count)
+    {
+        plan.bagCount = count;
+        changed = 1;
+    }
+    return changed;
+}
+
 static void drawActors(int refreshPins)
 {
     // SAT 0: cursor; 1..8: selected, teammates, then guards. Skip unused
@@ -604,7 +639,13 @@ static void drawActors(int refreshPins)
     }
     if (refreshPins)
     {
-        plan.pins = drawTargets(s, firstPin) - firstPin;
+        // Bags precede scenery in the cached suffix. Follow plGetNextLoot's
+        // five-pixel offset so the drop peeks out below a stationary actor.
+        int next = firstPin;
+        for (unsigned i = 0; i < plan.bagCount; ++i)
+            pin(&next, bound(plan.bagX[i] + 7, 639) - s->left * 8,
+                bound(plan.bagY[i] + 12, 255) - s->top * 8, CACHE);
+        plan.pins = drawTargets(s, next) - firstPin;
         if (plan.pins) VDP_setSpriteLink(firstPin + plan.pins - 1, 0);
     }
     VDP_setSpriteLink(count - 1, plan.pins ? firstPin : 0);
@@ -616,11 +657,14 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
               const unsigned char *states)
 {
     Survey *s = &plan.view;
+    const JobBag *bags = plan.nextBags;
+    plan.nextBags = 0;
     if (!s->job || !x || !y || count > FLOOR_ACTORS || burglars > count || selected >= count ||
         x[selected] >= 640 || y[selected] >= 256) return 0;
     int changedArea = !s->floor || s->floor->id != area;
     if (changedArea && !selectArea(area)) return 0;
     unsigned dirty = updateObjects(states);
+    int bagsChanged = updateBags(bags, area);
     int actors = count != plan.count || selected != plan.selected || burglars != plan.burglars;
     for (unsigned i = 0; i < count; ++i)
     {
@@ -629,7 +673,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
         plan.x[i] = x[i];
         plan.y[i] = y[i];
     }
-    if (!actors && !dirty && !changedArea) return 1;
+    if (!actors && !dirty && !changedArea && !bagsChanged) return 1;
     int first = !plan.count;
     plan.count = count;
     plan.selected = selected;
@@ -637,7 +681,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
     s->x = bound(x[selected] + 7, 639);
     s->y = bound(y[selected] + 7, 255);
     int moved = drawMaps(s, dirty & OMIT_OBJECT);
-    drawActors(moved || dirty);
+    drawActors(moved || dirty || bagsChanged);
     if (first) VDP_setEnable(TRUE);
     return 1;
 }
@@ -645,6 +689,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
 void floorEnd(void)
 {
     plan.view.job = 0;
+    plan.nextBags = 0;
     VDP_setEnable(FALSE);
     VDP_clearSprites();
     VDP_updateSprites(1, DMA);

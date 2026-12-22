@@ -1,6 +1,8 @@
 #ifndef CLOU_INVESTIGATE_H
 #define CLOU_INVESTIGATE_H
 
+#include "job.h"
+
 // Original building number, or zero to browse the full catalogue. The caller
 // restores its own scene and music after B; invalid IDs leave it untouched.
 void investigate(unsigned long buildingId);
@@ -15,6 +17,10 @@ void investigateInterior(unsigned long buildingId, unsigned char knowledge);
 // flushing the last frame. Begin/draw return zero for invalid arguments.
 enum { FLOOR_ACTORS = 8, FLOOR_PANEL_ROWS = 8 };
 int floorBegin(unsigned long buildingId);
+
+// Supply job->bags (JOB_BAGS slots) until the next floorDraw only. Omit
+// this call or pass NULL for a draw without dropped loot.
+void floorBags(const JobBag *bags);
 
 // Parallel arrays of absolute sprite top-left positions; burglars first,
 // guards last. Use 0xffff for actors on another floor. The selected slot

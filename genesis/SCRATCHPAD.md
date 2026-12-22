@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Dropped bags on the crew map — 2026-12-22
+
+- The renderer reuses the loot marker and refreshes it when a drop or
+  pickup finishes, including while standing still. Host tests covered eight
+  bags, scrolling and changing floors. Ordinary walking still uploads only
+  the moving sprites. Next: check the handoff against the Profi editor.
+
 ## Alternative kiosk equipment — 2026-12-22
 
 - At **Kiosk / Organisation** press A, Up twice, A, Up, A, B, A four times,

@@ -384,12 +384,86 @@ static void planning(void)
     puts("Planning: all floors, actor priority, idle/scroll DMA, live door and HUD ownership passed");
 }
 
+static unsigned bagFrame(const JobBag *bags, uint32_t area, uint16_t x, uint16_t y)
+{
+    maps[BG_A] = maps[BG_B] = spriteBytes = 0;
+    if (bags) floorBags(bags);
+    assert(floorDraw(area, &x, &y, 1, 0, 1, NULL));
+    assert(spriteBytes <= 64 * 8 && maps[BG_A] <= 1 && maps[BG_B] <= 1);
+    return spriteBytes;
+}
+
+static void droppedBags(void)
+{
+    const int first = 1 + FLOOR_ACTORS;
+    JobBag bags[JOB_BAGS] = {0};
+    JobBag *cash = &bags[JOB_BAGS - 1];
+    assert(floorBegin(509000));
+    unsigned baseline = bagFrame(bags, 508001, 100, 100);
+    struct Sprite target = sat[first];
+    assert(baseline > first * 8u && sat[1].link == first);
+
+    // Drop and recover without moving. Only a completed transfer changes
+    // visibility; an occupied slot stays visible during a pickup.
+    *cash = (JobBag){508001, 100, 100, 0, 1};
+    assert(!bagFrame(bags, 508001, 100, 100));
+    cash->loot = 9602;
+    cash->busy = 0;
+    assert(bagFrame(bags, 508001, 100, 100) == baseline + 8);
+    assert(!maps[BG_A] && !maps[BG_B]);
+    assert(sat[first].tile == CURSOR + 3 + CACHE && sat[first].link == first + 1);
+    assert(sat[first].x == sat[1].x && sat[first].y == sat[1].y + 5);
+    assert(sat[first + 1].tile == target.tile);
+    cash->busy = 1;
+    assert(!bagFrame(bags, 508001, 100, 100));
+    cash->loot = cash->busy = 0;
+    assert(bagFrame(bags, 508001, 100, 100) == baseline);
+    assert(!maps[BG_A] && !maps[BG_B]);
+    assert(sat[first].tile == target.tile && sat[first].x == target.x && sat[first].y == target.y);
+
+    // Actor-only DMA stays at two sprites, with or without a cached drop.
+    assert(bagFrame(bags, 508001, 102, 100) == 16);
+    cash->loot = 9602;
+    assert(bagFrame(bags, 508001, 102, 100) == baseline + 8);
+    cash->x += 12;
+    assert(bagFrame(bags, 508001, 102, 100) == baseline + 8);
+    assert(bagFrame(bags, 508001, 104, 100) == 16);
+    assert(sat[first].x == sat[1].x + 8);
+    assert(bagFrame(NULL, 508001, 104, 100) == baseline); // One draw only.
+    assert(!bagFrame(NULL, 508001, 104, 100));
+    floorEnd();
+
+    const BuildingDef *tower = buildingFind(509018);
+    uint32_t lower = buildingFloor(tower, 0)->id, upper = buildingFloor(tower, 1)->id;
+    assert(floorBegin(tower->id));
+    for (unsigned i = 0; i < JOB_BAGS; ++i)
+        bags[i] = (JobBag){upper, 100 + 10 * i, 100, 9600 + i, 0};
+    assert(bagFrame(bags, lower, 100, 100));
+    bags[0].y += 8;
+    assert(!bagFrame(bags, lower, 100, 100));
+    unsigned far = bagFrame(NULL, upper, 620, 236);
+    unsigned near = bagFrame(bags, upper, 100, 100);
+    for (int i = 0; i < JOB_BAGS; ++i)
+    {
+        assert(sat[first + i].tile == CURSOR + 3 + CACHE);
+        assert(sat[first + i].x == sat[1].x + 10 * i);
+        assert(sat[first + i].y == sat[1].y + (i ? 5 : 13));
+    }
+    assert(bagFrame(bags, upper, 620, 236) == far);
+    assert(bagFrame(bags, upper, 100, 100) == near);
+    assert(bagFrame(bags, lower, 100, 100));
+    assert(!bagFrame(NULL, lower, 100, 100));
+    floorEnd();
+    puts("Planning: bag drops, recovery, cached walking and floor changes passed");
+}
+
 int main(void)
 {
     surveyAll();
     interior();
     interiorAll();
     planning();
+    droppedBags();
     run(509999, (unsigned[]){256});
     assert(!frames);
     run(0, (unsigned[]){PAD_START, PAD_START, 0, PAD_START, 0, PAD_RIGHT, PAD_B, 256});
