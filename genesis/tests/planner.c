@@ -1,0 +1,211 @@
+// Host modules: planner, editor, job, crew, buildings, market. No video backend.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include "planner.h"
+#include "panel.h"
+
+#define TOOL(id) (1UL << ((id) - MARKET_TOOL))
+static Job world;
+static char panel[6][41];
+static unsigned hz, frame, selected, replayStart, playing, rolls, draws;
+static unsigned short pad[6000];
+static unsigned length;
+
+typedef struct { unsigned frame, slot, tick, loot; const char *status; } Check;
+static Check checks[32];
+static unsigned count, cursor;
+
+void plannerDraw(const Job *j, unsigned short slot)
+{
+    assert(j == &world && slot < j->plan.burglars);
+    selected = slot;
+    ++draws;
+}
+
+void panelClear(void)
+{
+    for (unsigned i = 0; i < 6; ++i) memset(panel[i], ' ', 40);
+}
+
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    assert(y < 6 && x + strlen(text) <= 40);
+    assert(color == GOLD || color == PAPER);
+    while (*text)
+    {
+        assert(panel[y][x] == ' ' && (unsigned char)*text - 32u < PANEL_FONT_COUNT);
+        panel[y][x++] = *text++;
+    }
+}
+
+void panelShow(void)
+{
+    if (strstr(panel[0], "Einbruch"))
+    {
+        if (!playing) { replayStart = frame; assert(!world.crew.ticks); }
+        playing = 1;
+    }
+    else { assert(strstr(panel[0], "Planung")); playing = 0; }
+}
+
+unsigned short padRead(void) { return PAD_A; } // held when entering the screen
+
+unsigned short nextFrame(void)
+{
+    while (cursor < count && checks[cursor].frame == frame)
+    {
+        Check c = checks[cursor++];
+        assert(selected == c.slot && world.crew.ticks == c.tick && jobLoot(&world, 0) == c.loot);
+        if (c.status) assert(strstr(panel[2], c.status));
+    }
+    assert(frame < length);
+    return pad[frame++];
+}
+
+static uint16_t roll(void *context, uint16_t exclusive)
+{
+    (void)context;
+    assert(playing && exclusive);
+    ++rolls;
+    return exclusive - 1;
+}
+
+static void check(unsigned slot, unsigned ticks, unsigned loot, const char *message)
+{
+    assert(count < sizeof checks / sizeof *checks);
+    checks[count++] = (Check){length, slot, ticks, loot, message};
+}
+
+static void hold(unsigned short keys, unsigned frames)
+{
+    assert(length + frames <= sizeof pad / sizeof *pad);
+    while (frames--) pad[length++] = keys;
+}
+
+static void tap(unsigned short button) { hold(button, 1); hold(0, 1); }
+static void walk(unsigned short button, unsigned steps) { hold(button, steps * (hz / 10)); hold(0, 1); }
+
+static void begin(unsigned rate)
+{
+    hz = rate;
+    frame = length = count = cursor = playing = replayStart = draws = rolls = 0;
+    tap(PAD_A);
+}
+
+static void run(const JobPlan *plan, int expected)
+{
+    assert(playPlan(plan, (unsigned short)hz, &world) == expected);
+    assert(cursor == count && draws);
+}
+
+static void kiosk(unsigned rate, int fast)
+{
+    JobPlan plan = {.building = 509000, .tools = TOOL(9510), .randomBelow = roll};
+    begin(rate);
+    walk(PAD_RIGHT, 24);
+    tap(PAD_B); // one step of the compressed run
+    hold(0, 2);
+    walk(PAD_UP, 6);
+    check(0, 28, 0, "Weg versperrt");
+    tap(PAD_A);
+    hold(0, 4);
+    check(0, 73, 0, NULL);
+    tap(PAD_B); // restore the closed door
+    hold(0, 2);
+    tap(PAD_UP);
+    check(0, 28, 0, "Weg versperrt");
+    tap(PAD_A);
+    hold(0, 4);
+    walk(PAD_UP, 32);
+    walk(PAD_RIGHT, 5);
+    tap(PAD_A);
+    hold(0, 3);
+    tap(PAD_A);
+    check(0, 149, 190, NULL);
+    tap(PAD_C); // solo menu starts at Wait; go up three entries to Drop
+    tap(PAD_UP); tap(PAD_UP); tap(PAD_UP); tap(PAD_A);
+    check(0, 158, 0, NULL);
+    tap(PAD_B);
+    hold(0, 12);
+    check(0, 149, 190, NULL);
+    if (fast)
+    {
+        tap(PAD_START); // no escape from the register
+        hold(PAD_C, 105);
+        hold(0, 15);
+        check(0, 149, 190, "Nicht alle am Auto");
+    }
+    walk(PAD_LEFT, 5);
+    walk(PAD_DOWN, 37);
+    walk(PAD_LEFT, 23);
+    check(0, 214, 190, NULL);
+    hold(PAD_START, 1);
+    unsigned speed = fast ? 96 : 3;
+    unsigned frames = (215 * hz + speed - 1) / speed;
+    hold(fast ? PAD_C : 0, frames);
+    run(&plan, 1);
+    assert(playing && frame - replayStart == frames && rolls >= 71);
+    assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 215 && jobAtCar(&world));
+    assert(jobLoot(&world, 0) == 190 && !world.skipped && world.tracks[0].size == 61);
+    assert(world.crew.actors[0].x == 44 && world.crew.actors[0].y == 174);
+}
+
+static void radio(void)
+{
+    static const uint8_t script[] = {CREW_WAIT, 0, 60};
+    const CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9803},
+                              {.id = 9805, .data = script, .size = sizeof script}};
+    JobPlan plan = {.building = 509000, .tools = TOOL(9527), .tracks = cast, .burglars = 3};
+    begin(60);
+    tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_A);
+    check(0, 1, 0, "Signal fehlt"); // no sender yet, menu must remain usable
+    tap(PAD_C); tap(PAD_A);
+    check(1, 0, 0, NULL);
+    tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_LEFT); tap(PAD_A);
+    check(1, 15, 0, NULL);
+    tap(PAD_C); tap(PAD_A); // skip the mandatory third burglar
+    check(0, 2, 0, NULL); // Ken sent on tick one, Matt listened again on tick two
+    walk(PAD_RIGHT, 2);
+    tap(PAD_C); tap(PAD_DOWN); tap(PAD_RIGHT); tap(PAD_A); // 5 seconds
+    check(0, 19, 0, NULL);
+    tap(PAD_START);
+    hold(PAD_C, 10);
+    tap(PAD_B); // interrupt real playback and rebuild preview
+    hold(0, 2);
+    check(0, 19, 0, NULL);
+    tap(PAD_C); tap(PAD_UP); tap(PAD_A); // clear Matt only
+    check(0, 0, 0, NULL);
+    tap(PAD_B);
+    run(&plan, 0);
+    assert(world.tracks[1].size == 7 && world.tracks[2].data == script);
+}
+
+static void caught(void)
+{
+    const BuildingFloor *f = buildingFloor(buildingFind(509105), 0);
+    const BuildingObject *o = buildingObject(f, 0);
+    uint8_t script[7];
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 508500, .data = script}};
+    CrewAction inspect = {o->state & BUILDING_OPEN ? CREW_OPEN : CREW_CLOSE, 6, f->base + o->offset, 0};
+    cast[1].size = crewWrite(script, sizeof script, inspect);
+    JobPlan plan = {.building = 509105, .tracks = cast, .guards = 1};
+    begin(50);
+    tap(PAD_C); tap(PAD_A); // wait; this guard notices a door in the wrong state
+    check(0, 2, 0, "Plan gescheitert");
+    tap(PAD_START);
+    hold(PAD_C, 5);
+    run(&plan, -1);
+    assert(playing && world.crew.result == CREW_CAUGHT && (world.crew.flags & CREW_SURROUNDED));
+}
+
+int main(void)
+{
+    kiosk(50, 0);
+    kiosk(60, 0);
+    kiosk(50, 1);
+    kiosk(60, 1);
+    radio();
+    caught();
+    puts("Planner: PAL/NTSC kiosk replay, x32, blocked/undo, radio, mandatory track and capture passed");
+}

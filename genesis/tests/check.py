@@ -36,6 +36,7 @@ if __name__ == '__main__':
     run('investigate', 'buildings')
     run('crew')
     run('editor', 'editor', 'buildings', 'crew', 'storage')
+    run('planner', 'planner', 'editor', 'job', 'crew', 'buildings', 'market')
     run('job', 'job', 'market', 'crew', 'buildings')
     run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')
     run('police', 'police', 'market', 'crew', 'buildings')
