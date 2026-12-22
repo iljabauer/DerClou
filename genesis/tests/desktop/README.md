@@ -80,6 +80,9 @@ It checks Mary Bolton (portrait 136), the selected object IDs and names,
 and all 26 explanations after reflow, dehyphenation and `MENU.FNT` conversion.
 Hand and foot have no explanations; `Zange` has no tool record. The test
 bypasses story unlocks and purchases and compares text before rendering.
+It also runs `InitToolPresent` for all 28 IDs, checking names, danger,
+volume, equipment alternatives, skill thresholds and ordered target times.
+The randomized trader offer is excluded.
 
 ## London navigation
 

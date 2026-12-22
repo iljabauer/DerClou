@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare Mary's original Profi tool explanations with the generated cartridge tables."""
+"""Compare Profi tool sheets and Mary's explanations with the generated cartridge tables."""
 
 import os
 import re
@@ -17,28 +17,43 @@ def compare(lines):
         if line.startswith(b'SDL '):
             table = expected
             row = line[4:].decode('cp437').translate(desktop)
-            # Tabs preserve original line breaks. Join split words but keep
-            # compound hyphens before capitals (e.g. 15-Watt-Lötkolben).
-            row = re.sub(r'- *\t(?=[a-z])', '', row)
         elif line.startswith(b'HOST '):
             table = actual
             row = line[5:].decode('latin1').translate(hud)
         else:
             continue
-        key, text = row.split('\t', 1)
-        number, name = key.split(' ', 1)
-        tool = int(number)
-        if tool in table:
+        key, data = row.split('\t', 1)
+        if key in table:
             raise RuntimeError(f'duplicate tool: {key}')
-        table[tool] = name, ' '.join(re.sub(r'- *\t', '-', text).split())
+        if key.startswith('info '):
+            # Desktop enum labels are indented. Preserve the order of every row.
+            fields = data.split('\t')
+            table[key] = [field.lstrip() for field in fields] if table is expected else fields
+        else:
+            name, text = data.split('\t', 1)
+            # Tabs preserve original line breaks. Join split words but keep
+            # compound hyphens before capitals (e.g. 15-Watt-Lötkolben).
+            if table is expected:
+                text = re.sub(r'- *\t(?=[a-z])', '', text)
+            table[key] = name, ' '.join(re.sub(r'- *\t', '-', text).split())
     if b'speaker 136 Mary Bolton' not in lines or b'done 26' not in lines:
         raise RuntimeError('incomplete desktop tool comparison')
-    if expected.keys() != actual.keys() or expected.keys() != set(range(9502, 9529)) - {9525}:
-        raise RuntimeError(f'unexpected stock: desktop {sorted(expected)}, cartridge {sorted(actual)}')
+    tools = range(9501, 9529)
+    sheets = {f'info {tool}' for tool in tools}
+    descriptions = {f'text {tool}' for tool in tools if tool not in (9501, 9525)}
+    for source, table in [('desktop', expected), ('cartridge', actual)]:
+        difference = table.keys() ^ (sheets | descriptions)
+        if difference:
+            raise RuntimeError(f'{source}: missing or unexpected entries: {sorted(difference)}')
     for tool, entry in expected.items():
         if entry != actual[tool]:
             raise RuntimeError(f'{tool}: desktop {entry!r}, cartridge {actual[tool]!r}')
-    print(f'Tools: Mary Bolton and {len(expected)} TOOLSD explanations matched')
+    rows = [field for key in sheets for field in expected[key]]
+    required = sum(field.startswith(('needs=', 'or=')) for field in rows)
+    targets = sum(':' in field for field in rows)
+    print(f"Tools: {len(sheets)} InitToolPresent sheets ({required} equipment requirements, "
+          f"{rows.count('skill=')} skills, {targets} target times), Mary Bolton and "
+          f"{len(descriptions)} TOOLSD explanations matched")
 
 
 if __name__ == '__main__':

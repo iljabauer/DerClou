@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Automated equipment comparison — 2026-12-22
+
+- `desktop/tools.py` now also checks all 28 original Profi `InitToolPresent`
+  sheets. It matched 7 equipment requirements, 14 skills and 56 target
+  times in order. Resale quotes depend on a separate random draw and are
+  checked in the host market tests instead.
+
 ## Item and contact pictures — 2026-12-22
 
 - Information displays the original portraits and 27 tool pictures over
