@@ -2,6 +2,12 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Vehicle conversion comparison — 2026-12-22
+
+- [The SDL probe](tests/desktop/README.md#marcs-parking-lot) matched
+  1,244,160 pixels for all 27 vehicles after Genesis color conversion,
+  including 4,682 opaque black pixels. Included in `validate.py`.
+
 ## Marc's parking lot — 2026-12-22
 
 - Start on the purchase list displays the car over the parking lot in

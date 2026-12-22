@@ -84,6 +84,15 @@ It also runs `InitToolPresent` for all 28 IDs, checking names, danger,
 volume, equipment alternatives, skill thresholds and ordered target times.
 The randomized trader offer is excluded.
 
+## Marc's parking lot
+
+Run `python3 -B genesis/tests/desktop/cars.py` with the same dependencies.
+It generates `car_art.h` under `build/genesis/desktop/cars/` and runs the
+original `SetCarColors` and `gfxShow` for all 27 vehicles. It checks every
+pixel of each overlay against the converted tilemap and palette, including
+the distinction between opaque black paint and transparent background.
+The emulator shop routes check the Jeep and Fiat truck on the actual lot.
+
 ## London navigation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/london.py`
