@@ -67,16 +67,13 @@ def rows(name):
                     if effect == 3:  # END and SOUTH fade in over 32 rows
                         fade = 32
 
-            # hsc_process_row keys off and resets speed immediately on wrap.
-            # Keep the three original cartridge arrangements unchanged.
-            if name not in DEMO and index == len(order) - 1 and (stop or line == 63):
+            # hsc_process_row keys off and resets speed before rendering this row.
+            if index == len(order) - 1 and (stop or line == 63):
                 yield (2, 0, *((127, 255) * 6))
                 return
 
-            # In the title intro 7 is an arpeggio, not drums.
+            # Keep TITLE's eight setup ticks and fade. Its intro uses 7 for arpeggios.
             intro = name == 'TITLE' and pattern == 0 and line < 42
-            if intro and line < 8:
-                continue  # instrument setup, replaced by Genesis patches
             events = []
             for source in CHANNELS[name]:
                 if source is None:

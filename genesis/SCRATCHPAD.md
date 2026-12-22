@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## Desktop music timing — 2026-12-22
+
+- `python3 -B genesis/tests/music.py` compared all 31 packed arrangements
+  with one loop of `mxr_hsc.c` and `fmopl.c`, including opening notes, PSG
+  hits and releases. Keep TITLE's setup: first attack at tick 8, repeat
+  after 2217 ticks (+7). Reset before the final row sounds on TITLE, STREET3
+  and BAR2. The desktop test substitutes the default instrument for invalid
+  patch 207 on TITLE's unused ninth intro channel.
+- Across SABIEN, SOUTH, BRUCH1/2, FINAL and END, all 8,138 mapped attacks
+  matched. Six FM voices omit 1,176 attacks and 602 pitch adjustments
+  (up to 14.25 cents). Patches differ; 18.2 Hz gives 168.956 seconds for
+  SOUTH vs 168.951 on the PC. Next: verify cue changes in the running ROM.
+
 ## Tower with the Crown — 2026-12-22
 
 - `check.py` now plays `tests/crown.c` with the original patrols at both
