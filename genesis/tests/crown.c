@@ -1,0 +1,226 @@
+// Three-button Tower route from Southampton. Only the pad and display are stubs.
+#include "followup.h"
+#include "mission.h"
+#include "panel.h"
+#include "planner.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static Campaign campaign;
+static Mission mission;
+static Job world;
+static unsigned short pad[4000]; // one Step or the full accelerated replay
+static unsigned length, frame, waitIndex, pickup;
+
+void panelClear(void) {}
+void panelShow(void) {}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)x; (void)y; (void)text; (void)color;
+}
+unsigned short padRead(void) { return 0; }
+
+void plannerDraw(const Job *j, unsigned short slot)
+{
+    assert(j == &world && j->selected == slot && !j->skipped && !j->crew.flags);
+    if (!j->plan.randomBelow) return; // replay only
+    const CrewActor *matt = j->crew.actors;
+    if (matt->action.type == CREW_TAKE)
+    {
+        assert(matt->area == 508043 && matt->x == 292 && matt->y == 54);
+        assert(matt->action.target == 450163 && matt->action.param == CAMPAIGN_CROWN);
+        assert(matt->action.ticks == 9 && j->crew.ticks == 4881u + matt->elapsed);
+        assert(!(jobState(j, 450163) & CREW_WIRED));
+        pickup = 1;
+    }
+}
+
+static void hold(unsigned short key, unsigned frames)
+{
+    assert(length + frames <= sizeof pad / sizeof *pad);
+    while (frames--) pad[length++] = key;
+}
+
+static void tap(unsigned short key)
+{
+    hold(key, 1);
+    // The longest seek is switching back to Matt at tick 2623 (16 ticks/frame).
+    hold(0, key == PAD_A ? 164 : 1);
+}
+
+static void waitFor(unsigned ticks)
+{
+    static const unsigned durations[] = {1, 3, 15, 30, 90, 180, 540};
+    for (int i = 6; i >= 0; --i)
+        while (ticks >= durations[i])
+        {
+            tap(PAD_C);
+            tap(PAD_DOWN);
+            while (waitIndex != (unsigned)i)
+            {
+                int right = ((i + 7 - waitIndex) % 7) <= 3;
+                tap(right ? PAD_RIGHT : PAD_LEFT);
+                waitIndex = (waitIndex + (right ? 1 : 6)) % 7;
+            }
+            tap(PAD_A);
+            ticks -= durations[i];
+        }
+}
+
+// Same notation as longplay.py, plus T = simultaneous C+A and W = wait ticks.
+static void taps(const char *route)
+{
+    while (*route)
+    {
+        char key = *route++;
+        unsigned count = 0;
+        while (*route >= '0' && *route <= '9') count = count * 10 + *route++ - '0';
+        if (key == 'W') { waitFor(count); continue; }
+        static const unsigned short buttons[] = {
+            PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_C, PAD_C | PAD_A
+        };
+        const char *keys = "LRUDACT", *p = strchr(keys, key);
+        assert(p);
+        if (!count) count = 1;
+        while (count--) tap(buttons[p - keys]);
+    }
+}
+
+typedef struct { unsigned slot, tick; const char *route; } Step;
+static const Step steps[] = {
+    // Mohammed stops the second guard before the two patrols overlap at
+    // 420132. Leave the first guard free to keep punching the clock.
+    {2, 0, "CRA"},
+    {2, 645, "W519L31U36R15U8R26U9R"},
+    {2, 732, "A"}, // chloroform
+    {2, 874, "L33U3LD3L8D49R41D4"},
+
+    // Matt disables X3, opens the way for Briggs and waits at the top panel.
+    {0, 0, "CRA"},
+    {0, 756, "W495L11U4R116U32R15U8R16U35A"},
+    {0, 848, "L26U9LD3LUL33U3A"},
+    {0, 1022, "A"},
+    {0, 1093, "CD4AR22D2RD2RU3R18D7"},
+    {0, 1402, "TRA"}, // quiet brace
+    {0, 1423, "A"},
+    {0, 1512, "R6D32A"},
+    {0, 1587, "D13L9DLA"},
+    {0, 1710, "L3D7L16DL45A"},
+    {0, 1736, "L3UL18U4"},
+    {0, 2045, "TRA"},
+    {0, 2066, "A"},
+    {0, 2114, "L6U4R2U12A"},
+    {0, 2141, "L11U16"},
+    {0, 2450, "TRA"},
+    {0, 2471, "A"},
+    {0, 2623, "L6U4R27U3RU17R60UA"},
+
+    // Briggs follows through the open doors, cracks the vault and leaves.
+    {1, 0, "CA"},
+    {1, 766, "W495L21U4R116U32R15U8R16U35A"},
+    {1, 2239, "W1260L13D43L13D8L16DL48UL24U8R2U12A"},
+    {1, 2404, "L6D18R7DR9D4RU3R42DR20D8R3U8R8UR5U20"},
+    {1, 4465, "TR3A"}, // stethoscope, 2061 ticks
+    {1, 4498, "A"},
+    {1, 4705, "R6U11L9D3LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
+    {1, 4894, "L2D12R11D8R47DR17UR28U40R10U12"},
+    {1, 5278, "W360A"},
+    {1, 5551, "L27D21L62D6L48U3LD3L8D49R41D4"},
+
+    // Start the 15-minute timer late enough to return safely with the Crown.
+    {0, 2623, "CLA"},
+    {0, 4267, "W990A"},
+    {0, 4300, "CD4A"},
+    {0, 4667, "L49DLD3L38D17R11D38R7DR9D4RU3R42DR20D8R3U8R8UR15U31R2U30A"},
+    {0, 4841, "A"},
+    {0, 4881, "CD4ALA"},
+    {0, 4890, "A"},
+    {0, 5117, "D13RDLDL4D9LD5L9D4LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
+    {0, 5330, "L2D12R11D8R47DR17UR28U40R10U12A"},
+    {0, 5603, "L27D21L62D6L48U3LD3L8D49R41D4"}
+};
+
+static unsigned step, hz;
+unsigned short nextFrame(void)
+{
+    if (frame == length)
+    {
+        assert(!world.plan.randomBelow); // accelerated replay must finish on time
+        if (step)
+        {
+            const Step *s = &steps[step - 1];
+            assert(world.selected == s->slot && world.crew.ticks == s->tick);
+            assert(jobLoot(&world, CAMPAIGN_CROWN) == (s->slot == 0 && s->tick >= 4890 ? 850000u : 0));
+        }
+        frame = length = 0;
+        if (step < sizeof steps / sizeof *steps) taps(steps[step++].route);
+        else
+        {
+            hold(PAD_START, 1);
+            hold(PAD_C, (5604 * hz + 95) / 96);
+        }
+    }
+    return pad[frame++];
+}
+
+static int briefing(void *context, const NarrativeEvent *e)
+{
+    unsigned *lines = context;
+    if (e->kind == NARRATIVE_SAY)
+    {
+        if (!*lines) assert(e->text == followupText("ST_25_OLD_0"));
+        ++*lines;
+    }
+    return 0;
+}
+
+static void run(unsigned rate)
+{
+    campaignInit(&campaign);
+    campaign.phase = CAMPAIGN_SOUTH;
+    campaignEnterSouth(&campaign, 0, 0);
+    for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
+    // Match the longplay.py job-nine replay seed.
+    campaign.day = 713521;
+    campaign.minute = 771;
+    assert(!campaign.jewels && !campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT]);
+    assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
+    assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.guards == 2);
+
+    hz = rate;
+    length = frame = step = pickup = 0;
+    waitIndex = 1;
+    assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && pickup);
+    assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 5604);
+    assert(!world.skipped && !world.crew.flags && !world.crew.calls && jobAtCar(&world));
+    const CrewActor *guards = &world.crew.actors[4];
+    assert(guards[0].guardState == CREW_PATROLLING && guards[0].x == 57 && guards[0].y == 120);
+    assert(guards[1].guardState == CREW_KO && guards[1].x == 115 && guards[1].y == 126);
+    assert(world.crew.alarmMinutes == 7 && world.clocks[0].remaining == 37);
+    assert(jobState(&world, 450158) & CREW_OPENED);
+    assert((jobState(&world, 450167) & CREW_OFF) && (jobState(&world, 450168) & CREW_OFF));
+    assert(missionHasLoot(&world) && jobLoot(&world, CAMPAIGN_CROWN) == 850000);
+    for (unsigned i = 0; i < 4; ++i)
+        assert(world.crew.actors[i].x == 104 && world.crew.actors[i].y == 232);
+
+    PoliceReport report;
+    assert(missionFinish(&mission, &campaign, &world, &report) == 63);
+    assert(report.escape == POLICE_ESCAPED && report.flags == POLICE_STANDARD);
+    assert(mission.retained == 850000 && !mission.discarded);
+    assert(campaign.jewels && campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT] == 850000);
+    assert(campaignBuilding(&campaign, CAMPAIGN_TOWER)->completed);
+    unsigned lines = 0;
+    FollowupView view = {.sink = briefing, .context = &lines};
+    assert(followupTower(&campaign, &view) == 0 && lines == 10);
+    assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
+    assert(mission.plan.building == CAMPAIGN_STARFORD && mission.crew.mandatoryPlan);
+    assert(jobInit(&world, &mission.plan) && jobTick(&world) == CREW_RUNNING);
+}
+
+int main(void)
+{
+    run(50);
+    run(60);
+    puts("Tower: PAL/NTSC controls, Crown £850000 at tick 4890, quiet escape 5604, Starford started");
+}

@@ -1,5 +1,14 @@
 # Genesis port scratchpad
 
+## Tower with the Crown — 2026-12-22
+
+- `check.py` now plays `tests/crown.c` with the original patrols at both
+  rates. From unsurveyed Southampton, Mohammed intercepts the second guard
+  before the patrols can conflict at door 420132. Matt disables X3, TOP and
+  the second X3; Briggs opens the vault. Crown pickup at tick 4890 (£850,000),
+  quiet escape at 5604, `ST_25_OLD_0` and mandatory Starford. Host assertions
+  and isolated ASan/UBSan passed. Next: repeat in GX and desktop SDL.
+
 ## Desktop comparisons — 2026-12-22
 
 - [Reproduction and scope](tests/desktop/README.md). GX `6b279acc` PAL/NTSC

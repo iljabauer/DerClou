@@ -42,6 +42,8 @@ if __name__ == '__main__':
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    run('crown', 'planner', 'editor', 'mission', 'job', 'patrols',
+        'campaign', 'market', 'narrative', 'followup', 'police', 'buildings', 'crew')
     run('toolchoice', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('job', 'job', 'market', 'crew', 'buildings')
