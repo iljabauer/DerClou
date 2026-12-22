@@ -51,6 +51,8 @@ if __name__ == '__main__':
     run('editor', 'editor', 'buildings', 'crew')
     run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    run('kiosk_crew', 'kiosk_plan', 'plan', 'game', 'planner', 'editor', 'mission', 'job', 'patrols',
+        'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('crown', 'planner', 'editor', 'mission', 'job', 'patrols',

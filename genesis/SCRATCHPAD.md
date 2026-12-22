@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk crew commands — 2026-12-22
+
+- Host pad tests (`tests/kiosk_crew.c`, ASan/UBSan, both refresh rates)
+  reproduced the £190 escape at tick 215 with Matt alone and with Justin.
+  Leaving Justin's track empty keeps him at the car. An explicit wait of
+  214 ticks reproduces the desktop wait evidence.
+- Justin also used the axe and hammer, closed and reopened both targets,
+  dropped and recovered the money and returned to the car. Matt waited
+  three minutes; the crew finished at tick 541. The menu refused signals
+  without a radio. Next: test on the cartridge through the police inquiry.
+
 ## Importing the kiosk plan — 2026-12-22
 
 - `tests/kiosk_plan.c` passed on Linux arm64 with the generated cartridge
