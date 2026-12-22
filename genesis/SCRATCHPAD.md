@@ -33,7 +33,8 @@ shortcut still supplies the crowbar and bypasses the driver requirement.
 
 At the pub, accept Briggs's offer and advance through his reply. Move with the D-pad
 (arrows), face the target and use C or A (C or Space). B undoes a step or
-leaves an empty plan. Start (Return) replays; B returns to editing. At the
+leaves an empty plan. Start (Return) replays; hold C for 32×, release it to
+return to normal speed. Start+C begins at 32×. B returns to editing. At the
 result, Start repeats. A returns to the title on the shortcut; successful
 adventure jobs go to the police report instead. A through the call and choose
 the second answer to the sailor, or Start at the police report for a shortcut
@@ -42,8 +43,10 @@ Start continues the campaign. C at the hotel menu saves a campaign slot.
 
 Press **C** while editing away from an action target, or on the result, to
 save. Press **C** at the title to load. Up/Down selects slot 1–3, A confirms
-(twice to overwrite), B cancels. A completed adventure save resumes after the
-job. The Mac launcher
+(twice to overwrite), B cancels. Check the balance, time and progress before
+confirming. A campaign save keeps a separate crew plan in that slot; a kiosk
+save replaces both records. A completed adventure save resumes after the job.
+The Mac launcher
 persists GX's raw 64 KiB image in `~/Library/Application Support/` under
 `local.derclou.genesis/DerClou.srm` every 60 frames and on normal exit.
 
@@ -78,7 +81,11 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
 ## Continuing campaign
 
 - Pick a target, A to inspect, B to finish the survey, Start to organize.
-  D-pad moves the selected burglar, A interacts, B undoes or leaves an empty
+  In a survey, A cycles forward and Left+A cycles backward within the current
+  floor. C changes floors. The title atlas also has Start for the next building
+  and Left+Start for the previous one.
+- D-pad moves the selected burglar. Review the action and estimated duration
+  beside **A** before pressing it. C+A compares tools. B undoes or leaves an empty
   plan. C shows commands (switch, wait, signal, receive, close, drop, clear,
   save and load). A standalone crew plan can share an SRAM slot with a campaign,
   but not a paired kiosk save. Use the same building, crew and equipment to load.

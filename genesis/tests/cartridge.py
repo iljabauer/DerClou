@@ -409,6 +409,21 @@ def slot_three(game):
     check(game.screen() != third, 'A did not leave slot menu')
 
 
+def hotel_cursor(game, title):
+    game.tap('c', 'down', 'a', wait=70)
+    room = game.screen()
+    # The hotel backdrop is static. A redundant scene load blanks several
+    # frames, which is invisible to a single screenshot after the menu settles.
+    art = room[:320 * 140 * game.pixel_size]
+    game.frames(2, 'down')
+    for _ in range(12):
+        moved = game.screen()
+        check(moved.startswith(art), 'hotel backdrop flashed during cursor movement')
+    check(moved != room, 'hotel cursor did not move')
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'hotel cursor test did not return to title')
+
+
 def exercise(game, saved):
     game.ram = game.memory(SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
@@ -423,11 +438,18 @@ def exercise(game, saved):
     title = game.screen()
     route = read_route()
     if saved is not None:
+        hotel_cursor(game, title)
         second_job(game, sram, title)
     if saved is None:
         game.tap('left', wait=40)
-        check(game.screen() != title, 'building atlas did not open')
-        game.tap('a', 'start', 'c', 'b', wait=40)
+        atlas = game.screen()
+        check(atlas != title, 'building atlas did not open')
+        game.tap('a', wait=40)
+        check(game.screen() != atlas, 'next survey target did not move')
+        game.frames(15, 'left+a')
+        game.frames(25)
+        check(game.screen() == atlas, 'held Left+A did not restore the previous target')
+        game.tap('start', 'c', 'b', wait=40)
         check(game.screen() == title, 'building atlas did not return to title')
         game.tap('right', 'down', 'a', wait=40)
         check(game.screen() != title, 'ending did not open')
