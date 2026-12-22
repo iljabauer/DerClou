@@ -94,6 +94,14 @@ Gantert (`src/intro/iffanim.*`), the other desktop contributions, and all
 game data including the CD recordings in `gamedata/AUDIO/`. Presence in a
 public download or inclusion in the credits is not evidence of clearance.
 
+## Rebuild check
+
+After creating both local packages, run `python3 -B genesis/tests/distribution.py`
+from the repository root. This executes the developer ZIP's build script in a
+fresh temporary directory under `build/genesis/packages/`. Use only the archives
+you just built locally. The check compares the shared notices, `INSTALL.txt`
+hash, binary archive, current ROM and cleanly rebuilt cartridge.
+
 ## Outstanding release checks
 
 1. Reconcile all changes and raw materials with the index. Extract the developer

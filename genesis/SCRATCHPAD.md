@@ -6,6 +6,10 @@
   rejected missing, duplicate, empty and byte-altered DOCs, a missing MIT
   notice and a bad SRAM header. Both ZIPs passed CRC and notice comparisons;
   launcher sources were developer-only and no emulator cores were bundled.
+- Packaged the final 2 MiB image twice with identical archive hashes, then
+  rebuilt the developer ZIP in an empty directory. Its ROM matched the binary
+  ZIP and local cartridge byte-for-byte. Repeat with `python3 -B
+  tools/genesis/package.py` then `python3 -B genesis/tests/distribution.py`.
 - The [distribution checks](DISTRIBUTION.md) remain open; package validation
   alone does not clear rights or test hardware. The next verification step is
   the [flash cartridge run](HARDWARE.md) on NTSC and PAL consoles.
@@ -159,6 +163,10 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   Also verified the 2 MiB campaign build `833ac35b...` through the sale and
   campaign reload, plus the atlas, exercise and ending preview at both rates
   (`build/genesis/blastem/adventure/`).
+  The final `26ba789b...` ROM passed both monastery branches, compressed
+  streets, kiosk, £129 settlement, fresh-process reload and Tante Emma with
+  crew plan save/load at both rates. Corresponding SRAM matched between
+  regions. Captures and logs: `build/genesis/blastem/final-26ba789b/`.
   Local logs: `build/genesis/blastem/x86-{50,60}.log`. The ARM64 build issued
   many callbacks in one `retro_run` in combined long runs; split runs passed.
   `python3 -B genesis/tests/profile_rom.py` measures the local GX build.
