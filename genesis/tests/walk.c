@@ -1,0 +1,217 @@
+// Host pad driver for the street loop, including the real chapter, shop and
+// password code. Only the VDP, controller and floor browser are stubbed.
+#include "walk.h"
+#include "agency.h"
+#include "investigate.h"
+#include "panel.h"
+#include "password.h"
+#include "streets.h"
+#include "travel.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static const char *keys;
+static char rows[10][41];
+static unsigned short held, here;
+static unsigned surveys, closed, frames;
+static uint32_t observed;
+static const Campaign *current;
+
+void streetIllustration(unsigned short picture) { assert(picture); }
+void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
+void travelScene(unsigned short location)
+{
+    assert(location < LONDON_COUNT);
+    here = location;
+}
+
+void panelClear(void)
+{
+    for (unsigned y = 0; y < 10; ++y) memset(rows[y], ' ', 40);
+}
+
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    assert(x + strlen(text) <= 40 && y < 10 && (color == GOLD || color == PAPER));
+    while (*text)
+    {
+        assert(rows[y][x] == ' ' && (unsigned char)*text >= 32 && (unsigned char)*text <= 129);
+        rows[y][x++] = *text++;
+    }
+}
+
+void panelShow(void)
+{
+    if (!strstr(rows[9], "B Hotel")) return;
+    char time[8];
+    snprintf(time, sizeof time, "%02u:%02u", current->minute / 60, current->minute % 60);
+    assert(!strncmp(rows[0] + 34, time, 5));
+    int trade = 0;
+    for (unsigned y = 2; y <= 7; ++y)
+        if (strstr(rows[y], "Handel")) ++trade;
+    assert(trade == agencyCanVisit(here));
+    if (strstr(rows[8], "Geschlossen")) ++closed;
+}
+
+unsigned short padRead(void) { return held; }
+unsigned short nextFrame(void)
+{
+    assert(++frames < 500);
+    if (held) return held = 0;
+    switch (*keys++)
+    {
+        case 'U': return held = PAD_UP;
+        case 'D': return held = PAD_DOWN;
+        case 'L': return held = PAD_LEFT;
+        case 'R': return held = PAD_RIGHT;
+        case 'A': return held = PAD_A;
+        case 'B': return held = PAD_B;
+        case 'C': return held = PAD_C;
+        case 'S': return held = PAD_START;
+        default: fprintf(stderr, "Unexpected prompt: %s\n", rows[0]); assert(0); return 0;
+    }
+}
+
+void investigate(unsigned long id)
+{
+    assert(id && id == londonBuildingId(here));
+    observed = id;
+    ++surveys;
+    assert(*keys++ == 'B');
+    here = LONDON_NONE;
+}
+
+static void play(Campaign *c, const char *script)
+{
+    keys = script;
+    held = frames = surveys = observed = closed = 0;
+    here = LONDON_NONE;
+    current = c;
+    walkLondon(c);
+    assert(!*keys);
+}
+
+static Campaign justin(void)
+{
+    Campaign c;
+    assert(passwordDecode("CJAE8BG56EBH2ASFEZAAKT", &c));
+    assert(c.minute == 892 && c.day == 712897 && c.wallet.money == 129);
+    return c;
+}
+
+static void tanteEmma(void)
+{
+    Campaign c = justin();
+    play(&c, "ADA" "DDDDA" "UAB" "DAA" "CCAB");
+    // Room -> Holland -> Taxi -> Tante Emma. One hour of observation,
+    // enter and leave before closing. A at 18:42 fails without costing time.
+    assert(here == 12 && closed && strstr(rows[8], "18:00"));
+    assert(c.minute == 892 + 10 + 8 + 20 + 60 + 5 + 7 + 120);
+    assert(c.wallet.money == 129 && observed == 509001 && surveys == 1);
+    assert(narrativeCount(&c.history, londonSceneId(11)) == 1);
+    assert(narrativeCount(&c.history, londonSceneId(12)) == 1);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code));
+    assert(passwordDecode(code, &c));
+    assert(c.buildings[1].has && c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
+    assert(c.minute == 1122 && c.wallet.money == 129);
+    printf("Tante Emma at 18:42: %s\n", code);
+}
+
+static void taxi(void)
+{
+    Campaign c = justin();
+    play(&c, "ADA" "UA" "B"); // ...doch nicht! returns to the departure point
+    assert(here == LONDON_HOLLAND && c.minute == 930);
+    play(&c, "ADA" "RLDDAS" "UABB"); // taxi to Highgate, walk to grave
+    assert(here == 23 && observed == 509006 && c.minute == 930 + 38 + 5 + 60);
+    play(&c, "ADA" "DDDDADA" "AB"); // driver remembers last choice
+    assert(here == 12 && c.minute == 1033 + 38 + 5 + 20);
+    play(&c, "ADA" "AB"); // first stop is Postzug
+    assert(here == LONDON_TRAIN && strstr(rows[3], "Besichtigen"));
+}
+
+static void shops(void)
+{
+    Campaign c = justin();
+    play(&c, "ADA" "RDDA" "DDA" "CDAB" "UAB");
+    // C is ignored inside the shop. B from Handel resumes in the shop,
+    // leaving then costs seven minutes in addition to the session's nine.
+    assert(here == LONDON_WATLING && c.minute == 954 && c.wallet.money == 129);
+    assert(marketContact(&c.contacts, MARKET_MARY)->flags & MARKET_KNOWS);
+    assert(narrativeCount(&c.history, londonSceneId(LONDON_TOOLS)) == 1);
+    c.minute = 1140 - 38; // open at departure, closed when Matt arrives
+    play(&c, "ADA" "RDDA" "DDAB");
+    assert(here == LONDON_TOOLS && c.minute == 1148);
+    c.minute = 1141 - 38;
+    play(&c, "ADA" "RDDA" "DDA" "CCCCCCCCCCCCC" "AB");
+    assert(closed && here == LONDON_TOOLS && c.minute == 489 && c.day == 712898);
+}
+
+static void restrictions(void)
+{
+    Campaign c;
+    assert(campaignCheckpoint(&c, 63, 0, CAMPAIGN_LONDON, 0, 1));
+    play(&c, "ADAAB"); // Palace taxi unlocked; observation never grants plans
+    assert(here == 79 && !strstr(rows[4], "Besichtigen"));
+    assert(!campaignBuilding(&c, 509107)->has);
+    assert(campaignCheckpoint(&c, 1 | (1UL << 24), 0, CAMPAIGN_LONDON, 0, 1));
+    play(&c, "AUAUAB"); // completed Postzug still reachable on foot
+    assert(here == LONDON_TRAIN && !strstr(rows[3], "Besichtigen"));
+    assert(campaignCheckpoint(&c, 0, 0, CAMPAIGN_LONDON, 0, 0));
+    play(&c, "AUAUAB"); // Postzug on foot before it unlocks
+    assert(here == LONDON_TRAIN && !strstr(rows[3], "Besichtigen"));
+    play(&c, "ADAB"); // B cancels first ticket before the taxi list
+    assert(!narrativeCount(&c.history, NARRATIVE_FREE_RIDE));
+    assert(!(marketContact(&c.contacts, 9821)->flags & MARKET_KNOWS));
+    unsigned before = c.minute;
+    play(&c, "ADA" "AAAB");
+    assert(c.minute == before + 28 && here == LONDON_TAXI);
+    assert(narrativeCount(&c.history, NARRATIVE_FREE_RIDE) == 1);
+    assert(marketContact(&c.contacts, 9821)->flags & MARKET_KNOWS);
+
+    c = justin();
+    play(&c, "B");
+    assert(c.minute == 892 && here == LONDON_ROOM);
+    c.phase = CAMPAIGN_FLIGHT;
+    play(&c, "");
+    c.phase = CAMPAIGN_LONDON;
+    ++c.burglaries;
+    play(&c, "");
+    --c.burglaries;
+    c.ending = CAMPAIGN_PRISON;
+    play(&c, "");
+    assert(c.minute == 892);
+}
+
+static void interrupts(void)
+{
+    Campaign c;
+    assert(campaignCheckpoint(&c, 31, 0, CAMPAIGN_LONDON, 0, 1));
+    c.minute = 600;
+    play(&c, "ADDDA" "AB"); // Maloya turns Matt away; no Handel or normal exit time
+    assert(here == LONDON_HOLLAND && c.minute == 600 + 10 + 8 + 21);
+    assert(narrativeCount(&c.history, 28049408) == 1);
+    assert(!narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)));
+    play(&c, "ADDDA" "B"); // cancelling the speech also bars entry
+    assert(c.minute == 639 + 18 && narrativeCount(&c.history, 28049408) == 1);
+    assert(campaignScene(&c, 31981568, LONDON_ROOM, 0) == LONDON_ROOM);
+    unsigned before = c.minute;
+    play(&c, "ADAA" "A" "AAAAAAAAA" "AB"); // Lisson Grove -> Sabien -> Lisson, then locked
+    assert(here == 61 && closed && c.minute == before + 38 + 33 + 187);
+    assert(narrativeCount(&c.history, 32243712) == 1);
+    assert(narrativeCount(&c.history, londonSceneId(61)) == 1);
+    assert(!narrativeCount(&c.history, londonSceneId(62)));
+}
+
+int main(void)
+{
+    tanteEmma();
+    taxi();
+    shops();
+    restrictions();
+    interrupts();
+    puts("London streets: walking, waiting, taxi, surveys, trade and campaign gates passed");
+    return 0;
+}

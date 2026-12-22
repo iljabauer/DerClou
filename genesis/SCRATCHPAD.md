@@ -2,6 +2,23 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Exploring London — 2026-12-22
+
+- At **London besuchen**, Start walks from the hotel room. Up/Down selects,
+  Left/Right changes pages, A or Start confirms, C waits one hour where
+  allowed and B returns to the hotel. Choose **Handel** at the five shops
+  and dealers, or **Besichtigen** at an unlocked target. Taxi destinations
+  follow reverse story-unlock order. The short A visits are still available.
+- The new `profile_rom.py` street route passed in GX on `a4c5edf9` at both
+  rates. From Justin's £129 checkpoint Matt reached Mary at 15:38 and left
+  for Watling Street at 15:54. A separate trip to Tante Emma surveyed the
+  building, entered before 18:00 and failed to enter at 18:42. Restored
+  `CJAE8BHDCEBH2ASFEZACDSACS68` at that time with knowledge 128 and strike 5.
+  Reviewed `build/genesis/walk-radio.png`. Host `walk.c` passed ASan/UBSan.
+- Some interiors reuse exterior art. Surveys still take one hour. The walk
+  covers travel, trade, observation and story encounters; planning and team
+  selection remain at the hotel. Next: profile the integrated campaign.
+
 ## Gludo and frightened dealers — 2026-12-22
 
 - After the fifth burglary, even hotel trade shortcuts play

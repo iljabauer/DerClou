@@ -1,0 +1,195 @@
+#include "walk.h"
+#include "agency.h"
+#include "chapters.h"
+#include "investigate.h"
+#include "panel.h"
+#include "travel.h"
+
+// DoneTaxi enumerates the newest relation first. Campaign passwords store
+// membership only; use the Profidisk story's AddTaxiLocation order in reverse.
+static const uint8_t taxiOrder[] = {
+    25, 81,45,41, 79,37,43, 61, 77,39,27, 70,29,31, 74,33,35, 72,14,
+    75,16,22, 68,12,20,18,10, 1,2, 58,0
+};
+enum { PAGE = 6, SURVEY = LONDON_COUNT, TRADE, CANCEL_TAXI, SABIEN = 62 };
+
+// Keep the GO order, including closed doors. Matt can reach the train on
+// foot even before it is a target, and the grave via Highgate (22).
+static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
+{
+    unsigned n = 0;
+    if (here == LONDON_TAXI)
+    {
+        for (unsigned i = 0; i < sizeof taxiOrder; ++i)
+            if (campaignTaxi(c, taxiOrder[i])) items[n++] = taxiOrder[i];
+        items[n++] = CANCEL_TAXI;
+        return n;
+    }
+    const LondonLocation *loc = londonLocation(here);
+    if (loc->actions & LONDON_GO)
+        for (unsigned i = 0; i < loc->exitCount; ++i) items[n++] = londonExit(here, i);
+    if (agencyCanVisit(here)) items[n++] = TRADE;
+    if (loc->actions & LONDON_INVESTIGATE)
+    {
+        uint32_t id = londonBuildingId(here);
+        const CampaignBuilding *info = campaignBuilding(c, id);
+        if (info && !info->completed && id != 509107UL && id != CAMPAIGN_TOWER &&
+            campaignTaxi(c, here == 23 ? 22 : here)) items[n++] = SURVEY;
+    }
+    return n;
+}
+
+static void clockLabel(unsigned x, unsigned y, unsigned minute)
+{
+    char time[] = "00:00";
+    time[0] += minute / 600;
+    time[1] += minute / 60 % 10;
+    time[3] += minute % 60 / 10;
+    time[4] += minute % 10;
+    label(x, y, time, PAPER);
+}
+
+// Facades can have names longer than the panel. Keep the street address
+// for the detail row when choosing a taxi destination.
+static const char *place(unsigned nr, unsigned row, unsigned color)
+{
+    const char *name = londonName(nr);
+    char text[31];
+    unsigned n = 0;
+    while (name[n] && name[n] != ',' && n < sizeof text - 1)
+    {
+        text[n] = name[n];
+        ++n;
+    }
+    text[n] = 0;
+    label(row ? 3 : 1, row, text, color);
+    return name[n] == ',' ? name + n + 2 : "";
+}
+
+static int openDoor(const Campaign *c, unsigned here, unsigned to)
+{
+    // Sabien's flat has no regular visit duration (-1). Its story scene
+    // must take over, and only while a visit or reunion is still possible.
+    if (to == SABIEN && !narrativeEligible(&c->history, 32243712UL, SABIEN) &&
+        !narrativeEligible(&c->history, 38273024UL, SABIEN)) return 0;
+    return londonCanGo(here, to, c->minute);
+}
+
+static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
+                     unsigned count, unsigned cursor)
+{
+    const LondonLocation *loc = londonLocation(here);
+    unsigned first = cursor / PAGE * PAGE;
+    const char *address = "";
+    panelClear();
+    place(here, 0, GOLD);
+    clockLabel(34, 0, c->minute);
+    if (count > PAGE)
+    {
+        char page[] = "< 1/1 >";
+        page[2] += cursor / PAGE;
+        page[4] += (count - 1) / PAGE;
+        label(1, 1, page, PAPER);
+    }
+    for (unsigned i = first; i < count && i < first + PAGE; ++i)
+    {
+        unsigned row = 2 + i - first, color = i == cursor ? GOLD : PAPER;
+        if (i == cursor) label(1, row, ">", GOLD);
+        if (items[i] == TRADE) label(3, row, "Handel", color);
+        else if (items[i] == SURVEY) label(3, row, "Besichtigen (1h)", color);
+        else if (items[i] == CANCEL_TAXI) label(3, row, "...doch nicht!", color);
+        else
+        {
+            const char *street = place(items[i], row, color);
+            if (i == cursor) address = street;
+        }
+    }
+    unsigned to = items[cursor];
+    if (to == SURVEY)
+    {
+        unsigned known = campaignBuilding(c, londonBuildingId(here))->exactlyness;
+        char text[] = "Kenntnis: 000 / 255";
+        text[10] += known / 100;
+        text[11] += known / 10 % 10;
+        text[12] += known % 10;
+        label(2, 8, text, PAPER);
+    }
+    else if (to != TRADE)
+    {
+        char duration[] = "00 Min.";
+        duration[0] += loc->minutes / 10;
+        duration[1] += loc->minutes % 10;
+        label(31, 8, duration, GOLD);
+        const LondonLocation *dest = londonLocation(to);
+        if (here == LONDON_TAXI) label(2, 8, address, PAPER);
+        else if (!openDoor(c, here, to)) label(2, 8, "Geschlossen", GOLD);
+        else if (dest->openFrom || dest->openTo < 1439) label(2, 8, "Ge" OE "ffnet", PAPER);
+        if (dest && (dest->openFrom || dest->openTo < 1439))
+        {
+            clockLabel(15, 8, dest->openFrom);
+            label(21, 8, "-", PAPER);
+            clockLabel(23, 8, dest->openTo);
+        }
+    }
+    unsigned held = padRead();
+    panelMenu(MENU_NORMAL, here == LONDON_TAXI ? "A Fahren  B Hotel" :
+              loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h warten  B Hotel" : "A W" AE "hlen  B Hotel");
+    for (;;)
+    {
+        unsigned buttons = nextFrame(), pressed = buttons & ~held;
+        if (pressed) return pressed;
+        held = buttons;
+    }
+}
+
+void walkLondon(Campaign *c)
+{
+    unsigned here = LONDON_ROOM, previous = LONDON_NONE, taxiCursor = 0;
+    uint8_t items[sizeof taxiOrder + 1];
+    while (c && here != LONDON_NONE && !c->ending && c->phase == CAMPAIGN_LONDON && !campaignPending(c))
+    {
+        const LondonLocation *loc = londonLocation(here);
+        unsigned count = choices(c, here, items);
+        if (!count || loc->minutes < 0) return;
+        unsigned cursor = here == LONDON_TAXI && taxiCursor < count - 1 ? taxiCursor : 0;
+        for (;;)
+        {
+            travelScene(here);
+            unsigned key = menu(c, here, items, count, cursor);
+            if (key & PAD_B) return;
+            if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
+            else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
+            else if (key & PAD_LEFT) cursor = cursor >= PAGE ? cursor - PAGE : 0;
+            else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
+            else if ((key & PAD_C) && (loc->actions & LONDON_WAIT)) campaignAdvance(c, 60);
+            else if (key & (PAD_A | PAD_START))
+            {
+                unsigned to = items[cursor];
+                if (to == TRADE) agencyVisit(c, here);
+                else if (to == SURVEY)
+                {
+                    uint32_t id = londonBuildingId(here);
+                    if (campaignInvestigate(c, id, 128, 5))
+                    {
+                        investigate(id);
+                        campaignAdvance(c, 60);
+                    }
+                }
+                else
+                {
+                    if (here == LONDON_TAXI)
+                    {
+                        if (to == CANCEL_TAXI) to = previous;
+                        else taxiCursor = cursor;
+                    }
+                    else if (!openDoor(c, here, to)) continue;
+                    narrativeRecord(&c->history, londonSceneId(here));
+                    campaignAdvance(c, loc->minutes);
+                    previous = here;
+                    here = chaptersArrive(c, to);
+                    break;
+                }
+            }
+        }
+    }
+}

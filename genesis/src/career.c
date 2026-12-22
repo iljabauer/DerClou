@@ -15,6 +15,7 @@
 #include "panel.h"
 #include "streets.h"
 #include "travel.h"
+#include "walk.h"
 
 static Campaign campaign;
 static Mission mission;
@@ -187,9 +188,12 @@ static void visit(void)
         travelScene(nr);
         panelClear();
         label(1, 0, "LONDON / BESUCH", GOLD);
-        label(2, 2, londonName(nr), GOLD);
-        label(2, 3, "Besuch: 10 Minuten", PAPER);
-        u16 key = choose("<> Ort  A Besuch  C 1h warten  B Hotel", 0xffff);
+        label(2, 2, "<", PAPER);
+        label(4, 2, londonName(nr), GOLD);
+        label(37, 2, ">", PAPER);
+        label(2, 3, "Besuch: 10 Min.    Warten: 1 Stunde", PAPER);
+        label(2, 5, "Start: London vom Hotel aus erkunden", PAPER);
+        u16 key = choose("A Besuch  C 1h  START Erkunden  B Hotel", 0xffff);
         if (key & PAD_B) return;
         if (key & (PAD_LEFT | PAD_RIGHT))
         {
@@ -200,6 +204,11 @@ static void visit(void)
         {
             campaignAdvance(&campaign, key & PAD_C ? 60 : 10);
             chaptersNext(&campaign, nr);
+            return;
+        }
+        else if (key & PAD_START)
+        {
+            walkLondon(&campaign);
             return;
         }
     }
