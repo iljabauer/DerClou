@@ -1,8 +1,12 @@
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
+#include "intro.h"
+#include "kiosk.h"
+#include "title.h"
 
-typedef enum { NONE, BRIGGS, MATT } Speaker;
+typedef enum { NONE, BRIGGS, MATT, OLD_MATT } Speaker;
+typedef enum { TITLE_SCREEN, BAHNHOF, FAT_MANS } Location;
 typedef struct
 {
     const u16 *tiles;
@@ -15,31 +19,62 @@ typedef struct
 
 enum
 {
-    PUB_TILE = TILE_USER_INDEX,
-    BRIGGS_TILE = PUB_TILE + 40 * 18,
-    MATT_TILE = BRIGGS_TILE + 8 * 9,
+    BACKDROP = TILE_USER_INDEX,
+    PORTRAIT = BACKDROP + 40 * 18,
+    MATT_TILE = PORTRAIT + 8 * 9,
     PANEL_TILE = MATT_TILE + 8 * 9,
-    PAGE_COUNT = sizeof(pages) / sizeof(pages[0])
+    PAGE_COUNT = sizeof(pages) / sizeof(pages[0]),
+    NEW_GAME = 0, SKIP_TO_PUB, WATCH_INTRO, REPLAY_INTRO = PAGE_COUNT, KIOSK_JOB
 };
 
 // SGDK's default 64x32 planes leave the first 0xC000 bytes for patterns.
 _Static_assert((PANEL_TILE + 2 * PANEL_TILES + FONT_LEN) * 32 <= 0xC000, "VRAM full");
+_Static_assert((PORTRAIT + 2 * MENU_TILES + FONT_LEN) * 32 <= 0xC000, "Menu VRAM full");
+_Static_assert(sizeof(station_tiles) <= 720 * 32 && sizeof(scene_tiles) <= 720 * 32, "Scene too large");
 
-static void initPub(void)
+static Location location(u16 page)
+{
+    return page < ARRIVAL ? TITLE_SCREEN : page < PUB ? BAHNHOF : FAT_MANS;
+}
+
+static void initScene(Location scene)
 {
     VDP_setEnable(FALSE);
-    PAL_setColors(0, scene_palette, 32, CPU);
     PAL_setPalette(PAL3, ui_palette, CPU);
-    VDP_loadTileData((const u32 *)scene_tiles, PUB_TILE, 40 * 18, DMA);
-    VDP_loadTileData((const u32 *)briggs_tiles, BRIGGS_TILE, 8 * 9, DMA);
+    if (scene == TITLE_SCREEN)
+    {
+        PAL_setPalette(PAL0, title_palette, CPU);
+        VDP_loadTileData((const u32 *)title_tiles, BACKDROP, 40 * 18, DMA);
+        VDP_fillTileMapRectInc(BG_B, BACKDROP, 0, 0, 40, 18);
+        return;
+    }
+    bool station = scene == BAHNHOF;
+    PAL_setColors(0, station ? station_palette : scene_palette, 32, CPU);
+    VDP_loadTileData((const u32 *)(station ? station_tiles : scene_tiles), BACKDROP,
+                     (station ? sizeof(station_tiles) : sizeof(scene_tiles)) / 32, DMA);
+    VDP_loadTileData((const u32 *)(station ? old_matt_tiles : briggs_tiles), PORTRAIT, 8 * 9, DMA);
     VDP_loadTileData((const u32 *)matt_tiles, MATT_TILE, 8 * 9, DMA);
-    VDP_setTileMapDataRectEx(BG_B, scene_map, PUB_TILE, 0, 0, 40, 18, 40, CPU);
+    VDP_setTileMapDataRectEx(BG_B, station ? station_map : scene_map, BACKDROP, 0, 0, 40, 18, 40, CPU);
+}
+
+static void animateStation(void)
+{
+    static const u8 sequence[] = {0, 1, 2, 3, 2, 1};
+    static u16 phase, elapsed;
+    elapsed += 3;
+    u16 hz = IS_PAL_SYSTEM ? 50 : 60;
+    if (elapsed < hz) return;
+    elapsed -= hz;
+    const u16 *frame = station_map + 720 + sequence[phase] * 13 * 5;
+    VDP_setTileMapDataRectEx(BG_B, frame, BACKDROP, 12, 9, 13, 5, 13, DMA_QUEUE);
+    phase = (phase + 1) % sizeof(sequence);
 }
 
 static void showPage(const Page *page)
 {
     // Stream into the hidden bank, then swap the map and portrait together.
-    static u16 bank = PANEL_TILE;
+    static bool second;
+    u16 bank = page->speaker == NONE ? PORTRAIT + second * MENU_TILES : PANEL_TILE + second * PANEL_TILES;
     static u16 map[40 * 10];
     for (u16 i = 0; i < page->count; i += 96)
     {
@@ -54,8 +89,9 @@ static void showPage(const Page *page)
     if (page->speaker != NONE)
     {
         bool matt = page->speaker == MATT;
-        u16 tile = matt ? MATT_TILE : BRIGGS_TILE;
-        PAL_setPalette(PAL2, matt ? matt_palette : briggs_palette, DMA_QUEUE);
+        u16 tile = matt ? MATT_TILE : PORTRAIT;
+        const u16 *palette = page->speaker == OLD_MATT ? old_matt_palette : briggs_palette;
+        PAL_setPalette(PAL2, matt ? matt_palette : palette, DMA_QUEUE);
         for (u16 y = 0; y < 9; ++y)
             for (u16 x = 1; x <= 8; ++x)
                 map[y * 40 + x] = TILE_ATTR_FULL(PAL2, 0, 0, 0, tile++);
@@ -63,25 +99,44 @@ static void showPage(const Page *page)
     VDP_setTileMapDataRect(BG_A, map, 0, 18, 40, 10, 40, DMA_QUEUE);
     SYS_doVBlankProcess();
     audioTick();
-    bank = (bank == PANEL_TILE) ? PANEL_TILE + PANEL_TILES : PANEL_TILE;
+    second = !second;
 }
 
-static u16 navigate(u16 page, u16 pressed)
+static u16 navigate(u16 page, u16 pressed, bool shortcut)
 {
+    bool confirm = pressed & (BUTTON_A | BUTTON_START);
+    bool move = pressed & (BUTTON_UP | BUTTON_DOWN);
+    if (page < ARRIVAL)
+    {
+        if (pressed & BUTTON_UP) return page ? page - 1 : WATCH_INTRO;
+        if (pressed & BUTTON_DOWN) return page == WATCH_INTRO ? NEW_GAME : page + 1;
+        if (confirm) return page == NEW_GAME ? ARRIVAL : page == SKIP_TO_PUB ? PUB : REPLAY_INTRO;
+        return page;
+    }
     bool choosing = page == CHOICE || page == CHOICE + 1;
     if (pressed & BUTTON_B)
     {
+        if (page == ARRIVAL) return NEW_GAME;
+        if (page == PUB) return shortcut ? SKIP_TO_PUB : STATION;
+        if (page == STATION + 1) return STATION - 1;
         if (page == ACCEPT) return CHOICE;
         if (page == DECLINE) return CHOICE + 1;
         if (choosing) return CHOICE - 1;
         return page ? page - 1 : 0;
     }
-    if (choosing && (pressed & (BUTTON_UP | BUTTON_DOWN)))
+    if (page == STATION || page == STATION + 1)
+    {
+        if (move) return page == STATION ? STATION + 1 : STATION;
+        if (confirm) return page == STATION ? PUB : NEW_GAME;
+        return page;
+    }
+    if (choosing && move)
         return page == CHOICE ? CHOICE + 1 : CHOICE;
-    if (pressed & (BUTTON_A | BUTTON_START))
+    if (confirm)
     {
         if (choosing) return page == CHOICE ? ACCEPT : DECLINE;
-        if (page + 1 == DECLINE || page + 1 == PAGE_COUNT) return 0;
+        if (page + 1 == DECLINE) return KIOSK_JOB;
+        if (page + 1 == PAGE_COUNT) return NEW_GAME;
         return page + 1;
     }
     return page;
@@ -89,26 +144,50 @@ static u16 navigate(u16 page, u16 pressed)
 
 int main(bool hardReset)
 {
-    u16 page = 0;
-    u16 held = 0;
-    initPub();
-    audioInit();
+    u16 page = NEW_GAME;
+    bool shortcut = FALSE;
+    playIntro();
+    initScene(TITLE_SCREEN);
     showPage(&pages[page]);
     VDP_setEnable(TRUE);
+    u16 held = JOY_readJoypad(JOY_1);
     while (TRUE)
     {
         SYS_doVBlankProcess();
         audioTick();
         u16 buttons = JOY_readJoypad(JOY_1);
         u16 pressed = buttons & ~held;
-        u16 next = navigate(page, pressed);
+        u16 next = navigate(page, pressed, shortcut);
         held = buttons;
         if (next != page)
         {
-            if (!page || !next) audioPlay(next != 0);
-            audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
+            if (next == REPLAY_INTRO)
+            {
+                playIntro();
+                next = NEW_GAME;
+                initScene(TITLE_SCREEN);
+            }
+            else
+            {
+                if (next == KIOSK_JOB)
+                {
+                    playKiosk();
+                    next = NEW_GAME;
+                }
+                Location scene = location(next);
+                if (scene != location(page))
+                {
+                    if (scene == FAT_MANS) shortcut = page == SKIP_TO_PUB;
+                    initScene(scene);
+                    audioPlay(scene == BAHNHOF ? MUSIC_STATION : scene == FAT_MANS ? MUSIC_PUB : MUSIC_TITLE);
+                }
+                audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
+            }
             page = next;
             showPage(&pages[page]);
+            VDP_setEnable(TRUE);
+            held = JOY_readJoypad(JOY_1);
         }
+        if (location(page) == BAHNHOF) animateStation();
     }
 }

@@ -37,7 +37,7 @@ void audioInit(void)
         for (u16 j = 0; j < sizeof(patchRegs); j++)
             YM2612_writeReg(i / 3, patchRegs[j] + i % 3, patches[patchForVoice[i]][j]);
     if (!taken) Z80_releaseBus();
-    audioPlay(FALSE);
+    audioPlay(MUSIC_TITLE);
 }
 
 static void resetVoices(void)
@@ -50,9 +50,10 @@ static void resetVoices(void)
     row = song;
 }
 
-void audioPlay(bool pub)
+void audioPlay(Music track)
 {
-    song = pub ? pubMusic : titleMusic;
+    static const Row *const tracks[] = {titleMusic, stationMusic, pubMusic};
+    song = tracks[track];
     bool taken = Z80_getAndRequestBus(TRUE);
     resetVoices();
     if (!taken) Z80_releaseBus();

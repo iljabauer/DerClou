@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arrange the two demo HSC scores for six YM2612 voices and PSG percussion."""
+"""Arrange the demo HSC scores for six YM2612 voices and PSG percussion."""
 
 import argparse
 from pathlib import Path
@@ -62,7 +62,7 @@ def generate(out):
     for region, clock in [('ntsc', 7670454), ('pal', 7600489)]:
         values = [round(n * 2 * 49716 * 144 / clock) for n in OPL_NOTES]
         out.write(f'static const u16 {region}Notes[] = {{{", ".join(map(str, values))}}};\n')
-    for source, target in [('TITLE', 'titleMusic'), ('BAR2', 'pubMusic')]:
+    for source, target in [('TITLE', 'titleMusic'), ('STREET3', 'stationMusic'), ('BAR2', 'pubMusic')]:
         out.write(f'static const Row {target}[] = {{\n')
         for ticks, drums, *voices in rows(source):
             out.write(f'    {{{ticks}, {drums}, {{{", ".join(map(str, voices))}}}}},\n')

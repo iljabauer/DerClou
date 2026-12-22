@@ -17,6 +17,6 @@ const ROMHeader rom_header = {
     0x00FF0000, 0x00FFFFFF,
     "  ", 0, 0, 0,
     "            ",
-    "BRIGGS DIALOGUE DEMO                    ",
+    "VICTORIA STATION, BRIGGS AND KIOSK DEMO ",
     "JUE             "
 };

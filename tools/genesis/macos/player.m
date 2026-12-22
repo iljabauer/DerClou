@@ -89,6 +89,9 @@ static unsigned button(unsigned keyCode)
         case 36: case 76: return 1 << 3; // Return: Start
         case 49: case 0: return 1 << 1;  // Space or A
         case 51: case 11: return 1;      // Delete or B
+        case 8: return 1 << 8;           // C
+        case 123: return 1 << 6;         // Left
+        case 124: return 1 << 7;         // Right
         case 126: return 1 << 4;         // Up
         case 125: return 1 << 5;         // Down
         default: return 0;

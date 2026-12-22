@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert the pub and dialogue portraits to Genesis 4bpp tile data."""
+"""Convert locations and dialogue portraits to Genesis 4bpp tile data."""
 
 import argparse
 import struct
@@ -29,7 +29,7 @@ def unpack_body(body, size):
     return result
 
 
-def read_ilbm(name, *, indexed=False):
+def read_ilbm(name, *, indexed=False, with_palette=False):
     data = (DATA / "PICTURES" / name).read_bytes()
     if data[:4] != b"FORM" or data[8:12] != b"ILBM":
         raise ValueError(f"Not an ILBM: {name}")
@@ -64,7 +64,7 @@ def read_ilbm(name, *, indexed=False):
                 bit = (body[base + x // 8] >> (7 - x % 8)) & 1
                 row[x] |= bit << plane
         rows.append(row if indexed else [colors[i] for i in row])
-    return rows
+    return (rows, colors) if with_palette else rows
 
 
 def crop_tiles(image, x, y, width, height):
@@ -115,6 +115,11 @@ def fit_palettes(tiles, banks):
     choices = [0] * len(tiles)
     if banks == 2:
         choices = [int(sum(r - b for r, g, b in tile) < 0) for tile in tiles]
+    elif banks == 3:
+        # Separate the intro's neutral scenery from warm faces and cool skies.
+        for i, tile in enumerate(tiles):
+            warmth = sum(r - b for r, g, b in tile)
+            choices[i] = 1 if warmth > 16 else 2 if warmth < -16 else 0
     best_error = float("inf")
     for _ in range(8):
         groups = [Counter() for _ in range(banks)]
@@ -150,15 +155,22 @@ def fit_palettes(tiles, banks):
 def convert(name, tiles, banks=1):
     palettes, lookups, choices = fit_palettes(tiles, banks)
     words = []
+    patterns = {}
+    tilemap = []
     for tile, bank in zip(tiles, choices):
-        indices = [lookups[bank][c] for c in tile]
+        indices = bytes(lookups[bank][c] for c in tile)
+        if banks > 1:
+            slot = patterns.setdefault(indices, len(patterns))
+            tilemap.append(slot | (bank << 13))
+            if slot < len(words) // 16:
+                continue
         # Two big-endian words per scanline, leftmost pixel in the high nibble.
         for i in range(0, 64, 4):
             a, b, c, d = indices[i:i + 4]
             words.append((a << 12) | (b << 8) | (c << 4) | d)
     arrays = {name + "_tiles": words}
-    if banks == 2:
-        arrays[name + "_map"] = [i | (bank << 13) for i, bank in enumerate(choices)]
+    if banks > 1:
+        arrays[name + "_map"] = tilemap
     arrays[name + "_palette"] = [
         (b << 9) | (g << 5) | (r << 1) for palette in palettes for r, g, b in palette
     ]
@@ -182,12 +194,25 @@ def main():
     scene = crop_tiles(read_ilbm("PUB"), 0, 0, 320, 140)
     arrays = convert("scene", scene, banks=2)
 
+    # ANIMD.TXT, Victoria Station: four 99x36 frames at (98,73). Include
+    # the surrounding pixels so the VDP can swap whole tiles at (96,72).
+    station = read_ilbm("BAHNHOF")
+    animation = read_ilbm("BAHNHOF.ANI")
+    frames = []
+    for i in range(4):
+        x, y = (i % 2) * 99, (i // 2) * 36
+        for dy in range(36):
+            station[73 + dy][98:197] = animation[y + dy][x:x + 99]
+        frames.extend(crop_tiles(station, 96, 72, 104, 40))
+    arrays.update(convert("station", crop_tiles(station, 0, 0, 320, 140) + frames, banks=2))
+
     # TCMAIN.DAT person 9805 has PictID 56; MATT_PICTID is 7. Both use
     # collection 99. gfxGetPicture uses list position, so Briggs is the
     # first of the two rows labeled 56, not the one at x=248.
     faces = read_ilbm("FACES1")
     arrays.update(convert("briggs", crop_tiles(faces, 62, 0, 62, 67)))
     arrays.update(convert("matt", crop_tiles(faces, 0, 67, 62, 67)))
+    arrays.update(convert("old_matt", crop_tiles(read_ilbm("FACES7"), 0, 67, 62, 67)))
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="ascii") as header:

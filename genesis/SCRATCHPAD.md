@@ -2,14 +2,105 @@
 
 ## Current build — 2026-12-22
 
-Phase 1 complete. The final ROM and the copy in the Mac app match byte for byte.
-Verified the ROM end address, checksum `297D` and all 18 video checkpoints after
-restoring the pub intro. ROM: 256 KiB padded; `m68k-elf-size` reports 196,476
-bytes of text, 72 data and 2,326 BSS. Stack and dynamic allocations are extra.
+Run `./build-genesis.sh`, then `./Play\ Genesis.command` on Apple Silicon or
+open `build/genesis/DerClou.bin` in a Genesis emulator. Start (Return), A
+(Space) or B skips the intro. Choose **Neues Spiel starten** for Victoria
+Station, **Direkt zum Pub** for Briggs or **Intro ansehen** to replay the
+opening. Up/Down selects; Start or A confirms; B goes back.
 
-**Next:** [Phase 2 exit criteria](PLAN.md#phase-2-exit-criteria). Start by
-capturing a reference kiosk route on PC. The current demo displays the offer
-and responses; it does not yet apply the rewards or enter the kiosk.
+At the pub, accept Briggs's offer and advance through his reply. Move with the D-pad
+(arrows), face the target and use C or A (C or Space). B undoes a step or
+leaves an empty plan. Start (Return) replays; B returns to editing. At the
+result, Start repeats and A returns to the title.
+
+**Next:** Phase 3. Define versioned gameplay state, including the actual £15
+reward, building access, car, inventory and plan. Round-trip a save and plan
+through SRAM and verify the restored route against the same trace.
+
+## Opening and Victoria Station — after Phase 2
+
+- `convert_intro.py` converts all five ANIM-5 reels (952 displayed frames,
+  484,100 bytes of tile/map updates) using the SDL frame range and delays.
+  The original German subtitles, six `CHURCH.VOC` cues and title arrangement
+  play on cartridge. No CD speech. `intro.c` uses 1,280 pattern slots (40 KiB
+  VRAM), a 2,000-byte map in work RAM and up to 96 tiles per queued batch.
+- The menu uses the second reel's logo and `MENU` skyline. Victoria Station
+  uses `BAHNHOF`, the four `BAHNHOF.ANI` frames, picture 125 and `ST_30_OLD`.
+  The station leads straight to Fat Man's Pub for this demo. London travel,
+  the intervening story and saved games still belong to later phases.
+- SDL reference under `build/genesis/pc-station/`: selected New Game, seeded
+  the street cue draw, observed `ST_30_OLD` with `STREET3.BK`. The ROM fixes
+  that choice. SDL HSC wrapped after 2,304 ticks (126.6 s). Compared the
+  opening chord and its repeat in SDL and Genesis Plus GX: shared peaks near
+  276, 327 and 413 Hz; different FM timbres. DOS and hardware untested.
+- Genesis Plus GX: watched through to the menu at 50 and 60 Hz. Three-button
+  route: Start (skip), Up → A (replay), B (skip), Down → A (pub), B → Up → A
+  (arrival), A ×5 (station choices), A (pub), B → A, A ×9, Down → A (decline),
+  B → Up → A (accept), A ×2 (kiosk), B (menu). Compared the first Briggs
+  panel with the Phase 2 capture and checked pixel-identical menu return.
+  Host kiosk trace passed. Local captures: `build/genesis/test/shots-`
+  `mh7ppwto`, `akufzlol`, `swz1ml86` and `rynzr8qq` (earlier NTSC prompt).
+- ROM 896 KiB padded, checksum `B6BB`, inclusive end, bundled copy and macOS
+  signature verified. Static work RAM ends at offset 6,006 bytes.
+
+## Phase 2 — kiosk reference and verification
+
+- Headless SDL, isolated under `build/kiosk/`: jumped to `Building_Kiosk`
+  (509000, area 508001), Matt alone, Fiat Topolino at (35,175), crowbar
+  (`Tool_Brecheisen`, 9510) supplied, `srand(1)`. Constructed and serialized
+  the plan with `InitAction`, `SaveSystem`, `plSaveTools` and `SaveHandler`.
+  Loaded it with `plPlayer`, driving `plPlayerAction` directly instead of
+  waiting for menu input. Checked `plGetObjectsList` at the door and register.
+- Starting at (44,174), each step moves two pixels in one third of a second.
+  The SDL action ends below are the fixtures in `genesis/tests/kiosk.c`.
+
+| Action | Duration (ticks) | End tick | Matt (x,y) |
+| --- | ---: | ---: | --- |
+| Right | 23 | 23 | 90,174 |
+| Up | 5 | 28 | 90,164 |
+| C: force door 20032 | 45 | 73 | 90,164 |
+| Up | 32 | 105 | 90,100 |
+| Right | 5 | 110 | 100,100 |
+| C: force register 20039 | 30 | 140 | 100,100 |
+| C: take £190 (9602) | 9 | 149 | 100,100 |
+| Left | 5 | 154 | 90,100 |
+| Down | 37 | 191 | 90,174 |
+| Left | 23 | 214 | 44,174 |
+
+- Tick 215: SDL `FAHN_STD_ESCAPE` (0x80), 71 seconds, `I_ESCAPED`, result 2,
+  £190. At tick 28 an extra Up returned collision 4. Ending at the register
+  triggered `PLAYER_NOT_FINISHED` and flag 0x20 at tick 150. SDL subsequently
+  allowed emergency escape; the prototype reports the incomplete plan and
+  offers editing. `plLivingsPosAtCar` accepts either axis within the car band.
+- Genesis Plus GX, three-button controller, final ROM: Start, A nine times,
+  Down, A (decline), B, Up, A (accept), A, A (kiosk). Compared work RAM at
+  all ten action ends against SDL. Start → result took 3,584 PAL frames and
+  4,300 NTSC frames. Also tested blocked Up, undo and reopen, incomplete
+  escape and resume, and pixel-identical return to title from either branch.
+  Local captures in `build/genesis/test/shots-{np12gsaa,sndlt1ts,8wg335ht}`.
+- Host check after building the ROM:
+
+  ```sh
+  cc -std=c11 -Igenesis/src -Ibuild/genesis/project/inc genesis/src/plan.c genesis/tests/kiosk.c -o build/genesis/check-kiosk
+  build/genesis/check-kiosk
+  ```
+
+- `convert_kiosk.py` composites the active 128×160 crop from `TOBAETA0`,
+  `TCBUILD`, `TCMAIN`, `BODEN1`, `OBJECTE1/3` and `ALLMAXI`. The initial
+  collision mask matched the SDL pixel dump. Zoom is 2×; BG B streams rows
+  under two hardware sprites. The register is the only loot target. The
+  safe is scenery. Crowbar durations are fixed for this run; no random delays,
+  police, shopping, persistent rewards or car chase yet. Pub score continues.
+- ROM 256 KiB padded, checksum `C76A`, inclusive end address checked. Verified
+  the Mac signature and identical bundled ROM. `m68k-elf-size`: 234,968 text,
+  72 data, 3,930 BSS. Emulator RAM samples: 9,476 bytes allocated on the SGDK
+  heap, 812 bytes of visible stack writes (estimate from zero-filled memory),
+  about 14,290 bytes total including static data. Budget the full 2,560-byte
+  stack reservation. The fixed plan stores up to 1,024 one-byte commands.
+- Kiosk patterns: 192 floor + 208 sprites + 98 HUD = 15,936 bytes before
+  SGDK reservations, loaded with display off. Sampled queued transfers up to
+  1,904 bytes on entry and 816 during playback. A full redraw is bounded by
+  23 rows × 64 bytes + 480 HUD + 16 sprite bytes. Physical console untested.
 
 ## Phase 1 — Briggs in the pub
 
