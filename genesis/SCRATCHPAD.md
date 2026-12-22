@@ -1,5 +1,14 @@
 # Genesis port scratchpad
 
+## Runtime comparison — 2026-12-22
+
+- `python3 -B genesis/tests/runtime.py` on `a7879fa5` matched 22 sections
+  (35,526 bytes) against the cached arm64 SGDK image. Repeated with
+  previously extracted objects. Verified the Sozobon arithmetic, both
+  compression flags and absence of qsort and MiniMusic. The tool pins
+  the reviewed object set; [rights review](DISTRIBUTION.md#runtime-and-source-review)
+  remains with the release owner.
+
 ## Forced rest in Genesis Plus GX — 2026-12-22
 
 - On `a7879fa5`, `python3 -B genesis/tests/fatigue.py --hz 50` and `--hz 60`

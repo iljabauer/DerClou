@@ -87,9 +87,13 @@ driver `.s80` files and the inputs in `res/libres.res` matched the
 The [notice index](licenses/README.md) links to the original texts. The
 Sozobon text is from `sega.s:165–173` with comment markers removed.
 
-Check `build/genesis/project/out/symbol.txt` and the ROM for each release.
-For this review the following sections matched the pinned library objects
-at their linked addresses, after applying `R_68K_32` relocations:
+After each build, run `python3 -B genesis/tests/runtime.py` to check the
+patched ROM and its matching `build/genesis/project/out/symbol.txt` against
+the cached image with networking disabled. `--objects DIR` accepts the
+extracted library members instead. The expected object hash is from Linux
+arm64. Review toolchain differences before changing it. The comparison
+applies `R_68K_32` and `R_68K_PC8` relocations, includes the initialized
+task data and checks the Sozobon arithmetic separately by digest.
 
 - `libmd.a`: `tools_a.o` contains separate sections for `aplib_unpack`
   (168 bytes), `lz4w_unpack` (5,056 bytes) and `qsort`. Both unpackers are
