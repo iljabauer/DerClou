@@ -280,7 +280,7 @@ static void forced(Campaign *c, int romance)
     assert(campaignFinal(c, CAMPAIGN_STARFORD, POLICE_ESCAPED, 1));
     before = shown;
     chaptersEnding(c);
-    assert((shown > before) == romance && c->ending == (romance ? CAMPAIGN_WITH_SABIEN : CAMPAIGN_ALONE));
+    assert(shown == before && c->ending == (romance ? CAMPAIGN_WITH_SABIEN : CAMPAIGN_ALONE));
 }
 
 int main(void)

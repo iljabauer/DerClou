@@ -12,7 +12,7 @@ _Static_assert((SPEECH + sizeof(speech_tiles) / 32 + FONT_LEN) * 32 <= 0xc000, "
 _Static_assert((HUD + 40 * 10 + FONT_LEN) * 32 <= 0xc000, "VRAM full");
 _Static_assert(sizeof(coming_tiles) <= 720 * 32 && sizeof(credit_tiles) <= 720 * 32, "Art overlaps panel");
 _Static_assert(sizeof(coming_map) == 40 * 18 * 2 && sizeof(the_end_tiles) == 14 * 3 * 32, "Unexpected picture size");
-_Static_assert(sizeof(speech_map) == 3 * 400 * 2 && sizeof(speech_seconds) == 3 * 2, "Expected three pages");
+_Static_assert(sizeof(speech_map) == 5 * 400 * 2 && sizeof(speech_seconds) == 5 * 2, "Expected five pages");
 
 static u16 held;
 
@@ -67,12 +67,13 @@ static u16 show(u16 seconds, bool fadeIn, bool fadeOut)
     return 0;
 }
 
-static bool epilogue(void)
+static bool epilogue(int withSabien)
 {
     streetDraw(STARFORD);
     VDP_loadTileData((const u32 *)speech_tiles, SPEECH, sizeof(speech_tiles) / 32, DMA);
     for (u16 page = 0; page < 3; ++page)
     {
+        u16 cue = page == 2 ? 4 : page + (withSabien ? 2 : 0);
         if (page == 2)
         {
             blank();
@@ -86,9 +87,9 @@ static bool epilogue(void)
             PAL_setPalette(PAL1, narrator_palette, CPU);
             PAL_setPalette(PAL3, speech_palette, CPU);
         }
-        VDP_setTileMapDataRectEx(BG_A, speech_map + page * 400, SPEECH, 0, 18,
+        VDP_setTileMapDataRectEx(BG_A, speech_map + cue * 400, SPEECH, 0, 18,
                                  40, 10, 40, page == 1 ? DMA_QUEUE : CPU);
-        u16 pressed = show(speech_seconds[page], page != 1, page != 0);
+        u16 pressed = show(speech_seconds[cue], page != 1, page != 0);
         if (pressed & BUTTON_B) return FALSE;
         if (pressed & BUTTON_START) break;
     }
@@ -141,7 +142,7 @@ static void endCard(void)
     show(7, TRUE, TRUE);
 }
 
-void playEnding(void)
+void playEnding(int withSabien)
 {
     held = padRead();
     blank();
@@ -152,6 +153,6 @@ void playEnding(void)
     VDP_updateSprites(1, DMA);
     effectsStop();
     audioPlay(MUSIC_END);
-    if (epilogue() && roll()) endCard();
+    if (epilogue(withSabien) && roll()) endCard();
     blank();
 }

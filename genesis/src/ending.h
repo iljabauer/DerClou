@@ -3,6 +3,6 @@
 
 // After audioInit(). Leaves the display disabled and planes clear; the
 // caller restores the title, its music and the held-button snapshot.
-void playEnding(void);
+void playEnding(int withSabien);
 
 #endif

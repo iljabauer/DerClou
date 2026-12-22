@@ -19,14 +19,14 @@ def picture(name, number, banks=1):
 
 
 def narration(font):
-    # story.c: successful Starford escape without Sabien, then picture 224.
+    # tcDoneKaserne: two pages per branch, then a shared page over picture 224.
     story = sections('STORY_1D')
     cues = sections('CDROMD')
-    for key in ('ST_28_OLD_0', 'ST_29_OLD_0'):
+    for key, pages in (('ST_28_OLD_0', 2), ('ST_27_OLD_0', 2), ('ST_29_OLD_0', 1)):
         m, s, f, m2, s2, f2 = map(int, cues[key][0].split(','))
         seconds = (m2 - m) * 60 + s2 - s
         lines = textwrap.wrap(' '.join(story[key]), 38)
-        if f or f2 or not lines or seconds <= 0:
+        if f or f2 or (len(lines) + 3) // 4 != pages or seconds <= 0:
             raise ValueError(f'Unexpected CD cue: {key}')
         # Keep each complete cue's duration; divide it by displayed line count.
         elapsed = 0
@@ -39,7 +39,7 @@ def narration(font):
 
 
 def panels(font):
-    # One shared tile dictionary keeps all three pages resident, including
+    # One shared tile dictionary keeps all five pages resident, including
     # the narrator (PAL1). PAL0/2 belong to the street and PAL3 to the text.
     result = picture('narrator', 125)
     patterns = result.pop('narrator_tiles')
@@ -101,7 +101,7 @@ def generate(output):
     data['coming_map'] = [v + (v & 0x2000) for v in data['coming_map']]
     data.update(picture('the_end', 164))
     size = sum(2 * len(v) for v in data.values())
-    if size > 46 * 1024:
+    if size > 52 * 1024:
         raise ValueError(f'Ending exceeds art budget: {size} bytes')
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open('w', encoding='ascii') as out:

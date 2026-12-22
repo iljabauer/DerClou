@@ -298,8 +298,7 @@ void chaptersNext(Campaign *c, unsigned short location)
 
 void chaptersEnding(Campaign *c)
 {
-    if (!c || (c->ending != CAMPAIGN_PRISON && c->ending != CAMPAIGN_DEADLOCK &&
-               c->ending != CAMPAIGN_WITH_SABIEN)) return;
+    if (!c || (c->ending != CAMPAIGN_PRISON && c->ending != CAMPAIGN_DEADLOCK)) return;
     int starford = c->phase == CAMPAIGN_LAST_JOB;
     travelScene(starford ? STARFORD : LONDON_POLICE_OFFICE);
     const FollowupView view = {display, 0, 0};

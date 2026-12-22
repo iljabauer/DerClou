@@ -19,8 +19,8 @@ int chaptersResume(Campaign *c, const GameState *game);
 // After campaignFinal commits the Tower, call once at 66 for Ken's briefing.
 void chaptersNext(Campaign *c, unsigned short location);
 
-// Call once for a terminal job result. CAMPAIGN_ALONE uses playEnding in
-// the caller; WITH_SABIEN has its own epilogue. Family and Dart appear in Next.
+// Prison and deadlock only. Successful Starford runs use playEnding in
+// the caller. Family and Dart appear in chaptersNext.
 void chaptersEnding(Campaign *c);
 
 #endif

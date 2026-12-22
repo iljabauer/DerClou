@@ -1,5 +1,15 @@
 # Genesis port scratchpad
 
+## Starford epilogues — 2026-12-22
+
+- `tcDoneKaserne` in `src/story/story.c` chooses `ST_27_OLD_0` with Sabien,
+  `ST_28_OLD_0` alone, then picture 224 and `ST_29_OLD_0` in both cases.
+  The cartridge now plays both over `END.BK` and continues to the credits.
+  CD cue lengths: 9+9 or 9+6 seconds, then 7 seconds. Extras previews solo.
+- SGDK `1f0340ed` (2,078,344 linked bytes): portable `check.py` passed.
+  GX `cartridge.py` and `longplay.py` passed at 50/60 Hz through the solo
+  ending, credits and title. Next: play the alternate route on the ROM.
+
 ## Password-only cartridge — 2026-12-22
 
 - [Controls and opening route](#current-build--2026-12-22). This build replaces

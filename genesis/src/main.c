@@ -216,7 +216,7 @@ static void extras(void)
         if (pressed & (BUTTON_A | BUTTON_START))
         {
             if (cursor == 2) careerDemo();
-            else if (cursor) playEnding();
+            else if (cursor) playEnding(FALSE);
             else
             {
                 audioPlay(MUSIC_FINAL);

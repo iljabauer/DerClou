@@ -86,7 +86,6 @@ static void runMission(const CampaignCrew *crew)
     static PoliceReport report;
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
-    travelScene(LONDON_POLICE_OFFICE);
     if (campaign.ending) return;
     if (crew->building == CAMPAIGN_TOWER)
     {
@@ -94,6 +93,7 @@ static void runMission(const CampaignCrew *crew)
         chaptersNext(&campaign, 66);
         return;
     }
+    travelScene(LONDON_POLICE_OFFICE);
     panelClear();
     label(1, 0, "FAHNDUNG", GOLD);
     label(2, 2, "Zeit (Sekunden)", PAPER);
@@ -247,7 +247,8 @@ static void careerResume(void)
             else visit();
         }
     }
-    if (campaign.ending == CAMPAIGN_ALONE) playEnding();
+    if (campaign.ending == CAMPAIGN_ALONE || campaign.ending == CAMPAIGN_WITH_SABIEN)
+        playEnding(campaign.ending == CAMPAIGN_WITH_SABIEN);
     else if (campaign.ending) chaptersEnding(&campaign);
     streetStop();
 }
