@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Starford restart input — 2026-12-22
+
+- The PAL profiling script sometimes sent its two-frame Start tap during
+  the first knockout redraw. Releasing C for twelve frames first let both
+  regions restart from zero, verify all three guards and exit with B on
+  `f6f711fc`. Next: repeat on the final cartridge.
+
 ## Original kiosk targets — 2026-12-22
 
 - Seven [Profi SDL cases](tests/desktop/README.md#kiosk-editor-and-playback)

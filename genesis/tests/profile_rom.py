@@ -158,6 +158,9 @@ class Profiler(cart.Console):
             if state()[3][0] == 2:
                 break
         check(state()[3][0] == 2, 'missing first guard knockout before restart')
+        # Release fast-forward and let the knockout redraw finish. A two-frame
+        # press during a multi-frame upload can fall between controller reads.
+        self.frames(12)
         self.tap('start')
         for _ in range(self.hz * 2):
             self.frames(1)
