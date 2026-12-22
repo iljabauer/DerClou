@@ -27,7 +27,7 @@ unsigned short nextFrame(void)
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
     (void)color;
-    assert(x + strlen(text) <= 40 && y < 6);
+    assert(x + strlen(text) <= 40 && y < 8);
     if (y != 2 || x != 12) return;
     // Matt cannot use the explosives or electric hammer. Left and Right
     // must both wrap between the two remaining legal tools.

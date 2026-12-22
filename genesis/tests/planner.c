@@ -8,12 +8,12 @@
 
 #define TOOL(id) (1UL << ((id) - MARKET_TOOL))
 static Job world;
-static char panel[6][41];
+static char panel[8][41];
 static unsigned hz, frame, selected, replayStart, playing, rolls, draws, prompts;
 static unsigned short pad[6000];
 static unsigned length;
 
-typedef struct { unsigned frame, slot, tick, loot; const char *status; } Check;
+typedef struct { unsigned frame, slot, tick, loot; const char *status; unsigned row; } Check;
 static Check checks[32];
 static unsigned count, cursor;
 
@@ -26,12 +26,12 @@ void plannerDraw(const Job *j, unsigned short slot)
 
 void panelClear(void)
 {
-    for (unsigned i = 0; i < 6; ++i) memset(panel[i], ' ', 40);
+    for (unsigned i = 0; i < 8; ++i) memset(panel[i], ' ', 40);
 }
 
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
-    assert(y < 6 && x + strlen(text) <= 40);
+    assert(y < 8 && x + strlen(text) <= 40);
     assert(color == GOLD || color == PAPER);
     while (*text)
     {
@@ -58,8 +58,9 @@ unsigned short nextFrame(void)
     while (cursor < count && checks[cursor].frame == frame)
     {
         Check c = checks[cursor++];
-        assert(selected == c.slot && world.crew.ticks == c.tick && jobLoot(&world, 0) == c.loot);
-        if (c.status) assert(strstr(panel[2], c.status));
+        if (c.slot != CREW_BURGLARS)
+            assert(selected == c.slot && world.crew.ticks == c.tick && jobLoot(&world, 0) == c.loot);
+        if (c.status) assert(strstr(panel[c.row], c.status));
     }
     assert(frame < length);
     return pad[frame++];
@@ -76,7 +77,13 @@ static uint16_t roll(void *context, uint16_t exclusive)
 static void check(unsigned slot, unsigned ticks, unsigned loot, const char *message)
 {
     assert(count < sizeof checks / sizeof *checks);
-    checks[count++] = (Check){length, slot, ticks, loot, message};
+    checks[count++] = (Check){length, slot, ticks, loot, message, 2};
+}
+
+static void shown(unsigned row, const char *text)
+{
+    assert(row < 8 && count < sizeof checks / sizeof *checks);
+    checks[count++] = (Check){length, CREW_BURGLARS, 0, 0, text, row};
 }
 
 static void hold(unsigned short keys, unsigned frames)
@@ -116,16 +123,26 @@ static void kiosk(unsigned rate, int fast)
 {
     JobPlan plan = {.building = 509000, .tools = TOOL(9510), .randomBelow = roll};
     begin(rate);
+    shown(0, "Zeit 00:00");
+    shown(3, "A: Keine Aktion");
     walk(PAD_RIGHT, 24);
     tap(PAD_B); // one step of the compressed run
     hold(0, 2);
     walk(PAD_UP, 6);
     check(0, 28, 0, "Weg versperrt");
+    shown(3, "A: Brecheisen einsetzen"); // blocked step must not hide the action
+    shown(3, "+00:15");
+    shown(5, "C+A");
+    tap(PAD_C | PAD_A); tap(PAD_B);
+    check(0, 28, 0, NULL);
+    shown(3, "Brecheisen");
     tap(PAD_A);
     hold(0, 4);
     check(0, 73, 0, NULL);
+    shown(3, "A: Keine Aktion");
     tap(PAD_B); // restore the closed door
     hold(0, 2);
+    shown(3, "Brecheisen");
     tap(PAD_UP);
     check(0, 28, 0, "Weg versperrt");
     tap(PAD_A);
@@ -134,6 +151,8 @@ static void kiosk(unsigned rate, int fast)
     walk(PAD_RIGHT, 5);
     tap(PAD_A);
     hold(0, 3);
+    shown(3, "A: Geld nehmen");
+    shown(3, "+00:03");
     tap(PAD_A);
     check(0, 149, 190, NULL);
     tap(PAD_C); // solo menu starts at Wait; go up three entries to Drop
@@ -153,6 +172,7 @@ static void kiosk(unsigned rate, int fast)
     walk(PAD_DOWN, 37);
     walk(PAD_LEFT, 23);
     check(0, 214, 190, NULL);
+    shown(0, "Zeit 01:11");
     if (rate == 50 && !fast)
     {
         file(0, 0, 0);
@@ -161,7 +181,12 @@ static void kiosk(unsigned rate, int fast)
     hold(PAD_START, 1);
     unsigned speed = fast ? 96 : 3;
     unsigned frames = (215 * hz + speed - 1) / speed;
-    hold(fast ? PAD_C : 0, frames);
+    unsigned work = (31 * hz + speed - 1) / speed;
+    hold(fast ? PAD_C : 0, work);
+    shown(3, "Benutzt");
+    shown(3, "Brecheisen");
+    shown(3, "00:14");
+    hold(fast ? PAD_C : 0, frames - work);
     run(&plan, 1);
     assert(playing && frame - replayStart == frames && rolls >= 71);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 215 && jobAtCar(&world));
@@ -176,8 +201,13 @@ static void radio(void)
                               {.id = 9805, .data = script, .size = sizeof script}};
     JobPlan plan = {.building = 509000, .tools = TOOL(9527), .tracks = cast, .burglars = 3};
     begin(60);
-    tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_A);
+    tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_DOWN);
+    shown(2, "Ken Addison");
+    shown(5, "Sender");
+    tap(PAD_A);
     check(0, 1, 0, "Signal fehlt"); // no sender yet, menu must remain usable
+    shown(3, "Wartet auf Funk");
+    shown(3, "Ken Addison");
     tap(PAD_C); tap(PAD_A);
     check(1, 0, 0, NULL);
     tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_LEFT); tap(PAD_A);
@@ -188,7 +218,10 @@ static void radio(void)
     tap(PAD_C); tap(PAD_DOWN); tap(PAD_RIGHT); tap(PAD_A); // 5 seconds
     check(0, 19, 0, NULL);
     tap(PAD_START);
+    hold(0, 19); // first simulated tick: Matt waits for Ken
+    shown(3, "Wartet auf Funk");
     hold(PAD_C, 10);
+    shown(3, "Wartet");
     tap(PAD_B); // interrupt real playback and rebuild preview
     hold(0, 2);
     check(0, 19, 0, NULL);
@@ -197,6 +230,26 @@ static void radio(void)
     tap(PAD_B);
     run(&plan, 0);
     assert(world.tracks[1].size == 7 && world.tracks[2].data == script);
+}
+
+static void longWait(void)
+{
+    JobPlan plan = {.building = 509000};
+    begin(60);
+    tap(PAD_C); tap(PAD_LEFT);
+    shown(2, "1/3 Sek.");
+    tap(PAD_LEFT); // wrap to three minutes; duration persists on reopening
+    for (unsigned i = 0; i < 34; ++i)
+    {
+        if (i) tap(PAD_C);
+        tap(PAD_A); hold(0, 32);
+    }
+    check(0, 34 * 540, 0, NULL);
+    shown(0, "102:00");
+    tap(PAD_C); tap(PAD_UP); tap(PAD_UP); tap(PAD_A);
+    shown(0, "Zeit 00:00");
+    tap(PAD_B);
+    run(&plan, 0);
 }
 
 static void caught(void)
@@ -359,6 +412,7 @@ int main(void)
     kiosk(50, 1);
     kiosk(60, 1);
     radio();
+    longWait();
     caught();
     files();
     protectedSlots();

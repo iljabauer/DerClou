@@ -11,14 +11,14 @@ enum { READY, SEEK, STUCK, PLAY };
 enum { NO_MENU, COMMAND_MENU, TOOL_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, SAVE, LOAD, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
-static const char *const durations[] = {"1 Schritt", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
+static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
 
 typedef struct
 {
     const JobPlan *config;
     Job *job;
     const char *message;
-    CrewAction tool;
+    CrewAction suggested, tool;
     uint16_t phase;
     uint8_t slot, mode, menu, command, peer, wait, other, file, confirm, noise;
 } Planner;
@@ -64,6 +64,14 @@ static void live(Planner *p)
     p->job->crew.actors[p->slot].next = 0;
 }
 
+// Only a new editing position needs a floor search. A uses exactly the
+// displayed action; browsing other tools works on a copy until confirmed.
+static void ready(Planner *p)
+{
+    p->mode = READY;
+    if (!jobSuggest(p->job, p->slot, &p->suggested)) p->suggested.type = 0;
+}
+
 static int restart(Planner *p, int replay)
 {
     JobPlan plan = *p->config;
@@ -74,7 +82,8 @@ static int restart(Planner *p, int replay)
     p->job->selected = p->slot;
     if (replay) p->mode = PLAY;
     else if (!editable(p, p->slot)) p->mode = STUCK;
-    else p->mode = p->job->tracks[p->slot].size ? SEEK : READY;
+    else if (p->job->tracks[p->slot].size) p->mode = SEEK;
+    else ready(p);
     p->menu = 0;
     p->phase = 0;
     p->message = 0;
@@ -98,7 +107,7 @@ static void seek(Planner *p)
         if (a->next == j->tracks[p->slot].size && a->elapsed == a->action.ticks)
         {
             live(p);
-            p->mode = READY;
+            ready(p);
             return;
         }
         if (a->action.type == CREW_WAIT_SIGNAL && !a->elapsed)
@@ -201,8 +210,8 @@ static void chooseTool(Planner *p, unsigned pressed)
     if (p->menu != TOOL_MENU)
     {
         p->confirm = 0;
-        if (jobSuggest(p->job, p->slot, &p->tool) &&
-            jobToolChoice(p->job, p->slot, &p->tool, 0, &p->noise)) p->menu = TOOL_MENU;
+        p->tool = p->suggested;
+        if (jobToolChoice(p->job, p->slot, &p->tool, 0, &p->noise)) p->menu = TOOL_MENU;
         else { p->menu = NO_MENU; p->message = "Kein Werkzeug einsetzbar"; }
     }
     else if (pressed & (PAD_B | PAD_C)) p->menu = NO_MENU;
@@ -213,6 +222,11 @@ static void chooseTool(Planner *p, unsigned pressed)
         p->menu = NO_MENU;
         record(p, p->tool);
     }
+}
+
+static int hasRadio(const Planner *p)
+{
+    return (p->config->tools & (1UL << (9527 - MARKET_TOOL))) != 0;
 }
 
 static int command(Planner *p, unsigned keys)
@@ -253,7 +267,7 @@ static int command(Planner *p, unsigned keys)
         if (p->command == WAIT) a = (CrewAction){CREW_WAIT, waits[p->wait], 0, 0};
         else if (p->command == SEND || p->command == RECEIVE)
         {
-            if (p->peer == p->slot || !(p->config->tools & (1UL << (9527 - MARKET_TOOL))))
+            if (p->peer == p->slot || !hasRadio(p))
             {
                 p->message = "Partner und Funkger" AE "t n" OE "tig";
                 return 1;
@@ -277,19 +291,123 @@ static void number(unsigned short x, unsigned short y, uint32_t value)
     label(x, y, text + n, PAPER);
 }
 
-static void name(const Planner *p, unsigned short x, unsigned short y, unsigned slot)
+// Right-align minutes:seconds, including plans longer than 99 minutes.
+static void timeLabel(unsigned short y, uint32_t seconds, int plus)
 {
-    const char *s = p->job->plan.people[slot]->name;
+    char text[13];
+    unsigned n = sizeof text - 1, s = seconds % 60;
+    uint32_t minutes = seconds / 60;
+    text[n] = 0;
+    text[--n] = (char)('0' + s % 10);
+    text[--n] = (char)('0' + s / 10);
+    text[--n] = ':';
+    do { text[--n] = (char)('0' + minutes % 10); minutes /= 10; } while (minutes);
+    if (seconds < 600) text[--n] = '0';
+    if (plus) text[--n] = '+';
+    label(40 - sizeof text + n, y, text + n, PAPER);
+}
+
+static unsigned short shortName(unsigned short x, unsigned short y, const char *s)
+{
     char text[18];
     unsigned n = 0;
     while (s[n] && n < 17) { text[n] = s[n]; ++n; }
+    if (s[n]) text[n - 1] = '.';
     text[n] = 0;
     label(x, y, text, PAPER);
+    return x + n;
+}
+
+static const char *facing(unsigned direction)
+{
+    switch (direction)
+    {
+        case CREW_LEFT: return "links";
+        case CREW_RIGHT: return "rechts";
+        case CREW_UP: return "oben";
+        default: return "unten";
+    }
+}
+
+static void actionLine(const Planner *p)
+{
+    const Job *j = p->job;
+    const CrewActor *actor = &j->crew.actors[p->slot];
+    int preview = p->mode == READY;
+    const CrewAction *a = preview ? &p->suggested : &actor->action;
+    if (!preview && actor->ended) { label(1, 3, "Spur beendet", PAPER); return; }
+    if (!a->type)
+    {
+        label(1, 3, preview ? "A: Keine Aktion in Reichweite" : "Bereit", PAPER);
+        return;
+    }
+    if (a->type == CREW_SIGNAL || a->type == CREW_WAIT_SIGNAL)
+    {
+        label(1, 3, a->type == CREW_SIGNAL ? "Funkt an" : actor->elapsed ? "Signal von" : "Wartet auf Funk von", GOLD);
+        for (unsigned i = 0; i < editor.burglars; ++i)
+            if (j->tracks[i].id == a->target) shortName(21, 3, j->plan.people[i]->name);
+        return; // A missed signal has no finite countdown.
+    }
+    const char *verb, *detail = 0;
+    switch (a->type)
+    {
+        case CREW_GO: verb = "Geht nach"; detail = facing(a->target); break;
+        case CREW_WAIT: verb = "Wartet"; break;
+        case CREW_OPEN: verb = preview ? "Ziel " OE "ffnen" : OE "ffnet"; break;
+        case CREW_CLOSE: verb = "Schliesst"; break;
+        case CREW_TAKE: case CREW_DROP:
+        {
+            const MarketLoot *loot = marketLoot((uint16_t)a->param);
+            verb = a->type == CREW_DROP ? "Legt ab" : preview ? "nehmen" : "Nimmt";
+            detail = loot ? loot->name : "Beute";
+            break;
+        }
+        case CREW_USE: // Tool, source floor, or zero (window).
+            if (a->param - MARKET_TOOL < MARKET_TOOLS)
+            {
+                verb = preview ? "einsetzen" : "Benutzt";
+                detail = marketTool((uint16_t)a->param)->name;
+            }
+            else if (a->param) verb = preview ? "Treppe benutzen" : "Benutzt die Treppe";
+            else verb = preview ? "Durchs Fenster klettern" : "Klettert durchs Fenster";
+            break;
+        default: return;
+    }
+    if (preview)
+    {
+        label(1, 3, "A:", GOLD);
+        unsigned short x = detail ? shortName(4, 3, detail) + 1 : 4;
+        label(x, 3, verb, GOLD);
+    }
+    else
+    {
+        label(1, 3, verb, GOLD);
+        if (detail) shortName(14, 3, detail);
+    }
+    timeLabel(3, (a->ticks - (preview ? 0 : actor->elapsed) + 2UL) / 3, preview);
+}
+
+static const char *commandHint(const Planner *p)
+{
+    if (p->mode != READY && p->command >= WAIT && p->command <= DROP)
+        return "Zurzeit nicht m" OE "glich";
+    switch (p->command)
+    {
+        case SWITCH: return p->other == p->slot ? "Keine weitere freie Spur" : "Links/Rechts: Einbrecher w" AE "hlen";
+        case WAIT: return "Links/Rechts: Dauer w" AE "hlen";
+        case SEND: case RECEIVE:
+            if (p->peer == p->slot || !hasRadio(p)) return "Partner und Funkger" AE "t n" OE "tig";
+            return p->command == SEND ? "Links/Rechts: Empf" AE "nger w" AE "hlen" : "Links/Rechts: Sender w" AE "hlen";
+        case CLOSE: return "Offenes Ziel vor dir schliessen";
+        case DROP: return "Beute in einem Sack ablegen";
+        case CLEAR: return "Unten: Plan speichern oder laden";
+        default: return "Links/Rechts: Speicherplatz w" AE "hlen";
+    }
 }
 
 static void draw(const Planner *p, int fast)
 {
-    static const char *const options[] = {"Wechseln", "Warten", "Funken an", "Signal von",
+    static const char *const options[] = {"Wechseln zu", "Warten", "Signal senden an", "Auf Funk warten:",
                                          "Schliessen", "Beute ablegen", "Spur l" OE "schen",
                                          "Plan speichern", "Plan laden"};
     const Job *j = p->job;
@@ -297,9 +415,9 @@ static void draw(const Planner *p, int fast)
     plannerDraw(j, p->slot);
     panelClear();
     label(1, 0, playing ? "Einbruch" : "Planung", GOLD);
-    name(p, 11, 0, p->slot);
-    label(29, 0, "s", GOLD);
-    number(30, 0, j->crew.ticks / 3);
+    shortName(11, 0, j->plan.people[p->slot]->name);
+    if (j->crew.ticks < 100 * 60 * 3) label(29, 0, "Zeit", GOLD);
+    timeLabel(0, j->crew.ticks / 3, 0);
     label(1, 1, "Beute $", GOLD);
     number(8, 1, jobLoot(j, 0));
     if (j->crew.flags & (CREW_ALARM | CREW_QUIET)) label(20, 1, "Alarm!", GOLD);
@@ -312,8 +430,8 @@ static void draw(const Planner *p, int fast)
         number(12, 3, p->tool.ticks / 3);
         label(20, 3, "Lautst" AE "rke", GOLD);
         number(32, 3, p->noise);
-        label(1, 4, "Links/Rechts: Auswahl", PAPER);
-        label(1, 5, "A Best" AE "tigen   B Abbruch", GOLD);
+        label(1, 5, "Links/Rechts: Werkzeug wechseln", PAPER);
+        label(1, 6, "A Best" AE "tigen   B Abbruch", GOLD);
     }
     else if (p->menu)
     {
@@ -327,38 +445,59 @@ static void draw(const Planner *p, int fast)
         if (p->command <= RECEIVE && p->command != WAIT)
         {
             unsigned i = p->command == SWITCH ? p->other : p->peer;
-            if (i == p->slot) label(20, 2, "Kein Partner", PAPER);
-            else name(p, 20, 2, i);
+            if (i == p->slot) label(20, 2, p->command == SWITCH ? "Kein Wechsel" : "Kein Partner", PAPER);
+            else shortName(20, 2, j->plan.people[i]->name);
         }
-        label(1, 3, p->confirm ? UE "berschreiben? A erneut dr" UE "cken" : "Oben/Unten: Befehl", PAPER);
-        label(1, 4, p->command == CLEAR ? "Unten: Speichern und Laden" : "Links/Rechts: Auswahl", PAPER);
-        label(1, 5, "A Best" AE "tigen   B Abbruch", GOLD);
+        if (p->command == CLEAR) shortName(20, 2, j->plan.people[p->slot]->name);
+        label(1, 3, p->confirm ? "Plan " UE "berschreiben? A erneut dr" UE "cken" : "Oben/Unten: Befehle, Speichern, Laden", PAPER);
+        label(1, 5, commandHint(p), PAPER);
+        label(1, 6, "A Best" AE "tigen   B Abbruch", GOLD);
     }
     else
     {
         const CrewActor *a = &j->crew.actors[p->slot];
-        if (p->message) label(1, 2, p->message, GOLD);
-        else if (a->action.type == CREW_WAIT_SIGNAL && !a->elapsed) label(1, 2, "Warte auf Funksignal", GOLD);
-        else if (p->mode == SEEK) label(1, 2, "Vorschau ...", PAPER);
-        else if (!playing && !editable(p, p->slot)) label(1, 2, "Pflichtplan", PAPER);
+        const char *waiting = 0;
         for (unsigned i = 0; i < editor.burglars; ++i)
         {
             const CrewActor *b = &j->crew.actors[i];
             if (b->action.type != CREW_WAIT_SIGNAL || b->elapsed || b->action.target != j->tracks[p->slot].id) continue;
-            name(p, 1, 3, i);
-            label(19, 3, "wartet auf Funk", GOLD);
+            waiting = j->plan.people[i]->name;
             break;
         }
+        if (p->message) label(1, 2, p->message, GOLD);
+        else if (!waiting)
+        {
+            label(1, 2, "Blick:", GOLD);
+            label(8, 2, facing(a->facing), PAPER);
+            label(20, 2, "X", GOLD);
+            number(22, 2, a->x);
+            label(30, 2, "Y", GOLD);
+            number(32, 2, a->y);
+        }
+        if (waiting)
+        {
+            unsigned short row = p->message ? 4 : 2;
+            shortName(1, row, waiting);
+            label(19, row, "wartet auf Funk", GOLD);
+        }
+        if (p->mode == STUCK && !editable(p, p->slot)) label(1, 3, "Pflichtplan", PAPER);
+        else actionLine(p);
         if (playing)
         {
-            label(1, 4, fast ? "Tempo x32" : "C halten: Tempo x32", PAPER);
-            label(1, 5, "B Zur" UE "ck zur Planung", GOLD);
+            label(1, 5, fast ? "Tempo x32" : "C halten: Tempo x32", PAPER);
+            label(1, 6, "B Zur" UE "ck zur Planung", GOLD);
         }
         else
         {
-            label(1, 4, "Kreuz: Gehen   A Aktion   C+A Werkzeug", PAPER);
-            label(1, 5, editor.actors[p->slot].size ? "B Zur" UE "ck" : "B Ende", GOLD);
-            label(12, 5, "C Befehle    Start Einbruch", GOLD);
+            if (p->mode == SEEK) label(1, 5, "Vorschau ...", PAPER);
+            else if (p->mode == READY)
+            {
+                label(1, 5, "Kreuz: Gehen", PAPER);
+                if (p->suggested.type == CREW_USE && p->suggested.param - MARKET_TOOL < MARKET_TOOLS)
+                    label(17, 5, "C+A: Werkzeug w" AE "hlen", PAPER);
+            }
+            label(1, 6, editor.actors[p->slot].size ? "B R" UE "ckg" AE "ngig" : "B Ende", GOLD);
+            label(14, 6, "C Befehle  Start Einbruch", GOLD);
         }
     }
     panelShow();
@@ -440,9 +579,8 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         }
         else if (p.mode == READY && (pressed & PAD_A))
         {
-            CrewAction a;
-            if (jobSuggest(world, p.slot, &a)) record(&p, a);
-            else p.message = "Keine Aktion in Reichweite";
+            if (p.suggested.type) record(&p, p.suggested);
+            else p.message = "Stell dich direkt vor das Ziel.";
         }
         else if (p.mode == READY && dir)
         {
