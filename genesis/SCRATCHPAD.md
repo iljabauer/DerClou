@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Desktop observation comparison — 2026-12-22
+
+- [Profi SDL playback](tests/desktop/README.md#building-observation) with
+  dummy video/audio matched 112 cases, 5,688 events and 116,231 controlled
+  strike draws. The 70 full days, 41 stops and Buckingham Palace refusal
+  cover the original `Bubble` timeout and duplicate timestamps. The fixture
+  bypasses story locks. The controller checks use the cartridge RNG instead.
+  Next: repeat in the integrated validation run.
+
 ## Observation controls — 2026-12-22
 
 - Choose **Beobachten** outside a London target, press **C** on the hotel

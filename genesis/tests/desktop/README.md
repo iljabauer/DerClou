@@ -12,6 +12,21 @@ sides of each opening and closing boundary within the day. Repeated boundary
 times count separately. This isolates `StdHandle(GO)` from taxi destination
 selection, story interrupts and the cartridge interface.
 
+## Building observation
+
+After building the cartridge, run `python3 -B genesis/tests/desktop/observation.py`
+with the same SDL dependencies. The test scripts timeouts and clicks in the
+original Profi `StdHandle(INVESTIGATE)` and `Bubble`, bypasses story unlocks
+and feeds identical strike draws to `invest.c` and the host-compiled
+`observeBuilding`. It checks all 26 schedules and the Buckingham refusal:
+112 cases, 5,688 events and 116,231 draws. Each event in
+`build/genesis/desktop/observation/desktop.log` records draws so far, day,
+clock minute, knowledge, strike, displayed minute and German text. Comparison
+allows the HUD glyph substitutions and reflow of the two untimed notices.
+At Tante Emma from 14:52, the 15:15 patrol displays 15:14; clicking it ends
+the search at 15:50. At the Tower later patrols can overwrite that first
+click. This checks simulation and text, excluding pad input and retail RNG.
+
 ## Desktop burglary playback
 
 From the repository root, with Python 3.9+, `cc`, `pkg-config`, SDL2 and

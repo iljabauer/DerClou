@@ -80,6 +80,7 @@ def validate(work, jobs, *, local_release=False):
                   ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
+        checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
         for hz in ('60', '50'):
             for name in ('alternate', 'lookout', 'fatigue', 'password_ui', 'cues'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
