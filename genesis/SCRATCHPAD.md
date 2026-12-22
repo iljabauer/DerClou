@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Observation timing — 2026-12-22
+
+- Host tests passed for the initial wait, patrols, knowledge, strike, midnight,
+  cancellation and full-day limit. A separate host sweep ran all 37,440
+  starting minutes across the 26 schedules. The local strike sequence is
+  deterministic; the desktop comparison can supply its own draws.
+- `Investigate` tests the initial patrol after advancing one minute but
+  prints the previous time. The 24-hour limit starts at the first scheduled
+  event. Later patrols during that initial search can replace a stop request.
+  Next: keep B latched through the search in the controller interface.
+
 ## Observation schedules — 2026-12-22
 
 - Converted 457 `INVESTID.TXT` lines across 26 Profi targets, including the

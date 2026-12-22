@@ -28,6 +28,7 @@ if __name__ == '__main__':
     run('game', 'game', 'market')
     run('london')
     run('observation_data')
+    run('observation', 'observation', 'observation_data', 'campaign', 'market', 'narrative')
     run('narrative')
     run('campaign', 'campaign', 'market', 'narrative')
     run('agency', 'agency', 'campaign', 'market', 'narrative', 'london')
