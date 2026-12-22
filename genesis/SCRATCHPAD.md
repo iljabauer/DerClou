@@ -1,5 +1,21 @@
 # Genesis port scratchpad
 
+## Dialogue portraits — 2026-12-22
+
+- ROM `2e53ae2cebc5ee25924f937a647371dba99be8652073dbd85981ff108c8b6493`,
+  checksum `06FA`, 2,081,076 bytes linked, 16,076 bytes free before SRAM.
+  Bundled Mac ROM matched. Shared opening patterns and packed 4bpp portraits
+  fit 65 pictures, including the phone, letter, disguises and birthday guests.
+- Instrumented the isolated SDL Profi `Say` calls in `build/genesis/portrait-pc/`:
+  Matt 7, Ben 70, narrator 125 around the call home. GX hotel captures in
+  `build/genesis/portraits.png`; `cartridge.py` compares the speaker crops.
+  `check.py` and the SDL panel diagnostic passed. `cartridge.py`, `longplay.py`
+  through the solo credits and `profile_rom.py` passed at 50/60 Hz with matching
+  SRAM, 35,228 static bytes and 15,188 minimum free heap bytes.
+- Next: check the six-pixel text on hardware and visually confirm the rarer
+  guests. Picture 74 uses Neil's third cell on the only row of FACES2, since
+  the listed second row is outside the source image. No DOS or hardware run.
+
 ## Presentation and controller pass — 2026-12-22
 
 - ROM `19fe9896fc796c07becfff3cea4d3c183af3a0c12e5eda554ebd71d745d12868`,

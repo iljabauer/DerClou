@@ -44,13 +44,19 @@ static void heading(const Trip *trip, const char *title)
     label(34, 0, time, GOLD);
 }
 
+// TCMAIN.DAT portraits and story.c Say overrides (notably ST_31_OLD).
+typedef struct { const char *name; unsigned short picture; } Speaker;
+static const Speaker matt = {"Matt Stuvysunt", 7}, ben = {"Ben Riggley", 70},
+    john = {"John Gludo", 83}, jim = {"Jim Danner", 129}, dan = {"Dan Stanford", 63},
+    narrator = {"Matt Stuvysunt (Erz" AE "hler)", 125};
+
 // Six lines per page. The dialogue below follows STORY_0D.TXT, using the
 // panel's umlauts and spelling out glyphs missing from the HUD (ss, Ue...).
-static void say(const Trip *trip, const char *speaker, const char *text)
+static void say(const Trip *trip, Speaker speaker, const char *text)
 {
     while (*text)
     {
-        heading(trip, speaker);
+        heading(trip, speaker.name);
         for (unsigned short y = 2; y <= 7 && *text; ++y)
         {
             char line[39];
@@ -68,23 +74,25 @@ static void say(const Trip *trip, const char *speaker, const char *text)
             while (*text == ' ') ++text;
         }
         label(1, 9, "A Weiter", GOLD);
+        if (speaker.picture) panelPortrait(speaker.picture);
         panelShow();
         press(PAD_A | PAD_START);
     }
 }
 
-static int choose(const Trip *trip, const char *title, const char *const *items,
+static int choose(const Trip *trip, Speaker title, const char *const *items,
                   int count, int cursor, int wait, const char *footer)
 {
     while (1)
     {
-        heading(trip, title);
+        heading(trip, title.name);
         for (int i = 0; i < count; ++i)
         {
             if (cursor == i) label(1, i + 2, ">", GOLD);
             label(3, i + 2, items[i], cursor == i ? GOLD : PAPER);
         }
         label(1, 9, footer, GOLD);
+        if (title.picture) panelPortrait(title.picture);
         panelShow();
         unsigned short key = press(PAD_UP | PAD_DOWN | PAD_A | PAD_START | PAD_B | (wait ? PAD_C : 0));
         if (key & PAD_B) return CANCEL;
@@ -97,12 +105,8 @@ static int choose(const Trip *trip, const char *title, const char *const *items,
 
 static int reply(const Trip *trip, const char *const *items, int count)
 {
-    return choose(trip, "Matt Stuvysunt", items, count, 0, 0, "A Antworten    B Abbruch");
+    return choose(trip, matt, items, count, 0, 0, "A Antworten    B Abbruch");
 }
-
-static const char matt[] = "Matt Stuvysunt";
-static const char ben[] = "Ben Riggley";
-static const char john[] = "John Gludo";
 
 // tcDoneHotelReception. Goldberg gets in without paying; a failed attempt
 // locks out the bluff but unlocks the same two cab destinations.
@@ -176,11 +180,11 @@ static int reception(Trip *trip)
 static int callHome(Trip *trip)
 {
     // ST_31: the prerequisite for FirstMeetingBriggs (event 91 -> 92).
-    say(trip, matt, "Home Sweet Home. In meinem Gem" UE "t breitete sich Frieden aus. Das sch" AE "bige Zimmer "
+    say(trip, narrator, "Home Sweet Home. In meinem Gem" UE "t breitete sich Frieden aus. Das sch" AE "bige Zimmer "
         "konnte meine gute Laune in keinster Weise beeintr" AE "chtigen, und so beschloss ich, den einzigen Menschen, "
         "den ich auf der ganzen Welt wirklich kannte, anzurufen.");
     say(trip, matt, "Hallo Mami.");
-    say(trip, matt, "W" UE "rde man nun dem Rest der Unterhaltung beiwohnen, k" AE "me man unweigerlich zu dem Schluss, "
+    say(trip, narrator, "W" UE "rde man nun dem Rest der Unterhaltung beiwohnen, k" AE "me man unweigerlich zu dem Schluss, "
         "ich sei infantil. Jedoch kann ich zu meiner Verteidigung sagen, dass mein Vater vorallem in meiner Kindheit "
         "nie sehr viel Zeit f" UE "r mich hatte und daraus eine tiefe Beziehung zu meiner Mutter resultierte, die sich "
         "teilweise auch in einer " AE "usserst verniedlichenden Sprache zeigte. Ausserdem war meine Mutter ein wahrer Schatz. "
@@ -222,21 +226,21 @@ static int danner(Trip *trip)
     };
     if (trip->cash < ROOM_PRICE)
     {
-        say(trip, "Jim Danner", "Entschuldigen Sie! Sie sehen jemandem, den ich kenne, sehr " AE "hnlich. "
+        say(trip, jim, "Entschuldigen Sie! Sie sehen jemandem, den ich kenne, sehr " AE "hnlich. "
             "Sind Sie zuf" AE "llig verwandt mit Sir Henry Of Yorkshire?");
         int answer = reply(trip, options, 3);
         if (answer == CANCEL) return 0;
         if (answer == 2)
-            say(trip, "Jim Danner", "Habe ich es doch gewusst! Meine Augen haben sich nicht geirrt. Wie geht es Sir Henry? "
+            say(trip, jim, "Habe ich es doch gewusst! Meine Augen haben sich nicht geirrt. Wie geht es Sir Henry? "
                 "- Sicher gut, nicht? Ach, wenn Sie w" UE "ssten, was wir alles gemeinsam erlebt haben... seltsam er hat mir "
                 "nie von Ihnen erz" AE "hlt... naja, ich muss weiter. Richten Sie Ihrem Onkel meine besten Empfehlungen aus "
                 "und... bevor ich es vergesse - hier haben Sie 20 Pfund. Ich schulde sie Ihrem Onkel - wenn Sie so nett "
                 "w" AE "ren und sie ihm " UE "berbringen w" UE "rden. Also, hat mich gefreut, Sie kennenzulernen. Ich muss weiter. Sch" OE "nen Tag noch.");
         else
         {
-            say(trip, "Jim Danner", answer ? "Entschuldigen Sie - aber Sie sehen seinem Neffen sehr " AE "hnlich. Ich habe mich wohl geirrt."
+            say(trip, jim, answer ? "Entschuldigen Sie - aber Sie sehen seinem Neffen sehr " AE "hnlich. Ich habe mich wohl geirrt."
                 : "Sir Henry of Yorkshire. Aber entschuldigen Sie - ich muss mich wohl geirrt haben.");
-            say(trip, "Jim Danner", "Ich h" AE "tte es ja eigentlich wissen m" UE "ssen, dass ein Yorkshire nicht einfach 20 Pfund verliert. "
+            say(trip, jim, "Ich h" AE "tte es ja eigentlich wissen m" UE "ssen, dass ein Yorkshire nicht einfach 20 Pfund verliert. "
                 "Gl" UE "cklicherweise habe ich mit meinen alten Augen genau erkannt, dass Ihnen das Geld aus der Tasche gefallen ist. "
                 "Gehen Sie in Zukunft sorgsamer mit Ihrem Geld um, sonst stehen Sie noch irgendwann einmal mittellos auf der Strasse! "
                 "Wer das Pfund nicht ehrt, ist den Schilling nicht wert! Einen sch" OE "nen Tag noch.");
@@ -257,7 +261,7 @@ static int taxi(Trip *trip, int previous)
     if (!trip->freeRide)
     {
         say(trip, matt, "Aehh ich m" OE "chte gerne ...");
-        say(trip, "Dan Stanford", "Ueberraschung!!! mmh... Junger Mann, ich, Dan Stanford, habe die grosse Ehre Ihnen "
+        say(trip, dan, "Ueberraschung!!! mmh... Junger Mann, ich, Dan Stanford, habe die grosse Ehre Ihnen "
             "mitzuteilen, dass Sie der 1000000. Gast unseres Taxiunternehmens sind. Ja, nun staunen Sie und sperren "
             "Mund und Augen auf. Sie ahnen nicht, wie der Gewinn des ausgesetzten Preises Ihr Leben ver" AE "ndern wird. "
             "Und hier ist er: Ein Jahr Freifahrt in London mit unseren Taxis!");
@@ -266,7 +270,9 @@ static int taxi(Trip *trip, int previous)
     }
     for (int i = first; i < 4; ++i) items[i - first] = londonName(stops[i]);
     items[4 - first] = "...doch nicht!";
-    int choice = choose(trip, "Taxi", items, 5 - first, trip->taxiIndex, 0, "A Fahren    B Doch nicht");
+    // DoneTaxi uses Bubble's default speaker, Matt.
+    int choice = choose(trip, (Speaker){"Taxi", matt.picture}, items, 5 - first, trip->taxiIndex, 0,
+                        "A Fahren    B Doch nicht");
     if (choice == CANCEL || choice == 4 - first)
         say(trip, matt, "Entschuldigen Sie, aber ich wollte nur mal ein Taxi von innen sehen. Wiedersehen.");
     else
@@ -288,7 +294,7 @@ static int walk(Trip *trip, int here)
     int cursor = 0;
     while (1)
     {
-        int choice = choose(trip, londonName(here), items, loc->exitCount, cursor, wait,
+        int choice = choose(trip, (Speaker){londonName(here), 0}, items, loc->exitCount, cursor, wait,
             wait ? "A Gehen    C Warten 1h    B Abbruch" : "A Gehen    B Abbruch");
         if (choice == CANCEL) return CANCEL;
         if (choice == WAIT_HOUR)
@@ -303,7 +309,7 @@ static int walk(Trip *trip, int here)
             if (!gameAdvance(&trip->clock, loc->minutes)) return CANCEL;
             return to;
         }
-        say(trip, items[cursor], "Es ist geschlossen!");
+        say(trip, (Speaker){items[cursor], 0}, "Es ist geschlossen!");
     }
 }
 

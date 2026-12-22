@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 out=build/genesis/sdl
 mkdir -p "$out"
-for name in kiosk london market streets buildings; do
+for name in kiosk london market streets buildings portraits; do
     python3 -B "tools/genesis/convert_$name.py" "$out"
 done
 python3 -B tools/genesis/convert_story.py "$out/narrative_data.h"

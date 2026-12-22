@@ -87,7 +87,17 @@ static void showPage(const Page *page)
     for (u16 i = 0; i < page->count; i += 96)
     {
         u16 count = min(96, page->count - i);
-        VDP_loadTileData((const u32 *)(page->tiles + i * 16), bank + i, count, DMA_QUEUE);
+        u16 *out = panelBatch.words;
+        for (u16 j = 0; j < count; ++j)
+        {
+            const u16 *pairs = panel_patterns + page->tiles[i + j] * 4;
+            for (u16 k = 0; k < 4; ++k)
+            {
+                const u16 *src = panel_pairs + pairs[k] * 4;
+                for (u16 n = 0; n < 4; ++n) *out++ = *src++;
+            }
+        }
+        VDP_loadTileData((const u32 *)panelBatch.lines, bank + i, count, DMA_QUEUE);
         SYS_doVBlankProcess();
         audioTick();
     }

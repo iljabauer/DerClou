@@ -11,6 +11,7 @@ static const char *script;
 static char rows[10][41], keys[128];
 static unsigned short held, heldFrames, count;
 static int closed, ticket, loan, fortune, pub;
+static unsigned short picture;
 
 void travelScene(unsigned short location)
 {
@@ -20,8 +21,11 @@ void travelScene(unsigned short location)
 
 void panelClear(void)
 {
+    picture = 0;
     for (unsigned i = 0; i < 10; ++i) memset(rows[i], ' ', 40);
 }
+
+void panelPortrait(unsigned short id) { picture = id; }
 
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
@@ -36,6 +40,13 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
+    if (strstr(rows[0], "Ben Riggley")) assert(picture == 70);
+    else if (strstr(rows[0], "Dan Stanford")) assert(picture == 63);
+    else if (strstr(rows[0], "John Gludo")) assert(picture == 83);
+    else if (strstr(rows[0], "Jim Danner")) assert(picture == 129);
+    else if (strstr(rows[2], "Home Sweet Home") || strstr(rows[2], "rde man nun")) assert(picture == 125);
+    else if (strstr(rows[2], "Hallo Mami.") || strstr(rows[9], "Antworten")) assert(picture == 7);
+    else if (strstr(rows[9], "A Gehen")) assert(!picture);
     if (strstr(rows[2], "Es ist geschlossen!")) ++closed;
     if (strstr(rows[2], "Ueberraschung!!!")) ++ticket;
     if (strstr(rows[0], "$13")) ++loan;

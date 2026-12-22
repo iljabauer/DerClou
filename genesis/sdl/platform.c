@@ -8,6 +8,7 @@
 #include "travel.h"
 #include "panel.h"
 #include "panel_font.h"
+#include "portrait.h"
 
 typedef struct {
     const unsigned short *data;
@@ -24,6 +25,7 @@ static SDL_GameController *pad;
 static Controller script;
 static Uint32 pixels[224][320];
 static char rows[10][41];
+static Uint8 rowGold[10];
 static unsigned short height, held;
 
 static void fail(void)
@@ -146,6 +148,7 @@ void panelInit(unsigned short firstTile, unsigned short count)
 
 void panelClear(void)
 {
+    memset(rowGold, 0, sizeof rowGold);
     for (int y = 0; y < height; ++y) memset(rows[y], ' ', 40);
     memset(pixels + 224 - height * 8, 0x22, height * 8 * sizeof pixels[0]);
 }
@@ -154,12 +157,42 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 {
     static const Uint16 gold[] = {0, 0x222, 0x4ae}, paper[] = {0, 0x222, 0xcee};
     if (y >= height) return;
+    if (color == GOLD) rowGold[y] = 1;
     while (*text && x < 40)
     {
         unsigned glyph = (unsigned char)*text++ - 32u;
         if (glyph >= PANEL_FONT_COUNT) glyph = '?' - 32;
         rows[y][x] = glyph + 32;
         tile(x++, 28 - height + y, hud_tiles + 16 * glyph, color == GOLD ? gold : paper);
+    }
+}
+
+void panelPortrait(unsigned short picture)
+{
+    static const Uint16 paper[] = {0, 0x222, 0xcee};
+    const Portrait *face = portraitFor(picture);
+    if (!face || height != 10) return;
+    Uint16 tiles[FACE_TILES * 16];
+    portraitDecode(face, tiles);
+    for (int y = 0; y < 9; ++y)
+    {
+        Uint8 glyphs[40] = {0};
+        unsigned int line[30 * 8];
+        for (int x = 0; x < 38; ++x) glyphs[x] = rows[y][x+1] - 32;
+        portraitLine(glyphs, line);
+        for (int x = 0; x < 8; ++x)
+            tile(1+x, 18+y, tiles + 16 * (y*8+x), face->palette);
+        tile(9, 18+y, hud_tiles, paper);
+        for (int x = 0; x < SPEECH_WIDTH; ++x)
+        {
+            Uint16 words[16];
+            for (int i = 0; i < 8; ++i)
+            {
+                words[2*i] = line[8*x+i] >> 16;
+                words[2*i+1] = line[8*x+i];
+            }
+            tile(10+x, 18+y, words, rowGold[y] ? face->palette : paper);
+        }
     }
 }
 

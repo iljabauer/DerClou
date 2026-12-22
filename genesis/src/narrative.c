@@ -163,6 +163,7 @@ static const char *show(const NarrativeText *t, const char *page, unsigned selec
         label(1, 9, "A Weiter    B Zur" UE "ck", GOLD);
         if (*page) label(36, 9, "...", GOLD);
     }
+    if (t->portrait) panelPortrait(t->portrait);
     panelShow();
     return page;
 }

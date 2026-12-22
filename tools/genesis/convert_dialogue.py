@@ -146,7 +146,7 @@ def draw(font, heading, lines, footer, selected=None):
     return pixels
 
 
-def emit_page(header, name, pixels, speaker):
+def emit_page(header, name, pixels, speaker, patterns):
     # Each page has a local tile dictionary; only two pages need VRAM.
     tiles = {}
     indices = []
@@ -154,9 +154,7 @@ def emit_page(header, name, pixels, speaker):
         for x in range(0, 320, 8):
             tile = bytes(v for row in pixels[y:y+8] for v in row[x:x+8])
             indices.append(tiles.setdefault(tile, len(tiles)))
-    words = [(a << 12) | (b << 8) | (c << 4) | d for tile in tiles
-             for a, b, c, d in zip(*[iter(tile)] * 4)]
-    write_array(header, name + '_tiles', words)
+    write_array(header, name + '_tiles', [patterns.setdefault(t, len(patterns)) for t in tiles])
     write_array(header, name + '_map', indices)
     return f'    {{{name}_tiles, {name}_map, {len(tiles)}, {speaker}}},\n', len(tiles)
 
@@ -165,11 +163,12 @@ def generate(header):
     font = read_ilbm('MENU.FNT', indexed=True)
     sections = story()
     entries = []
+    patterns = {}
     write_array(header, 'ui_palette', PALETTE)
 
     def page(speaker, *args):
         pixels = draw(font, *args)
-        entries.append(emit_page(header, f'page_{len(entries)}', pixels, speaker))
+        entries.append(emit_page(header, f'page_{len(entries)}', pixels, speaker, patterns))
 
     def speech(key, final='Weiter'):
         speaker = 'OLD_MATT' if key == 'ST_30_OLD' else 'MATT' if key.startswith('BRIGGS_MATT') else 'BRIGGS'
@@ -208,6 +207,13 @@ def generate(header):
     header.write(f'#define DECLINE {len(entries)}\n')
     speech('BRIGGS_BRIGGS_5')
 
+    # Share repeated glyphs, headings and key legends across the opening.
+    # Each global tile is four pairs of scanlines, expanded in DMA batches.
+    pairs = {}
+    write_array(header, 'panel_patterns', [pairs.setdefault(tile[i:i+16], len(pairs))
+                                         for tile in patterns for i in range(0, 64, 16)])
+    write_array(header, 'panel_pairs', [(a << 12) | (b << 8) | (c << 4) | d for pair in pairs
+                                        for a, b, c, d in zip(*[iter(pair)] * 4)])
     header.write(f'#define MENU_TILES {max(size for _, size in entries[:len(menu)])}\n')
     largest = max(size for _, size in entries[len(menu):])
     header.write(f'#define PANEL_TILES {largest}\n')

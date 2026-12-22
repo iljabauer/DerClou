@@ -8,8 +8,9 @@
 static char screen[10][41], pages[32][41];
 static unsigned frame, pageCount, held;
 static const char *buttons;
+extern unsigned short shownPortrait;
 
-void panelClear(void) { memset(screen, 0, sizeof(screen)); }
+void panelClear(void) { memset(screen, 0, sizeof(screen)); shownPortrait = 0; }
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
     assert(y < 10 && x + strlen(text) <= 40);
@@ -61,6 +62,7 @@ static void reader(void)
         assert(t && narrativeText(t->key) == t && *t->text);
         pad("");
         assert(narrativeRead(t->key) == 0);
+        assert(shownPortrait == t->portrait);
         assert(!strcmp(screen[0] + 1, t->speaker));
         for (unsigned j = 0; j < t->choices; ++j)
         {

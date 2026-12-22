@@ -44,7 +44,7 @@ def read_ilbm(name, *, indexed=False, with_palette=False):
     width, height, planes, mask, compression, key = struct.unpack_from(
         ">HH4xBBBxH", chunks[b"BMHD"]
     )
-    if planes != 8 or mask not in (0, 2) or compression != 1:
+    if planes != 8 or mask not in (0, 2) or compression not in (0, 1):
         raise ValueError(f"Unsupported ILBM format: {name}")
     # Work in the VDP's 3-bit-per-channel color space from here on.
     colors = [tuple((c * 7 + 127) // 255 for c in rgb)
@@ -54,7 +54,9 @@ def read_ilbm(name, *, indexed=False, with_palette=False):
 
     # Each scanline contains all eight planes, each padded to a word.
     stride = 2 * ((width + 15) // 16)
-    body = unpack_body(chunks[b"BODY"], stride * planes * height)
+    body = chunks[b"BODY"]
+    if compression:
+        body = unpack_body(body, stride * planes * height)
     rows = []
     for y in range(height):
         row = bytearray(width)
@@ -88,11 +90,12 @@ def distance(a, b):
     return 3 * r * r + 4 * g * g + 2 * blue * blue
 
 
-def make_palette(counts, distances):
+def make_palette(counts, distances, reserved=()):
     # Greedily add the color that most reduces total weighted squared error.
     # Slot zero is transparent: only pixels quantized to black can use it.
-    palette = [BLACK]
-    errors = {c: 1000 for c in counts if c != BLACK}
+    palette = [BLACK, *reserved]
+    errors = {c: min((distances[c][r] for r in reserved), default=1000)
+              for c in counts if c not in palette}
     while errors and len(palette) < 16:
         def gain(candidate):
             return sum(counts[c] * max(0, error - distances[c][candidate])
@@ -106,9 +109,9 @@ def make_palette(counts, distances):
     return palette + [BLACK] * (16 - len(palette))
 
 
-def fit_palettes(tiles, banks):
+def fit_palettes(tiles, banks, reserved=()):
     histograms = [Counter(tile) for tile in tiles]
-    colors = sorted({c for hist in histograms for c in hist})
+    colors = sorted({c for hist in histograms for c in hist}.union(reserved))
     distances = {a: {b: distance(a, b) for b in colors} for a in colors}
     # Seed the pub's two banks with warm and cool tiles. Alternate fitting
     # palettes and assigning each tile to its lowest-error bank.
@@ -125,7 +128,7 @@ def fit_palettes(tiles, banks):
         groups = [Counter() for _ in range(banks)]
         for bank, hist in zip(choices, histograms):
             groups[bank].update(hist)
-        palettes = [make_palette(group, distances) for group in groups]
+        palettes = [make_palette(group, distances, reserved) for group in groups]
         lookups = []
         errors = []
         for palette in palettes:
@@ -152,8 +155,8 @@ def fit_palettes(tiles, banks):
     return best
 
 
-def convert(name, tiles, banks=1):
-    palettes, lookups, choices = fit_palettes(tiles, banks)
+def convert(name, tiles, banks=1, reserved=()):
+    palettes, lookups, choices = fit_palettes(tiles, banks, reserved)
     words = []
     patterns = {}
     tilemap = []

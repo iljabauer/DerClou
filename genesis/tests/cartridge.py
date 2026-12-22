@@ -186,6 +186,15 @@ class Console:
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
 
 
+def portrait(game):
+    # Crop just the speaker, excluding the moving scene and the text.
+    frame = game.screen()
+    size = game.pixel_size
+    face = b''.join(frame[(y*320+8)*size:(y*320+72)*size] for y in range(144, 216))
+    check(len(set(struct.iter_unpack(f'{size}s', face))) > 4, 'missing dialogue portrait')
+    return face
+
+
 def pub(game, title):
     game.tap('down', 'a')
     briggs = game.screen()
@@ -197,7 +206,15 @@ def pub(game, title):
     game.tap('b', 'a')
     # Background animation is time dependent. Compare the menu only via
     # the subsequent route: Holland St, hotel, Goldberg, Mami, pub.
-    game.tap(*HOTEL, wait=25)
+    # SDL Say sequence: Matt 7, Ben 70, Matt 7, Ben 70, then narrator 125
+    # on either side of Matt's "Hallo Mami.". Check actual cartridge pixels.
+    faces = {}
+    for i, button in enumerate(HOTEL):
+        game.tap(button, wait=25)
+        if i in (1, 2, 4, 5, 9, 11, 13):
+            faces[i] = portrait(game)
+    check(faces[1] == faces[4] == faces[11] and faces[2] == faces[5] and faces[9] == faces[13]
+          and len(set(faces.values())) == 3, 'wrong speaker at reception or during the call home')
     check(game.screen() == briggs, 'station did not lead to pub')
     game.tap('b', 'a', *HOTEL, wait=25)
     check(game.screen() == briggs, 'station backtracking')

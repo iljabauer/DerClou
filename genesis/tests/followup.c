@@ -5,7 +5,8 @@
 #include "panel.h"
 
 static unsigned frame, buttons;
-void panelClear(void) { }
+extern unsigned short shownPortrait;
+void panelClear(void) { shownPortrait = 0; }
 void panelShow(void) { }
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
@@ -32,6 +33,7 @@ static void checkBook(void)
         assert(t && followupText(t->key) == t && *t->speaker && *t->text);
         frame = 0;
         assert(followupRead(t->key) == 0);
+        assert(shownPortrait == t->portrait);
     }
     const NarrativeText *choice = followupText("ST_18_MATT_0");
     assert(!strcmp(narrativeResponse(choice, 0), "Das kann ich nicht."));

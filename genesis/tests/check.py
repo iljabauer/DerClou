@@ -13,6 +13,8 @@ SOURCES = ROOT / 'genesis/src'
 def run(test, *modules, flags=()):
     exe = BUILD / ('check-' + test)
     sources = [SOURCES / (module + '.c') for module in modules or (test,)]
+    if 'narrative' in modules or test == 'narrative':
+        sources.append(ROOT / 'genesis/tests/portrait.c')
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
                     '-Werror', '-I', SOURCES, '-I', BUILD / 'project/inc', *flags,
                     *sources, ROOT / f'genesis/tests/{test}.c', '-o', exe], cwd=ROOT, check=True)
