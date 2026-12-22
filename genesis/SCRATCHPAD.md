@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Confirming an unequipped plan — 2026-12-22
+
+- The original organization check permits the Fiat and driver without a
+  purchase. Down, A twice, Down twice, A twice, Start twice hires Justin
+  and confirms this warning with £18 left. Any other input dismisses the
+  warning. The quick editor still requires a crowbar. Optimized and sanitized
+  organization tests passed. Next: restore the empty escape in London.
+
 ## Picking and dropping individual loot types — 2026-12-22
 
 - C+A when taking loot and Left/Right in **Beute ablegen** select the

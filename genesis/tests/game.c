@@ -103,7 +103,9 @@ static void checkAdventure(void)
     uint32_t money = game.money;
     assert(marketBuy(&shop, &money, GAME_CROWBAR, 0) == MARKET_OK && money == 12);
     GameU32 tools = shop.owned.tools, cars = shop.owned.cars;
-    assert(!gameOrganize(&game, 18, game.tools, cars, PAUL, share, 152));
+    GameState unarmed = game;
+    assert(gameOrganize(&unarmed, 18, game.tools, cars, PAUL, share, 152));
+    assert(gameValid(&unarmed) && !gameFinish(&unarmed, 190, 215));
     assert(!gameOrganize(&game, 18, tools, cars, PAUL, share, 152));
     assert(!gameOrganize(&game, 12, tools, cars, MARKET_MATT, share, 152));
     assert(!gameOrganize(&game, 12, tools, cars, GAME_BRIGGS, share, 152));

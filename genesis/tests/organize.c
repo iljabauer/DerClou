@@ -12,7 +12,7 @@ static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat, scene;
 static int inspected, soldOut, broke, refused, result, soldCar, boughtCar;
-static int axeOnly, hammerOnly, pair, reset, toolHint;
+static int axeOnly, hammerOnly, pair, reset, toolHint, warnings;
 
 void travelScene(unsigned short location) { scene = location; }
 void investigate(unsigned long buildingId)
@@ -49,6 +49,12 @@ void panelShow(void)
     if (scene == LONDON_PARKING && strstr(rows[0], "$173")) ++boughtCar;
     if (strstr(rows[0], "KIOSK / ORGANISATION"))
     {
+        if (strstr(rows[2], "Dir fehlen Werkzeuge"))
+        {
+            assert(strstr(rows[4], "Brecheisen oder Axt und Hammer"));
+            assert(strstr(rows[9], "Start Trotzdem planen") && strstr(rows[9], "B Zur" UE "ck"));
+            ++warnings;
+        }
         if (strstr(rows[2], "Nur Axt")) ++axeOnly;
         if (strstr(rows[2], "Nur Hammer")) ++hammerOnly;
         if (strstr(rows[2], "Axt und Hammer")) ++pair;
@@ -68,6 +74,8 @@ unsigned short nextFrame(void)
     {
         case 'U': return held = PAD_UP;
         case 'D': return held = PAD_DOWN;
+        case 'L': return held = PAD_LEFT;
+        case 'R': return held = PAD_RIGHT;
         case 'A': return held = PAD_A;
         case 'B': return held = PAD_B;
         case 'C': return held = PAD_C;
@@ -85,14 +93,14 @@ static GameState prepareTrip(const char *keys, int commit, unsigned char trip)
     assert(!gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     GameState original = game;
     script = keys;
+    warnings = 0;
     held = PAD_A;
     repeat = 2;
     assert(organize(&game) == commit && !*script && gameValid(&game));
     if (!commit) assert(!memcmp(&game, &original, sizeof(game)));
     else
     {
-        assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) ||
-               (gameRelation(&game, GAME_HAS, 9504) && gameRelation(&game, GAME_HAS, 9503)));
+        assert(gameKioskTools(game.tools) || warnings);
         assert(game.driver != MARKET_MATT && marketPerson(game.driver)->ability[0]);
         assert(gameRelation(&game, GAME_JOINED_BY, game.driver));
         assert(!organize(&game));
@@ -104,8 +112,12 @@ static GameState prepare(const char *keys, int commit) { return prepareTrip(keys
 
 int main(void)
 {
-    // Early Start cannot bypass the required purchase, driver or car choice.
+    // Even two Start presses cannot bypass the driver or car choice.
     prepare("SB", 0);
+    prepare("DAA" "SSB", 0);
+    assert(!warnings);
+    prepare("DDAA" "SSB", 0);
+    assert(!warnings);
     prepare("AABSB", 0);
     prepare("AABAASB", 0);
     prepare("AABAA" "ACCABB", 0); // sell the car then cancel the whole draft
@@ -114,7 +126,7 @@ int main(void)
     // and balance from tests/reference/pc_story.json, with a legal driver.
     GameState game = prepare("UUA" "AAB" "AA" "AA" "S", 1);
     assert(inspected == 1 && game.driver == 9840 && game.share == 53);
-    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(!warnings && gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
     assert(game.minute == 819 && game.money == 12);
     settle(&game); // no escape yet
@@ -143,14 +155,27 @@ int main(void)
     assert(soldCar && boughtCar && game.driver == 9851);
     assert(game.money == 10 && game.minute == 828 && gameRelation(&game, GAME_HAS, 9506));
 
-    // Hire Justin and choose the Fiat first. Neither tool on its own can
-    // start the job, even when both other requirements are already met.
-    prepare("DAA" "DDAA" "AUUABSB", 0);
-    prepare("DAA" "DDAA" "AUUUABSB", 0);
-    assert(axeOnly && hammerOnly && toolHint);
+    // With Justin and the Fiat, Start warns about an incomplete tool set.
+    // B cancels the warning; a separate B discards the draft.
+    prepare("DAA" "DDAA" "AUUABSBB", 0);
+    assert(warnings == 1 && axeOnly);
+    prepare("DAA" "DDAA" "AUUUABSBB", 0);
+    assert(warnings == 1 && hammerOnly && toolHint);
     game = prepare("AUUAUAB" "AA" "AA" "S", 1);
-    assert(pair && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(!warnings && pair && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(game.driver == 9840 && game.share == 53 && game.money == 11 && game.minute == 828);
+
+    // Only a new Start edge commits. A on Plan zeichnen also opens the
+    // warning. A cancelled draft keeps the driver and Fiat for shopping.
+    game = prepare("DAA" "DDAA" "SS", 1);
+    assert(warnings == 1 && game.tools == marketInitial.owned.tools && game.driver == 9840);
+    assert(game.minute == 810 && game.money == 18 && game.share == 53);
+    game = prepare("DAA" "DDAA" "AUUUAB" "UAS", 1);
+    assert(warnings == 1 && !gameKioskTools(game.tools) && gameRelation(&game, GAME_HAS, 9503));
+    assert(game.minute == 819 && game.money == 16);
+    game = prepare("DAA" "DDAA" "SASCSLSRSUSDSB" "AABS", 1);
+    assert(warnings == 7 && game.money == 12 && game.minute == 819);
+    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
 
     // Danner's gift leaves £28 after Briggs. Battery, gloves and axe leave
     // £1, too little for the hammer. C resets purchases and time, keeping Justin.
@@ -159,6 +184,6 @@ int main(void)
                        GAME_FREE_RIDE | GAME_BADGE | GAME_DANNER | GAME_GIFT | GAME_PAID_ROOM);
     assert(broke > before && reset && game.driver == 9840 && game.money == 21 && game.minute == 828);
     assert(!gameRelation(&game, GAME_HAS, 9518) && !gameRelation(&game, GAME_HAS, 9506));
-    puts("Organization: both kiosk tool sets, trade reset, crew, clock and settlement passed");
+    puts("Organization: kiosk tools, explicit override, trade reset, crew, clock and settlement passed");
     return 0;
 }

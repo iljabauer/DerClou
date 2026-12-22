@@ -141,7 +141,9 @@ static int validOrganization(const GameState *game)
     if (!game->share || game->share >= 100) return 0;
 
     MarketInventory owned = {game->tools, game->cars};
-    if (!gameKioskTools(game->tools) || !marketHas(&owned, GAME_FIAT)) return 0;
+    // tcCheckOrganisation permits going without equipment. The editor
+    // checks the actual tools for each lock, and the quick plan needs a bar.
+    if (!marketHas(&owned, GAME_FIAT)) return 0;
     if ((game->tools & marketInitial.owned.tools) != marketInitial.owned.tools) return 0;
     if (game->tools & ~(marketInitial.owned.tools | marketInitial.stock.tools)) return 0;
     if (game->cars & ~(marketInitial.stock.cars | ((GameU32)1 << (GAME_FIAT - MARKET_CAR)))) return 0;

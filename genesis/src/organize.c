@@ -26,7 +26,7 @@ static unsigned short input(const char *footer)
         unsigned short buttons = nextFrame();
         unsigned short pressed = buttons & ~held;
         held = buttons;
-        if (pressed & (PAD_UP | PAD_DOWN | PAD_A | PAD_B | PAD_C | PAD_START)) return pressed;
+        if (pressed & (PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT | PAD_A | PAD_B | PAD_C | PAD_START)) return pressed;
     }
 }
 
@@ -233,6 +233,15 @@ static const char *toolStatus(const MarketInventory *owned)
     return marketHas(owned, 9503) ? "Nur Hammer" : "offen";
 }
 
+static int confirmWithoutTools(const Preparation *job)
+{
+    heading("KIOSK / ORGANISATION", job->money);
+    label(1, 2, "Dir fehlen Werkzeuge.", GOLD);
+    label(1, 4, toolHint, PAPER);
+    label(1, 6, "Zum Best" AE "tigen Start dr" UE "cken.", PAPER);
+    return input("Start Trotzdem planen   B Zur" UE "ck") == PAD_START;
+}
+
 static void resetTrades(Preparation *job, const GameState *game)
 {
     // pc_story.json: 11:00 -> 13:32 including one visit to Mary. Charge
@@ -291,7 +300,11 @@ int organize(GameState *game)
         else if (!(key & PAD_A)) { cursor = move(cursor, OPTIONS, key); continue; }
         if (cursor == PLAN_JOB)
         {
-            if (needed != PLAN_JOB) { cursor = needed; continue; }
+            if (needed == TOOLS && job.driver && job.car == GAME_FIAT)
+            {
+                if (!confirmWithoutTools(&job)) { cursor = TOOLS; continue; }
+            }
+            else if (needed != PLAN_JOB) { cursor = needed; continue; }
             if (gameOrganize(game, job.money, job.shop.owned.tools, job.shop.owned.cars,
                              job.driver, marketMattShare(&job.contacts), job.minutes)) return 1;
             if (!traded) return 0;
