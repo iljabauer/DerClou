@@ -1,0 +1,41 @@
+{
+  "source": "SDL Profi, GamePlayMode 0, dummy audio/video, srand(1) at PlayStory and plan construction. Scripted menu and dialogue choices; delays and presentations skipped.",
+  "new_game": {
+    "date": "03.02.1953", "day": 712878, "minute": 543, "location": 58, "scene": 21495808,
+    "money": 3, "burglaries": 0, "tools": [9501, 9525],
+    "abilities": {"174": 40, "176": 20, "177": 30, "178": 50},
+    "join": [9801], "joined_by": [9801], "taxi_locations": [0, 58], "exits": [0, 8, 75]
+  },
+  "route": "GO Holland, GO hotel; HOTEL_MATT_1=0, HOTEL_MATT_2=1. After Mami calls, GO Holland, GO pub. BRIGGS_MATT_3=0. GO Holland, taxi to Watling, GO tools, buy crowbar, GO Watling, taxi to Holland, GO hotel, GO room.",
+  "columns": ["event", "location_during_event", "minute_after_event", "money_after_event"],
+  "before_plan": [
+    [22282240, 58, 550, 3], [21495808, 58, 570, 3], [20185088, 0, 578, 3],
+    [22544384, 48, 588, 3], [23855104, 3, 609, 3], [2097152, 3, 619, 3],
+    [20185088, 0, 627, 3], [24117248, 4, 660, 18], [2359296, 4, 675, 18],
+    [20185088, 0, 683, 18], [21233664, 8, 693, 18], [3670016, 8, 713, 18],
+    [20971520, 2, 721, 18], [3145728, 6, 737, 12], [20971520, 2, 745, 12],
+    [3670016, 8, 765, 12], [20185088, 0, 773, 12], [18612224, 48, 776, 12],
+    [31457280, 3, 795, 12], [46399488, 3, 812, 12]
+  ],
+  "hotel": {"MattHasHotelRoom": 2, "taxi_added": [1, 2]},
+  "briggs": {
+    "requires_event": 23855104, "knows_at_choice": 9805, "taxi_added_either_choice": [10, 12, 18, 20, 68],
+    "accept": {"return_scene": 2359296, "money_added": 15, "building": 509000, "exactlyness": 255, "strike": 5, "car": 15, "car_state": 80, "tools_added": []},
+    "decline": {"location": 60, "money": 3, "day": 712879,
+      "HOLY_MATT_0": {"return_scene": 45350912, "minute": 13},
+      "HOLY_MATT_1": {"return_scene": 20185088, "minute": 558, "loot": {"9634": 320}}
+    }
+  },
+  "shop": {"tool": 9510, "price": 6},
+  "solo_attempt": "tcChooseDriver(0) choosing Matt lacks Ability_Autos 173: PLAN_CANT_DRIVE, driver remains 0; tcCheckOrganisation returns 0 (PLAN_NO_DRIVER).",
+  "forced_solo": {
+    "override": "Set Organisation.DriverID=9801 and GuyCount=1, serialize the Phase 2 route and drive plPlayerAction directly. Stop at tcInitFahndung before evidence.",
+    "end_tick": 215, "seconds": 71, "escape_bits": 128, "plPlayer": 2, "event": 24641536,
+    "day": 712897, "minute": 615, "location": 59, "burglaries": 1, "money": 12, "loot": {"9602": 190},
+    "building_removed": 509000, "taxi_removed": 10, "car_state": 80, "tools": [9501, 9510, 9525]
+  },
+  "cartridge_shortcut_reproduction": {
+    "override": "Force Mami event count and route station directly to pub. Invoke StdHandle(PLAN) there, supply crowbar and force solo driver; call office Init without a departing scene duration.",
+    "choice_minute": 570, "accepted_minute": 603, "office_day": 712897, "office_minute": 396, "money": 18, "loot": {"9602": 190}
+  }
+}
