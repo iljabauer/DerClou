@@ -318,14 +318,24 @@ def second_job(game, sram, title):
                           ('right', 10), ('up', 9), ('a', 2), ('down', 1),
                           ('left', 10), ('down', 14), ('left', 19)]:
         game.tap(*([button] * count))
+    # Slot 2 contains the campaign and an obsolete kiosk plan. Confirm the
+    # replacement, undo one step, then restore both burglars before replay.
+    game.tap('c', 'up', 'down', 'right', 'a', 'a', wait=25)
+    raw = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')
+    check(raw[16384:16387] == b'PL\x01', f'no crew record in slot 2: {raw[16384:16394]!r}')
+    game.tap('b', wait=120)
+    game.tap('c', 'up', 'down', 'down', 'a', wait=35)
+    game.frames(90)
     game.tap('start')
     game.frames(260, 'c')
     game.frames(60)
     game.tap(*(['a'] * 7), 'c', 'down', 'a', 'a', 'a', 'b', wait=55)
     check(game.screen() == title, 'Tante Emma did not return to title')
     data = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
-    check(struct.unpack_from('>IH', data, 3) == (712897, 1094), 'second job date/time')
+    when = struct.unpack_from('>IH', data, 3)
+    check(when == (712897, 1094), f'second job date/time: {when}, milestone {data[15]}')
     check(data[13:18] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
+    check(data[6144:6147] == b'PL\x01', 'standalone team plan was lost')
     check(struct.unpack_from('>I', data, 314)[0] == 128, 'Tante Emma loot')
     check(data[506:510] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
     print(f'{game.hz} Hz: campaign reload, two surveys, Justin, Tante Emma £128 OK', flush=True)

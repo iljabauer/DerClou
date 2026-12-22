@@ -12,5 +12,6 @@ enum { PLANFILE_OK, PLANFILE_EMPTY, PLANFILE_PROTECTED, PLANFILE_CONFIRM,
 // A failed load never changes the editor. Shared scratch, not reentrant.
 int planFile(Editor *editor, const JobPlan *configuration, unsigned short slot,
              int save, int overwrite);
+int planFilePresent(unsigned short slot);
 
 #endif

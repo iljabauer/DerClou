@@ -32,6 +32,12 @@ static uint8_t member(const Editor *e, const JobPlan *plan, unsigned i)
     return i < plan->guards ? (uint8_t)(1 + plan->tracks[e->burglars + i].id - 508500UL) : 0;
 }
 
+int planFilePresent(unsigned short slot)
+{
+    uint16_t n = storageRead(slot, STORAGE_PLAN, bytes, sizeof bytes);
+    return n > PREFIX && bytes[0] == 'P' && bytes[1] == 'L' && bytes[2] == VERSION;
+}
+
 int planFile(Editor *e, const JobPlan *plan, unsigned short slot, int save, int overwrite)
 {
     if (slot >= STORAGE_SLOTS || !e || !e->building || !plan || plan->building != e->building->id ||
