@@ -2,6 +2,18 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Picking and dropping individual loot types — 2026-12-22
+
+- C+A when taking loot and Left/Right in **Beute ablegen** select the
+  item type. The original safe and register route reached £380 at tick 271
+  on `1b9a273b` in GX at 50/60 Hz. The controller regression restored
+  `CJAE8BG56F3WATSL49ACAWU6AUS3ALV`, including the unsold cigars.
+- Bags now use a point inside the original facing rectangle. After dropping
+  cash at (100,100), walk Left ×5, Down ×5, Up once and press A to recover
+  it. This changes the solo test's finish to tick 256. In the host two-person
+  test Matt dropped £280 at 232 and Justin took it at 244. Both escaped at
+  298 with the cash and cigars. Next: verify the handoff in GX.
+
 ## Kiosk inventory and payout — 2026-12-22
 
 - The inquiry accepts safe and register loot by item ID, including empty

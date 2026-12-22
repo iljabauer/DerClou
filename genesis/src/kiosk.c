@@ -46,7 +46,7 @@ static const char *editHint(u16 action)
     if (action == TAKE_CASH) return "Geld aus der Kasse nehmen";
     if (plan.end.loot) return atCar(&plan.end) ? "Der Fluchtweg zum Fiat steht!" : "Mit der Beute zur" UE "ck zum Fiat!";
     if (plan.end.landscape == LOCKED) return "Geh vor die T" UE "r und schau nach oben.";
-    return plan.end.landscape == INSIDE ? "Zur Kasse rechts am Tresen." : "Zur" UE "ck zur offenen Kasse!";
+    return plan.end.landscape == INSIDE ? "Kasse rechts. C: auch zum Tresor." : "Zur" UE "ck zur offenen Kasse!";
 }
 
 static void showPlayback(bool fast)
@@ -206,15 +206,17 @@ static int expandedPlan(GameState *game, Job *world, u16 hz)
         panelClear();
         hudTitle(1, "Kiosk / Ergebnis");
         hudRule(1);
-        label(2, 2, success ? "Mit der Beute entkommen!" :
-              !jobLoot(world, 0) ? "Keine Beute! Erst zur Kasse." : "Flucht gescheitert.", GOLD);
+        u32 value = jobLoot(world, 0);
+        label(2, 2, !success ? "Flucht gescheitert." :
+              value ? "Mit der Beute entkommen!" : "Ohne Beute entkommen.", GOLD);
         char number[11];
         uintToStr(world->crew.ticks / 3, number, 1);
         label(2, 3, "Zeit (Sekunden)", PAPER);
         label(23, 3, number, GOLD);
         label(2, 4, "Beute ($)", PAPER);
-        uintToStr(success ? jobLoot(world, 0) : 0, number, 1);
+        uintToStr(success ? value : 0, number, 1);
         label(23, 4, number, GOLD);
+        if (success && game->cigars) label(2, 5, "Davon Zigarren im Wert von $100", PAPER);
         hudHint(2, 6, "A", success ? (toPolice(game) ? "Weiter" : "Zum Titel") : "Neu planen");
         panelShow();
         u16 held = padRead();

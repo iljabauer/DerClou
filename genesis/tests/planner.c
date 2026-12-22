@@ -147,6 +147,9 @@ static void kiosk(unsigned rate, int fast)
     tap(PAD_C); // solo menu starts at Wait; go up three entries to Drop
     tap(PAD_UP); tap(PAD_UP); tap(PAD_UP); tap(PAD_A);
     check(0, 158, 0, NULL);
+    shown(3, "A: Keine Aktion in Reichweite");
+    tap(PAD_A); // facing right at the till, the bag is behind the reach rectangle
+    check(0, 158, 0, "Stell dich direkt vor das Ziel.");
     tap(PAD_B);
     hold(0, 12);
     check(0, 149, 190, NULL);

@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { JUSTIN = 9840, HAMMER = 9503, AXE = 9504, DOOR = 20032, TILL = 20039 };
+enum { JUSTIN = 9840, HAMMER = 9503, AXE = 9504, DOOR = 20032, SAFE = 20036, TILL = 20039 };
 static Job world;
 static KioskPlan session;
 static char panel[8 * 40 + 1];
@@ -111,7 +111,7 @@ static void adventure(int extras)
     assert(session.tracks[1].id == JUSTIN && !session.tracks[1].size && !session.tracks[0].size);
 }
 
-static void finish(const JobPlan *plan, unsigned ticks, int fast)
+static void finish(const JobPlan *plan, unsigned ticks, int fast, unsigned cash, unsigned cigars)
 {
     hold(PAD_START, 1);
     unsigned speed = fast ? 96 : 3;
@@ -119,7 +119,8 @@ static void finish(const JobPlan *plan, unsigned ticks, int fast)
     assert(playPlan(plan, rate, &world) == 1 && frame == length && cursor == count);
     assert(world.crew.ticks == ticks && world.crew.result == CREW_FINISHED);
     assert(!world.skipped && !world.crew.flags && !world.crew.calls && jobAtCar(&world));
-    assert(missionHasLoot(&world) && jobLoot(&world, GAME_CASH) == 190);
+    assert(missionHasLoot(&world) && jobLoot(&world, GAME_CASH) == cash);
+    assert(jobLoot(&world, GAME_CIGARS) == cigars && jobLoot(&world, 0) == cash + cigars);
     assert((jobState(&world, DOOR) & CREW_OPENED) && (jobState(&world, TILL) & CREW_OPENED));
     for (unsigned i = 0; i < world.plan.burglars; ++i)
     {
@@ -185,7 +186,7 @@ static void standard(unsigned hz, int team, int edit)
         command(0, 0);
     }
     check(0, 214, 190, "Am Auto");
-    finish(&session.config, 215, edit);
+    finish(&session.config, 215, edit, 190, 0);
     const CrewActor *matt = &world.crew.actors[0];
     assert(matt->walkTicks == 130 && matt->workTicks == 84 && !matt->waitTicks);
     assert(world.plan.burglars == (team ? 2 : 1));
@@ -225,17 +226,62 @@ static void driverJob(unsigned hz)
     tap(PAD_A); tap(PAD_A);
     check(1, 238, 190, "Beute $190");
     command(-2, 0);
-    check(1, 247, 0, "Geld nehmen");
+    check(1, 247, 0, "Keine Aktion in Reichweite");
+    walk(PAD_LEFT, 5); walk(PAD_DOWN, 5); tap(PAD_UP);
+    check(1, 258, 0, "Geld nehmen");
     tap(PAD_A);
-    walk(PAD_LEFT, 5); walk(PAD_DOWN, 37); walk(PAD_LEFT, 13);
-    check(1, 311, 190, "Am Auto");
+    walk(PAD_DOWN, 33); walk(PAD_LEFT, 13);
+    check(1, 313, 190, "Am Auto");
     command(0, 0);
     command(1, -2); // Matt's three-minute wait moves Justin's encoded stream
     check(0, 540, 190, "Am Auto");
-    finish(&session.config, 541, 1);
+    finish(&session.config, 541, 1, 190, 0);
     const CrewActor *driver = &world.crew.actors[1];
-    assert(driver->walkTicks == 110 && driver->workTicks == 201 && !driver->waitTicks);
+    assert(driver->walkTicks == 112 && driver->workTicks == 201 && !driver->waitTicks);
     assert(world.crew.actors[0].waitTicks == 540 && !world.bags[0].loot);
+}
+
+// desktop/kiosk.c HANDOFF: Matt drops both cash links, keeping the cigars.
+static void handoff(unsigned hz)
+{
+    begin(hz);
+    adventure(0);
+    walk(PAD_RIGHT, 23); walk(PAD_UP, 5);
+    tap(PAD_A); hold(0, 3);
+    walk(PAD_UP, 39); tap(PAD_A);
+    check(0, 136, 0, "Eine Zigarren");
+    tap(PAD_C | PAD_A); tap(PAD_RIGHT); tap(PAD_A); // safe cash first
+    check(0, 145, 90, "Beute $90");
+    tap(PAD_A);
+    check(0, 154, 90, "Beute $190");
+    command(-3, 0); tap(PAD_A); // close and reopen the empty safe
+    walk(PAD_DOWN, 7); walk(PAD_RIGHT, 5);
+    tap(PAD_A); tap(PAD_A);
+    check(0, 223, 280, "Beute $380");
+    command(-2, 1); // switch from cigars to cash
+    check(0, 232, 0, "Beute $100");
+    check(0, 232, 0, "Keine Aktion in Reichweite");
+    walk(PAD_LEFT, 5); walk(PAD_DOWN, 37); walk(PAD_LEFT, 23);
+    check(0, 297, 0, "Am Auto");
+
+    command(0, 0);
+    command(1, 4); // 180 ticks
+    walk(PAD_RIGHT, 13); walk(PAD_UP, 33);
+    check(1, 226, 280, "Keine Aktion in Reichweite");
+    command(1, -4); command(1, 0); // six ticks until the bag appears
+    check(1, 232, 0, "Geld nehmen");
+    command(1, 0); tap(PAD_A);
+    check(1, 244, 280, "Beute $380");
+    walk(PAD_DOWN, 33); walk(PAD_LEFT, 13);
+    check(1, 290, 280, "Am Auto");
+    finish(&session.config, 298, 1, 280, 100);
+    const CrewActor *matt = &world.crew.actors[0], *justin = &world.crew.actors[1];
+    assert(matt->walkTicks == 144 && !matt->waitTicks && matt->workTicks == 153);
+    assert(justin->walkTicks == 92 && justin->waitTicks == 189 && justin->workTicks == 9);
+    assert((jobState(&world, SAFE) & CREW_OPENED) && !world.bags[0].loot);
+    assert(jobWorkTicks(&world, 0, CREW_DROP, JOB_FIRST_BAG, GAME_CIGARS) == 9);
+    assert(!jobWorkTicks(&world, 0, CREW_DROP, JOB_FIRST_BAG, GAME_CASH));
+    assert(jobWorkTicks(&world, 1, CREW_DROP, JOB_FIRST_BAG, GAME_CASH) == 9);
 }
 
 int main(void)
@@ -246,6 +292,7 @@ int main(void)
         standard(hz, 1, 0);
         standard(hz, 1, 1);
         driverJob(hz);
+        handoff(hz);
     }
-    puts("Kiosk: solo and crew escape at 215, editable driver, waits, tools and loot passed at 50/60 Hz");
+    puts("Kiosk: solo and crew escape at 215, tools, waits and £280 handoff escape at 298 passed at 50/60 Hz");
 }

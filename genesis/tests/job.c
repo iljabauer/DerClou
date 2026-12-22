@@ -105,6 +105,11 @@ static void inventory(void)
     play(kiosk[6]);
     play((CrewAction){CREW_DROP,9,9701,9602});
     assert(job.bags[0].loot == 9602 && !jobLoot(&job, 0));
+    assert(!jobStart(&job, 0, (CrewAction)CASH(9701)));
+    play((CrewAction)GO(LEFT,5));
+    play((CrewAction)GO(DOWN,5));
+    assert(!jobInReach(&job, 0, 9701));
+    play((CrewAction)GO(UP,1));
     play((CrewAction)CASH(9701));
     assert(!job.bags[0].loot && jobLoot(&job, 9602) == 190);
     assert(jobTick(&job) == CREW_FINISHED && !jobAtCar(&job));
@@ -204,6 +209,14 @@ static void cooperation(void)
     run(9);
     assert(ken->waitTicks == 8 && job.skipped == 1 && jobLoot(&job, 0) == 190);
     play((CrewAction){CREW_DROP,9,9701,9602});
+    assert(!jobStart(&job, 1, (CrewAction)CASH(9701)));
+    // At the left edge of right-facing reach, y + 2 through y + 14 count.
+    ken->x = matt->x - 9;
+    ken->y = matt->y - 1;
+    assert(!jobInReach(&job, 1, 9701));
+    ken->y = matt->y - 2;
+    assert(jobInReach(&job, 1, 9701));
+    ken->y = matt->y - 14;
     assert(jobStart(&job, 1, (CrewAction)CASH(9701)));
     run(9);
     assert(jobLoot(&job, 0) == 190 && !jobWorkTicks(&job, 0, CREW_DROP, 9701, 9602));

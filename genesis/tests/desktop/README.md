@@ -54,8 +54,8 @@ drops the £280 after taking the register cash. At (100,100) still facing
 right he cannot immediately retrieve it: SDL checks the bag's point
 against the facing rectangle. After the minute wait Justin walks Right 13,
 Up 33, waits three seconds (Right three times), takes the bag at (90,108)
-facing up, then walks Down 33, Left 13. The general cartridge planner's
-15-pixel bag extent allows a wider pickup range.
+facing up, then walks Down 33, Left 13. The cartridge now checks the
+same point and facing direction.
 
 Matt cannot drive. Justin can drive and use Matt's tools on his own track.
 The 214-tick wait in [driver.json](../reference/driver.json) was serialized

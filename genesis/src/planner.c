@@ -13,7 +13,7 @@
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
-enum { NO_MENU, COMMAND_MENU, TOOL_MENU, ESCAPE_MENU, RADIO_MENU };
+enum { NO_MENU, COMMAND_MENU, CHOICE_MENU, ESCAPE_MENU, RADIO_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -23,7 +23,7 @@ typedef struct
     const JobPlan *config;
     Job *job;
     const char *message;
-    CrewAction suggested, tool;
+    CrewAction suggested, choice;
     uint32_t musicTick;
     uint16_t phase;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
@@ -203,21 +203,55 @@ static int extra(const Planner *p, CrewAction *a)
     return 0;
 }
 
-static void chooseTool(Planner *p, unsigned pressed)
+// A safe can contain several loot types. On drop, all carried links of
+// the selected type go into one bag. Cycle by ID so two cash links only
+// produce a single choice. Only look at links when the player presses a key.
+static void cycleLoot(Planner *p, int left)
 {
-    if (p->menu != TOOL_MENU)
+    CrewAction *a = &p->choice;
+    const Job *j = p->job;
+    uint16_t best = MARKET_LOOTS, next = a->param;
+    for (unsigned n = 0; n < j->building->floorCount; ++n)
     {
-        p->tool = p->suggested;
-        if (jobToolChoice(p->job, p->slot, &p->tool, 0, &p->noise)) p->menu = TOOL_MENU;
+        const BuildingFloor *f = buildingFloor(j->building, n);
+        for (unsigned k = 0; k < f->linkCount; ++k)
+        {
+            const BuildingLink *l = buildingLink(f, k);
+            if (l->kind != BUILDING_LOOT || l->target == a->param) continue;
+            if (a->type == CREW_TAKE && f->base + l->offset != a->target) continue;
+            if (a->type == CREW_DROP && j->owner[f->firstLink - j->start->firstLink + k] != p->slot + 1) continue;
+            int delta = (int)l->target - (int)a->param;
+            if (left) delta = -delta;
+            if (delta < 0) delta += MARKET_LOOTS;
+            if (delta < best && jobWorkTicks(j, p->slot, a->type, a->target, l->target))
+            {
+                best = delta;
+                next = l->target;
+            }
+        }
+    }
+    a->param = next;
+}
+
+static void chooseAction(Planner *p, unsigned pressed)
+{
+    if (p->menu != CHOICE_MENU)
+    {
+        p->choice = p->suggested;
+        if (p->choice.type == CREW_TAKE || jobToolChoice(p->job, p->slot, &p->choice, 0, &p->noise))
+            p->menu = CHOICE_MENU;
         else { p->menu = NO_MENU; p->message = "Kein Werkzeug einsetzbar"; }
     }
     else if (pressed & (PAD_B | PAD_C)) p->menu = NO_MENU;
     else if (pressed & (PAD_LEFT | PAD_RIGHT))
-        jobToolChoice(p->job, p->slot, &p->tool, pressed & PAD_LEFT ? -1 : 1, &p->noise);
+    {
+        if (p->choice.type == CREW_TAKE) cycleLoot(p, pressed & PAD_LEFT);
+        else jobToolChoice(p->job, p->slot, &p->choice, pressed & PAD_LEFT ? -1 : 1, &p->noise);
+    }
     else if (pressed & PAD_A)
     {
         p->menu = NO_MENU;
-        record(p, p->tool);
+        record(p, p->choice);
     }
 }
 
@@ -253,11 +287,15 @@ static int command(Planner *p, unsigned keys)
     int left = keys & PAD_LEFT;
     if (keys & (PAD_C | PAD_B)) p->menu = 0;
     else if (keys & (PAD_UP | PAD_DOWN))
+    {
         p->command = (uint8_t)cycle(p->command, COMMANDS, keys & PAD_UP);
+        if (p->command == DROP && (p->mode != READY || !extra(p, &p->choice))) p->choice.type = 0;
+    }
     else if (keys & (PAD_LEFT | PAD_RIGHT))
     {
         if (p->command == SWITCH) p->other = partner(p, p->other, left, 1);
         if (p->command == WAIT) p->wait = (uint8_t)cycle(p->wait, sizeof waits / sizeof *waits, left);
+        if (p->command == DROP && p->choice.type) cycleLoot(p, left);
         if (p->command == SEND || p->command == RECEIVE) p->peer = partner(p, p->peer, left, 0);
     }
     else if (keys & PAD_A)
@@ -288,6 +326,7 @@ static int command(Planner *p, unsigned keys)
             a = (CrewAction){send ? CREW_SIGNAL : CREW_WAIT_SIGNAL,
                              send ? CREW_RADIO_TICKS : 1, editor.actors[p->peer].id, 0};
         }
+        else if (p->command == DROP && p->choice.type) a = p->choice;
         else if (!extra(p, &a)) { p->message = "Nicht m" OE "glich"; return 1; }
         record(p, a);
     }
@@ -465,13 +504,21 @@ static void draw(const Planner *p, int fast)
         label(1, 3, "Zur" UE "ck zum Plan ist dann unm" OE "glich.", PAPER);
         hudRule(4);
     }
-    else if (p->menu == TOOL_MENU)
+    else if (p->menu == CHOICE_MENU && p->choice.type == CREW_TAKE)
+    {
+        label(3, 2, "Nehmen", GOLD);
+        shortName(12, 2, marketLoot(p->choice.param)->name);
+        hudSelect(2);
+        hudRule(4);
+        hudHint(1, 5, "<>", " Beute w" AE "hlen");
+    }
+    else if (p->menu == CHOICE_MENU)
     {
         label(3, 2, "Werkzeug", GOLD);
-        label(12, 2, marketTool((uint16_t)p->tool.param)->name, PAPER);
+        label(12, 2, marketTool((uint16_t)p->choice.param)->name, PAPER);
         hudSelect(2);
         label(3, 3, "Dauer (s)", GOLD);
-        number(12, 3, p->tool.ticks / 3);
+        number(12, 3, p->choice.ticks / 3);
         label(20, 3, "Lautst" AE "rke", GOLD);
         number(32, 3, p->noise);
         hudRule(4);
@@ -488,10 +535,12 @@ static void draw(const Planner *p, int fast)
             else shortName(20, 2, j->plan.people[i]->name);
         }
         if (p->command == CLEAR) shortName(20, 2, j->plan.people[p->slot]->name);
+        if (p->command == DROP && p->choice.type) shortName(20, 2, marketLoot(p->choice.param)->name);
         hudSelect(2);
         hudHint(1, 3, "^v", " Befehl w" AE "hlen");
         hudRule(4);
-        if (p->command <= RECEIVE) hudHint(1, 5, "<> ", commandHint(p));
+        if (p->command == DROP && p->choice.type) hudHint(1, 5, "<>", " Beute w" AE "hlen");
+        else if (p->command <= RECEIVE) hudHint(1, 5, "<> ", commandHint(p));
         else label(1, 5, commandHint(p), PAPER);
     }
     else
@@ -567,6 +616,7 @@ static void draw(const Planner *p, int fast)
                 hudHint(1, 5, "*", "Gehen");
                 if (p->suggested.type == CREW_USE && p->suggested.param - MARKET_TOOL < MARKET_TOOLS)
                     hudHint(17, 5, "C+A", "Werkzeug w" AE "hlen");
+                if (p->suggested.type == CREW_TAKE) hudHint(17, 5, "C+A", "Beute w" AE "hlen");
             }
             hudHint(1, 6, "B", editor.actors[p->slot].size ? "R" UE "ckg" AE "ngig" : "Ende");
             hudHint(14, 6, "C", "Befehle");
@@ -642,11 +692,11 @@ int playPlanFrom(const JobPlan *configuration, unsigned short hz, Job *world, in
         if (!dir || dir != direction(held)) repeat = 0;
         held = keys;
         // C+A together, or hold C while pressing A. A alone remains automatic.
-        if (p.mode == READY && (p.menu == TOOL_MENU ||
+        if (p.mode == READY && (p.menu == CHOICE_MENU ||
             ((keys & PAD_C) && (pressed & PAD_A) && !(pressed & (PAD_B | PAD_START)))))
         {
             if (!pressed) continue;
-            chooseTool(&p, pressed);
+            chooseAction(&p, pressed);
         }
         else if (p.menu == ESCAPE_MENU)
         {
@@ -721,7 +771,12 @@ int playPlanFrom(const JobPlan *configuration, unsigned short hz, Job *world, in
                     // explicitly requires Matt to stay away from the car.
                     if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;
                     int atCar = jobAtCar(world);
-                    if (atCar && missionHasLoot(world)) return 1;
+                    // The original kiosk advances to Fahndung even after
+                    // a one-second wait at the car. Keep solo practice
+                    // editable and don't spend the job on two blank tracks.
+                    if (atCar && (missionHasLoot(world) ||
+                        (world->building->id == GAME_KIOSK && editor.burglars == 2 &&
+                         (world->tracks[0].size || world->tracks[1].size)))) return 1;
                     p.slot = p.editSlot;
                     if (!restart(&p, 0)) return 0;
                     audioPlay(MUSIC_HOTEL);

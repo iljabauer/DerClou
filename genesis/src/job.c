@@ -148,8 +148,12 @@ int jobInReach(const Job *j, unsigned slot, uint32_t id)
         if (bag(id))
         {
             const JobBag *b = &j->bags[id - JOB_FIRST_BAG];
-            return b->loot && b->area == a->area && x <= b->x + 15 && x + 14 >= b->x &&
-                   y <= b->y + 15 && y + 14 >= b->y;
+            // lsCalcExactSize gives Item_Beutesack a single point. plGetObjectsList
+            // insets the near edge by two pixels perpendicular to the facing axis.
+            int horizontal = a->facing == CREW_LEFT || a->facing == CREW_RIGHT;
+            return b->loot && b->area == a->area &&
+                   b->x >= x + (horizontal ? 0 : 2) && b->x <= x + 14 &&
+                   b->y >= y + (horizontal ? 2 : 0) && b->y <= y + 14;
         }
         // tcInsertGuard tests the shifted reach rectangle, not Matt's origin.
         const CrewActor *g = &j->crew.actors[guard];

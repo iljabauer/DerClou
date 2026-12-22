@@ -22,7 +22,7 @@ static inline void kioskSound(const Crew *crew, const uint32_t *before)
         else if (actor->elapsed != a->ticks) continue;
         else if (a->type == CREW_TAKE || a->type == CREW_DROP) effectsPlay(SFX_LOOT);
         else if (a->target == 20032) effectsPlay(SFX_DOOR);
-        else if (a->target == 20039) effectsPlay(SFX_TILL);
+        else if (a->target == 20036 || a->target == 20039) effectsPlay(SFX_TILL);
         else continue;
         return; // the PCM channel plays one sample at a time
     }
