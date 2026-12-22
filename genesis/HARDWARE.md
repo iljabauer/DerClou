@@ -30,7 +30,14 @@ run. Test both a 50 Hz and a 60 Hz console. Emulator results are recorded in
    and sprite flicker. Right from the title
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
-   restart, B exit, ending fades, credits and return to the title.
+    restart, B exit, ending fades, credits and return to the title.
+6. Enter the [Southampton password](tests/crown.py) at the title. Choose
+   the Tower plan and use C → Warten to give Matt four 3-minute waits
+   and one 30-second wait. Switch to Herbert Briggs and give him three
+   3-minute waits. Start the job and hold C. Expect Matt's warning while
+   watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
+   flight dialogue at 12:05. Listen for the siren. A continues to the
+   Starford briefing. See [the emulator route](tests/lookout.py).
 
 For any mismatch record the last input, visible timer, password and an image of
 the screen.

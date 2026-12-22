@@ -1,5 +1,17 @@
 # Genesis port scratchpad
 
+## Tower warning on the cartridge — 2026-12-22
+
+- `python3 -B genesis/tests/lookout.py --hz 50` and `--hz 60` passed in
+  GX on `e631bce1`. Leaving on an empty partner track discarded Matt's
+  previous plan. With Matt waiting 2250 ticks and Briggs 1620, the live
+  cartridge showed Matt's false warning while following Briggs, then mood
+  158 → 121 without dispatch. Guard alarm at 720 seconds, emergency flight
+  at tick 2175, then Starford only after acknowledging Matt's dialogue.
+- Checked the visible HUD glyphs, siren sample pointer and non-silent GX
+  stereo output during the alarm. This does not isolate PCM from the music.
+  Next: repeat on hardware and listen for distortion or dropouts.
+
 ## Password screen — 2026-12-22
 
 - `python3 -B genesis/tests/password_ui.py --hz 60` and `--hz 50` on GX
