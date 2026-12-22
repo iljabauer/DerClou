@@ -1,0 +1,241 @@
+#include "campaign.h"
+#include "agency.h"
+#include "chapters.h"
+#include "followup.h"
+#include "mission.h"
+#include "planner.h"
+#include "progress.h"
+#include <genesis.h>
+#include "audio.h"
+#include "career.h"
+#include "ending.h"
+#include "investigate.h"
+#include "panel.h"
+#include "save.h"
+#include "streets.h"
+#include "travel.h"
+
+static Campaign campaign;
+static Mission mission;
+static Job world;
+
+int careerLoad(u16 slot) { return progressLoad(slot, &campaign); }
+int careerSave(u16 slot) { return progressSave(slot, &campaign); }
+
+void plannerDraw(const Job *job, unsigned short selected)
+{
+    u16 x[FLOOR_ACTORS], y[FLOOR_ACTORS];
+    u16 count = job->plan.burglars + job->plan.guards;
+    if (selected >= count || count > FLOOR_ACTORS) return;
+    unsigned long area = job->crew.actors[selected].area;
+    const BuildingFloor *floor = buildingArea(area);
+    if (!floor) return;
+    for (u16 i = 0; i < count; ++i)
+    {
+        const CrewActor *actor = &job->crew.actors[i];
+        x[i] = actor->area == area ? actor->x : 0xffff;
+        y[i] = actor->area == area ? actor->y : 0xffff;
+    }
+    floorDraw(area, x, y, count, selected, job->plan.burglars, jobFloorStates(job, floor));
+}
+
+static void digits(u16 x, u16 y, unsigned long value)
+{
+    char n[20];
+    uintToStr(value, n, 1);
+    label(x, y, n, GOLD);
+}
+
+static u16 choose(void)
+{
+    u16 held = padRead();
+    panelShow();
+    for (;;)
+    {
+        u16 buttons = nextFrame();
+        u16 pressed = buttons & ~held;
+        held = buttons;
+        if (pressed) return pressed;
+    }
+}
+
+static void notice(const char *text)
+{
+    panelClear();
+    label(1, 2, text, GOLD);
+    label(1, 9, "A Weiter", PAPER);
+    while (!(choose() & (PAD_A | PAD_B | PAD_START))) {}
+}
+
+static void runMission(const CampaignCrew *crew)
+{
+    if (!missionPrepare(&mission, &campaign, crew) || !floorBegin(crew->building))
+    {
+        travelScene(LONDON_ROOM);
+        notice("Plan nicht verf" UE "gbar.");
+        return;
+    }
+    audioPlay(crew->mandatoryPlan ? MUSIC_FINAL : MUSIC_HOTEL);
+    int result = playPlan(&mission.plan, IS_PAL_SYSTEM ? 50 : 60, &world);
+    nextFrame();
+    floorEnd();
+    if (!result) return;
+    PoliceReport report = {0};
+    u16 location = missionFinish(&mission, &campaign, &world, &report);
+    travelScene(LONDON_POLICE_OFFICE);
+    if (campaign.ending) return;
+    if (crew->building == CAMPAIGN_TOWER)
+    {
+        travelScene(LONDON_ROOM);
+        followupTower(&campaign, 0);
+        return;
+    }
+    panelClear();
+    label(2, 0, "FAHNDUNG", GOLD);
+    label(2, 2, "Zeit (Sekunden)", PAPER);
+    digits(27, 2, report.seconds);
+    label(2, 3, "Beute ($)", PAPER);
+    digits(27, 3, jobLoot(&world, 0));
+    label(2, 4, "Verdacht gegen Matt", PAPER);
+    digits(27, 4, report.people[0].knownToPolice);
+    label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
+    label(2, 9, "A Weiter", PAPER);
+    while (!(choose() & (PAD_A | PAD_B | PAD_START))) {}
+    if (location != LONDON_NONE) chaptersNext(&campaign, location);
+}
+
+// Cycle only destinations unlocked by story events. The grave's taxi stop is
+// Highgate, one scene before its exterior. Palace access requires the plans.
+static const BuildingDef *target(int from, int delta)
+{
+    int count = buildingCount();
+    for (int i = 0; i < count; ++i)
+    {
+        from = (from + delta + count) % count;
+        const BuildingDef *b = buildingAt(from);
+        const CampaignBuilding *info = campaignBuilding(&campaign, b->id);
+        if (info && !info->completed && (info->has ||
+            (b->id != 509107UL && campaignTaxi(&campaign, b->location == 23 ? 22 : b->location))))
+            return b;
+    }
+    return 0;
+}
+
+static void buildings(void)
+{
+    const BuildingDef *b = target(-1, 1);
+    if (!b) { notice("Keine weiteren Objekte bekannt."); return; }
+    for (;;)
+    {
+        unsigned index = 0;
+        while (buildingAt(index) != b) ++index;
+        const CampaignBuilding *info = campaignBuilding(&campaign, b->id);
+        travelScene(b->location);
+        panelClear();
+        label(1, 0, "<", GOLD);
+        label(3, 0, londonName(b->location), GOLD);
+        label(38, 0, ">", GOLD);
+        label(2, 2, "Wert ($)", PAPER);
+        digits(26, 2, b->value);
+        label(2, 3, "Kenntnis / 255", PAPER);
+        digits(26, 3, info->exactlyness);
+        label(2, 4, "Polizei (Sek.)", PAPER);
+        digits(26, 4, b->policeSeconds);
+        label(2, 6, "A Besichtigen   START Organisieren", GOLD);
+        label(2, 9, "Links/Rechts Objekt    B Hotel", PAPER);
+        u16 pressed = choose();
+        if (pressed & PAD_B) return;
+        if (pressed & (PAD_LEFT | PAD_RIGHT)) b = target(index, pressed & PAD_LEFT ? -1 : 1);
+        else if (pressed & PAD_A)
+        {
+            investigate(b->id);
+            // Condense a visit to one observation session in the cartridge UI.
+            if (campaignInvestigate(&campaign, b->id, 128, 5)) campaignAdvance(&campaign, 60);
+        }
+        else if (pressed & PAD_START)
+        {
+            if (!info->has || info->exactlyness < 128) notice("Zuerst das Objekt besichtigen!");
+            else
+            {
+                CampaignCrew crew = {0};
+                if (agencyCrew(&campaign, b->id, &crew)) runMission(&crew);
+                return;
+            }
+        }
+    }
+}
+
+static void visit(void)
+{
+    static const u8 stops[] = {LONDON_ROOM, LONDON_HOLLAND, LONDON_PUB, LONDON_WALRUS,
+        LONDON_CARS, LONDON_STATION, LONDON_POLICE, 62, 61};
+    u16 cursor = 0;
+    for (;;)
+    {
+        u16 nr = stops[cursor];
+        travelScene(nr);
+        panelClear();
+        label(2, 1, londonName(nr), GOLD);
+        label(2, 4, "A Besuchen   C Eine Stunde warten", PAPER);
+        label(2, 8, "Links/Rechts Ort   B Hotel", GOLD);
+        u16 key = choose();
+        if (key & PAD_B) return;
+        if (key & (PAD_LEFT | PAD_RIGHT)) cursor = (cursor + (key & PAD_LEFT ? sizeof(stops)-1 : 1)) % sizeof(stops);
+        else if (key & (PAD_A | PAD_C))
+        {
+            campaignAdvance(&campaign, key & PAD_C ? 60 : 10);
+            chaptersNext(&campaign, nr);
+            return;
+        }
+    }
+}
+
+void careerResume(void)
+{
+    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Spiel speichern"};
+    u16 row = 0;
+    while (!campaign.ending)
+    {
+        const CampaignCrew *forced = campaignForced(&campaign);
+        travelScene(LONDON_ROOM);
+        panelClear();
+        label(2, 0, "EINBR" UE "CHE", GOLD);
+        digits(13, 0, campaign.burglaries);
+        label(21, 0, "Geld: $", PAPER);
+        digits(28, 0, campaign.wallet.money);
+        for (u16 i = 0; i < 4; ++i)
+        {
+            const char *text = options[i];
+            if (!i && forced) text = forced->mandatoryPlan ? "Starford Kaserne" : "Tower of London";
+            else if (!i && campaign.phase != CAMPAIGN_LONDON) text = "Reise fortsetzen";
+            label(4, i+2, text, i == row ? GOLD : PAPER);
+        }
+        label(2, row + 2, ">", GOLD);
+        label(2, 8, "A W" AE "hlen    C Sichern    B Titel", PAPER);
+        u16 key = choose();
+        if (key & PAD_B) break;
+        if (key & PAD_UP) row = (row + 3) % 4;
+        else if (key & PAD_DOWN) row = (row + 1) % 4;
+        else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == 3))
+        {
+            if (slotMenu(0, 0, 1)) notice("Spielstand gespeichert.");
+        }
+        else if (key & (PAD_A | PAD_START))
+        {
+            if (row == 0 && forced) runMission(forced);
+            else if (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign))
+                chaptersNext(&campaign, LONDON_ROOM);
+            else if (!row) buildings();
+            else if (row == 1) agencyTrade(&campaign);
+            else visit();
+        }
+    }
+    if (campaign.ending == CAMPAIGN_ALONE) playEnding();
+    else if (campaign.ending) chaptersEnding(&campaign);
+    streetStop();
+}
+
+void careerStart(const GameState *completed)
+{
+    if (chaptersResume(&campaign, completed)) careerResume();
+}

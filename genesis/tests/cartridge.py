@@ -282,11 +282,19 @@ def adventure(game, route, title, sram):
     check(data[28] == 1 and data[39] == 53, 'expected first job and Justin White share')
     game.tap('a', wait=40)
     check(game.screen() != title, 'skipped police')
-    game.tap('start', 'a', 'a', 'c', 'down', 'a', wait=40)
+    if game.hz == 60:
+        game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
+    else:
+        game.tap('start', 'a', 'a', wait=40)
+    game.tap('c', 'down', 'a', wait=40)
     after = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
     check(struct.unpack_from('>I', after, 9)[0] == 129 and after[39] == 62, 'post-learning payout')
     check(struct.unpack_from('>H', after, 19)[0] == 0, 'sold cash remained in inventory')
-    game.tap('a', wait=40)
+    check(struct.unpack_from('>H', after, 17)[0] == 892, 'Maloya visit at 14:52')
+    game.tap('start', 'c', 'down', 'a', 'a', 'a', wait=45)
+    after = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
+    check(after[:3] == b'CA\x01', 'campaign did not replace kiosk slot 2')
+    game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
 
@@ -324,6 +332,11 @@ def exercise(game, saved):
     game.tap('start', wait=45)
     title = game.screen()
     route = read_route()
+    if saved is not None:
+        game.tap('c', 'down', 'a', wait=70)
+        check(game.screen() != title, 'campaign slot 2 did not load')
+        game.tap('a', 'a', 'b', 'b', 'b', wait=55)
+        check(game.screen() == title, 'campaign survey or hotel exit failed')
     if saved is None:
         game.tap('left', wait=40)
         check(game.screen() != title, 'building atlas did not open')

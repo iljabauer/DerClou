@@ -1,4 +1,6 @@
+#include "progress.h"
 #include <genesis.h>
+#include "career.h"
 #include "audio.h"
 #include "panel.h"
 #include "save.h"
@@ -20,7 +22,8 @@ int slotMenu(GameState *game, Plan *plan, int writing)
             label(30, 1, "von 3", PAPER);
             const char *status = confirm ? "Spielstand " UE "berschreiben?" :
                                  failed ? (writing ? "Schreibfehler" : "Leer oder ung" UE "ltig") :
-                                 savePresent(slot) ? "Kiosk / Matt und der Fiat" : "Kein g" UE "ltiger Spielstand";
+                                 savePresent(slot) ? "Kiosk / Matt und der Fiat" :
+                                 progressPresent(slot) ? "London / Karriere" : "Kein g" UE "ltiger Spielstand";
             label(2, 3, status, PAPER);
             label(2, 5, "Oben/Unten   A OK   B Zur" UE "ck", GOLD);
             panelShow();
@@ -39,8 +42,10 @@ int slotMenu(GameState *game, Plan *plan, int writing)
         }
         else if (pressed & (PAD_A | PAD_START))
         {
-            if (writing && !confirm && savePresent(slot)) confirm = TRUE;
-            else if (writing ? saveStore(slot, game, plan) : saveRestore(slot, game, plan))
+            if (writing && !confirm && (savePresent(slot) || progressPresent(slot))) confirm = TRUE;
+            else if (!writing && careerLoad(slot)) return 2;
+            else if (writing ? (game ? saveStore(slot, game, plan) : careerSave(slot)) :
+                               saveRestore(slot, game, plan))
             {
                 audioClick(FALSE, FALSE);
                 return 1;

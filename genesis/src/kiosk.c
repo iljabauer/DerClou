@@ -5,6 +5,7 @@
 #include "kiosk_art.h"
 #include "panel.h"
 #include "aftermath.h"
+#include "career.h"
 #include "streets.h"
 #include "plan.h"
 #include "save.h"
@@ -130,7 +131,7 @@ void playKiosk(GameState *game, int resume)
     adventure = (game->events & GAME_ADVENTURE) != 0;
     if (adventure && (game->events & GAME_ESCAPED))
     {
-        aftermath(game, &plan);
+        if (aftermath(game, &plan)) careerStart(game);
         streetStop();
         return;
     }
@@ -223,7 +224,7 @@ void playKiosk(GameState *game, int resume)
     VDP_clearPlane(BG_B, TRUE);
     if (adventure && (game->events & GAME_ESCAPED))
     {
-        aftermath(game, &plan);
+        if (aftermath(game, &plan)) careerStart(game);
         streetStop();
     }
 }

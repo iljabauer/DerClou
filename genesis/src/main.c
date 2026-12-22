@@ -1,6 +1,7 @@
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
+#include "career.h"
 #include "intro.h"
 #include "ending.h"
 #include "investigate.h"
@@ -209,11 +210,16 @@ int main(bool hardReset)
                 audioPlay(MUSIC_TITLE);
             }
             else if (pressed & BUTTON_RIGHT) extras();
-            else if (loadKiosk(&game))
+            else
             {
-                playKiosk(&game, 1);
-                audioPlay(MUSIC_TITLE);
-                page = NEW_GAME;
+                int loaded = loadKiosk(&game);
+                if (loaded)
+                {
+                    if (loaded == 2) careerResume();
+                    else playKiosk(&game, 1);
+                    audioPlay(MUSIC_TITLE);
+                    page = NEW_GAME;
+                }
             }
             initScene(TITLE_SCREEN);
             showPage(&pages[page]);
