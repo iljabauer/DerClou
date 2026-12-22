@@ -313,7 +313,9 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
 
 static int recruit(Campaign *c, const CampaignCrew *draft, CampaignCrew *out)
 {
-    MarketContacts next = c->contacts;
+    // Recruiting is modal; stage the whole roster outside the 68000 stack.
+    static MarketContacts next;
+    next = c->contacts;
     for (int i = 0; i < MARKET_PEOPLE; ++i) next.people[i].flags &= ~MARKET_CREW;
     next.people[0].flags |= MARKET_CREW;
     for (int i = 1; i < CREW_BURGLARS; ++i)

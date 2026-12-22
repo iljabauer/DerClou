@@ -216,7 +216,7 @@ int main(bool hardReset)
                 if (loaded)
                 {
                     if (loaded == 2) careerResume();
-                    else playKiosk(&game, 1);
+                    else if (playKiosk(&game, 1)) careerStart(&game);
                     audioPlay(MUSIC_TITLE);
                     page = NEW_GAME;
                 }
@@ -251,7 +251,7 @@ int main(bool hardReset)
                     if (gameAccept(&game) && (shortcut || organize(&game)))
                     {
                         streetStop();
-                        playKiosk(&game, 0);
+                        if (playKiosk(&game, 0)) careerStart(&game);
                     }
                     streetStop();
                     next = NEW_GAME;

@@ -5,7 +5,6 @@
 #include "kiosk_art.h"
 #include "panel.h"
 #include "aftermath.h"
-#include "career.h"
 #include "streets.h"
 #include "plan.h"
 #include "save.h"
@@ -124,16 +123,16 @@ int loadKiosk(GameState *game)
     return slotMenu(game, &plan, 0);
 }
 
-void playKiosk(GameState *game, int resume)
+int playKiosk(GameState *game, int resume)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
     adventure = (game->events & GAME_ADVENTURE) != 0;
     if (adventure && (game->events & GAME_ESCAPED))
     {
-        if (aftermath(game, &plan)) careerStart(game);
+        int next = aftermath(game, &plan);
         streetStop();
-        return;
+        return next;
     }
     if (!resume) planReset(&plan);
     audioPlay(MUSIC_HOTEL);
@@ -224,7 +223,9 @@ void playKiosk(GameState *game, int resume)
     VDP_clearPlane(BG_B, TRUE);
     if (adventure && (game->events & GAME_ESCAPED))
     {
-        if (aftermath(game, &plan)) careerStart(game);
+        int next = aftermath(game, &plan);
         streetStop();
+        return next;
     }
+    return 0;
 }

@@ -4,6 +4,7 @@
 #include "game.h"
 
 int loadKiosk(GameState *game);
-void playKiosk(GameState *game, int resume);
+// Nonzero requests the campaign after all kiosk/editor frames have unwound.
+int playKiosk(GameState *game, int resume);
 
 #endif

@@ -30,7 +30,7 @@ static unsigned short readKey(void)
 
 static int inquiry(GameState *game)
 {
-    PoliceReport report;
+    static PoliceReport report;
     unsigned char share = game->share;
     if (!policeKioskTeam(&report, game->ticks, game->driver, &share)) return 0;
     travelScene(LONDON_POLICE_OFFICE);

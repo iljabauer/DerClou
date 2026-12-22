@@ -69,7 +69,7 @@ static void sale(Campaign *c, const GameState *game)
 int chaptersResume(Campaign *c, const GameState *game)
 {
     if (!c || !game || !(game->events & GAME_CLEARED) || !gameValid(game)) return 0;
-    PoliceReport report;
+    static PoliceReport report;
     uint8_t share = game->share;
     if (policeKioskTeam(&report, game->ticks, game->driver, &share) != POLICE_ESCAPED || report.caught) return 0;
 

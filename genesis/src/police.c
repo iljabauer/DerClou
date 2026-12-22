@@ -307,11 +307,16 @@ static int kiosk(PoliceReport *report, uint16_t ticks, uint16_t driver)
     KioskTrace trace = {driver ? team : solo, 0, driver ? sizeof(team) : sizeof(solo)};
     CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = driver}};
     CrewJob job = {.burglars = driver ? 2 : 1, .tracks = tracks, .randomBelow = kioskDraw, .context = &trace};
-    Crew crew = {.job = &job, .ticks = ticks, .actors = {
-        {.area = floor->id, .x = floor->startX[0], .y = floor->startY[0],
-         .walkTicks = ticks - FIXED, .workTicks = WORK},
-        {.area = floor->id, .x = floor->startX[1], .y = floor->startY[1], .waitTicks = ticks - 1}
-    }};
+    // This adapter is only used between missions. Avoid stacking eight actors
+    // on top of the evidence review and the story handler on the cartridge.
+    static Crew crew;
+    crew = (Crew){0};
+    crew.job = &job;
+    crew.ticks = ticks;
+    crew.actors[0] = (CrewActor){.area = floor->id, .x = floor->startX[0], .y = floor->startY[0],
+                                .walkTicks = ticks - FIXED, .workTicks = WORK};
+    crew.actors[1] = (CrewActor){.area = floor->id, .x = floor->startX[1], .y = floor->startY[1],
+                                .waitTicks = ticks - 1};
     // tcGetTeamMood for a perfect plan (no warnings or timing drift).
     int mood = driver ? (matt->mood + partner->mood) / 2 : matt->mood;
     PoliceJob j = {.crew = &crew, .building = building, .car = fiat, .people = {matt, partner},

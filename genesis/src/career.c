@@ -80,14 +80,15 @@ static void runMission(const CampaignCrew *crew)
     nextFrame();
     floorEnd();
     if (!result) return;
-    PoliceReport report = {0};
+    static PoliceReport report;
+    report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     travelScene(LONDON_POLICE_OFFICE);
     if (campaign.ending) return;
     if (crew->building == CAMPAIGN_TOWER)
     {
         travelScene(LONDON_ROOM);
-        followupTower(&campaign, 0);
+        chaptersNext(&campaign, 66);
         return;
     }
     panelClear();
