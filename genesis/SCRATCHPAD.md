@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk replay sounds — 2026-12-22
+
+- Host playback (`tests/replay_effects.c`, ASan/UBSan) requested the tool
+  samples at ticks 19 and 167 on Justin's track. The door sounded at 111,
+  120 and 129, register at 211 and cash at 220. A second, skipped pickup
+  was silent. Next: verify the integrated replay and listen on hardware.
+
 ## Kiosk crew commands — 2026-12-22
 
 - Host pad tests (`tests/kiosk_crew.c`, ASan/UBSan, both refresh rates)

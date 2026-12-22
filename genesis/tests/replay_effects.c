@@ -49,8 +49,42 @@ static int story(void *ctx, const NarrativeEvent *event)
     return 0;
 }
 
+static void kiosk(void)
+{
+    // Justin works the door and register. A redundant second TAKE is silent.
+    static const CrewAction actions[] = {
+        {CREW_GO, 13, CREW_RIGHT, 0}, {CREW_GO, 5, CREW_UP, 0},
+        {CREW_USE, 93, 20032, 9504}, {CREW_CLOSE, 9, 20032, 0}, {CREW_OPEN, 9, 20032, 0},
+        {CREW_GO, 32, CREW_UP, 0}, {CREW_GO, 5, CREW_RIGHT, 0},
+        {CREW_USE, 45, 20039, 9503}, {CREW_TAKE, 9, 20039, GAME_CASH},
+        {CREW_TAKE, 9, 20039, GAME_CASH}
+    };
+    uint8_t bytes[128];
+    CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = 9840, .data = bytes}};
+    for (unsigned i = 0; i < sizeof actions / sizeof *actions; ++i)
+    {
+        unsigned size = tracks[1].size;
+        unsigned n = crewWrite(bytes + size, sizeof bytes - size, actions[i]);
+        assert(n);
+        tracks[1].size += n;
+    }
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = 2,
+                    .tools = (1UL << (9504 - MARKET_TOOL)) | (1UL << (9503 - MARKET_TOOL))};
+    assert(jobInit(&job, &plan));
+    expect(19, SFX_TOOL);
+    expect(111, SFX_DOOR);
+    expect(120, SFX_DOOR);
+    expect(129, SFX_DOOR);
+    expect(167, SFX_TOOL);
+    expect(211, SFX_TILL);
+    expect(220, SFX_LOOT);
+    expect(222, SFX_COUNT);
+    assert(job.skipped == 1 && job.crew.result == CREW_FINISHED);
+}
+
 int main(void)
 {
+    kiosk();
     uint8_t bytes[3];
     assert(crewWrite(bytes, sizeof bytes, (CrewAction){CREW_WAIT, 900, 0, 0}) == 3);
     CrewTrack tracks[] = {{.id = 1, .data = bytes, .size = 3}, {.id = 2, .data = bytes, .size = 3}};
@@ -92,6 +126,6 @@ int main(void)
     unsigned page = 0;
     FollowupView view = {story, &page, 0};
     assert(followupPlay(&(Campaign){0}, 40108032UL, &view) == 0 && page == 2);
-    puts("Replay: siren, police arrival, car chase and Jaguar explosion passed");
+    puts("Replay: kiosk tools, door, till, loot, siren, police, chase and Jaguar explosion passed");
     return 0;
 }
