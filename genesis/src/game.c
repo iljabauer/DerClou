@@ -200,6 +200,11 @@ int gameValid(const GameState *game)
         if (!(expected.events & GAME_ACCEPTED) || !validTicks(game->ticks)) return 0;
         if ((expected.events & GAME_ADVENTURE) && !(expected.events & GAME_ORGANIZED)) return 0;
         escape(&expected, game->ticks);
+        if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_CLEARED))
+        {
+            expected.events |= GAME_CLEARED;
+            expected.location = ROOM;
+        }
         if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_SETTLED))
             settle(&expected, game->money);
     }
@@ -256,6 +261,17 @@ int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
     if (!(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED)) return 0;
     if ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED)) return 0;
     return loot == REGISTER_CASH && validTicks(ticks) && gameValid(game) && escape(game, ticks);
+}
+
+int gameClear(GameState *game, unsigned char share, unsigned short minutes)
+{
+    if (!(game->events & GAME_ORGANIZED) || !(game->events & GAME_ESCAPED) ||
+        (game->events & (GAME_CLEARED | GAME_SETTLED)) || !share || share >= 100 ||
+        !gameValid(game) || !advance(game, minutes)) return 0;
+    game->share = share;
+    game->events |= GAME_CLEARED;
+    game->location = ROOM;
+    return 1;
 }
 
 int gameSettle(GameState *game, GameU32 money)

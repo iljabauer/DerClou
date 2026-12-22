@@ -32,6 +32,7 @@ static Music locationMusic(u16 location)
         case LONDON_PARKER: return MUSIC_PARKER;
         case LONDON_MALOYA: return MUSIC_MALOYA;
         case LONDON_POLICE: return MUSIC_GLUDO;
+        case LONDON_POLICE_OFFICE: return MUSIC_FAHNDUNG;
         case LONDON_KIOSK: return MUSIC_INVEST;
         case LONDON_STATION: return MUSIC_STATION;
         case LONDON_WALRUS: return MUSIC_BAR1;

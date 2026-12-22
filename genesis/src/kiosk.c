@@ -4,7 +4,7 @@
 #include "kiosk.h"
 #include "kiosk_art.h"
 #include "panel.h"
-#include "organize.h"
+#include "aftermath.h"
 #include "streets.h"
 #include "plan.h"
 #include "save.h"
@@ -128,6 +128,12 @@ void playKiosk(GameState *game, int resume)
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
     adventure = (game->events & GAME_ADVENTURE) != 0;
+    if (adventure && (game->events & GAME_ESCAPED))
+    {
+        aftermath(game, &plan);
+        streetStop();
+        return;
+    }
     if (!resume) planReset(&plan);
     audioPlay(MUSIC_HOTEL);
     initKiosk();
@@ -217,7 +223,7 @@ void playKiosk(GameState *game, int resume)
     VDP_clearPlane(BG_B, TRUE);
     if (adventure && (game->events & GAME_ESCAPED))
     {
-        settle(game);
+        aftermath(game, &plan);
         streetStop();
     }
 }

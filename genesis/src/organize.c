@@ -307,10 +307,11 @@ void settle(GameState *game)
     {
         const MarketDealer *dealer = &marketDealers[cursor];
         travelScene(dealer->location);
-        // Reopening an offer must not reroll it. Use the midpoint of the SDL
-        // variation window until story RNG state is persistent.
+        // Keep a quote stable while comparing dealers. Use the upper SDL
+        // draw for the reference Maloya visit after the police investigation.
         uint8_t type = marketLoot(GAME_CASH)->type;
-        MarketQuote quote = marketQuote(&contacts, dealer->location, type, dealer->base[type] / 8);
+        int reference = (game->events & GAME_CLEARED) && dealer->person == MARKET_MALOYA;
+        MarketQuote quote = marketQuote(&contacts, dealer->location, type, dealer->base[type] / (reference ? 4 : 8));
         uint32_t offer = marketLootOffer(cash, quote.rate);
         heading("HEHLER / BEUTE", game->money);
         for (int i = 0; i < MARKET_DEALERS; ++i)

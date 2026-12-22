@@ -69,10 +69,10 @@ def read_symbols(path):
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
-        if len(fields) == 3 and fields[2] in ('plan', 'mode', 'replay'):
+        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in ('plan', 'mode', 'replay'):
             address = int(fields[0], 16)
             check(address & 0xff0000 == 0xff0000, f'not in work RAM: {line}')
-            offsets[fields[2]] = address & 0xffff
+            offsets[fields[2].partition('.lto_priv.')[0]] = address & 0xffff
     check(len(offsets) == 3, f'missing plan, mode or replay in {path}')
     return offsets
 
@@ -281,8 +281,12 @@ def adventure(game, route, title, sram):
     check(struct.unpack_from('>HHHB', data, 17) == (622, 190, 215, 59), 'office clock/loot/ticks')
     check(data[28] == 1 and data[39] == 53, 'expected first job and Justin White share')
     game.tap('a', wait=40)
-    check(game.screen() != title, 'skipped dealer')
-    game.tap('a', 'a', wait=40)
+    check(game.screen() != title, 'skipped police')
+    game.tap('start', 'a', 'a', 'c', 'down', 'a', wait=40)
+    after = next(lane for i in (0, 1) if (lane := bytes(sram)[i::2])[30720:30722] == b'DC')[10240:]
+    check(struct.unpack_from('>I', after, 9)[0] == 129 and after[39] == 62, 'post-learning payout')
+    check(struct.unpack_from('>H', after, 19)[0] == 0, 'sold cash remained in inventory')
+    game.tap('a', wait=40)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
 
