@@ -7,6 +7,30 @@ from longplay import taps
 from password_ui import Panel
 
 
+def baker_street(game, saved, title):
+    gx.enter(game, saved)
+    taps(game, 'D2ASADAD3A', wait=25)
+    # Baker Street: ten poses in a 40x35 rectangle. Sampling the live
+    # display also catches a stopped VBlank clock or a stale plane.
+    frames = set()
+    outside = None
+    for _ in range(45):
+        image = game.screen()
+        width = game.pixel_size
+        frames.add(image)
+        rest = bytearray(image)
+        for y in range(80, 115):
+            rest[(y*320+131)*width:(y*320+171)*width] = bytes(40*width)
+        if outside is None:
+            outside = rest
+        gx.check(rest == outside, 'animation overwrote the street or panel')
+        game.frames(9)
+    gx.check(len(frames) == 10, f'Baker Street: expected ten poses, got {len(frames)}')
+    taps(game, 'BB')
+    gx.check(game.screen() == title, 'Baker Street did not return to title')
+    print(f'{game.hz} Hz: all ten Baker Street poses confined to the source rectangle', flush=True)
+
+
 def waiting(game, saved, title):
     gx.enter(game, saved)
     taps(game, 'D2ASD')  # London besuchen → hotel room, second exit

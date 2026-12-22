@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## London exteriors — 2026-12-22
+
+- All 38 animated London locations use the 207 original poses. This restores
+  22 previously still locations and two missing pub poses. The opening in
+  `main.c` is separate. Street art now occupies 812,816 bytes; 12 scenes
+  merge 400 similar static tiles to stay within 720 resident patterns.
+  The largest animation map update is 156 bytes.
+- The [SDL comparison](tests/desktop/README.md#london-animation) matched
+  inset pixels after palette fitting, using the same cosmetic draws at
+  nominal desktop tick rates. GX 50/60 Hz and BlastEm 60 Hz on `95fa44ab`
+  showed all ten Baker Street poses with no changes outside the original
+  rectangle. Next: check the integrated cartridge and display on hardware.
+
 ## Original tool dialogue comparison — 2026-12-22
 
 - [The Profi SDL probe](tests/desktop/README.md#marys-tool-explanations)

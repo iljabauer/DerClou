@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""After building the cartridge, compare London with one cycle of the Profi SDL animator."""
+
+import os
+import subprocess
+
+import compare as pc
+
+
+PROBE = r'''
+#include "base/base.h"
+#include "story/story.h"
+#include "intro/intro.h"
+#include <stdbool.h>
+#undef NDEBUG
+#include <assert.h>
+
+static uint32_t animations(void);
+#define Menu(...) 0
+#define PlayStory() animations()
+#define tcIntro() ((void)0)
+#include "base/base.c"
+#undef tcIntro
+#undef PlayStory
+#undef Menu
+
+// Supply the same jitter draws to the original animator only.
+static uint16_t seed;
+static unsigned jitter(unsigned low, unsigned high)
+{
+    assert(!low && high == 3);
+    seed = (uint16_t)(seed * 25173u + 13849u);
+    return (uint32_t)seed * high >> 16;
+}
+#define CalcRandomNr jitter
+#include "anim/sysanim.c"
+#undef CalcRandomNr
+
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+enum { TILE_USER_INDEX = 16, BG_B = 1, PAL0 = 0, PAL2 = 2, CPU = 0, DMA, DMA_QUEUE };
+static u32 vtimer;
+static int IS_PAL_SYSTEM;
+static u16 tiles[720][16], cells[18][40], loaded;
+static unsigned updates, maxBytes;
+#define VDP_setEnable(...) ((void)0)
+#define VDP_clearPlane(...) ((void)0)
+#define PAL_setPalette(...) ((void)0)
+static void VDP_loadTileData(const u32 *src, u16 dest, u16 count, int mode)
+{
+    assert(mode == DMA && dest == TILE_USER_INDEX + loaded && loaded + count <= 720);
+    memcpy(tiles[loaded], src, count * 32);
+    loaded += count;
+}
+static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
+                                     int x, int y, int w, int h, int pitch, int mode)
+{
+    assert(plane == BG_B && x + w <= 40 && y + h <= 18 && pitch == w);
+    if (mode == DMA_QUEUE)
+    {
+        assert(base == TILE_USER_INDEX && 3936 + 2*w*h <= 4096);
+        maxBytes = max(maxBytes, 2*w*h);
+        ++updates;
+    }
+    else assert(mode == CPU && !base);
+    for (int j = y; j < y+h; ++j)
+        for (int i = x; i < x+w; ++i)
+        {
+            u16 cell = base + *src++;
+            assert(!(cell & ~0x47ff) && (unsigned)((cell & 2047)-TILE_USER_INDEX) < loaded);
+            cells[j][i] = cell;
+        }
+}
+#define VDP_setTileMapDataRect(p,s,...) VDP_setTileMapDataRectEx(p,s,0,__VA_ARGS__)
+#include "streets.c"
+void audioTick(void) {}
+void audioPlay(Music track) {}
+void effectsPlay(Effect cue) {}
+void panelInit(u16 tile, u16 rows) {}
+
+// Convert the live backdrop's RGB table to the closest nontransparent
+// Genesis color in each bank, following convert_art.py's distance metric.
+static u8 lookup[2][256];
+static void colors(void)
+{
+    u8 rgb[768];
+    gfxGetColorTable(gfxGetPicture(active->picture)->us_CollId, rgb);
+    for (int i = 0; i < 256; ++i)
+        for (int bank = 0; bank < 2; ++bank)
+        {
+            int r = (rgb[i*3] * 7 + 127) / 255;
+            int g = (rgb[i*3+1] * 7 + 127) / 255;
+            int b = (rgb[i*3+2] * 7 + 127) / 255;
+            int best = 1000;
+            lookup[bank][i] = 0;
+            // Only PUB has no transparent key at index zero.
+            if ((!i && active->picture != 140) || !(r | g | b)) continue;
+            for (int j = 1; j < 16; ++j)
+            {
+                u16 c = active->data[bank*16+j];
+                if (!c) continue;
+                int dr = r - ((c >> 1) & 7), dg = g - ((c >> 5) & 7), db = b - ((c >> 9) & 7);
+                int error = 3*dr*dr + 4*dg*dg + 2*db*db;
+                if (error < best) { best = error; lookup[bank][i] = j; }
+            }
+        }
+}
+
+static void pixels(void)
+{
+    // Include unchanged pixels around unaligned frames. The palette bank
+    // must stay fixed on each tile even when adjacent pixels change.
+    static u8 bank[18][40];
+    for (int y = Handler.destY & ~7; y < min(140, (Handler.destY + Handler.height + 7) & ~7); ++y)
+        for (int x = Handler.destX & ~7; x < ((Handler.destX + Handler.width + 7) & ~7); ++x)
+        {
+            u16 cell = cells[y/8][x/8];
+            if (!updates) bank[y/8][x/8] = cell >> 14;
+            assert((cell >> 14) == bank[y/8][x/8]);
+            u16 word = tiles[(cell & 2047)-TILE_USER_INDEX][2*(y%8)+(x%8)/4];
+            u8 index = ((u8 *)l_wrp->p_BitMap)[y*320+x];
+            assert(((word >> (12-4*(x%4))) & 15) == lookup[cell >> 14][index]);
+        }
+}
+
+static uint32_t animations(void)
+{
+    assert(bProfidisk && !GamePlayMode);
+    for (int hz = 50; hz <= 60; hz += 10)
+    {
+        IS_PAL_SYSTEM = hz == 50;
+        unsigned scenes = 0, poses = 0;
+        for (u16 i = 0; i < LONDON_COUNT; ++i)
+        {
+            const LondonLocation *loc = londonLocation(i);
+            loaded = updates = 0;
+            vtimer = 65530; // cross the 16-bit VBlank counter boundary
+            int drawn = streetDraw(i);
+            if (!loc->picture) { assert(!active); continue; }
+            assert(drawn && loaded);
+            for (int col = 0; col < 40; ++col)
+                for (int k = 8; k < 16; ++k)
+                    assert(!tiles[(cells[17][col] & 2047)-TILE_USER_INDEX][k]);
+            NODE *node = GetNthNode(film->loc_names, i);
+            PlayAnim(NODE_NAME(node), 30000, GFX_NO_REFRESH | GFX_ONE_STEP);
+            assert(!!active == !!*Handler.RunningAnimID);
+            if (!active) continue;
+            ++scenes;
+            assert(active->animation == Handler.AnimCollection && active->frames == Handler.frameCount);
+            poses += active->frames;
+            seed = Handler.AnimCollection;
+            colors();
+            pixels(); // unanimated gfxShow before the first tick
+            unsigned ticks = 0, draws = 0;
+            for (unsigned frame = 1; draws < 2*Handler.frameCount-1; ++frame, ++vtimer)
+            {
+                assert(frame < 1000);
+                while (ticks < frame * INP_TICKS_PER_SECOND / hz)
+                {
+                    if (Handler.WaitCounter == 1) ++draws;
+                    animator();
+                    ++ticks;
+                }
+                if (frame == 18 || frame == 19 || frame == 20) continue; // panel uploads
+                unsigned prev = updates;
+                streetAnimate();
+                assert(updates == draws);
+                if (updates != prev) pixels();
+            }
+            streetStop();
+            assert(!active);
+        }
+        assert(scenes == 38 && poses == 207);
+        printf("Animations: %d Hz, %u locations, %u poses, %u bytes max per update\n",
+               hz, scenes, poses, maxBytes);
+    }
+    return SCENE_THE_END;
+}
+'''
+
+
+if __name__ == '__main__':
+    inc = pc.ROOT / 'build/genesis/project/inc'
+    pc.BUILD = pc.BUILD / 'animations'
+    pc.BUILD.mkdir(parents=True, exist_ok=True)
+    (pc.BUILD / 'genesis.h').write_text('/* SGDK stubs in probe.c */\n')
+    source = pc.BUILD / 'probe.c'
+    source.write_text(PROBE)
+    src = pc.ROOT / 'genesis/src'
+    pc.build(source, (src / 'london.c', '-I', src, '-I', inc, '-I', pc.BUILD))
+    env = dict(os.environ, DERCLOU_ROOTDIR=str(pc.ROOT / 'gamedata'), HOME=str(pc.BUILD),
+               XDG_DATA_HOME=str(pc.BUILD), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+               SDL_RENDER_DRIVER='software')
+    run = subprocess.run([pc.BUILD / 'play'], cwd=pc.BUILD, env=env, stdout=subprocess.PIPE,
+                         check=True, timeout=60)
+    results = [line for line in run.stdout.splitlines() if line.startswith(b'Animations: ')]
+    if len(results) != 2:
+        raise RuntimeError('incomplete desktop animation run')
+    print(b'\n'.join(results).decode())

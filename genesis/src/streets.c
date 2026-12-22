@@ -9,16 +9,16 @@
 typedef struct
 {
     const u16 *data;
-    const u8 *codes; // null for a static, 2x scaled survey preview
+    const u8 *codes;
     u16 count;
-    u8 picture, animation, frames, x, y, width, height;
+    u8 picture, animation, frames, x, y, width, height, wait;
 } Street;
 
 #include "street_data.h"
 
 static const Street *active;
 static const u16 *insets;
-static u16 phase, elapsed;
+static u16 phase, delay, lastFrame, animSeed;
 static u16 currentLocation = LONDON_NONE;
 static int currentMusic = -1;
 
@@ -111,43 +111,30 @@ static const u16 *loadPatterns(const Street *s)
     static u16 batch[16 * 16];
     const u8 *codes = s->codes;
     const u16 *dictionary = s->data + 32;
-    const u16 *src = codes ? dictionary + 512 : s->data + 16;
+    const u16 *src = dictionary + 512;
     u32 frame = vtimer;
     for (u16 first = 0; first < s->count; first += 16)
     {
         u16 count = min(16, s->count - first);
         u16 *out = batch;
-        if (codes)
+        // Each tile starts with a mask: dictionary index or literal row.
+        for (u16 i = 0; i < count; ++i)
         {
-            // Each tile starts with a mask: dictionary index or literal row.
-            for (u16 i = 0; i < count; ++i)
+            u16 mask = *codes++;
+            for (u16 j = 0; j < 8; ++j)
             {
-                u16 mask = *codes++;
-                for (u16 j = 0; j < 8; ++j)
+                if (mask & 128)
                 {
-                    if (mask & 128)
-                    {
-                        const u16 *line = dictionary + 2 * *codes++;
-                        *out++ = line[0];
-                        *out++ = line[1];
-                    }
-                    else
-                    {
-                        *out++ = *src++;
-                        *out++ = *src++;
-                    }
-                    mask <<= 1;
+                    const u16 *line = dictionary + 2 * *codes++;
+                    *out++ = line[0];
+                    *out++ = line[1];
                 }
-            }
-        }
-        else
-        {
-            for (u16 i = 0; i < count * 4; ++i)
-            {
-                u16 line = *src++;
-                out[0] = out[2] = widePixels[line >> 8];
-                out[1] = out[3] = widePixels[line & 255];
-                out += 4;
+                else
+                {
+                    *out++ = *src++;
+                    *out++ = *src++;
+                }
+                mask <<= 1;
             }
         }
         VDP_loadTileData((const u32 *)batch, TILE_USER_INDEX + first, count, DMA);
@@ -197,12 +184,15 @@ static int drawPicture(u16 picture, u16 animation)
         const Street *s = &streets[i];
         if (s->picture != picture) continue;
         PAL_setPalette(PAL0, s->data, CPU);
-        if (s->codes) PAL_setPalette(PAL2, s->data + 16, CPU);
+        PAL_setPalette(PAL2, s->data + 16, CPU);
         insets = drawMap(loadPatterns(s));
         if (s->frames && animation == s->animation)
         {
             active = s;
-            phase = elapsed = 0;
+            phase = 0;
+            animSeed = s->animation;
+            lastFrame = vtimer - 1;
+            delay = IS_PAL_SYSTEM ? 50 : 60; // PlayAnim: first pose after one tick
         }
         return 1;
     }
@@ -236,14 +226,30 @@ void streetAnimate(void)
 {
     const Street *s = active;
     if (!s) return;
-    // Same three frames per second as the station sequence, on PAL and NTSC.
+    // inpDoPseudoMultiTasking: nominally 60 ticks/s. Include VBlanks spent
+    // uploading panels and carry fractional PAL ticks into the next wait.
+    const u16 now = vtimer;
+    u32 elapsed = (u32)(u16)(now - lastFrame) * 60;
+    lastFrame = now;
+    if (elapsed < delay)
+    {
+        delay -= elapsed;
+        return;
+    }
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
-    elapsed += 3;
-    if (elapsed < hz) return;
-    elapsed -= hz;
     const u16 cycle = 2 * (s->frames - 1);
-    if (++phase == cycle) phase = 0;
-    const u16 frame = phase < s->frames ? phase : cycle - phase;
+    u16 frame;
+    do
+    {
+        elapsed -= delay;
+        frame = phase < s->frames ? phase : cycle - phase;
+        if (++phase == cycle) phase = 0;
+        // animator: PictureRate + CalcRandomNr(0, 3). Keep the cosmetic
+        // draws independent of game state and identical in both regions.
+        animSeed = (u16)(animSeed * 25173u + 13849u);
+        delay = (s->wait + (((u32)animSeed * 3) >> 16)) * hz;
+    } while (elapsed >= delay);
+    delay -= elapsed;
     const u16 *map = insets + frame * s->width * s->height;
     VDP_setTileMapDataRectEx(BG_B, map, TILE_USER_INDEX, s->x, s->y,
                              s->width, s->height, s->width, DMA_QUEUE);

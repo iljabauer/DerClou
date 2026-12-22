@@ -2,8 +2,8 @@
 #define CLOU_STREETS_H
 
 // With display disabled: draw LocationNr on BG_B (40x18), using PAL0/PAL2
-// and at most 720 tiles from TILE_USER_INDEX. Interiors use their exterior;
-// survey previews scale 2x. Returns 1 on success or 0 without touching the
+// and at most 720 tiles from TILE_USER_INDEX. Some interiors reuse their
+// exterior. Returns 1 on success or 0 without touching the
 // VDP for an unknown location or a name with no illustration.
 int streetDraw(unsigned short location);
 

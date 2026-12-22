@@ -284,6 +284,7 @@ class Profiler(cart.Console):
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')
         longplay.streets(self, codes[-1], title)
+        information_ui.baker_street(self, codes[-1], title)
         information_ui.waiting(self, codes[-1], title)
         self.finish('London streets')
         visits = [observation_ui.london(self, codes[-1], title),

@@ -80,6 +80,7 @@ def validate(work, jobs, *, local_release=False):
                   ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
+        checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py'))
         checks.append(pool.submit(test, 'desktop-tools', 'desktop/tools.py'))
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))

@@ -93,6 +93,16 @@ sides of each opening and closing boundary within the day. Repeated boundary
 times count separately. This isolates `StdHandle(GO)` from taxi destination
 selection, story interrupts and the cartridge interface.
 
+## London animation
+
+After building the cartridge, run `python3 -B genesis/tests/desktop/animations.py`.
+For each of 38 animated locations, the probe runs the original `PlayAnim`
+and `animator` alongside the host-compiled street renderer, with the same
+cosmetic random draws. It compares the initial background and a full cycle
+of each inset after conversion to the cartridge palettes. The 50 and 60 Hz
+simulations cover skipped panel frames, VBlank counter wrap and the tile
+and transfer limits. Static scenery outside the insets is excluded.
+
 ## Building observation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/observation.py`

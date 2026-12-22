@@ -6,17 +6,14 @@ import struct
 from collections import Counter
 from pathlib import Path
 
-from convert_art import BLACK, DATA, convert, crop_tiles, fit_palettes, read_ilbm, write_array
+from convert_art import BLACK, DATA, crop_tiles, distance, fit_palettes, read_ilbm, write_array
 from convert_intro import chunks, unpack_tile
 
 
-# LOCATION.LST numbers with full-resolution travel or story art. All other
-# ANIMD exteriors are static survey previews at half resolution on each axis.
-FULL = (*range(9), 10, 12, 14, 25, 47, *range(48, 55), *range(58, 64), 66, 75)
 # story.c gfxShow: inset picture -> underlying picture. Only FAMILY uses
 # GFX_OVERLAY (transparent index 0); the others copy the entire rectangle.
 INSETS = {152: 163, 157: 141, 165: 158, 169: 161}
-ROM_LIMIT = 560 * 1024
+ROM_LIMIT = 800 * 1024  # all exteriors at native resolution on the 4 MiB cartridge
 TILES = 40 * 18
 
 
@@ -35,31 +32,36 @@ def scenes():
         if line.startswith('#'):
             key = line[1:]
         elif line[:1].isdigit():
-            descriptions[key] = tuple(map(int, line.split(',')[2:]))
+            _, wait, pic, *anim = map(int, line.split(','))
+            # All London animations omit PLAY_MODE_POS (ping-pong).
+            if anim and (len(anim) != 7 or not 1 <= wait <= 255):
+                raise ValueError(f'Unexpected London animation: {key}')
+            descriptions[key] = pic, (anim + [wait] if anim else [])
     pictures = {}
-    for nr, name in enumerate(names):
+    for name in names:
         key = name.replace(',', '_')
         if key not in descriptions:
             continue
-        pic, *anim = descriptions[key]
+        pic, anim = descriptions[key]
         if anim or pic not in pictures:
-            pictures[pic] = anim if nr in FULL else None
+            pictures[pic] = anim
     pictures[168] = []  # tcDoneMafia, full screen
     for pic in INSETS:
-        pictures[pic] = None if pic == 169 else []  # retain the prison preview
+        pictures[pic] = []
     return pictures
 
 
 def animation_sheet(name):
     if name != 'SKY19.ANI':
         return read_ilbm(name, indexed=True)
-    # The kiosk is uncompressed ILBM, one row shorter than COLL.LST says.
+    # The kiosk is one row shorter than COLL.LST. gfxPrepareColl pads the
+    # sheet with index zero; GFX_ONE_STEP copies even that final row.
     parts = dict(chunks((DATA / 'PICTURES' / name).read_bytes()[12:]))
     if struct.unpack_from('>HH4xBBB', parts[b'BMHD']) != (48, 18, 8, 2, 0):
         raise ValueError('Unexpected SKY19.ANI format')
     body = parts[b'BODY']
     return [b''.join(unpack_tile(body[p+x:p+48:6]) for x in range(6))
-            for p in range(0, len(body), 48)]
+            for p in range(0, len(body), 48)] + [bytes(48)]
 
 
 def frames(background, colors, sheet, count, width, height, gap, x, y):
@@ -68,17 +70,16 @@ def frames(background, colors, sheet, count, width, height, gap, x, y):
     left, top = x // 8, y // 8
     cols, rows = (x + width + 7) // 8 - left, (y + height + 7) // 8 - top
     across = (len(sheet[0]) + gap) // (width + gap)
-    if count < 2 or not across or x + width > 320 or y + height > 140:
+    if (count < 2 or not across or x + width > 320 or y + height > 140 or
+            (count + across - 1) // across * height > len(sheet)):
         raise ValueError('Invalid London animation dimensions')
     images = []
     for i in range(count):
         sy, sx = (i // across) * height, (i % across) * (width + gap)
         for dy, row in enumerate(sheet[sy:sy + height]):
             background[y + dy][x:x + width] = [colors[c] for c in row[sx:sx + width]]
-        if not i:
-            base = crop_tiles(background, 0, 0, 320, 144)
         images.append(crop_tiles(background, left * 8, top * 8, cols * 8, rows * 8))
-    return base, images, (left, top, cols, rows)
+    return images, (left, top, cols, rows)
 
 
 def pack_map(tilemap):
@@ -124,35 +125,96 @@ def pack_rows(patterns):
     return words, codes
 
 
-def single_bank(tiles):
-    # The warm/cool split in convert_art has an empty bank for KLOSTER and
-    # SABIEN. Deduplicate after fitting a single bank for these and previews.
-    palettes, lookups, _ = fit_palettes(tiles, 1)
-    palette = [(b << 9) | (g << 5) | (r << 1) for r, g, b in palettes[0]]
+def scene_tiles(base, insets, rect, banks):
+    # Fit one bank per screen position across the whole animation. Otherwise
+    # even stationary pixels around an unaligned inset can change color.
+    x, y, w, h = rect
+    positions = [(y + row) * 40 + x + col for row in range(h) for col in range(w)]
+    groups = base.copy()
+    for pos, poses in zip(positions, zip(*insets)):
+        groups[pos] = base[pos] + [pixel for tile in poses for pixel in tile]
+    palettes, lookups, choices = fit_palettes(groups, banks)
+    palette = [(b << 9) | (g << 5) | (r << 1) for bank in palettes for r, g, b in bank]
+    palette += [0] * (32 - len(palette))
+    tiles = base + [tile for inset in insets for tile in inset]
+    choices += [choices[pos] for pos in positions] * len(insets)
     unique = {}
     tilemap = []
-    for tile in tiles:
-        indices = [lookups[0][c] for c in tile]
+    for tile, bank in zip(tiles, choices):
+        indices = [lookups[bank][c] for c in tile]
         pattern = tuple((a << 12) | (b << 8) | (c << 4) | d
                         for a, b, c, d in zip(*[iter(indices)] * 4))
-        tilemap.append(unique.setdefault(pattern, len(unique)))
+        # PAL0/2 keep the portrait and HUD banks free.
+        tilemap.append(unique.setdefault(pattern, len(unique)) | (bank << 14))
     return palette, [word for pattern in unique for word in pattern], tilemap
 
 
-def preview(background):
-    # Box-filter 2x2 source pixels. The loader doubles each nibble and row,
-    # so the preview fills exactly the same 40x18 cells as a full backdrop.
-    tiles = []
-    for tile in crop_tiles(background, 0, 0, 320, 140):
-        small = []
-        for y in range(0, 64, 16):
-            for i in range(y, y + 8, 2):
-                block = zip(tile[i], tile[i + 1], tile[i + 8], tile[i + 9])
-                small.append(tuple((sum(c) + 2) // 4 for c in block))
-        tiles.append(small)
-    palette, patterns, tilemap = single_bank(tiles)
-    data = palette + patterns + list(pack_map(tilemap))
-    return data, b'', (len(patterns) // 4, 0, 0, 0, 0, 0, 0)
+def fit_patterns(palette, patterns, tilemap, rect):
+    """Keep every animation tile resident. Merge only similar static tiles."""
+    excess = len(patterns) // 16 - TILES
+    if excess <= 0:
+        return patterns, tilemap
+    x, y, w, h = rect
+    uses = Counter(cell & 0x7ff for cell in tilemap)
+    colors = [tuple((word >> i) & 7 for i in (1, 5, 9)) for word in palette]
+    costs = [[distance(a, b) for b in colors] for a in colors]
+    candidates = []
+    # Leave the partially filled bottom row and the short SKY23 right edge
+    # alone: replacing them can paint over the padding outside the picture.
+    for i, cell in enumerate(tilemap[:TILES - 40]):
+        index = cell & 0x7ff
+        row, col = divmod(i, 40)
+        if uses[index] > 1 or col == 39 or (x <= col < x + w and y <= row < y + h):
+            continue
+        bank = (cell >> 14) * 16
+        pixels = [bank + ((word >> shift) & 15) for word in patterns[index * 16:(index + 1) * 16]
+                  for shift in (12, 8, 4, 0)]
+        # Compare neighbors in brightness order, using the same weighted
+        # RGB error as palette fitting. Each tile participates at most once.
+        brightness = sum(sum(colors[p]) for p in pixels)
+        candidates.append((brightness, cell, pixels))
+    candidates.sort()
+    pairs = []
+    for pos, (_, cell, pixels) in enumerate(candidates):
+        for _, other, target in candidates[pos + 1:pos + 17]:
+            error = sum(costs[a][b] for a, b in zip(pixels, target))
+            pairs.append((error, cell, other))
+    replace = {}
+    keep = set()
+    for _, cell, other in sorted(pairs):
+        if cell in replace or cell in keep or other in replace or other in keep:
+            continue
+        replace[cell] = other
+        keep.add(other)
+        if len(replace) == excess:
+            break
+    # pack_map relies on pattern indices being assigned in first-use order.
+    indices = {}
+    result = []
+    for cell in tilemap:
+        cell = replace.get(cell, cell)
+        result.append((cell & 0x4000) | indices.setdefault(cell & 0x7ff, len(indices)))
+    return [word for i in indices for word in patterns[i * 16:(i + 1) * 16]], result
+
+
+def trim_frames(tilemap, rect):
+    # Drop unchanged borders so even National Galery's 208-pixel animation
+    # fits alongside a face, footer, two palettes and 40x10 panel (3936 bytes).
+    x, y, w, h = rect
+    changes = []
+    for i in range(w * h):
+        base = tilemap[(y + i // w) * 40 + x + i % w]
+        if any(cell != base for cell in tilemap[TILES + i::w * h]):
+            changes.append(i)
+    if not changes:
+        raise ValueError('London animation has no visible frames')
+    left, right = min(i % w for i in changes), max(i % w for i in changes) + 1
+    top, bottom = min(changes) // w, max(changes) // w + 1
+    if 3936 + 2 * (right - left) * (bottom - top) > 4096:
+        raise ValueError('London animation exceeds DMA budget')
+    maps = [tilemap[start + row * w + col] for start in range(TILES, len(tilemap), w * h)
+            for row in range(top, bottom) for col in range(left, right)]
+    return maps, (x + left, y + top, right - left, bottom - top)
 
 
 def encode(pic, anim, pics, collections):
@@ -172,40 +234,31 @@ def encode(pic, anim, pics, collections):
             for dx, index in enumerate(row[sx:sx + width], x):
                 if pic != 152 or index:
                     background[dy][dx] = colors[index]
-    if anim is None:
-        return preview(background)
+    # PlayAnim shows the original backdrop before animator's first tick.
+    # Picture 161 is also used without animation in the police office.
+    base = crop_tiles(background, 0, 0, 320, 144)
     if anim:
         sheet = animation_sheet(collections[anim[0]][1].upper())
-        base, insets, rect = frames(background, colors, sheet, *anim[1:])
+        insets, rect = frames(background, colors, sheet, *anim[1:-1])
     else:
-        base = crop_tiles(background, 0, 0, 320, 144)
         insets, rect = [], (0, 0, 0, 0)
-    # The complete pub cycle exceeds pattern VRAM. Keep both extremes and
-    # the middle pose; playback traverses the frames in both directions.
-    if name == 'PUB':
-        insets = insets[::2]
-    tiles = base + [tile for inset in insets for tile in inset]
-    if name in ('KLOSTER', 'SABIEN'):
-        palette, patterns, tilemap = single_bank(tiles)
-        palette += [0] * 16
-    else:
-        result = convert('street', tiles, banks=2)
-        patterns = result['street_tiles']
-        palette = result['street_palette']
-        # convert_art uses PAL0/1; move bank 1 to PAL2 for the adventure HUD.
-        tilemap = [entry + (entry & 0x2000) for entry in result['street_map']]
+    # The warm/cool split leaves an empty bank for these pictures.
+    banks = 1 if name in ('KLOSTER', 'SABIEN', 'SKY23') else 2
+    palette, patterns, tilemap = scene_tiles(base, insets, rect, banks)
+    patterns, tilemap = fit_patterns(palette, patterns, tilemap, rect)
     count = len(patterns) // 16
     if count > TILES:
         raise ValueError(f'{name}: {count} tiles exceed VRAM limit of {TILES}')
     words, codes = pack_rows(patterns)
-    data = palette + words + list(pack_map(tilemap)) + tilemap[TILES:]
-    return data, codes, (count, anim[0] if anim else 0, len(insets), *rect)
+    maps, rect = trim_frames(tilemap, rect) if anim else ([], rect)
+    data = palette + words + list(pack_map(tilemap)) + maps
+    return data, codes, (count, anim[0] if anim else 0, len(insets), *rect, anim[-1] if anim else 0)
 
 
 def generate(folder):
     pics, collections = records('PICT.LST'), records('COLL.LST')
     entries = []
-    size = 512  # horizontal doubling table
+    size = 0
     for pic, anim in scenes().items():
         data, codes, info = encode(pic, anim, pics, collections)
         entries.append((pic, data, codes, info))
@@ -215,19 +268,16 @@ def generate(folder):
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'street_data.h').open('w', encoding='ascii') as out:
         out.write('// Generated by convert_streets.py. Palette, tiles, map, inset maps.\n')
-        write_array(out, 'widePixels', [((b >> 4) * 0x1100) | ((b & 15) * 0x11) for b in range(256)])
         for pic, data, codes, info in entries:
             write_array(out, f'street_{pic}', data)
-            if codes:
-                out.write(f'static const unsigned char codes_{pic}[] = {{\n')
-                for i in range(0, len(codes), 24):
-                    out.write('    ' + ', '.join(map(str, codes[i:i + 24])) + ',\n')
-                out.write('};\n')
+            out.write(f'static const unsigned char codes_{pic}[] = {{\n')
+            for i in range(0, len(codes), 24):
+                out.write('    ' + ', '.join(map(str, codes[i:i + 24])) + ',\n')
+            out.write('};\n')
         out.write('static const Street streets[] = {\n')
-        for pic, _, codes, (count, *params) in entries:
+        for pic, _, _, (count, *params) in entries:
             values = ', '.join(map(str, [count, pic, *params]))
-            stream = f'codes_{pic}' if codes else '0'
-            out.write(f'    {{street_{pic}, {stream}, {values}}},\n')
+            out.write(f'    {{street_{pic}, codes_{pic}, {values}}},\n')
         out.write('};\n')
     print(f'Streets: {len(entries)} pictures, {sum(bool(v[2]) for *_, v in entries)} '
           f'animations, {max(v[0] for *_, v in entries)} tiles max, {size} bytes')
