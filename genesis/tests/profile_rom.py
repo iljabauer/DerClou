@@ -42,6 +42,7 @@ def layout(rom, symbols):
         if len(fields) != 3:
             continue
         addr, kind, name = fields
+        name = name.partition('.lto_priv.')[0]
         if name in ('_stext', '_sdata'):
             sizes[name] = int(addr, 16)
         # GCC numbers showPage's local static 'second'; intro's 'map' is file scope.
@@ -51,7 +52,8 @@ def layout(rom, symbols):
             address = int(addr, 16)
             check(address & 0xff0000 == 0xff0000 and name not in offsets, f'unexpected symbol: {line}')
             offsets[name] = address & 0xffff
-    check(names <= offsets.keys() and len(sizes) == 2, f'missing profiling symbols in {symbols}')
+    missing = (names - offsets.keys()) | ({'_stext', '_sdata'} - sizes.keys())
+    check(not missing, f'missing profiling symbols {sorted(missing)} in {symbols}')
     static, data = offsets['_bend'], sizes['_sdata']
     linked = sizes['_stext'] + data
     check(data == offsets['_edata'] <= static < HEAP_END and not static % 2, 'invalid static layout')
