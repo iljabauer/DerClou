@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## London exit comparison — 2026-12-22
+
+- `python3 -B genesis/tests/desktop/london.py` on Linux arm64 with SDL dummy
+  drivers matched 78 scene records, 123 ordered exits and 508 GO selections
+  (144 denied) with the generated cartridge tables. The executable runs the
+  original `Go` and `StdHandle` with scripted input. Next: test the street
+  menu and taxi list in GX.
+
 ## London business locations — 2026-12-22
 
 - The hotel trade shortcuts now use the same location dispatch available to

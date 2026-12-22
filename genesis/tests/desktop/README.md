@@ -1,4 +1,18 @@
-# Desktop burglary playback
+# Desktop comparisons
+
+## London navigation
+
+After building the cartridge, run `python3 -B genesis/tests/desktop/london.py`
+with the SDL dependencies below. It links the portable London module and
+its generated ROM tables into a separate Profi executable. After `InitStory`
+and `InitData`, it selects every GO exit using the desktop menu index,
+acknowledging the closed-door message automatically. It checks scene IDs,
+durations, actions, successor order and entry at midnight, 23:59 and both
+sides of each opening and closing boundary within the day. Repeated boundary
+times count separately. This isolates `StdHandle(GO)` from taxi destination
+selection, story interrupts and the cartridge interface.
+
+## Desktop burglary playback
 
 From the repository root, with Python 3.9+, `cc`, `pkg-config`, SDL2 and
 SDL2_image development files:

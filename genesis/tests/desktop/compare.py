@@ -23,16 +23,17 @@ NAMES = {509001: 'Tante Emma', 509004: 'Pink Villa', 509005: 'Seniorenheim',
          509016: 'Victoria & Albert', 509003: 'Old Curiosity Shop', TOWER: 'Tower'}
 
 
-def build():
+def build(harness=None, extra=()):
     # Follow the desktop source list. play.c includes five of these modules
     # directly for access to private functions and to automate menu input.
-    harness = HERE / 'play.c'
+    if harness is None:
+        harness = HERE / 'play.c'
     included = re.findall(r'#include "([^"]+\.c)"', harness.read_text())
     sources = (SRC / 'CMakeLists.txt').read_text().split('set(SOURCE_FILES')[1].split(')')[0].split()
     files = [SRC / name for name in sources if name not in included]
     sdl = shlex.split(subprocess.check_output(['pkg-config', '--cflags', '--libs', 'sdl2'], text=True))
     subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu11', '-O1', '-fwrapv',
-                    *shlex.split(os.environ.get('CFLAGS', '')), '-I', SRC, *files, harness,
+                    *shlex.split(os.environ.get('CFLAGS', '')), '-I', SRC, *files, harness, *extra,
                     *shlex.split(os.environ.get('LDFLAGS', '')), '-lSDL2_image', *sdl, '-lm',
                     '-o', 'play'], cwd=BUILD, env=dict(os.environ, TMPDIR=str(BUILD)), check=True)
 
