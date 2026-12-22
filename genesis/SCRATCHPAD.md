@@ -1,5 +1,28 @@
 # Genesis port scratchpad
 
+## Presentation and controller pass — 2026-12-22
+
+- ROM `19fe9896fc796c07becfff3cea4d3c183af3a0c12e5eda554ebd71d745d12868`,
+  checksum `C821`, 2,049,776 bytes linked, 47,376 bytes free before SRAM.
+  Verified the signed Mac app contains the same ROM. Local emulator captures:
+  `build/genesis/polish/comparison.png` and `preview.png`.
+- Genesis Plus GX, 50 and 60 Hz: `cartridge.py` passed the menu, choice,
+  survey, hotel, save/reload and normal/32× kiosk checks. The hotel cursor
+  previously blanked four sampled frames at 60 Hz; the backdrop now stays
+  visible. Also loaded the previous `26ba789b` build's kiosk plan and London
+  campaign at 60 Hz. BlastEm x86_64 passed the monastery branches, kiosk,
+  sale, fresh-process restore and Tante Emma at both rates.
+- The first 60 Hz `longplay.py` missed job 4's report: 370 of 384 ticks in
+  500 fast-forward frames. Combining walking redraws reached 384 by frame 480.
+  The original controller sequence passed through the credits at both rates,
+  without the Crown or Sabien. `profile_rom.py` confirmed matching SRAM,
+  32,156 static bytes, 18,260 minimum free heap bytes, estimated stack use
+  2,112 NTSC / 2,092 PAL of 2,560 bytes and peak queued DMA 4,088 units,
+  49 entries. Portable checks and the SDL panel diagnostic passed.
+- Next: [flash-cartridge checks](HARDWARE.md), especially text and overscan,
+  save previews and speed changes. The distribution review below was for the
+  earlier build; repeat it before release.
+
 ## Distribution review — 2026-12-22
 
 - The original Word DOC matched both archived source releases. Package tests
