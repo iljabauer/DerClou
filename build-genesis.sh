@@ -23,6 +23,10 @@ import struct
 import sys
 
 rom = bytearray(Path(sys.argv[1]).read_bytes())
+if len(rom) > 0x200000:
+    sys.exit('ROM overlaps SRAM: add mapper support before exceeding 2 MiB')
+if struct.unpack_from('>2sHII', rom, 0x1b0) != (b'RA', 0xf820, 0x200001, 0x20ffff):
+    sys.exit('Missing or incorrect cartridge SRAM header')
 checksum = sum(word for word, in struct.iter_unpack('>H', rom[0x200:])) & 0xffff
 struct.pack_into('>H', rom, 0x18e, checksum)
 struct.pack_into('>I', rom, 0x1a4, len(rom) - 1)
