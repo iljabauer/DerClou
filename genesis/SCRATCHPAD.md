@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Original kiosk targets — 2026-12-22
+
+- Seven [Profi SDL cases](tests/desktop/README.md#kiosk-editor-and-playback)
+  exercised the original planner, saved tracks and player. The safe is
+  reachable facing up at (90,86). It holds £90 cash and £100 in cigars.
+  Adding the register yielded £380 at tick 271. Justin recovered Matt's
+  £280 bag in the handoff run ending at tick 298. Even an unarmed one-second
+  wait at the car advanced to the inquiry. Next: compare cartridge outcomes.
+
 ## Dropped bags on the crew map — 2026-12-22
 
 - The renderer reuses the loot marker and refreshes it when a drop or

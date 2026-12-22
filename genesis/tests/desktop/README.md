@@ -1,5 +1,71 @@
 # Desktop comparisons
 
+## Kiosk editor and playback
+
+Run `python3 -B genesis/tests/desktop/kiosk.py` with the SDL dependencies
+below. This builds the original Profi game with [kiosk.c](kiosk.c). It needs
+no ROM, generated headers or emulator. Each case saves `job.pln` and
+`desktop.log` under `build/genesis/kiosk-reference/<case>/`. `plan` rows
+give the selected slot, desktop menu index, requested IDs, position and
+track ticks before/after. `tool` rows list the break relations, prices,
+Mary's initial stock, base noise and each actor's ticks (0 = unavailable
+or unqualified). One tick is ⅓ second.
+
+The probe supplies the kiosk, full knowledge, Fiat, Justin and the indicated
+tools after new-game initialization. It checks driver selection and
+organization, scripts `plPlaner` action menus, object lists and movement,
+then saves both tracks with the original serializers. `tcBurglary` loads
+the plan in `plPlayer`. Its menu callback runs `plPlayerAction` directly.
+The test checks the return to the car, standard escape (`2`, `0x80`),
+loss of kiosk access, transition to `SCENE_FAHNDUNG` and dealer inventory
+categories. Story travel, recruitment, purchases, investigation and dealer
+prices are outside this probe. The timings below use Linux arm64, glibc,
+`srand(1)` and SDL dummy drivers.
+
+| Case | Editor actions | End tick | Cash (9602) | Cigars (9610) |
+|---|---|---:|---:|---:|
+| `register` | Matt opens the register; Justin's track is empty | 215 | £190 | — |
+| `safe` | Justin empties the safe, cigars first | 202 | £90 | £100 |
+| `both` | Matt empties the safe, cash first, then the register | 271 | £280 | £100 |
+| `handoff` | Matt also closes and reopens the safe and drops all cash; Justin collects the bag | 298 | £280 | £100 |
+| `axe` | Justin uses axe and hammer, closes and reopens door and register | 294 | £190 | — |
+| `cigars` | Matt takes only the cigars from the safe | 213 | — | £100 |
+| `empty` | Matt waits one second at the car with no purchased tools | 4 | — | — |
+
+The original has **three** selectable objects on 508001. The zoom prototype
+omitted the safe. `TOBAETA0.REL` gives it two separate loot links. The
+£190 safe total and £190 register total have different inventory contents:
+cigars go to `Delikatessen`. Each **Take**, **Drop**, **Close** or unlocked
+**Open** costs 9 ticks. **Open** on a locked object fails. **Use** with
+these tools unlocks and opens it in one action:
+
+| Target | Facing position tested | Matt / Justin at full knowledge |
+|---|---|---|
+| Wooden door 20032 | Up at (90,164) | Crowbar 9510: 45 ticks; axe 9504: 93 |
+| Safe (Wertschrank) 20036 | Up at (90,86) | Crowbar: 24 |
+| Register 20039 | Right at (100,100) | Crowbar: 30; hammer 9503: 45 |
+
+For `both`, use the arrows in **Walk**, Space or Return to end each walk.
+From Matt's (44,174): Right 23, Up 5, use crowbar, Up 39, use crowbar,
+take twice, Down 7, Right 5, use crowbar, take once, Left 5, Down 37,
+Left 23. Change person and wait one minute (Up once). Justin starts at
+(64,174), so his first rightward walk takes 13 steps. In `handoff` Matt
+drops the £280 after taking the register cash. At (100,100) still facing
+right he cannot immediately retrieve it: SDL checks the bag's point
+against the facing rectangle. After the minute wait Justin walks Right 13,
+Up 33, waits three seconds (Right three times), takes the bag at (90,108)
+facing up, then walks Down 33, Left 13. The general cartridge planner's
+15-pixel bag extent allows a wider pickup range.
+
+Matt cannot drive. Justin can drive and use Matt's tools on his own track.
+The 214-tick wait in [driver.json](../reference/driver.json) was serialized
+directly; the desktop wait menu uses whole seconds. A £6 crowbar works on
+all three targets. A £5 axe plus £2 hammer suffices for the register job.
+Hand and foot fail the combat requirement for both men. Mary stocks the
+lock picks (9502, 9514) after job one and radio 9527 after job two
+(`src/story/story.c`). Both signal commands return `NO_RADIO` here;
+playback offers person change and escape.
+
 ## London navigation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/london.py`
