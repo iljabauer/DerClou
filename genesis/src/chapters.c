@@ -275,6 +275,32 @@ static uint8_t flightStop(const Campaign *c)
     return campaignTaxi(c, LISSON) ? SABIEN : LONDON_NONE;
 }
 
+static unsigned short interrupt(Campaign *c, unsigned short location, uint32_t scene,
+                                const FollowupView *view)
+{
+    travelScene(location);
+    streetStoryMusic(scene);
+    int answer = play(c, scene, view);
+    if (answer < 0) return LONDON_NONE;
+    return campaignScene(c, scene, location, answer);
+}
+
+unsigned short chaptersArrive(Campaign *c, unsigned short location)
+{
+    if (!c || c->ending || c->phase != CAMPAIGN_LONDON || campaignPending(c) ||
+        location >= LONDON_COUNT) return LONDON_NONE;
+    const NarrativeScene *place = narrativeLocation(location);
+    if (!place) return LONDON_NONE;
+    Visit visit = {(uint16_t)(c->day ^ c->minute ^ location), 0};
+    FollowupView view = {display, &visit, guest};
+    // PlayStory disables further interrupts until the returned scene finishes.
+    // Lisson Grove and Sabien's flat have distinct menus on the walking route.
+    uint32_t scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit);
+    if (scene) location = interrupt(c, location, scene, &view);
+    if (location == LONDON_ROOM) hotel(c);
+    return location;
+}
+
 void chaptersNext(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || location >= LONDON_COUNT) return;
@@ -312,11 +338,7 @@ void chaptersNext(Campaign *c, unsigned short location)
             if (location == LONDON_ROOM) hotel(c);
             return;
         }
-        travelScene(location);
-        streetStoryMusic(scene);
-        int answer = play(c, scene, &view);
-        if (answer < 0) return;
-        unsigned next = campaignScene(c, scene, location, answer);
+        unsigned next = interrupt(c, location, scene, &view);
         if (next == LONDON_NONE) return;
         if (next == location && narrativeScene(scene)->limit == 65535) return;
         location = next;

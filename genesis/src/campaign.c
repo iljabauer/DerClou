@@ -371,11 +371,15 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
         {
             // Only dispatch supported post-opening STORY_0 scenes. In
             // particular, a stale Fahndung cannot issue another job's rewards.
-            if (!job && scene != 25165824UL && scene != 25427968UL && scene != 26738688UL &&
+            if (!job && scene != NARRATIVE_FREE_RIDE && scene != NARRATIVE_GLUDO &&
+                scene != NARRATIVE_DANNER && scene != 25165824UL && scene != 25427968UL && scene != 26738688UL &&
                 scene != 27000832UL && scene != 27787264UL && scene != 28049408UL &&
                 scene != 28311552UL && scene != 30932992UL && scene != 31195136UL &&
                 scene != 31457280UL && scene != 46399488UL) return LONDON_NONE;
-            if (choice > (scene == 31457280UL ? 2u : 1u)) return LONDON_NONE;
+            unsigned last = scene == NARRATIVE_GLUDO ? 3 :
+                            scene == NARRATIVE_DANNER || scene == 31457280UL ? 2 :
+                            scene == NARRATIVE_FREE_RIDE ? 0 : 1;
+            if (choice > last) return LONDON_NONE;
             NarrativeFacts facts = {c->wallet.money, c->room, c->identityCard, c->loot[9634 - MARKET_LOOT] != 0};
             Response response = {c, choice};
             uint32_t dest = narrativePlay(scene, &facts, apply, &response);

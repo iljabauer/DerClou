@@ -12,6 +12,10 @@ int chaptersDecline(Campaign *c, const GameState *game);
 // Import the completed tutorial, including unsold cash. Returns zero on invalid input.
 int chaptersResume(Campaign *c, const GameState *game);
 
+// Walking in London: resolve one interrupt before the destination menu.
+// Returns the resulting LocationNr or LONDON_NONE on cancellation or exit.
+unsigned short chaptersArrive(Campaign *c, unsigned short location);
+
 // Call at a London stop (before its menu) or with campaignFinish's return
 // location. Normal travel time belongs to the caller. Pending milestones
 // resume at their scripted locations. The ninth job runs through

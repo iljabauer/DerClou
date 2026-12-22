@@ -2,6 +2,18 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## London story arrivals — 2026-12-22
+
+- Street arrivals run one interrupt and return its destination before the
+  next menu, following `PlayStory`. The ring route can still meet Dan,
+  Gludo and Danner. Lisson Grove and Sabien's flat are separate stops.
+  The existing hotel shortcuts keep their chained follow-ups.
+- Host campaign and chapter checks passed, including ASan/UBSan on the
+  chapters. Cancelled Dan's greeting, took the free ticket once, restored
+  by password, declined the loan, kept the badge and received Danner's £20.
+  After job five all three frightened dealers sent Matt back to the street
+  until the police visit. Next: repeat in GX once the street menu is wired.
+
 ## London exit comparison — 2026-12-22
 
 - `python3 -B genesis/tests/desktop/london.py` on Linux arm64 with SDL dummy

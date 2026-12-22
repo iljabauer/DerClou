@@ -114,6 +114,24 @@ static void decline(void)
     assert(c.loot[9634 - MARKET_LOOT] == 320);
     assert(narrativeCount(&c.history, NARRATIVE_BRIGGS) == 1);
     assert(!narrativeEligible(&c.history, NARRATIVE_BRIGGS, LONDON_PUB));
+    Campaign walk = c;
+    taps = "B";
+    assert(chaptersArrive(&walk, LONDON_TAXI) == LONDON_NONE);
+    assert(!*taps && !memcmp(&walk, &c, sizeof c));
+    taps = 0;
+    assert(chaptersArrive(&walk, LONDON_TAXI) == LONDON_TAXI && walk.minute == 568);
+    assert(marketContact(&walk.contacts, 9821)->flags & MARKET_KNOWS);
+    checkpoint(&walk);
+    assert(chaptersArrive(&walk, LONDON_TAXI) == LONDON_TAXI && walk.minute == 568);
+    // Refuse the loan and meet Danner with only £3 after keeping the ring.
+    taps = "DDDAAA";
+    assert(chaptersArrive(&walk, LONDON_POLICE) == LONDON_WATLING);
+    assert(!*taps && walk.identityCard && walk.wallet.money == 3 && walk.minute == 595);
+    taps = 0;
+    assert(chaptersArrive(&walk, LONDON_CARS) == LONDON_CARS);
+    assert(walk.wallet.money == 23 && walk.minute == 631 && !campaignResident(&walk, 9817));
+    checkpoint(&walk);
+    assert(chaptersArrive(&walk, LONDON_CARS) == LONDON_CARS && walk.minute == 631);
     chaptersNext(&c, LONDON_ROOM);
     assert(narrativeCount(&c.history, 31457280) == 1); // Pooly calls about the ring
     assert(campaignInvestigate(&c, GAME_KIOSK, 128, 5));
@@ -235,6 +253,14 @@ static void throughFive(Campaign *c)
     assert(campaignBuilding(c, 509107)->has && !c->downingDocument);
     job(c, 509009, 5);
     assert(campaignTaxi(c, 61) && !c->inLove);
+    Campaign walk = *c;
+    assert(chaptersArrive(&walk, LONDON_MALOYA) == LONDON_HOLLAND);
+    assert(chaptersArrive(&walk, LONDON_POOLY) == LONDON_HOLLAND);
+    assert(chaptersArrive(&walk, LONDON_PARKER) == LONDON_WATLING);
+    assert(chaptersArrive(&walk, LONDON_POLICE) == LONDON_WATLING);
+    assert(chaptersArrive(&walk, LONDON_MALOYA) == LONDON_MALOYA);
+    assert(chaptersArrive(&walk, 61) == 61 && !narrativeCount(&walk.history, 32243712UL));
+    assert(chaptersArrive(&walk, 62) == 61 && narrativeCount(&walk.history, 32243712UL));
     chaptersNext(c, LONDON_POLICE);
     assert(narrativeCount(&c->history, 27000832));
 }
