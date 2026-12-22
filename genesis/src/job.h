@@ -63,6 +63,9 @@ int jobInReach(const Job *job, unsigned slot, uint32_t target);
 uint16_t jobWorkTicks(const Job *job, unsigned slot, uint8_t type, uint32_t target, uint32_t param);
 // Context action (take, open, use). Returns 0 if no usable object in reach.
 int jobSuggest(const Job *job, unsigned slot, CrewAction *action);
+// For a suggested tool USE, preview (0) or cycle (-1/+1) eligible tools on
+// the same target. Returns 1 with updated duration and actor noise, 0 if invalid.
+int jobToolChoice(const Job *job, unsigned slot, CrewAction *action, int step, uint8_t *noise);
 // Start an action on an idle, empty burglar track. Tick for its duration,
 // then supply the next action before the terminal tick. No time passes here.
 int jobStart(Job *job, unsigned slot, CrewAction action);

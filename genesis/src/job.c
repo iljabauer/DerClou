@@ -288,6 +288,12 @@ static const ToolUse *toolUse(const Job *j, unsigned slot, uint16_t item, uint32
     return 0;
 }
 
+static uint8_t useNoise(const MarketPerson *p, const ToolUse *u)
+{
+    int32_t noise = u ? adjust(adjust(u->noise, 255 - p->skill, 10), p->panic, 5) : 5;
+    return noise > 255 ? 255 : (uint8_t)noise;
+}
+
 // Owner 0 = still on its original link. Owners 1..4 = carried, 5..12 = bags.
 // A DROP transfers *all* links of one loot ID, as in take_RelId. This keeps
 // separate sources of cash additive without ever duplicating their ROM value.
@@ -448,6 +454,29 @@ int jobSuggest(const Job *j, unsigned slot, CrewAction *out)
     return 0;
 }
 
+int jobToolChoice(const Job *j, unsigned slot, CrewAction *a, int step, uint8_t *noise)
+{
+    if (!a || !noise || slot >= j->plan.burglars || a->type != CREW_USE ||
+        a->param - MARKET_TOOL >= MARKET_TOOLS) return 0; // stairs and climbing aren't tools
+    Target t;
+    uint16_t item = find(j, a->target, &t) ? t.item : GUARD;
+    const ToolUse *current = toolUse(j, slot, item, a->param);
+    if (!current) return 0;
+    // Keep jobSuggest's table order and wrap past tools we can't actually use.
+    unsigned i = (unsigned)(current - uses), count = sizeof uses / sizeof *uses;
+    do
+    {
+        if (step < 0) i = i ? i - 1 : count - 1;
+        if (step > 0) i = i + 1 == count ? 0 : i + 1;
+        if (uses[i].item == item && suggest(j, slot, a, CREW_USE, a->target, uses[i].tool))
+        {
+            *noise = useNoise(j->plan.people[slot], uses + i);
+            return 1;
+        }
+    } while (uses + i != current);
+    return 0;
+}
+
 static void transferBag(Job *j, unsigned slot, unsigned index, int dropping)
 {
     const CrewActor *a = &j->crew.actors[slot];
@@ -510,9 +539,7 @@ static int work(void *ctx, Crew *c, uint8_t slot)
             if (action->ticks < ticks) action->ticks = ticks;
             if (object && t.item == STAIRS) a->area = destination(&t);
             const ToolUse *u = toolUse(j, slot, object ? t.item : GUARD, action->param);
-            const MarketPerson *p = j->plan.people[slot];
-            int32_t noise = u ? adjust(adjust(u->noise, 255 - p->skill, 10), p->panic, 5) : 5;
-            a->noise = noise > 255 ? 255 : (uint8_t)noise;
+            a->noise = useNoise(j->plan.people[slot], u);
         }
         if (object && t.item != STAIRS) j->states[t.index] |= BUILDING_BUSY;
         if (bag(id)) j->bags[id - JOB_FIRST_BAG].busy = 1;

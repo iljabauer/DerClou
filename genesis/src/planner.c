@@ -8,6 +8,7 @@
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
+enum { NO_MENU, COMMAND_MENU, TOOL_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, SAVE, LOAD, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1 Schritt", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -17,8 +18,9 @@ typedef struct
     const JobPlan *config;
     Job *job;
     const char *message;
+    CrewAction tool;
     uint16_t phase;
-    uint8_t slot, mode, menu, command, peer, wait, other, file, confirm;
+    uint8_t slot, mode, menu, command, peer, wait, other, file, confirm, noise;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -194,6 +196,25 @@ static int fileCommand(Planner *p)
     return 1;
 }
 
+static void chooseTool(Planner *p, unsigned pressed)
+{
+    if (p->menu != TOOL_MENU)
+    {
+        p->confirm = 0;
+        if (jobSuggest(p->job, p->slot, &p->tool) &&
+            jobToolChoice(p->job, p->slot, &p->tool, 0, &p->noise)) p->menu = TOOL_MENU;
+        else { p->menu = NO_MENU; p->message = "Kein Werkzeug einsetzbar"; }
+    }
+    else if (pressed & (PAD_B | PAD_C)) p->menu = NO_MENU;
+    else if (pressed & (PAD_LEFT | PAD_RIGHT))
+        jobToolChoice(p->job, p->slot, &p->tool, pressed & PAD_LEFT ? -1 : 1, &p->noise);
+    else if (pressed & PAD_A)
+    {
+        p->menu = NO_MENU;
+        record(p, p->tool);
+    }
+}
+
 static int command(Planner *p, unsigned keys)
 {
     int left = keys & PAD_LEFT;
@@ -283,7 +304,18 @@ static void draw(const Planner *p, int fast)
     number(8, 1, jobLoot(j, 0));
     if (j->crew.flags & (CREW_ALARM | CREW_QUIET)) label(20, 1, "Alarm!", GOLD);
     if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
-    if (p->menu)
+    if (p->menu == TOOL_MENU)
+    {
+        label(1, 2, "Werkzeug", GOLD);
+        label(12, 2, marketTool((uint16_t)p->tool.param)->name, PAPER);
+        label(1, 3, "Dauer (s)", GOLD);
+        number(12, 3, p->tool.ticks / 3);
+        label(20, 3, "Lautst" AE "rke", GOLD);
+        number(32, 3, p->noise);
+        label(1, 4, "Links/Rechts: Auswahl", PAPER);
+        label(1, 5, "A Best" AE "tigen   B Abbruch", GOLD);
+    }
+    else if (p->menu)
     {
         label(1, 2, options[p->command], GOLD);
         if (p->command == WAIT) label(20, 2, durations[p->wait], PAPER);
@@ -324,7 +356,7 @@ static void draw(const Planner *p, int fast)
         }
         else
         {
-            label(1, 4, "Steuerkreuz: Gehen    A Aktion", PAPER);
+            label(1, 4, "Kreuz: Gehen   A Aktion   C+A Werkzeug", PAPER);
             label(1, 5, editor.actors[p->slot].size ? "B Zur" UE "ck" : "B Ende", GOLD);
             label(12, 5, "C Befehle    Start Einbruch", GOLD);
         }
@@ -356,7 +388,14 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         unsigned dir = direction(keys);
         if (!dir || dir != direction(held)) repeat = 0;
         held = keys;
-        if (p.menu)
+        // C+A together, or hold C while pressing A. A alone remains automatic.
+        if (p.mode == READY && (p.menu == TOOL_MENU ||
+            ((keys & PAD_C) && (pressed & PAD_A) && !(pressed & (PAD_B | PAD_START)))))
+        {
+            if (!pressed) continue;
+            chooseTool(&p, pressed);
+        }
+        else if (p.menu)
         {
             if (!pressed) continue;
             if (!command(&p, pressed)) return 0;
@@ -394,7 +433,7 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
         }
         else if (pressed & PAD_C)
         {
-            p.menu = 1;
+            p.menu = COMMAND_MENU;
             p.peer = partner(&p, p.slot, 0, 0);
             p.other = partner(&p, p.slot, 0, 1);
             p.command = p.slot == p.other ? WAIT : SWITCH;
