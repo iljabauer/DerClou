@@ -19,6 +19,7 @@ typedef struct
 static const Street *active;
 static const u16 *insets;
 static u16 phase, elapsed;
+static u16 currentLocation = LONDON_NONE;
 static int currentMusic = -1;
 
 static Music locationMusic(u16 location)
@@ -44,15 +45,19 @@ static Music locationMusic(u16 location)
 void streetStop(void)
 {
     active = 0;
+    currentLocation = LONDON_NONE;
     currentMusic = -1;
 }
 
 void travelScene(u16 location)
 {
+    // Menus redraw their own panels. Keep the backdrop, animation phase and
+    // arrival sounds intact, including on static streets where active is null.
+    if (location != LONDON_NONE && location == currentLocation) return;
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    streetDraw(location);
+    if (streetDraw(location)) currentLocation = location;
     panelInit(TILE_USER_INDEX + 720, 10);
     Music track = locationMusic(location);
     if (currentMusic != (int)track) audioPlay(track);
@@ -146,6 +151,8 @@ static const u16 *drawMap(const u16 *data)
 int streetDraw(unsigned short location)
 {
     const LondonLocation *loc = londonLocation(location);
+    // Direct draws (e.g. the epilogue) don't install the travel panel.
+    currentLocation = LONDON_NONE;
     active = 0;
     if (!loc) return 0;
     // Prison is a composite in story.c, not a regular ANIMD entry. Building

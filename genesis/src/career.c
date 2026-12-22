@@ -153,7 +153,12 @@ static void buildings(void)
         label(2, 9, "Links/Rechts Objekt    B Hotel", PAPER);
         u16 pressed = choose();
         if (pressed & PAD_B) return;
-        if (pressed & (PAD_LEFT | PAD_RIGHT)) b = target(index, pressed & PAD_LEFT ? -1 : 1);
+        if (pressed & (PAD_LEFT | PAD_RIGHT))
+        {
+            const BuildingDef *next = target(index, pressed & PAD_LEFT ? -1 : 1);
+            if (next != b) audioClick(FALSE, TRUE);
+            b = next;
+        }
         else if (pressed & PAD_A)
         {
             investigate(b->id);
@@ -188,7 +193,11 @@ static void visit(void)
         label(2, 8, "Links/Rechts Ort   B Hotel", GOLD);
         u16 key = choose();
         if (key & PAD_B) return;
-        if (key & (PAD_LEFT | PAD_RIGHT)) cursor = (cursor + (key & PAD_LEFT ? sizeof(stops)-1 : 1)) % sizeof(stops);
+        if (key & (PAD_LEFT | PAD_RIGHT))
+        {
+            cursor = (cursor + (key & PAD_LEFT ? sizeof(stops)-1 : 1)) % sizeof(stops);
+            audioClick(FALSE, TRUE);
+        }
         else if (key & (PAD_A | PAD_C))
         {
             campaignAdvance(&campaign, key & PAD_C ? 60 : 10);
@@ -222,8 +231,11 @@ void careerResume(void)
         label(2, 8, "A W" AE "hlen    C Sichern    B Titel", PAPER);
         u16 key = choose();
         if (key & PAD_B) break;
-        if (key & PAD_UP) row = (row + 3) % 4;
-        else if (key & PAD_DOWN) row = (row + 1) % 4;
+        if (key & (PAD_UP | PAD_DOWN))
+        {
+            row = (row + (key & PAD_UP ? 3 : 1)) % 4;
+            audioClick(FALSE, TRUE);
+        }
         else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == 3))
         {
             if (slotMenu(0, 0, 1)) notice("Spielstand gespeichert.");

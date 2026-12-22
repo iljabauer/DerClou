@@ -10,6 +10,9 @@ int streetDraw(unsigned short location);
 // Optional: call once per frame while the London backdrop is visible.
 // Queues only tilemap changes. Safe after a failed streetDraw.
 void streetAnimate(void);
+
+// Before another screen takes over the planes or music, stop animation and
+// invalidate the backdrop so even a return to the same location reloads it.
 void streetStop(void);
 
 #endif
