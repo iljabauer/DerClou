@@ -31,12 +31,13 @@ if __name__ == '__main__':
     run('observation', 'observation', 'observation_data', 'campaign', 'market', 'narrative')
     run('narrative')
     run('campaign', 'campaign', 'market', 'narrative')
+    run('information', 'information', 'password', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('agency', 'agency', 'campaign', 'market', 'narrative', 'london')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
     observation = ('observation_ui', 'observation', 'observation_data')
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
         'police', 'buildings', 'password', *observation)
-    run('walk', 'walk', 'agency', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign',
+    run('walk', 'walk', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign',
         'followup', 'police', 'buildings', 'password', *observation)
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')

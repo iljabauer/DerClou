@@ -2,6 +2,21 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Campaign information — 2026-12-22
+
+- **Information** at the hotel or Left/Right on a single street menu costs
+  one minute. Taxi pages keep Left/Right. The Tower and Starford menus
+  charge no time. Up/Down selects, A or Start opens or advances details,
+  Left/Right turns pages, B goes back. All six desktop categories are
+  available. Numbers replace bars. Without a file, contacts have a generic
+  message. Some attributes and tool requirements are omitted; building
+  values are fixed and tool offers use the campaign clock.
+- Host tests covered the longest lists, maximum amounts and access rules.
+  GX 60 Hz and BlastEm 50 Hz on `b19eeb2d` matched Matt's £129, Briggs's
+  withheld details, Justin's driving skill 110, and 128 knowledge, 5 strike
+  and 700 police seconds after a street survey. The clock read 16:32.
+  Next: run both regions with the final jobs and memory profiling.
+
 ## Looking inside buildings — 2026-12-22
 
 - Enter an open target on foot, then select **Umsehen (19 Min.)**. LOOK

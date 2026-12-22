@@ -123,9 +123,9 @@ static void hint(Strip s, u16 x, s16 y, const u32 *key, u16 width, const char *a
 // share an action and there's room, otherwise show the three-button key.
 static void legend(Strip s, s16 y, const char *keys, bool arrows)
 {
-    // At most four commands in a 32-tile strip. Keep the text in one
+    // At most four commands plus arrows in a 32-tile strip. Keep the text in one
     // buffer, terminating each action at the double-space separator.
-    struct { const u32 *cap; const char *action; u16 tiles, span; } commands[4];
+    struct { const u32 *cap; const char *action; u16 tiles, span; } commands[5];
     char text[40];
     u16 width = 0, count = 0, pos = 0;
     bool combined = *keys == 'A';
@@ -136,7 +136,7 @@ static void legend(Strip s, s16 y, const char *keys, bool arrows)
         commands[0].tiles = commands[0].span = width = 3;
         ++count;
     }
-    while (*keys && count < 4 && pos < sizeof text)
+    while (*keys && count < (arrows ? 5 : 4) && pos < sizeof text)
     {
         char key = *keys;
         if (key == 'S') combined = FALSE;

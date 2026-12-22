@@ -148,6 +148,15 @@ static void inside(void)
     assert(c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
 }
 
+static void informationMenu(void)
+{
+    Campaign c = justin();
+    play(&c, "RABBB"); // general information and back to the hotel room
+    assert(here == LONDON_ROOM && c.minute == 893);
+    play(&c, "ADADDDDA" "UAB" "LUUAARBBBB"); // two pages, one minute
+    assert(here == 12 && c.minute == 992 && strstr(rows[5], "> Besichtigen"));
+}
+
 static void taxi(void)
 {
     Campaign c = justin();
@@ -257,6 +266,7 @@ int main(void)
 {
     tanteEmma();
     inside();
+    informationMenu();
     observe();
     taxi();
     shops();

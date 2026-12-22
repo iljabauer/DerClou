@@ -2,6 +2,7 @@
 #include "agency.h"
 #include "chapters.h"
 #include "followup.h"
+#include "information.h"
 #include "mission.h"
 #include "observation_ui.h"
 #include "planner.h"
@@ -237,10 +238,12 @@ static void showCrew(const CampaignCrew *crew)
 
 static void careerResume(void)
 {
-    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Passwort anzeigen"};
-    static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen", "Passwort anzeigen"};
+    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen",
+                                         "Information (1 Min.)", "Passwort anzeigen"};
+    static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
+                                        "Information", "Passwort anzeigen"};
     static const char *const tower[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
-                                        "Tower beobachten", "Passwort anzeigen"};
+                                        "Tower beobachten", "Information", "Passwort anzeigen"};
     static const char *const onward[] = {"Reise fortsetzen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
@@ -248,7 +251,7 @@ static void careerResume(void)
         const CampaignCrew *forced = campaignForced(&campaign);
         int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
         int atTower = forced && forced->building == CAMPAIGN_TOWER;
-        u16 count = interrupted ? 2 : atTower ? 5 : 4;
+        u16 count = interrupted ? 2 : atTower ? 6 : 5;
         if (row >= count) row = 0;
         travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
@@ -277,7 +280,14 @@ static void careerResume(void)
         }
         else if (key & (PAD_A | PAD_START))
         {
-            if (forced)
+            if (!interrupted && row == count-2)
+            {
+                // Only StdHandle(INFO) charges time. The two finale scenes
+                // call Information directly.
+                if (!forced) campaignAdvance(&campaign, 1);
+                information(&campaign);
+            }
+            else if (forced)
             {
                 if (!row) runMission(forced);
                 else if (row == 1)

@@ -1,6 +1,7 @@
 #include "walk.h"
 #include "agency.h"
 #include "chapters.h"
+#include "information.h"
 #include "investigate.h"
 #include "observation_ui.h"
 #include "panel.h"
@@ -80,6 +81,11 @@ static int openDoor(const Campaign *c, unsigned here, unsigned to)
     return londonCanGo(here, to, c->minute);
 }
 
+static int canReadInfo(unsigned here, unsigned count)
+{
+    return here != LONDON_TAXI && count <= PAGE && (londonLocation(here)->actions & LONDON_INFO);
+}
+
 static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
                      unsigned count, unsigned cursor)
 {
@@ -140,8 +146,11 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         }
     }
     unsigned held = padRead();
-    panelMenu(MENU_NORMAL, here == LONDON_TAXI ? "A Fahren  B Hotel" :
-              loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h warten  B Hotel" : "A W" AE "hlen  B Hotel");
+    const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h warten  B Hotel" : "A W" AE "hlen  B Hotel";
+    if (here == LONDON_TAXI) keys = "A Fahren  B Hotel";
+    else if (canReadInfo(here, count))
+        keys = loc->actions & LONDON_WAIT ? "A OK  C 1h  <> Info  B Hotel" : "A OK  <> Info  B Hotel";
+    panelMenu(MENU_NORMAL, keys);
     for (;;)
     {
         unsigned buttons = nextFrame(), pressed = buttons & ~held;
@@ -167,6 +176,11 @@ void walkLondon(Campaign *c)
             if (key & PAD_B) return;
             if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
             else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
+            else if ((key & (PAD_LEFT | PAD_RIGHT)) && canReadInfo(here, count))
+            {
+                campaignAdvance(c, 1);
+                information(c);
+            }
             else if (key & PAD_LEFT) cursor = cursor >= PAGE ? cursor - PAGE : 0;
             else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
             else if ((key & PAD_C) && (loc->actions & LONDON_WAIT)) campaignAdvance(c, 60);

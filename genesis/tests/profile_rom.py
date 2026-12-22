@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 import cartridge as cart
 import longplay
 import observation_ui
+import information_ui
 from cartridge import check
 
 
@@ -257,6 +258,8 @@ class Profiler(cart.Console):
                   observation_ui.full_day(self, codes[-1], title)]
         observation_ui.interior(self, codes[-1], title)
         self.finish('Observation')
+        information_ui.london(self, codes[-1], title)
+        self.finish('Information')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
         longplay.continuing_jobs(self, codes, title)

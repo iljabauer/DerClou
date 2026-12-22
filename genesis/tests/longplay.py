@@ -270,6 +270,10 @@ def starford(game, world):
 
 def inspect_final_job(game, starford):
     before = gx.campaign(game)
+    taps(game, 'U2AAL')  # Information → Allgemeines → skills
+    details = game.screen()
+    taps(game, 'B2D2')
+    gx.check(details != game.screen() and gx.campaign(game) == before, 'final job information')
     taps(game, 'D2')
     roster = game.screen()
     taps(game, 'A')

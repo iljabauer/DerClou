@@ -1,0 +1,310 @@
+#include "information.h"
+#include "panel.h"
+
+// THECLOUD / INFORMATION. B replaces "Genug nachgedacht."
+enum { GENERAL, CARS, PEOPLE, TOOLS, BUILDINGS, LOOT, CATEGORIES, PAGE = 7 };
+static const char *const categories[CATEGORIES] = {
+    "Allgemeines", "Eigene Autos", "Bekannte", "Eigene Werkzeuge", "Geb" AE "ude", "Beute"
+};
+
+static unsigned prompt(const char *hint, unsigned mask)
+{
+    unsigned held = padRead();
+    panelMenu(MENU_NORMAL, hint);
+    for (;;)
+    {
+        unsigned now = nextFrame(), pressed = now & ~held & mask;
+        if (pressed) return pressed;
+        held = now;
+    }
+}
+
+static void heading(const char *title, unsigned page, unsigned pages)
+{
+    panelClear();
+    label(1, 0, title, GOLD);
+    if (pages > 1)
+    {
+        char text[] = "< 1/1 >";
+        text[2] += page;
+        text[4] += pages - 1;
+        label(1, 1, text, PAPER);
+    }
+}
+
+// Use the facade name without the street address, as in the target menu.
+static void nameAt(unsigned category, unsigned index, unsigned row, unsigned color)
+{
+    const char *name;
+    switch (category)
+    {
+        case CATEGORIES: name = categories[index]; break;
+        case CARS: name = marketCar(MARKET_CAR + index)->name; break;
+        case TOOLS: name = marketTool(MARKET_TOOL + index)->name; break;
+        case BUILDINGS: name = londonName(buildingAt(index)->location); break;
+        default: name = marketPerson(MARKET_MATT + index)->name; break;
+    }
+    char text[37];
+    unsigned n = 0;
+    while (n < sizeof text - 1 && name[n] && name[n] != ',')
+    {
+        text[n] = name[n];
+        ++n;
+    }
+    text[n] = 0;
+    label(3, row, text, color);
+}
+
+// The ROM tables are dense. Keep only the offsets of visible entries.
+_Static_assert(MARKET_CARS <= MARKET_PEOPLE && MARKET_TOOLS <= MARKET_PEOPLE &&
+               sizeof(((Campaign *)0)->buildings) / sizeof(CampaignBuilding) <= MARKET_PEOPLE &&
+               MARKET_PEOPLE <= PAGE * 9, "information list or page counter too small");
+
+static unsigned entries(const Campaign *c, unsigned category, uint8_t *items)
+{
+    unsigned count = 0;
+    if (category == PEOPLE)
+    {
+        for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
+            if (c->contacts.people[i].flags & MARKET_KNOWS) items[count++] = i;
+    }
+    else if (category == BUILDINGS)
+    {
+        for (unsigned i = 0; i < buildingCount(); ++i)
+        {
+            const CampaignBuilding *info = campaignBuilding(c, buildingAt(i)->id);
+            if (info && info->has) items[count++] = i;
+        }
+    }
+    else
+    {
+        unsigned first = category == CARS ? MARKET_CAR : MARKET_TOOL;
+        unsigned size = category == CARS ? MARKET_CARS : MARKET_TOOLS;
+        for (unsigned i = 0; i < size; ++i)
+            if (marketHas(&c->shop.owned, first + i)) items[count++] = i;
+    }
+    return count;
+}
+
+static int selectEntry(unsigned category, const uint8_t *items, unsigned count, unsigned cursor)
+{
+    unsigned pages = (count + PAGE - 1) / PAGE;
+    const char *title = category == CATEGORIES ? "Information" : categories[category];
+    for (;;)
+    {
+        unsigned page = cursor / PAGE, first = page * PAGE;
+        heading(title, page, pages);
+        if (!count)
+        {
+            label(3, 4, "Habe ich noch nicht.", PAPER);
+            prompt("B Zur" UE "ck", PAD_B);
+            return -1;
+        }
+        for (unsigned i = first; i < count && i < first + PAGE; ++i)
+        {
+            unsigned row = 2 + i - first;
+            if (i == cursor) label(1, row, ">", GOLD);
+            nameAt(category, items ? items[i] : i, row, i == cursor ? GOLD : PAPER);
+        }
+        unsigned key = prompt(pages > 1 ? "A Details  <> Seite  B Zur" UE "ck" :
+                                          "A W" AE "hlen  B Zur" UE "ck",
+                              PAD_B | PAD_A | PAD_START | PAD_UP | PAD_DOWN |
+                              (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
+        if (key & PAD_B) return -1;
+        if (key & (PAD_A | PAD_START)) return cursor;
+        if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
+        else if (key & PAD_DOWN) cursor = cursor + 1 == count ? 0 : cursor + 1;
+        else if (key & PAD_LEFT) cursor = (page ? page - 1 : pages - 1) * PAGE;
+        else if (key & PAD_RIGHT) cursor = page + 1 == pages ? 0 : first + PAGE;
+    }
+}
+
+// One right-aligned numeric column, including the pound glyph or percent.
+static void field(unsigned row, const char *title, uint32_t value, char unit)
+{
+    char text[12];
+    char *end = text + sizeof text - 1, *p = end;
+    *p = 0;
+    if (unit == '%') *--p = unit;
+    do { *--p = '0' + value % 10; value /= 10; } while (value);
+    if (unit == '$') *--p = unit;
+    label(3, row, title, PAPER);
+    label(39 - (end - p), row, p, GOLD);
+}
+
+static void player(const Campaign *c)
+{
+    field(3, "Geld", c->wallet.money, '$');
+    field(4, "Bisher verkaufte Werte", c->wallet.stolen, '$');
+    field(5, "Davon mein Anteil", c->wallet.myStolen, '$');
+    field(6, "Anteil am letzten Coup", c->share, '%');
+    field(7, "Einbr" UE "che", c->burglaries, 0);
+}
+
+static void person(const Campaign *c, unsigned index, const MarketPerson *p, unsigned page)
+{
+    if (!page)
+    {
+        field(3, "Alter", p->age, 0);
+        field(4, "Gesundheit", p->health, 0);
+        field(5, "St" AE "rke", p->strength, 0);
+        field(6, "Ausdauer", p->stamina, 0);
+        field(7, "Sympathie", c->contacts.people[index].known, 0);
+        field(8, "Bekanntheit", index ? p->popularity : c->contacts.popularity, 0);
+        return;
+    }
+    static const char *const skills[] = {
+        "Autos", "Schl" OE "sser", "Sprengstoff", "Safes", "Elektronik", "Aufpassen", "Kampf"
+    };
+    unsigned row = 3;
+    for (unsigned i = 0; i < sizeof p->ability && row <= 8; ++i)
+        if (p->ability[i]) field(row++, skills[i], p->ability[i], 0);
+    if (row == 3) label(3, row, "Keine besonderen F" AE "higkeiten.", PAPER);
+}
+
+static void car(unsigned index, const MarketCar *v, unsigned page)
+{
+    if (!page)
+    {
+        field(3, "Wert", marketCarPrice(MARKET_CAR + index, v->state), '$');
+        field(4, "Leistung (PS)", v->power, 0);
+        field(5, "Geschwindigkeit (km/h)", v->speed, 0);
+        field(6, "Sitzpl" AE "tze", v->seats, 0);
+        field(7, "Ladekapazit" AE "t (cm3)", v->capacity, 0);
+        return;
+    }
+    // tcGetCarStrike: colour and bodywork modify the base value.
+    int32_t strike = v->strike + v->strike * (v->color - 5L) * 9 / 255;
+    int wear = v->body < 127 ? 127 - v->body : v->body - 127;
+    strike += strike * (30 * (wear - 1) / 127) / 100;
+    field(3, "Gesamtzustand", v->state, 0);
+    field(4, "Karosserie", v->body, 0);
+    field(5, "Reifen", v->tyres, 0);
+    field(6, "Motor", v->motor, 0);
+    field(7, "Auff" AE "lligkeit", strike > 255 ? 255 : strike, 0);
+}
+
+// Match missionPrepare's adjustments to the fixed crew and Cadillac. Keep
+// the temporary copies off the stack during panelMenu and VBlank handling.
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static void crewDetails(const Campaign *c, unsigned category, unsigned index, unsigned page)
+{
+    const CampaignCrew *crew = campaignForced(c);
+    const MarketCar *vehicle = category == CARS ? marketCar(MARKET_CAR + index) : 0;
+    const MarketPerson *who = vehicle ? 0 : marketPerson(MARKET_MATT + index);
+    MarketPerson people[CREW_BURGLARS];
+    MarketCar cadillac;
+    if (crew)
+    {
+        for (unsigned i = 0; i < CREW_BURGLARS; ++i) people[i] = *marketPerson(crew->people[i]);
+        cadillac = *marketCar(crew->car);
+        campaignPrepare(crew, people, &cadillac);
+        if (vehicle)
+        {
+            if (crew->car == MARKET_CAR + index) vehicle = &cadillac;
+        }
+        else
+            for (unsigned i = 0; i < CREW_BURGLARS; ++i)
+                if (crew->people[i] == MARKET_MATT + index) who = &people[i];
+    }
+    if (vehicle) car(index, vehicle, page);
+    else person(c, index, who, page);
+}
+
+static void building(const Campaign *c, unsigned index, unsigned page)
+{
+    const BuildingDef *b = buildingAt(index);
+    const CampaignBuilding *info = campaignBuilding(c, b->id);
+    if (!page)
+    {
+        static const char *const routes[] = {"Innenstadt", "Stadt", "Landstrasse", "Autobahn"};
+        field(3, "Kenntnis / 255", info->exactlyness, 0);
+        field(4, "Auff" AE "lligkeit", info->strike, 0);
+        field(5, "Polizei (Sek.)", b->policeSeconds, 0);
+        field(6, "Wert", b->value, '$');
+        label(3, 7, "Fluchtweg", PAPER);
+        label(27, 7, routes[b->escapeRoute], GOLD);
+        return;
+    }
+    unsigned guards = 0;
+    for (unsigned i = 0; i < b->floorCount; ++i)
+        for (unsigned mask = buildingFloor(b, i)->guardMask; mask; mask >>= 1) guards += mask & 1;
+    field(3, "Wachen", guards, 0);
+    field(4, "Bewachungsgrad", b->guardRate, 0);
+    field(5, "Funkverkehr durch Wachen", b->radioGuarding, 0);
+    field(6, "Ausbildung der Wachen", b->guardStrength, 0);
+    field(7, "Maximaler Ger" AE "uschpegel", b->maxVolume, 0);
+}
+
+static void loot(const Campaign *c, unsigned page)
+{
+    static const char *const types[MARKET_TYPES] = {
+        "Bilder", "Gold", "Geld", "Juwelen", "Delikatessen", "Skulpturen",
+        "Kuriosit" AE "ten", "Historische Kunstobjekte", "Gebrauchsartikel", "Vasen"
+    };
+    uint32_t values[MARKET_TYPES] = {0}, total = 0;
+    for (unsigned i = 0; i < MARKET_LOOTS; ++i)
+    {
+        if (!c->loot[i]) continue;
+        values[marketLoot(MARKET_LOOT + i)->type] += c->loot[i];
+        total += c->loot[i];
+    }
+    for (unsigned i = 0; i < 5; ++i)
+    {
+        unsigned type = 5 * page + i;
+        field(2 + i, types[type], values[type], '$');
+    }
+    field(8, "Gesamtwert", total, '$');
+}
+
+static void details(const Campaign *c, unsigned category, unsigned index)
+{
+    // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
+    int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
+    unsigned pages = category == GENERAL ? 3 : category == TOOLS || private ? 1 : 2;
+    unsigned page = 0;
+    for (;;)
+    {
+        heading(categories[category], page, pages);
+        if (category != LOOT) nameAt(category, index, 2, GOLD);
+        if (private) label(3, 4, "Mehr weiss ich noch nicht.", PAPER);
+        else if (category == GENERAL && !page) player(c);
+        else if (category == BUILDINGS) building(c, index, page);
+        else if (category == LOOT) loot(c, page);
+        else if (category == TOOLS)
+        {
+            const MarketTool *tool = marketTool(MARKET_TOOL + index);
+            field(3, "Wert", marketToolOffer(MARKET_TOOL + index, c->day + c->minute), '$');
+            field(4, "Verletzungsgefahr", tool->danger, 0);
+            field(5, "Lautst" AE "rke", tool->volume, 0);
+        }
+        else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
+        unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
+                              PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
+        if (key & PAD_B) return;
+        if (key & PAD_LEFT) page = page ? page - 1 : pages - 1;
+        else if (key & PAD_RIGHT) page = page + 1 == pages ? 0 : page + 1;
+        else if (++page == pages) return;
+    }
+}
+
+void information(const Campaign *c)
+{
+    uint8_t items[MARKET_PEOPLE];
+    int category = 0;
+    while (c)
+    {
+        category = selectEntry(CATEGORIES, 0, CATEGORIES, category);
+        if (category < 0) return;
+        if (category == GENERAL || category == LOOT) details(c, category, 0);
+        else
+        {
+            unsigned count = entries(c, category, items);
+            int cursor = 0;
+            while ((cursor = selectEntry(category, items, count, cursor)) >= 0)
+                details(c, category, items[cursor]);
+        }
+    }
+}
