@@ -195,44 +195,6 @@ class Profiler(cart.Console):
         self.tap('b', wait=40)
         check(self.screen() == title, 'atlas did not return')
 
-    def streets(self, code, title):
-        def clock(minute):
-            now = struct.unpack_from('>IH', cart.campaign(self), 720)
-            check(now == (712897, minute), f'London: expected minute {minute}, got {now}')
-
-        # Walk from the room and take the taxi to Watling Street. Inside
-        # Mary's shop, C cannot wait; B closes Handel without leaving.
-        cart.enter(self, code)
-        longplay.taps(self, 'D2ASADARD2AD2A')
-        clock(938)
-        longplay.taps(self, 'CDAB')
-        clock(947)
-        longplay.taps(self, 'UABB')
-        clock(954)
-        check(self.screen() == title, 'tool shop route did not return to title')
-
-        cart.enter(self, code)
-        longplay.taps(self, 'D2ASADAD4A')
-        clock(930)
-        longplay.taps(self, 'UABDAA')  # survey, enter, leave
-        clock(1002)
-        longplay.taps(self, 'C2')  # past the 18:00 closing time
-        closed = self.screen()
-        longplay.taps(self, 'A')
-        clock(1122)
-        check(self.screen()[-320*80*self.pixel_size:] == closed[-320*80*self.pixel_size:],
-              'Tante Emma let Matt in after closing')
-        longplay.taps(self, 'B')
-        survey = cart.password(self)
-        check(survey == 'CJAE8BHDCEBH2ASFEZACDSACS68', f'wrong street checkpoint: {survey}')
-        longplay.taps(self, 'B')
-        cart.enter(self, survey)
-        clock(1122)
-        check(cart.campaign(self)[732:736] == bytes([128, 5, 1, 0]), 'lost street survey')
-        longplay.taps(self, 'B')
-        check(self.screen() == title, 'street survey did not return to title')
-        print(f'{self.hz} Hz: London exits, taxi, shop, survey, closing time and password OK', flush=True)
-
     def run(self, world):
         self.ram = self.memory(cart.SYSTEM_RAM)
         check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
@@ -288,7 +250,7 @@ class Profiler(cart.Console):
               'restart and exit; atlas target and building wrap both ways OK', flush=True)
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')
-        self.streets(codes[-1], title)
+        longplay.streets(self, codes[-1], title)
         self.finish('London streets')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')

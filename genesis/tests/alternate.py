@@ -77,6 +77,22 @@ def badge(game, title):
 
 
 def dealers(game, title):
+    # Check the actual return menu on foot. Exclude the clock and scenery.
+    def exits():
+        return game.screen()[-320*65*game.pixel_size:]
+
+    gx.enter(game, BAKER)
+    taps(game, 'D2ASA')
+    holland = exits()
+    taps(game, 'D3AA')
+    scenes(game, 74)
+    check(exits() == holland, 'Maloya did not send Matt back to Holland Street')
+    taps(game, 'DAUA')  # take the taxi and select "...doch nicht!"
+    check(exits() == holland and struct.unpack_from('>H', gx.campaign(game), 724)[0] == 632,
+          'taxi cancellation after dealer refusal lost the departure point or time')
+    taps(game, 'BB')
+    check(game.screen() == title, 'walking route did not return to title')
+
     gx.enter(game, BAKER)
     before = gx.campaign(game)
     taps(game, 'DADDAAB')  # after job five Maloya sends Matt back to Holland Street

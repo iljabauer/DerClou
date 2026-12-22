@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## London on both emulator cores — 2026-12-22
+
+- Moved the two street trips to `longplay.streets`, shared by `profile_rom.py`
+  and `blastem.py`. GX and BlastEm at 50/60 Hz on `a4c5edf9` matched Mary's
+  shop times, the closed door at Tante Emma and the 18:42 password after
+  restoring it. The separate BlastEm street process took 3,481 frames.
+- `alternate.py` also checked the Holland Street menu after Maloya's refusal
+  and after cancelling the taxi. In both GX regions the clock reached 10:32.
+  The separate hotel route paid out to £407 in hand, £641 total stolen and
+  £395 Matt's share. Next: repeat the package checks with these tests included.
+
 ## Live crew radio — 2026-12-22
 
 - With a radio, press **Up** during crew playback. Left/Right selects the

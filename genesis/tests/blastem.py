@@ -27,6 +27,7 @@ import struct
 from tempfile import TemporaryDirectory
 
 import cartridge as cart
+import longplay
 from cartridge import check
 
 
@@ -190,6 +191,8 @@ def exercise(game, phase, saved):
     style.notices(title)
     if phase == 'restore':
         return cart.second_job(game, saved, title)
+    if phase == 'streets':
+        return longplay.streets(game, saved, title)
     if phase == 'record':
         return campaign(game, title)
     game.tap('c', 'a', 'start', 'b', 'c', wait=30)
@@ -240,7 +243,7 @@ def main():
     saved = None
     # A combined shortcut + adventure run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('shortcut', 'record', 'restore'):
+    for phase in ('shortcut', 'record', 'restore', 'streets'):
         codes = []
         for hz in (60, 50):
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
@@ -252,10 +255,10 @@ def main():
         if phase == 'shortcut':
             continue
         check(codes[0] == codes[1], f'{phase}: PAL and NTSC passwords differ: {codes}')
-        saved = codes[0]
         if phase == 'record':
+            saved = codes[0]
             check(saved == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {saved}')
-    print('BlastEm: both checkpoints matched across PAL and NTSC')
+    print('BlastEm: kiosk, second job and street checkpoints matched across PAL and NTSC')
 
 
 if __name__ == '__main__':

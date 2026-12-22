@@ -70,6 +70,49 @@ def taps(game, route, wait=55):
         game.tap(*([keys[key]] * int(count or 1)), wait=55 if key in 'AC' else wait)
 
 
+def streets(game, code, title):
+    """Two independent trips from the kiosk password in GX and BlastEm."""
+    def clock(minute):
+        now = struct.unpack_from('>IH', gx.campaign(game), 720)
+        gx.check(now == (712897, minute), f'London: expected minute {minute}, got {now}')
+
+    def press(route):
+        taps(game, route, wait=20)  # keep BlastEm below 4,000 frames
+
+    # Taxi to Watling Street. Inside Mary's shop C cannot wait and
+    # B closes Handel without leaving the shop.
+    gx.enter(game, code)
+    press('D2ASADARD2AD2A')
+    clock(938)
+    press('CDAB')
+    clock(947)
+    press('UABB')
+    clock(954)
+    gx.check(game.screen() == title, 'tool shop route did not return to title')
+
+    gx.enter(game, code)
+    press('D2ASADAD4A')
+    clock(930)
+    press('UABDAA')  # survey, enter, leave
+    clock(1002)
+    press('C2')  # past the 18:00 closing time
+    closed = game.screen()[-320*80*game.pixel_size:]
+    press('A')
+    clock(1122)
+    gx.check(game.screen().endswith(closed), 'Tante Emma let Matt in after closing')
+    press('B')
+    survey = gx.password(game)
+    gx.check(survey == 'CJAE8BHDCEBH2ASFEZACDSACS68', f'wrong street checkpoint: {survey}')
+    press('B')
+    gx.enter(game, survey)
+    clock(1122)
+    gx.check(gx.campaign(game)[732:736] == bytes([128, 5, 1, 0]), 'lost street survey')
+    press('B')
+    gx.check(game.screen() == title, 'street survey did not return to title')
+    print(f'{game.hz} Hz: London exits, taxi, shop, survey, closing time and password OK', flush=True)
+    return survey
+
+
 def checkpoint(game, number, job):
     data = gx.campaign(game)
     index = job.building - (509081 if job.building >= 509101 else 509000)
