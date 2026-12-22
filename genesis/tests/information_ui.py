@@ -155,6 +155,17 @@ def shop(game, saved, title):
     vehicle(panel, parking, 'FIAT.CAR', 39, 10)
     taps(game, 'AB')
     gx.check(game.screen().startswith(parking.tobytes()), 'truck remained over the parking lot')
+    # A two-frame tap as soon as the detail panel appears must survive
+    # the remaining VBlanks used to load the truck.
+    stock = game.screen()
+    game.frames(2, 'start')
+    for _ in range(20):
+        if game.screen() != stock:
+            break
+    else:
+        raise RuntimeError('truck details never appeared')
+    game.tap('b', wait=25)
+    gx.check(game.screen() == stock, 'B lost while loading the truck')
     gx.check(gx.campaign(game) == before, 'truck preview changed the campaign')
     taps(game, 'BBB')
     gx.check(game.screen() == title, 'car shop did not return to title')

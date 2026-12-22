@@ -439,11 +439,13 @@ enum { GLYPHS = PANEL_FONT_COUNT - BORROW, SPARE = FACE_TILES + FOOT - 2*MENU_WI
 _Static_assert(BANK + GLYPHS + SPARE >= 375, "Car artwork exceeds menu VRAM");
 _Static_assert(40 * 18 <= sizeof panelBatch.words / sizeof(u16), "Car map too large");
 
-static void showCar(void)
+static u16 showCar(void)
 {
     const u16 extra = font + GLYPHS + 2*MENU_WIDTH;
     const u16 hidden = extra + SPARE + (speechBank ? 0 : BANK);
-    nextFrame(); // flush the footer before borrowing the hidden bank
+    // Flush the footer before borrowing the hidden bank. The new page
+    // is now interactive even if its car takes several frames to load.
+    u16 previous = padRead(), held = nextFrame(), pressed = held & ~previous;
     for (u16 i = 0; i < car->count; )
     {
         u16 dest, limit;
@@ -452,7 +454,9 @@ static void showCar(void)
         else { dest = extra + i - BANK - GLYPHS; limit = BANK + GLYPHS + SPARE; }
         u16 count = min(96, min(car->count, limit) - i);
         VDP_loadTileData((const u32 *)(car->tiles + i*16), dest, count, DMA_QUEUE);
-        nextFrame();
+        u16 now = nextFrame();
+        pressed |= now & ~held;
+        held = now;
         i += count;
     }
     for (u16 i = 0; i < car->width * car->height; ++i)
@@ -466,6 +470,7 @@ static void showCar(void)
     VDP_setTileMapDataRect(BG_A, panelBatch.words, car->x, car->y, car->width,
                            car->height, car->width, DMA_QUEUE);
     carVisible = TRUE;
+    return pressed;
 }
 
 void panelCar(u16 id)
@@ -486,7 +491,7 @@ void panelCar(u16 id)
 
 // Otherwise LTO emits one complete copy of the strip loop for each layout.
 __attribute__((noipa, optimize("Os")))
-void panelMenu(u16 layout, const char *keys)
+u16 panelMenu(u16 layout, const char *keys)
 {
     char text[39];
     u16 lines[7], count = 0, selected = 0;
@@ -546,8 +551,8 @@ void panelMenu(u16 layout, const char *keys)
             panel[40*y+x] = x < 4 || x >= 36 ? blank : TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
     }
     panelShow();
-    if (car && !carVisible) showCar();
-    else if (pendingInset)
+    if (car && !carVisible) return showCar();
+    if (pendingInset)
     {
         // Flush the footer and replace any live plain glyphs before reusing
         // panelBatch and the font tiles. The caller's nextFrame shows the inset.
@@ -555,6 +560,7 @@ void panelMenu(u16 layout, const char *keys)
         queueInset(pendingInset);
         pendingInset = 0;
     }
+    return 0;
 }
 
 void panelShow(void)

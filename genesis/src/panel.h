@@ -74,6 +74,7 @@ static inline void hudHint(unsigned short x, unsigned short y, const char *butto
 // body on rows 2..8. A '>' in column 1 marks a choice starting in column 3.
 // Separate button commands by two spaces: "A Kaufen  C Verkaufen  B Zurück".
 // Row 1 is reserved for pagination. Call once in place of panelShow().
+// Returns any new button press during the vehicle upload, otherwise 0.
 enum { MENU_NORMAL, MENU_WALK };
 // Before the first Information detail menu, request its picture on BG_A.
 // The picture stays across pages. Pass 0 when closing the details.
@@ -81,15 +82,16 @@ enum { MENU_NORMAL, MENU_WALK };
 void panelInset(unsigned short picture);
 // Marc's parking lot: request a stock car by ID, then 0 on exit.
 void panelCar(unsigned short id);
-void panelMenu(unsigned short layout, const char *keys);
+unsigned short panelMenu(unsigned short layout, const char *keys);
 #else
 static inline void panelInset(unsigned short picture) { (void)picture; }
 static inline void panelCar(unsigned short id) { (void)id; }
-static inline void panelMenu(unsigned short layout, const char *keys)
+static inline unsigned short panelMenu(unsigned short layout, const char *keys)
 {
     (void)layout;
     label(1, 9, keys, GOLD);
     panelShow();
+    return 0;
 }
 #endif
 unsigned short padRead(void);

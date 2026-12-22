@@ -10,10 +10,11 @@ static const char *const categories[CATEGORIES] = {
 static unsigned prompt(const char *hint, unsigned mask)
 {
     unsigned held = padRead();
-    panelMenu(MENU_NORMAL, hint);
+    unsigned buffered = panelMenu(MENU_NORMAL, hint) & mask;
     for (;;)
     {
         unsigned now = nextFrame(), pressed = now & ~held & mask;
+        if (buffered) return buffered; // after flushing the queued vehicle map
         if (pressed) return pressed;
         held = now;
     }
