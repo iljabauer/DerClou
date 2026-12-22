@@ -7,6 +7,32 @@ from longplay import taps
 from password_ui import Panel
 
 
+def waiting(game, saved, title):
+    gx.enter(game, saved)
+    taps(game, 'D2ASD')  # London besuchen → hotel room, second exit
+    before = bytearray(gx.campaign(game))
+    # Hold through the cap and Matt's warning. Releasing C must not
+    # dismiss the dialogue, enter the selected door or start another hour.
+    game.frames(20 * game.hz, 'c')
+    game.frames(10)
+    panel = Panel(title)
+    panel.capture(game, '16 hours at the hotel')
+    panel.text(80, 160, 'Wenn ich hier noch weiter herumstehe,', panel.paper, 6)
+    panel.text(80, 171, 'wachse ich früher oder später an.', panel.paper, 6)
+    struct.pack_into('>IH', before, 720, 712898, 412)
+    gx.check(gx.campaign(game) == before, 'waiting should advance only the clock')
+    taps(game, 'AB')
+    code = gx.password(game)
+    taps(game, 'B')
+    gx.check(game.screen() == title, 'waiting did not return to title')
+    gx.enter(game, code)
+    gx.check(gx.campaign(game) == before, 'overnight wait lost on restore')
+    taps(game, 'B')
+    gx.check(game.screen() == title, 'restored wait did not return to title')
+    print(f'{game.hz} Hz: 16-hour wait, warning and 06:52 restore {code}', flush=True)
+    return code
+
+
 def shop(game, saved, title):
     gx.enter(game, saved)
     taps(game, 'DAA')  # hotel → trade → Mary, first stocked tool is the lock pick

@@ -11,10 +11,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef IS_PAL_SYSTEM
+#define IS_PAL_SYSTEM 0
+#endif
+enum { HZ = IS_PAL_SYSTEM ? 50 : 60 };
+
 static const char *keys;
 static char rows[10][41];
 static unsigned short held, here;
 static unsigned surveys, closed, frames;
+static unsigned holdC, waited, warnings;
 static uint32_t observed;
 static int inspected;
 static const Campaign *current;
@@ -51,7 +57,22 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
-    if (!strstr(rows[9], "B Hotel")) return;
+    if (strstr(rows[1], "Wenn ich hier noch weiter herumstehe,"))
+    {
+        assert(waited == 16 && strstr(rows[0], "Matt Stuvysunt"));
+        assert(strstr(rows[2], "wachse ich fr" UE "her oder sp" AE "ter an."));
+        ++warnings;
+    }
+    const char *wait = strstr(rows[9], "Warten abbrechen");
+    if (!wait && !strstr(rows[9], "B Hotel")) return;
+    if (wait)
+    {
+        unsigned hour, limit;
+        assert(londonLocation(here)->actions & LONDON_WAIT);
+        assert(sscanf(wait, "Warten abbrechen %u/%u", &hour, &limit) == 2);
+        assert(limit == 16 && hour <= limit && (hour == 1 || hour == waited + 1));
+        waited = hour;
+    }
     char time[8];
     snprintf(time, sizeof time, "%02u:%02u", current->minute / 60, current->minute % 60);
     assert(!strncmp(rows[0] + 34, time, 5));
@@ -65,7 +86,17 @@ void panelShow(void)
 unsigned short padRead(void) { return held; }
 unsigned short nextFrame(void)
 {
-    assert(++frames < 500);
+    assert(++frames < 20 * HZ);
+    if (held == PAD_C && holdC)
+    {
+        --holdC;
+        return held;
+    }
+    if (held == PAD_C && *keys == '+')
+    {
+        ++keys;
+        return held = PAD_C | PAD_B;
+    }
     if (held) return held = 0;
     switch (*keys++)
     {
@@ -102,11 +133,11 @@ static void play(Campaign *c, const char *script)
 {
     keys = script;
     inspected = -1;
-    held = frames = surveys = observed = closed = 0;
+    held = frames = surveys = observed = closed = waited = warnings = 0;
     here = LONDON_NONE;
     current = c;
     walkLondon(c);
-    assert(!*keys && !music);
+    assert(!*keys && !music && !holdC);
 }
 
 static Campaign justin(void)
@@ -155,6 +186,37 @@ static void informationMenu(void)
     assert(here == LONDON_ROOM && c.minute == 893);
     play(&c, "ADADDDDA" "UAB" "LUUAARBBBB"); // two pages, one minute
     assert(here == 12 && c.minute == 992 && strstr(rows[5], "> Besichtigen"));
+}
+
+static void waiting(void)
+{
+    Campaign c = justin();
+    holdC = HZ - 1;
+    play(&c, "CB"); // release on the last frame before the repeat
+    assert(here == LONDON_ROOM && waited == 1 && c.minute == 952 && !warnings);
+    holdC = HZ;
+    play(&c, "DC+RBB"); // B while holding C stops; Information retains the exit
+    assert(here == LONDON_ROOM && waited == 2 && c.minute == 1073 && !warnings);
+    assert(strstr(rows[3], "> Ugley Dog Hotel"));
+
+    c = justin();
+    holdC = 17 * HZ; // holding through Matt's thought cannot start a second wait
+    play(&c, "CAB");
+    assert(here == LONDON_ROOM && waited == 16 && warnings == 1);
+    assert(c.day == 712898 && c.minute == 412 && c.wallet.money == 129);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code) && passwordDecode(code, &c));
+    assert(c.day == 712898 && c.minute == 412);
+
+    c = justin();
+    c.minute = 1141 - 38; // Watling at 19:01. Wait at Mary's door until 08:01.
+    holdC = 12 * HZ;
+    play(&c, "ADARDDADD" "CAB");
+    assert(here == LONDON_TOOLS && closed && waited == 13 && !warnings);
+    assert(c.day == 712898 && c.minute == 489);
+    c = justin();
+    play(&c, "ADACRLB"); // C in the taxi leaves paging and the clock alone
+    assert(here == LONDON_TAXI && !waited && c.minute == 910);
 }
 
 static void taxi(void)
@@ -267,6 +329,7 @@ int main(void)
     tanteEmma();
     inside();
     informationMenu();
+    waiting();
     observe();
     taxi();
     shops();

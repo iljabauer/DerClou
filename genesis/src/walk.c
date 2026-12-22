@@ -7,6 +7,12 @@
 #include "panel.h"
 #include "travel.h"
 
+#ifdef __m68k__
+#include <genesis.h>
+#elif !defined(IS_PAL_SYSTEM)
+#define IS_PAL_SYSTEM 0
+#endif
+
 // DoneTaxi enumerates the newest relation first. Campaign passwords store
 // membership only; use the Profidisk story's AddTaxiLocation order in reverse.
 static const uint8_t taxiOrder[] = {
@@ -86,8 +92,34 @@ static int canReadInfo(unsigned here, unsigned count)
     return here != LONDON_TAXI && count <= PAGE && (londonLocation(here)->actions & LONDON_INFO);
 }
 
+// tcWait advances immediately, then allows a second to stop between hours.
+// Keep the clock and the selected door's opening hours visible throughout.
+static unsigned waitKey(unsigned hours)
+{
+    const unsigned hz = IS_PAL_SYSTEM ? 50 : 60;
+    char hint[] = "C loslassen: Warten abbrechen 00/16";
+    hint[30] += hours / 10;
+    hint[31] += hours % 10;
+    panelMenu(MENU_NORMAL, hint);
+    unsigned frame = 0;
+    for (; frame < hz; ++frame)
+    {
+        unsigned buttons = nextFrame();
+        if (!(buttons & PAD_C) || (buttons & (PAD_A | PAD_B | PAD_START))) break;
+    }
+    if (hours < 16) return frame == hz ? PAD_C : 0;
+
+    // THECLOUD.TXT, WURZEL_SEPP.
+    static const NarrativeText thought = {
+        .speaker = "Matt Stuvysunt", .portrait = 7,
+        .text = "Wenn ich hier noch weiter herumstehe,\nwachse ich fr" UE "her oder sp" AE "ter an."
+    };
+    narrativePanel(0, &(NarrativeEvent){.kind = NARRATIVE_SAY, .text = &thought});
+    return 0;
+}
+
 static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
-                     unsigned count, unsigned cursor)
+                     unsigned count, unsigned cursor, unsigned hours)
 {
     const LondonLocation *loc = londonLocation(here);
     unsigned first = cursor / PAGE * PAGE;
@@ -145,11 +177,12 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
             clockLabel(23, 8, dest->openTo, PAPER);
         }
     }
+    if (hours) return waitKey(hours);
     unsigned held = padRead();
-    const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h warten  B Hotel" : "A W" AE "hlen  B Hotel";
+    const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr  B Hotel" : "A W" AE "hlen  B Hotel";
     if (here == LONDON_TAXI) keys = "A Fahren  B Hotel";
     else if (canReadInfo(here, count))
-        keys = loc->actions & LONDON_WAIT ? "A OK  C 1h  <> Info  B Hotel" : "A OK  <> Info  B Hotel";
+        keys = loc->actions & LONDON_WAIT ? "A OK  C 1h/mehr  <> Info  B Hotel" : "A OK  <> Info  B Hotel";
     panelMenu(MENU_NORMAL, keys);
     for (;;)
     {
@@ -169,10 +202,11 @@ void walkLondon(Campaign *c)
         unsigned count = choices(c, here, items);
         if (!count || loc->minutes < 0) return;
         unsigned cursor = here == LONDON_TAXI && taxiCursor < count - 1 ? taxiCursor : 0;
+        unsigned hours = 0;
         for (;;)
         {
             travelScene(here);
-            unsigned key = menu(c, here, items, count, cursor);
+            unsigned key = menu(c, here, items, count, cursor, hours);
             if (key & PAD_B) return;
             if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
             else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
@@ -183,7 +217,12 @@ void walkLondon(Campaign *c)
             }
             else if (key & PAD_LEFT) cursor = cursor >= PAGE ? cursor - PAGE : 0;
             else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
-            else if ((key & PAD_C) && (loc->actions & LONDON_WAIT)) campaignAdvance(c, 60);
+            else if ((key & PAD_C) && (loc->actions & LONDON_WAIT))
+            {
+                campaignAdvance(c, 60);
+                ++hours;
+                continue;
+            }
             else if (key & (PAD_A | PAD_START))
             {
                 unsigned to = items[cursor];
@@ -219,6 +258,7 @@ void walkLondon(Campaign *c)
                     break;
                 }
             }
+            hours = 0;
         }
     }
 }

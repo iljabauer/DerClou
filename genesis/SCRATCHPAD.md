@@ -2,6 +2,18 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Waiting in London — 2026-12-22
+
+- Tap C for an hour or keep holding it for up to 16. Release C or press
+  A, B or Start to stop. After 16 hours Matt comments on the wait, as in
+  `tcWait`. The cartridge doesn't simulate the desktop's passing residents
+  or announce their arrivals. Each repeat allows one second of input plus
+  the panel redraw. Host pad tests covered both refresh rates and the
+  overnight reopening of Mary's shop.
+- On `c823fda3` GX 60 Hz and BlastEm 50 Hz checked both lines of Matt's
+  warning, day rollover and the 06:52 restore `CJAE8BJN6EBH2ASFEZAAMN`
+  with £129. Next: repeat on both regions of the integrated build.
+
 ## Mary's tool shop — 2026-12-22
 
 - Press **Start** on the purchase list for Mary's explanation, **A** to
