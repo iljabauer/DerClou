@@ -153,6 +153,11 @@ int progressPresent(unsigned short slot)
            packed[0] == 'C' && packed[1] == 'A' && packed[2] == VERSION && transfer(0) && valid(&stage);
 }
 
+const Campaign *progressPreview(unsigned short slot)
+{
+    return progressPresent(slot) ? &stage : 0;
+}
+
 int progressLoad(unsigned short slot, Campaign *campaign)
 {
     if (!campaign || !progressPresent(slot)) return 0;

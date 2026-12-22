@@ -19,8 +19,10 @@ static void fullSlots(void)
                 for (int i = 0; i < size; ++i) in[i] = i + slot * 2 + kind;
                 if (!pass)
                 {
+                    assert(storageEmpty(slot, kind));
                     assert(!storageRead(slot, kind, out, sizeof(out)));
                     assert(storageWrite(slot, kind, in, size));
+                    assert(!storageEmpty(slot, kind));
                     assert(!storageWrite(slot, kind, in, size + 1));
                 }
                 else
@@ -47,6 +49,7 @@ static void bounds(void)
     assert(!storageRead(0, STORAGE_GAME, NULL, 1));
     assert(!storageRead(0, STORAGE_GAME, out, 0));
     storageHostRomEnd = 0x200000;
+    assert(!storageEmpty(0, STORAGE_GAME));
     assert(!storageRead(0, STORAGE_GAME, out, 1));
     assert(!storageWrite(0, STORAGE_GAME, in + 1, 1));
     storageHostRomEnd = 0;
@@ -89,6 +92,7 @@ static void interruptedWrite(void)
         assert(storageWrite(0, STORAGE_GAME, in + 3, 7) == (cut == 20));
         storageHostWritesLeft = -1;
         int size = storageRead(0, STORAGE_GAME, out, sizeof(out));
+        assert(!storageEmpty(0, STORAGE_GAME));
         if (!cut) assert(size == 3 && !memcmp(out, in, 3));
         else if (cut < 20) assert(!size);
         else assert(size == 7 && !memcmp(out, in + 3, 7));

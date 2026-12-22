@@ -24,6 +24,8 @@ if __name__ == '__main__':
     run('storage')
     run('game', 'game', 'market')
     run('save', 'storage', 'game', 'market', 'plan', 'save')
+    run('slots', 'slots', 'storage', 'save', 'game', 'market', 'plan', 'progress', 'campaign',
+        'narrative', 'planfile', 'editor', 'buildings', 'crew', flags=('-I', ROOT / 'genesis/tests/slots'))
     run('london')
     run('narrative')
     run('campaign', 'campaign', 'market', 'narrative')

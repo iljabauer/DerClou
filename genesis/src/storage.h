@@ -10,6 +10,8 @@ int storageWrite(unsigned short slot, unsigned short kind, const unsigned char *
                  unsigned short length);
 unsigned short storageRead(unsigned short slot, unsigned short kind, unsigned char *data,
                            unsigned short capacity);
+// Distinguish an erased record from an unreadable one after a failed read.
+int storageEmpty(unsigned short slot, unsigned short kind);
 
 #ifndef __m68k__
 // Host-only cartridge image and fault injection. Negative budget = unlimited.

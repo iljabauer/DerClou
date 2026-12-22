@@ -82,6 +82,21 @@ static int matches(unsigned short offset, const unsigned char *data, unsigned sh
     return 1;
 }
 
+int storageEmpty(unsigned short slot, unsigned short kind)
+{
+    Record record;
+    if (!locate(&record, slot, kind)) return 0;
+    // Both zero-filled and $FF-filled SRAM are common. Check the first
+    // payload byte too: a first write can stop before it reaches the header.
+    SRAM_enableRO();
+    unsigned char fill = SRAM_readByte(record.payload);
+    int empty = fill == 0 || fill == 0xff;
+    for (unsigned short i = 0; empty && i < HEADER_BYTES; ++i)
+        empty = SRAM_readByte(record.header + i) == fill;
+    SRAM_disable();
+    return empty;
+}
+
 int storageWrite(unsigned short slot, unsigned short kind, const unsigned char *data,
                  unsigned short length)
 {
