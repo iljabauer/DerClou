@@ -2,6 +2,21 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Live crew radio — 2026-12-22
+
+- With a radio, press **Up** during crew playback. Left/Right selects the
+  team or a recipient, Up/Down selects the message and A sends. B, C or
+  Start cancels. All five messages affect the call count and morale. Personal
+  messages can change sympathy. Calls leave evidence but do not transmit
+  planned signals. Returning to the editor discards their effects.
+- Host comparisons against the original C calculations matched 4,182,160
+  cases (`build/genesis/encourage/`). `lookout.py` on GX `a4c5edf9` at
+  50/60 Hz confirmed the paused clock, cancellation, both German menus and
+  two calls without a radio alarm. Mood fell from 158 to 140. Briggs's
+  sympathy dropped from 120 to 96 at settlement, surviving the Starford
+  password. The separate lookout route still fled at tick 2175. Next:
+  recheck the full missions with no manual calls.
+
 ## Exploring London — 2026-12-22
 
 - At **London besuchen**, Start walks from the hotel room. Up/Down selects,

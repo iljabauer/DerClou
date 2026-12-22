@@ -94,6 +94,8 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 - D-pad navigates/moves; A confirms, B backs out/undoes, C opens crew
   commands, Start replays. In crew playback A changes burglar, B reopens
   the plan, C accelerates and Start pauses for emergency flight confirmation.
+  Up opens the crew radio if equipped. At **London besuchen**, Start
+  explores streets and taxi stops from the hotel.
 - Keep `planer.c`, `player.c`, `system.c`, `guards.c`, `sync.c` rules independent
   of video refresh. Preserve third-of-a-second action units. Replace the 25 KiB
   linked action pool with compact variable records (type, duration, target and

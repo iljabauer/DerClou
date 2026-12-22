@@ -53,6 +53,7 @@ int lookoutInit(Lookout *s, const JobPlan *plan, uint32_t seed)
 {
     if (!s || !plan || !plan->burglars || plan->burglars > CREW_BURGLARS) return 0;
     *s = (Lookout){.seed = seed ? seed : 1};
+    s->radio = (plan->tools & (1UL << (9527 - MARKET_TOOL))) != 0;
     unsigned sum = 0;
     for (unsigned i = 0; i < plan->burglars; ++i)
     {
@@ -60,9 +61,50 @@ int lookoutInit(Lookout *s, const JobPlan *plan, uint32_t seed)
         if (!p) return 0;
         sum += p->mood;
         s->skill[i] = p->ability[5]; // Ability_Aufpassen (178); absent relations are zero
+        s->nerves[i] = 255 - p->panic;
+        s->known[i] = p->known;
     }
     s->baseMood = (uint8_t)(sum / plan->burglars);
     s->mood = teamMood(s, 0);
+    return 1;
+}
+
+// player.c:plPlayer calls tcCalcCallValue before incrementing Search.CallCount.
+// The count includes earlier ACTION_SIGNALs. Only those roll for interception.
+int lookoutCall(Lookout *s, Crew *c, unsigned message, unsigned slot)
+{
+    unsigned count = c->job->burglars;
+    if (!s->radio || s->fled || c->result != CREW_RUNNING || message >= CALL_COUNT ||
+        slot >= count || (message >= CALL_HURRY && (count < 2 || (count > 2 && !slot)))) return 0;
+    int perfect = quality(s, c->ticks / 3);
+    int weight = c->calls < 9 ? 255 - 30 * c->calls : 0;
+    int situation = (int32_t)perfect * weight / 255;
+    int nerves = s->nerves[slot];
+    int good = -15;
+    switch (message)
+    {
+        case CALL_PRAISE:
+            if (situation > 200) good = situation - 200;
+            break;
+        case CALL_PUSH:
+            if (situation > 80 && situation < 200) good = 15;
+            break;
+        case CALL_HURRY:
+            if (situation < 80 && nerves + situation > 235) good = nerves + situation - 235;
+            break;
+        case CALL_CALM:
+            if (situation < 80 && nerves + situation < 180) good = 15;
+            break;
+        case CALL_GLUDO:
+            if (perfect < 100 && nerves > 200) good = 50;
+            // CalcValue(Known, 0, 255, 0, 20), even if the insult backfires.
+            s->known[slot] -= s->known[slot] * 20 / 100;
+            break;
+    }
+    if (good > 0 && message >= CALL_HURRY) s->known[slot] -= s->known[slot] * 6 / 100;
+    int value = s->callValue + good;
+    s->callValue = value < -500 ? -500 : value > 500 ? 500 : value;
+    ++c->calls;
     return 1;
 }
 

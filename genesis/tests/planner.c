@@ -257,6 +257,7 @@ static void playbackControls(unsigned rate)
     tap(PAD_START);
     hold(PAD_A, rate); // single edge; clock continues
     check(1, 3, 0, NULL);
+    tap(PAD_UP); // no radio; Start must still open the flight prompt
     tap(PAD_START);
     hold(0, rate);
     check(1, 3, 0, "fliehen?");
@@ -269,6 +270,72 @@ static void playbackControls(unsigned rate)
     run(&plan, 1);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 6);
     assert(world.crew.flags == POLICE_EMERGENCY && world.tracks[1].data == script);
+}
+
+static void encouragement(unsigned rate)
+{
+    static const uint8_t script[] = {CREW_WAIT, 0, 60};
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9803, .data = script, .size = sizeof script},
+                        {.id = 9805, .data = script, .size = sizeof script}};
+    JobPlan plan = {.building = 509000, .tools = TOOL(9527), .tracks = cast,
+                    .burglars = 3, .randomBelow = roll};
+    begin(rate);
+    tap(PAD_START);
+    shown(7, "Funken  0");
+    tap(PAD_UP);
+    shown(1, "Funken an alle");
+    shown(2, "Es l" AE "uft hervorragend!");
+    shown(3, "Strengt Euch mehr an!");
+    shown(4, "Lieber nicht funken.");
+    tap(PAD_UP); tap(PAD_A); // explicit cancel
+    tap(PAD_UP); tap(PAD_RIGHT);
+    shown(1, "Funken an Ken Addison");
+    tap(PAD_B); // cancel without leaving playback
+    tap(PAD_UP); tap(PAD_C);
+    tap(PAD_UP); tap(PAD_START);
+    shown(7, "Funken  0");
+    tap(PAD_UP); tap(PAD_A);
+    shown(7, "Funken  1");
+    tap(PAD_B); tap(PAD_START); // replay clears encouragement
+    shown(7, "Funken  0");
+    tap(PAD_A);
+    hold(0, rate - 3);
+    check(1, 3, 0, NULL);
+    tap(PAD_UP); tap(PAD_DOWN); tap(PAD_A); // too early to push the team: -15
+    tap(PAD_UP); tap(PAD_LEFT); // wrap to Briggs without moving the camera
+    shown(1, "Funken an Herbert Briggs");
+    shown(2, "Komm schon, tu etwas f" UE "r Dein Geld!");
+    shown(3, "Bleib ruhig, Du hast genug Zeit!");
+    shown(4, "Du arbeitest ja schon wie Gludo!");
+    shown(5, "Lieber nicht funken.");
+    tap(PAD_DOWN); tap(PAD_DOWN);
+    hold(0, rate);
+    check(1, 3, 0, NULL);
+    hold(PAD_A, 4); // confirm once and resume with the same phase
+    shown(7, "Funken  2");
+    shown(7, "Stimmung  142");
+    hold(0, 4 * rate - 4);
+    check(1, 15, 0, NULL);
+    shown(7, "Stimmung  126");
+    tap(PAD_START); tap(PAD_A);
+    run(&plan, 1);
+    assert(world.crew.calls == 2 && world.lookout.callValue == -30 && rolls == 5);
+    assert(world.crew.flags == CREW_EMERGENCY && world.crew.ticks == 15);
+    assert(world.lookout.known[2] == 96 && world.plan.people[2]->known == 120);
+    assert(!world.tracks[0].size && world.tracks[1].data == script && world.tracks[2].data == script);
+
+    plan.burglars = 2;
+    begin(rate);
+    tap(PAD_START);
+    tap(PAD_UP); tap(PAD_RIGHT);
+    shown(1, "Funken an Ken Addison");
+    tap(PAD_B); tap(PAD_A); // follow Ken instead
+    tap(PAD_UP); tap(PAD_RIGHT);
+    shown(1, "Funken an Matt Stuvysunt");
+    tap(PAD_UP); tap(PAD_UP); tap(PAD_A);
+    tap(PAD_START); tap(PAD_A);
+    run(&plan, 1);
+    assert(world.crew.calls == 1 && world.lookout.known[0] == 160 && world.lookout.known[1] == 10);
 }
 
 static void exhaustion(unsigned rate)
@@ -353,6 +420,8 @@ int main(void)
     radio();
     playbackControls(50);
     playbackControls(60);
+    encouragement(50);
+    encouragement(60);
     exhaustion(50);
     exhaustion(60);
     moraleFlight(50);

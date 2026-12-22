@@ -102,6 +102,8 @@ static void finals(void)
     assert(m.plan.burglars == 4 && m.plan.guards == 2 && m.car.motor == 255);
     assert(m.people[0].ability[4] == 251 && m.people[2].ability[6] == 255);
     assert(jobInit(&world, &m.plan) && world.tracks[2].combat == 255);
+    assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
+    assert(world.lookout.known[1] == 96 && m.people[1].known == 120);
     take(CAMPAIGN_CROWN, 3);
     assert(jobTick(&world) == CREW_FINISHED);
     assert(missionFinish(&m, &c, &world, &report) == 63);
@@ -109,6 +111,7 @@ static void finals(void)
     assert(missionPrepare(&m, &c, campaignForced(&c)));
     assert(m.plan.burglars == 4 && m.plan.guards == 3 && !m.slots[0].size);
     assert(m.slots[1].id == 9803 && m.slots[2].id == 9805 && m.slots[3].id == MARKET_MARC);
+    assert(m.people[2].known == 96); // Briggs moved from slot 1 to 2, no police learning
     for (unsigned i = 1; i < 7; ++i) assert(m.slots[i].size);
     assert(jobInit(&world, &m.plan));
     assert(jobTick(&world) == CREW_RUNNING);
@@ -123,6 +126,24 @@ static void finals(void)
     world.crew.result = CREW_FINISHED;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
+}
+
+static void radio(void)
+{
+    setup(509013);
+    marketSet(&c.shop.owned, 9527, 1);
+    m.plan.tools = c.shop.owned.tools;
+    assert(jobInit(&world, &m.plan));
+    assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
+    assert(world.lookout.known[1] == 44 && m.people[1].known == 55);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && m.ready);
+    assert(m.people[1].known == 55 && c.contacts.people[1].known == 55);
+    assert(jobInit(&world, &m.plan) && world.lookout.known[1] == 55 && !world.crew.calls);
+    assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
+    assert(jobTick(&world) == CREW_FINISHED);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    assert(report.people[0].trail[POLICE_CALL] == 6 && report.people[1].trail[POLICE_CALL] == 6);
+    assert(report.people[1].known == 52 && c.contacts.people[1].known == 52); // 44 + 20%
 }
 
 int main(void)
@@ -160,6 +181,7 @@ int main(void)
     world.crew.result = CREW_CAUGHT;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(c.ending == CAMPAIGN_PRISON && report.escape == POLICE_NOT_ESCAPED);
+    radio();
     finals();
     printf("Mission: Kiosk, Tante Emma, capacity, document, arrest and forced crews passed (%zu bytes)\n", sizeof m);
 }

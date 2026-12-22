@@ -23,12 +23,50 @@ def hud(frame, font, column, row, text):
               f'expected {text!r} in HUD row {row}')
 
 
+def encouragement(game, title, world, glyphs):
+    gx.enter(game, SOUTHAMPTON)
+    plan = Finale(game, world, False)
+    plan.wait(90)
+    # Campaign.contacts.people[4] is Herbert Briggs (9805); Known is
+    # the byte after his two-byte capability.
+    check(gx.campaign(game)[296] == 120, 'unexpected initial Briggs sympathy')
+    taps(game, 'SU')
+    paused = plan.ticks()
+    game.frames(game.hz)
+    check(plan.ticks() == paused, 'clock advanced in radio menu')
+    hud(game.screen(), glyphs, 1, 1, 'Funken an alle')
+    taps(game, 'B', wait=25)
+    check(ram(game, plan.clock + 10, 2) == bytes(2), 'cancel sent a radio call')
+    game.tap('up', 'down', 'a', 'up', 'right', wait=20)
+    frame = game.screen()
+    hud(frame, glyphs, 1, 1, 'Funken an Herbert Briggs')
+    hud(frame, glyphs, 3, 4, 'Du arbeitest ja schon wie Gludo!')
+    game.tap('down', 'down', 'a', wait=20)
+    check(plan.ticks() < 15 and ram(game, plan.clock + 8, 4) == bytes([0, 0, 0, 2]),
+          'expected two early calls without an alarm')
+    hud(game.screen(), glyphs, 1, 7, 'Stimmung  158')
+    game.frames(5 * game.hz)
+    hud(game.screen(), glyphs, 1, 7, 'Stimmung  140')
+    check(gx.campaign(game)[296] == 120, 'committed radio effects before settlement')
+    game.frames(300, 'c')
+    check(plan.ticks() == 91 and gx.campaign(game)[296] == 96, 'missing Gludo penalty')
+    taps(game, 'A15')
+    code = gx.password(game)
+    taps(game, 'B')
+    gx.enter(game, code)
+    check(gx.campaign(game)[864] == 4 and gx.campaign(game)[296] == 96, 'lost radio penalty')
+    taps(game, 'B')
+    check(game.screen() == title, 'radio route did not return to title')
+    print(f'{game.hz} Hz: manual radio pause, cancel, two calls, mood 158 to 140, Briggs 120 to 96 OK')
+
+
 def run(core, rom, symbols, hz):
     font, = addresses(symbols, 'speech_font')
     glyphs = rom.read_bytes()[font:font + 98 * 7]
     alarm, = addresses(symbols, 'pcm_ALARM')
     pending, = addresses(symbols, 'pending')
-    with console(core, rom, symbols, hz) as (game, _):
+    with console(core, rom, symbols, hz) as (game, title):
+        encouragement(game, title, world_offset(symbols), glyphs)
         gx.enter(game, SOUTHAMPTON)
         world = world_offset(symbols)
         plan = Finale(game, world, False)

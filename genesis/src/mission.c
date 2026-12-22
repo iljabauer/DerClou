@@ -167,6 +167,10 @@ uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
         j->plan.burglars != m->plan.burglars || j->plan.guards != m->plan.guards) return LONDON_NONE;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
         if (j->tracks[i].id != m->crew.people[i] || j->plan.people[i] != &m->people[i]) return LONDON_NONE;
+    // Apply personal radio calls only on settlement. Police learning and
+    // questioning start from this Known; cancelled replays keep the roster.
+    for (unsigned i = 0; i < m->plan.burglars; ++i)
+        m->people[i].known = j->lookout.known[i];
     int escape = resolve(m, c, j, r);
     if (escape == POLICE_INVALID) return LONDON_NONE;
     m->ready = 0;
@@ -176,6 +180,8 @@ uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
     {
         // These handlers use only plPlayer's escape; no Fahndung, betrayal
         // or car seizure (Marc would otherwise always inform on Matt).
+        for (unsigned i = 0; i < m->plan.burglars; ++i)
+            c->contacts.people[m->crew.people[i] - MARKET_MATT].known = m->people[i].known;
         *r = (PoliceReport){.seconds = r->seconds, .timeLeft = r->timeLeft, .flags = r->flags,
                             .escape = (uint8_t)escape, .carStrike = m->car.strike};
         int ok = id == CAMPAIGN_STARFORD && campaignStarfordOK(jobState(j, CAMPAIGN_LEFT),

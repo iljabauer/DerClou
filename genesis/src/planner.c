@@ -13,7 +13,7 @@
 static Editor editor;
 
 enum { READY, SEEK, STUCK, PLAY };
-enum { NO_MENU, COMMAND_MENU, TOOL_MENU, ESCAPE_MENU };
+enum { NO_MENU, COMMAND_MENU, TOOL_MENU, ESCAPE_MENU, RADIO_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -221,9 +221,31 @@ static void chooseTool(Planner *p, unsigned pressed)
     }
 }
 
-static int hasRadio(const Planner *p)
+// Zero selects the team. In a pair plPlayer addresses the other burglar
+// relative to the camera. Larger crews always choose from everyone but Matt.
+static unsigned recipient(const Planner *p)
 {
-    return (p->config->tools & (1UL << (9527 - MARKET_TOOL))) != 0;
+    return p->peer && editor.burglars == 2 ? !p->slot : p->peer;
+}
+
+static void radio(Planner *p, unsigned keys)
+{
+    unsigned count = p->peer ? CALL_COUNT - CALL_HURRY : CALL_HURRY;
+    if (keys & (PAD_B | PAD_C | PAD_START)) p->menu = NO_MENU;
+    else if (keys & (PAD_LEFT | PAD_RIGHT))
+    {
+        p->peer = cycle(p->peer, editor.burglars, keys & PAD_LEFT);
+        p->command = 0;
+    }
+    else if (keys & (PAD_UP | PAD_DOWN))
+        p->command = cycle(p->command, count + 1, keys & PAD_UP);
+    else if (keys & PAD_A)
+    {
+        if (p->command < count)
+            lookoutCall(&p->job->lookout, &p->job->crew,
+                        (p->peer ? CALL_HURRY : CALL_PRAISE) + p->command, recipient(p));
+        p->menu = NO_MENU;
+    }
 }
 
 static int command(Planner *p, unsigned keys)
@@ -257,7 +279,7 @@ static int command(Planner *p, unsigned keys)
         if (p->command == WAIT) a = (CrewAction){CREW_WAIT, waits[p->wait], 0, 0};
         else if (p->command == SEND || p->command == RECEIVE)
         {
-            if (p->peer == p->slot || !hasRadio(p))
+            if (p->peer == p->slot || !p->job->lookout.radio)
             {
                 p->message = "Partner und Funkger" AE "t n" OE "tig";
                 return 1;
@@ -387,12 +409,33 @@ static const char *commandHint(const Planner *p)
         case SWITCH: return p->other == p->slot ? "Keine weitere freie Spur" : "Einbrecher w" AE "hlen";
         case WAIT: return "Dauer w" AE "hlen";
         case SEND: case RECEIVE:
-            if (p->peer == p->slot || !hasRadio(p)) return "Partner und Funkger" AE "t n" OE "tig";
+            if (p->peer == p->slot || !p->job->lookout.radio) return "Partner und Funkger" AE "t n" OE "tig";
             return p->command == SEND ? "Empf" AE "nger w" AE "hlen" : "Sender w" AE "hlen";
         case CLOSE: return "Offenes Ziel vor dir schliessen";
         case DROP: return "Beute in einem Sack ablegen";
         default: return "Alle Schritte dieser Spur entfernen";
     }
+}
+
+static void radioMenu(const Planner *p)
+{
+    // PLAND.TXT PLAYER_RADIO_1 and PLAYER_RADIO_2, in tcCalcCallValue order.
+    static const char *const messages[CALL_COUNT] = {
+        "Es l" AE "uft hervorragend!",
+        "Strengt Euch mehr an!",
+        "Komm schon, tu etwas f" UE "r Dein Geld!",
+        "Bleib ruhig, Du hast genug Zeit!",
+        "Du arbeitest ja schon wie Gludo!"
+    };
+    unsigned first = p->peer ? CALL_HURRY : CALL_PRAISE;
+    unsigned end = p->peer ? CALL_COUNT : CALL_HURRY;
+    label(1, 1, "Funken an", GOLD);
+    shortName(11, 1, p->peer ? p->job->plan.people[recipient(p)]->name : "alle");
+    for (unsigned i = first; i < end; ++i) label(3, 2 + i - first, messages[i], PAPER);
+    label(3, 2 + end - first, "Lieber nicht funken.", PAPER);
+    hudSelect(2 + p->command);
+    if (editor.burglars > 1) hudHint(1, 7, "<>", " Empf" AE "nger");
+    hudHint(23, 7, "^v", " Funkspruch");
 }
 
 static void draw(const Planner *p, int fast)
@@ -407,12 +450,16 @@ static void draw(const Planner *p, int fast)
     shortName(11, 0, j->plan.people[p->slot]->name);
     if (j->crew.ticks < 100 * 60 * 3) label(29, 0, "Zeit", GOLD);
     timeLabel(0, j->crew.ticks / 3, 0);
-    label(1, 1, "Beute $", GOLD);
-    number(8, 1, jobLoot(j, 0));
-    if (j->crew.flags & (playing ? CREW_ALARM : CREW_ALARM | CREW_QUIET))
-        label(20, 1, "Alarm!", GOLD);
-    if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
-    if (p->menu == ESCAPE_MENU)
+    if (p->menu != RADIO_MENU)
+    {
+        label(1, 1, "Beute $", GOLD);
+        number(8, 1, jobLoot(j, 0));
+        if (j->crew.flags & (playing ? CREW_ALARM : CREW_ALARM | CREW_QUIET))
+            label(20, 1, "Alarm!", GOLD);
+        if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
+    }
+    if (p->menu == RADIO_MENU) radioMenu(p);
+    else if (p->menu == ESCAPE_MENU)
     {
         label(1, 2, "Einbruch abbrechen und fliehen?", GOLD);
         label(1, 3, "Zur" UE "ck zum Plan ist dann unm" OE "glich.", PAPER);
@@ -506,6 +553,11 @@ static void draw(const Planner *p, int fast)
             hudHint(22, 6, "S", " Flucht");
             label(1, 7, "Stimmung", GOLD);
             number(11, 7, j->lookout.mood);
+            if (j->lookout.radio)
+            {
+                hudHint(22, 7, "^", " Funken");
+                number(33, 7, j->crew.calls);
+            }
         }
         else
         {
@@ -601,6 +653,11 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             }
             else continue;
         }
+        else if (p.menu == RADIO_MENU)
+        {
+            if (!pressed) continue;
+            radio(&p, pressed);
+        }
         else if (p.menu)
         {
             if (!pressed) continue;
@@ -617,6 +674,11 @@ int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
             if (!restart(&p, 0)) return 0;
         }
         else if (p.mode == PLAY && (pressed & PAD_START)) p.menu = ESCAPE_MENU;
+        else if (p.mode == PLAY && (pressed & PAD_UP) && world->lookout.radio)
+        {
+            p.menu = RADIO_MENU;
+            p.peer = p.command = 0;
+        }
         else if (p.mode == PLAY)
         {
             // The desktop player follows the selected burglar's floor. Keep

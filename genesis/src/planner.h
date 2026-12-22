@@ -3,10 +3,12 @@
 
 #include "job.h"
 
-// Caller provides the building renderer and a six-row panel, with display on.
+// Caller provides the building renderer and an eight-row panel, with display on.
 extern void plannerDraw(const Job *job, unsigned short selected);
 
-// C opens the command menu. Each call starts a new temporary plan.
+// C opens the command menu. During replay with a radio, Up pauses for calls:
+// Left/Right recipient, Up/Down message, A sends, B/C/Start cancels.
+// Each call to playPlan starts a new temporary plan.
 // hz = 50 or 60. Nonempty configuration tracks are read-only. Keep the
 // configuration and its streams separate from the caller-owned world. Returns
 // 1 for settlement (including confirmed flight), -1 if caught, 0 on exit or bad

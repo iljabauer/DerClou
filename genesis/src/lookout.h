@@ -22,11 +22,18 @@ typedef struct
     uint32_t waitTicks[CREW_BURGLARS], workTicks[CREW_BURGLARS];
     uint16_t flags;
     uint8_t baseMood, skill[CREW_BURGLARS];
+    uint8_t radio, nerves[CREW_BURGLARS], known[CREW_BURGLARS];
 } Lookout;
 
 // After jobInit, pass &world->plan (resolved people), and the same independent
 // seed on every replay of the plan. Returns zero for an incomplete roster.
 int lookoutInit(Lookout *s, const struct JobPlan *plan, uint32_t seed);
+
+// PLAND.TXT PLAYER_RADIO_1 (team) and PLAYER_RADIO_2 (one burglar).
+// Manual calls count as evidence. They don't send a planned signal, advance
+// time or resample mood. Personal calls update the replay's copy of Known.
+enum { CALL_PRAISE, CALL_PUSH, CALL_HURRY, CALL_CALM, CALL_GLUDO, CALL_COUNT };
+int lookoutCall(Lookout *s, Crew *crew, unsigned message, unsigned slot);
 
 // Observe every jobTick, including the terminal tick, before drawing or
 // batching another. Returns PLAYER_WATCHDOG slots as bits, Matt = bit 0.

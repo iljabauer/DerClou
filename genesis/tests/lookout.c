@@ -149,6 +149,7 @@ static uint16_t intercept(void *ctx, uint16_t limit)
 static void radio(void)
 {
     reset(4);
+    plan.tools = 1UL << (9527 - MARKET_TOOL);
     unsigned draws = 0;
     job.context = &draws;
     job.randomBelow = intercept;
@@ -167,9 +168,69 @@ static void radio(void)
     };
     START(rolls);
     assert(step() == 5 && state.quietMask == 4 && state.warningCount == 2);
-    assert(!step() && !remaining && draws == 2 && crew.calls == 1);
+    // At time zero, two warnings leave 185. Paul's planned signal counts
+    // first: 185 * 225 / 255 = 163. A manual call leaves his signal intact.
+    assert(!state.callValue && crew.calls == 1 && crew.actors[1].sending);
+    assert(lookoutCall(&state, &crew, CALL_PUSH, 0));
+    assert(state.callValue == 15 && crew.calls == 2 && crew.actors[1].sending);
+    assert(crew.ticks == 1 && crew.actors[0].elapsed == 0 && draws == 2);
+    assert(!step() && !remaining && draws == 2 && crew.calls == 2);
     assert(crew.actors[0].waitTicks == 1 && crew.actors[0].elapsed == 1);
-    assert(!state.deriTime && !state.callValue);
+    assert(!state.deriTime && state.callValue == 15);
+}
+
+static void encouragement(void)
+{
+    reset(3);
+    start(NULL, 0);
+    assert(!lookoutCall(&state, &crew, CALL_PRAISE, 0)); // no radio
+    plan.tools = 1UL << (9527 - MARKET_TOOL);
+    start(NULL, 0);
+    assert(!lookoutCall(&state, &crew, CALL_COUNT, 0));
+    assert(!lookoutCall(&state, &crew, CALL_HURRY, 0)); // Matt excluded for 3+
+    assert(!lookoutCall(&state, &crew, CALL_HURRY, 3));
+    assert(!crew.calls && !state.callValue);
+
+    // tcCalcCallValue: exact thresholds and signed fallback, before the
+    // five-second mood sample. At second 254, perfect = 255 - DeriTime.
+    static const struct {
+        unsigned message, perfect, calls, nerves;
+        int good, known;
+    } cases[] = {
+        {CALL_PRAISE, 255, 0, 0, 55, 127}, {CALL_PRAISE, 255, 1, 0, 25, 127},
+        {CALL_PRAISE, 255, 2, 0, -15, 127}, {CALL_PRAISE, 200, 0, 0, -15, 127},
+        {CALL_PUSH, 200, 0, 0, -15, 127}, {CALL_PUSH, 199, 0, 0, 15, 127},
+        {CALL_PUSH, 81, 0, 0, 15, 127}, {CALL_PUSH, 80, 0, 0, -15, 127},
+        {CALL_HURRY, 80, 0, 255, -15, 127}, {CALL_HURRY, 79, 0, 156, -15, 127},
+        {CALL_HURRY, 79, 0, 157, 1, 120}, {CALL_HURRY, 255, 9, 255, 20, 120},
+        {CALL_CALM, 79, 0, 101, -15, 127}, {CALL_CALM, 79, 0, 100, 15, 120},
+        {CALL_CALM, 80, 0, 0, -15, 127}, {CALL_CALM, 255, UINT16_MAX, 0, 15, 120},
+        {CALL_GLUDO, 100, 9, 255, -15, 102}, {CALL_GLUDO, 99, 0, 200, -15, 102},
+        {CALL_GLUDO, 99, 0, 201, 50, 96}
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i)
+    {
+        people[2].known = 127;
+        people[2].panic = 255 - cases[i].nerves;
+        start(NULL, 0);
+        crew.ticks = 764;
+        state.deriTime = 255 - cases[i].perfect;
+        crew.calls = cases[i].calls;
+        assert(lookoutCall(&state, &crew, cases[i].message, 2));
+        assert(state.callValue == cases[i].good && crew.calls == (uint16_t)(cases[i].calls + 1));
+        assert(state.known[2] == cases[i].known && people[2].known == 127);
+        assert(crew.ticks == 764 && !crew.flags && state.mood == 158);
+    }
+
+    start(NULL, 0);
+    state.callValue = 490;
+    assert(lookoutCall(&state, &crew, CALL_PRAISE, 0) && state.callValue == 500);
+    state.callValue = -490;
+    assert(lookoutCall(&state, &crew, CALL_PRAISE, 0) && state.callValue == -500);
+    assert(!step() && crew.result == CREW_FINISHED);
+    assert(!lookoutCall(&state, &crew, CALL_CALM, 2) && crew.calls == 2);
+    start(NULL, 0);
+    assert(!crew.calls && !state.callValue && state.known[2] == 127);
 }
 
 static int blocked(void *ctx, const CrewActor *a, uint16_t x, uint16_t y)
@@ -214,6 +275,18 @@ static void clocks(void)
     crewTick(&crew);
     assert(lookoutClock(&state, &crew) && state.mood < 40 && state.deriTime == 5);
     assert(!lookoutTick(&state, &crew) && !remaining);
+
+    // Praise while still on schedule banks 55 points. The very same alarm
+    // then leaves enough morale to stay, with no change to dispatch timing.
+    plan.tools = 1UL << (9527 - MARKET_TOOL);
+    START(alarm);
+    misses = 14;
+    until(14);
+    assert(lookoutCall(&state, &crew, CALL_PRAISE, 0) && state.callValue == 55);
+    assert(state.mood == 158 && crew.ticks == 14);
+    crewTick(&crew);
+    assert(!lookoutClock(&state, &crew) && state.mood == 61 && state.deriTime == 5);
+    assert(crew.alarmSecond == 5 && crew.calls == 1 && !remaining);
 
     // Starford still checks clocks and waiting lookouts. A timeclock alone
     // is audible, so it does not switch the lookout to the quiet branch.
@@ -303,6 +376,7 @@ int main(void)
 {
     tower();
     radio();
+    encouragement();
     stalls();
     clocks();
     deviations();
