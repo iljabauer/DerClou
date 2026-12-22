@@ -1,0 +1,118 @@
+// Host link: tests/mission.c modules plus planner, editor, planfile and storage.
+// Only the display and pad are replaced. Start from the Southampton chapter.
+#include "mission.h"
+#include "panel.h"
+#include "planner.h"
+#include <assert.h>
+#include <stdio.h>
+
+static Campaign campaign;
+static Mission mission;
+static Job world;
+static unsigned short pad[6000];
+static unsigned length, frame, rate, upstairs;
+
+void panelClear(void) {}
+void panelShow(void) {}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)x; (void)y; (void)text; (void)color;
+}
+unsigned short padRead(void) { return 0; }
+unsigned short nextFrame(void)
+{
+    assert(frame < length);
+    return pad[frame++];
+}
+
+void plannerDraw(const Job *j, unsigned short slot)
+{
+    assert(j == &world && !slot && !j->skipped && !j->crew.flags);
+    if (j->plan.randomBelow && j->crew.actors[0].area == 508042)
+    {
+        const CrewAction *a = &j->crew.actors[0].action;
+        if (a->target == 430188 && a->type == CREW_USE)
+        {
+            assert(a->param == 9520);
+            upstairs = 1;
+        }
+    }
+}
+
+static void hold(unsigned short key, unsigned frames)
+{
+    assert(length + frames <= sizeof pad / sizeof *pad);
+    while (frames--) pad[length++] = key;
+}
+
+static void tap(unsigned short key) { hold(key, 1); hold(0, 1); }
+static void walk(unsigned short key, unsigned steps) { hold(key, steps * (rate / 10)); hold(0, 1); }
+
+// Wait duration persists between visits to the command menu.
+static void waitFor(int clicks)
+{
+    tap(PAD_C); tap(PAD_DOWN);
+    while (clicks > 0) { tap(PAD_RIGHT); --clicks; }
+    while (clicks < 0) { tap(PAD_LEFT); ++clicks; }
+    tap(PAD_A);
+    hold(0, 34); // seek advances 16 ticks/frame, longest wait 540 ticks
+}
+
+static void replay(unsigned hz)
+{
+    campaignInit(&campaign);
+    campaign.phase = CAMPAIGN_SOUTH;
+    campaignEnterSouth(&campaign, 0, 0);
+    for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
+    assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
+    assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.burglars == 4 && mission.plan.guards == 2);
+    assert(marketHas(&campaign.shop.owned, 9507) && marketHas(&campaign.shop.owned, 9520));
+    assert(marketHas(&campaign.shop.owned, 9518) && !marketHas(&campaign.shop.owned, 9528));
+
+    rate = hz;
+    frame = length = upstairs = 0;
+    // Let the east guard leave the stairs. Matt goes in; partners stay at the car.
+    waitFor(4); waitFor(0); waitFor(-1); waitFor(-1); waitFor(-1); // 180+180+90+30+15
+    walk(PAD_LEFT,11); walk(PAD_UP,4); walk(PAD_RIGHT,116); walk(PAD_UP,32);
+    walk(PAD_RIGHT,15); walk(PAD_UP,8); walk(PAD_RIGHT,16); walk(PAD_UP,35);
+    tap(PAD_A); // 420144, upstairs at tick 756
+    walk(PAD_LEFT,26); walk(PAD_UP,9); walk(PAD_LEFT,1); walk(PAD_DOWN,3);
+    walk(PAD_LEFT,1); walk(PAD_UP,1); walk(PAD_LEFT,33); walk(PAD_UP,3);
+    tap(PAD_A); tap(PAD_A); hold(0, 12); // open X3, disconnect with the electronics kit
+    tap(PAD_C);
+    for (unsigned i = 0; i < 4; ++i) tap(PAD_DOWN);
+    tap(PAD_A); // close the panel
+    walk(PAD_RIGHT,22); walk(PAD_DOWN,2); walk(PAD_RIGHT,1); walk(PAD_DOWN,2);
+    walk(PAD_RIGHT,1); walk(PAD_UP,3); walk(PAD_RIGHT,32);
+    waitFor(-3); waitFor(-1); // 540+180, re-enter behind the patrol
+    tap(PAD_A); // 430178, downstairs at tick 1844
+    walk(PAD_LEFT,23); walk(PAD_DOWN,32); walk(PAD_LEFT,2); walk(PAD_DOWN,10);
+    walk(PAD_LEFT,1); walk(PAD_DOWN,10); walk(PAD_LEFT,107); walk(PAD_UP,2);
+    walk(PAD_LEFT,9); walk(PAD_DOWN,34); walk(PAD_RIGHT,41); walk(PAD_DOWN,4);
+    hold(PAD_START, 1);
+    hold(PAD_C, (2120 * hz + 95) / 96);
+    assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && upstairs);
+    assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 2120 && !world.crew.flags);
+    assert(world.crew.actors[0].x == 104 && world.crew.actors[0].y == 232 && jobAtCar(&world));
+    assert(world.crew.actors[4].x == 97 && world.crew.actors[5].y == 184);
+    assert((jobState(&world, 430188) & (CREW_OFF | CREW_OPENED)) == CREW_OFF);
+    assert(!(jobState(&world, 430148) & CREW_WIRED) && !missionHasLoot(&world));
+
+    // story.c:tcDoTowerBurglary takes the no-jewels dialogue to the same briefing.
+    PoliceReport report;
+    assert(missionFinish(&mission, &campaign, &world, &report) == 63);
+    assert(report.escape == POLICE_ESCAPED && report.flags == POLICE_STANDARD);
+    assert(campaignBuilding(&campaign, CAMPAIGN_TOWER)->completed && !campaign.jewels);
+    assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
+    assert(mission.plan.building == CAMPAIGN_STARFORD && mission.crew.mandatoryPlan);
+    assert(mission.plan.burglars == 4 && mission.plan.guards == 3 && !mission.slots[0].size);
+    for (unsigned i = 1; i < 7; ++i) assert(mission.slots[i].size);
+    assert(jobInit(&world, &mission.plan) && jobTick(&world) == CREW_RUNNING);
+}
+
+int main(void)
+{
+    replay(50);
+    replay(60);
+    puts("Tower: PAL/NTSC controls, X3 off, quiet escape without Crown at tick 2120, Starford started");
+}

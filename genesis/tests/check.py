@@ -41,6 +41,8 @@ if __name__ == '__main__':
     run('editor', 'editor', 'buildings', 'crew', 'storage')
     run('planner', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    run('tower', 'planner', 'editor', 'planfile', 'storage', 'mission', 'job', 'patrols',
+        'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('job', 'job', 'market', 'crew', 'buildings')
     run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')
     run('mission', 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
