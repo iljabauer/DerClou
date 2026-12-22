@@ -30,6 +30,13 @@ static void add(CrewTrack *t, unsigned slot, CrewAction a)
     t->size += n;
 }
 
+static void init(const GameState *game, CrewTrack tracks[2])
+{
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = game->driver ? 2 : 1,
+                    .tools = game->driver ? game->tools : 1UL << (GAME_CROWBAR - MARKET_TOOL)};
+    assert(jobInit(&world, &plan));
+}
+
 // The driver starts ten steps closer to the door and can do the whole job.
 static void start(const GameState *game, unsigned thief, unsigned wait, unsigned partnerWait)
 {
@@ -49,15 +56,19 @@ static void start(const GameState *game, unsigned thief, unsigned wait, unsigned
     if (wait) add(&tracks[thief], thief, (CrewAction){CREW_WAIT, wait, 0, 0});
     for (unsigned i = 0; i < sizeof steps / sizeof *steps; ++i) add(&tracks[thief], thief, steps[i]);
     if (partnerWait) add(&tracks[!thief], !thief, (CrewAction){CREW_WAIT, partnerWait, 0, 0});
-    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = game->driver ? 2 : 1,
-                    .tools = game->driver ? game->tools : 1UL << (GAME_CROWBAR - MARKET_TOOL)};
-    assert(jobInit(&world, &plan));
+    init(game, tracks);
+}
+
+static void run(void)
+{
+    while (jobTick(&world) == CREW_RUNNING) assert(world.crew.ticks < 70000);
+    assert(world.crew.result == CREW_FINISHED && jobAtCar(&world) && !world.skipped);
 }
 
 static void finish(void)
 {
-    while (jobTick(&world) == CREW_RUNNING) assert(world.crew.ticks < 70000);
-    assert(world.crew.result == CREW_FINISHED && jobAtCar(&world) && jobLoot(&world, GAME_CASH) == 190);
+    run();
+    assert(jobLoot(&world, GAME_CASH) == 190 && !jobLoot(&world, GAME_CIGARS));
 }
 
 static void reject(GameState *game)
@@ -66,6 +77,82 @@ static void reject(GameState *game)
     Job original = world;
     assert(!kioskFinishPlan(game, &world));
     assert(!memcmp(game, &before, sizeof before) && !memcmp(&world, &original, sizeof original));
+}
+
+// desktop/kiosk.c: Justin takes both safe items, Matt takes the other routes.
+// Also try each cash source separately and leave the dropped cash behind.
+enum { SAFE = 1, CIGARS = 2, TILL = 4, DROP = 8, HANDOFF = 16 };
+
+static void haul(unsigned route, unsigned ticks, unsigned cash, unsigned cigars)
+{
+    GameState game = prepare(JUSTIN);
+    CrewTrack tracks[2] = {{.id = MARKET_MATT, .data = bytes[0]}, {.id = JUSTIN, .data = bytes[1]}};
+    unsigned thief = route == (SAFE | CIGARS);
+    unsigned across = thief ? 13 : 23;
+    if (!route) add(&tracks[0], 0, (CrewAction){CREW_WAIT, 3, 0, 0});
+    else
+    {
+        CrewTrack *t = &tracks[thief];
+        add(t, thief, (CrewAction){CREW_GO, across, CREW_RIGHT, 0});
+        add(t, thief, (CrewAction){CREW_GO, 5, CREW_UP, 0});
+        add(t, thief, (CrewAction){CREW_USE, 45, 20032, GAME_CROWBAR});
+        add(t, thief, (CrewAction){CREW_GO, 39, CREW_UP, 0});
+        add(t, thief, (CrewAction){CREW_USE, 24, 20036, GAME_CROWBAR});
+        if (thief) add(t, thief, (CrewAction){CREW_TAKE, 9, 20036, GAME_CIGARS});
+        if (route & SAFE) add(t, thief, (CrewAction){CREW_TAKE, 9, 20036, GAME_CASH});
+        if (!thief && (route & CIGARS)) add(t, thief, (CrewAction){CREW_TAKE, 9, 20036, GAME_CIGARS});
+        if (route & DROP)
+        {
+            add(t, thief, (CrewAction){CREW_CLOSE, 9, 20036, 0});
+            add(t, thief, (CrewAction){CREW_OPEN, 9, 20036, 0});
+        }
+        add(t, thief, (CrewAction){CREW_GO, 7, CREW_DOWN, 0});
+        if (route & TILL)
+        {
+            add(t, thief, (CrewAction){CREW_GO, 5, CREW_RIGHT, 0});
+            add(t, thief, (CrewAction){CREW_USE, 30, 20039, GAME_CROWBAR});
+            add(t, thief, (CrewAction){CREW_TAKE, 9, 20039, GAME_CASH});
+            if (route & DROP) add(t, thief, (CrewAction){CREW_DROP, 9, JOB_FIRST_BAG, GAME_CASH});
+            add(t, thief, (CrewAction){CREW_GO, 5, CREW_LEFT, 0});
+        }
+        add(t, thief, (CrewAction){CREW_GO, 37, CREW_DOWN, 0});
+        add(t, thief, (CrewAction){CREW_GO, across, CREW_LEFT, 0});
+        add(&tracks[!thief], !thief, (CrewAction){CREW_WAIT, 180, 0, 0});
+        if (route & HANDOFF)
+        {
+            add(&tracks[1], 1, (CrewAction){CREW_GO, 13, CREW_RIGHT, 0});
+            add(&tracks[1], 1, (CrewAction){CREW_GO, 33, CREW_UP, 0});
+            add(&tracks[1], 1, (CrewAction){CREW_WAIT, 9, 0, 0});
+            add(&tracks[1], 1, (CrewAction){CREW_TAKE, 9, JOB_FIRST_BAG, GAME_CASH});
+            add(&tracks[1], 1, (CrewAction){CREW_GO, 33, CREW_DOWN, 0});
+            add(&tracks[1], 1, (CrewAction){CREW_GO, 13, CREW_LEFT, 0});
+        }
+    }
+    init(&game, tracks);
+    run();
+    assert(world.crew.ticks == ticks && jobLoot(&world, GAME_CASH) == cash &&
+           jobLoot(&world, GAME_CIGARS) == cigars);
+    if (route & HANDOFF)
+        for (unsigned i = 0; i < world.start->linkCount; ++i)
+            if (buildingLink(world.start, i)->target == GAME_CASH) assert(world.owner[i] == 2);
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.burglaries == 1 && game.ticks == ticks && !gameRelation(&game, GAME_HAS, GAME_KIOSK));
+    assert(game.loot == cash && gameRelation(&game, GAME_HAS, GAME_CASH) == cash);
+    assert(game.cigars == cigars && gameRelation(&game, GAME_HAS, GAME_CIGARS) == cigars);
+    reject(&game);
+    PoliceReport report;
+    uint8_t share;
+    assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+    assert(gameClear(&game, share, 251 + report.minutes) && gameValid(&game));
+    GameU32 balance = game.money + marketPayout(cash, share);
+    assert(!gameSettle(&game, balance + 1));
+    if (cash) assert(gameSettle(&game, balance));
+    assert(!!(game.events & GAME_SETTLED) == !!cash && (game.events & GAME_CLEARED));
+    assert(game.replay.cash == cash && game.replay.cigars == cigars);
+    assert(game.money == balance && !game.loot && game.cigars == cigars && gameValid(&game));
+    assert(!gameRelation(&game, GAME_HAS, GAME_CASH) && gameRelation(&game, GAME_HAS, GAME_CIGARS) == cigars);
+    assert(!gameSettle(&game, balance + 1) && gameAdvance(&game, 1));
+    reject(&game);
 }
 
 static void adventure(void)
@@ -139,14 +226,22 @@ static void retry(void)
     reject(&game);
     world.crew.flags = CREW_EMERGENCY;
     world.crew.result = CREW_FINISHED;
-    reject(&game); // fleeing without loot
+    reject(&game); // replay has not started
+    start(&game, 0, 0, 0);
+    assert(jobTick(&world) == CREW_RUNNING);
+    world.crew.flags = CREW_EMERGENCY;
+    world.crew.result = CREW_FINISHED;
+    GameState early = game;
+    assert(kioskFinishPlan(&early, &world) && gameValid(&early) && !early.loot && !early.cigars);
+    world.owner[1] = UINT8_MAX;
+    reject(&game);
     start(&game, 0, 0, 0);
     finish();
     // Replace the register with both safe items. The total is still 190.
     for (unsigned i = 0; i < world.start->linkCount; ++i)
         world.owner[i] = buildingLink(world.start, i)->offset == 36;
     assert(jobLoot(&world, 0) == 190 && jobLoot(&world, GAME_CASH) == 90);
-    reject(&game);
+    reject(&game); // the safe was never unlocked
     start(&game, 0, 0, 0);
     finish();
     world.tracks[1].id = MARKET_MALOYA;
@@ -190,7 +285,16 @@ int main(void)
 {
     adventure();
     alternative();
+    haul(SAFE | CIGARS, 202, 90, 100);
+    haul(SAFE, 213, 90, 0);
+    haul(CIGARS, 213, 0, 100);
+    haul(SAFE | TILL, 262, 280, 0);
+    haul(CIGARS | TILL, 262, 190, 100);
+    haul(SAFE | CIGARS | TILL, 271, 280, 100);
+    haul(SAFE | CIGARS | TILL | DROP, 298, 0, 100);
+    haul(SAFE | CIGARS | TILL | DROP | HANDOFF, 298, 280, 100);
+    haul(0, 4, 0, 0);
     retry();
     solo();
-    puts("Kiosk settlement: edited crew, long waits, flight, failed chase, retry and solo passed");
+    puts("Kiosk settlement: safe, till, handoff, empty escape, long waits, flight, failed chase, retry and solo passed");
 }

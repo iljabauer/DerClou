@@ -37,7 +37,9 @@ static void checkStory(void)
     assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 159));
     assert(!gameRelation(&game, GAME_HAS, GAME_CASH));
+    assert(!gameRelation(&game, GAME_HAS, GAME_CIGARS));
     assert(!gameAccept(&game) && !gameFinish(&game, 0, 215));
+    assert(!gameFinish(&game, 90, 215) && !gameFinish(&game, 280, 215));
     assert(!gameFinish(&game, 190, 150)); // SDL incomplete escape, still at register
     assert(!gameFinish(&game, 191, 215) && !gameFinish(&game, 190, 0));
     assert(!gameFinish(&game, 190, 1107) && !memcmp(&game, &shortcut, sizeof(game)));
@@ -63,6 +65,9 @@ static void checkStory(void)
     game = saved;
     game.money += game.loot;
     assert(!gameValid(&game));
+    game = saved;
+    game.cigars = game.replay.cigars = 100;
+    assert(!gameValid(&game)); // the quick route has no safe
     game = shortcut;
     game.relations |= 0x80000000U;
     assert(!gameValid(&game) && !gameFinish(&game, 190, 215));
@@ -144,6 +149,55 @@ static void checkAdventure(void)
     assert(!gameValid(&game));
 }
 
+static void checkReplay(void)
+{
+    GameState game;
+    gameNew(&game);
+    assert(gamePub(&game, 0) && gameAccept(&game));
+    MarketInventory items = {game.tools, game.cars};
+    marketSet(&items, GAME_CROWBAR, 1);
+    assert(gameOrganize(&game, 12, items.tools, items.cars, 9840, 53, 159));
+    GameState before = game;
+    GameReplay replay = {.count = 2, .people = {{0, 180, 0, 44, 174}, {114, 0, 87, 64, 174}}};
+    assert(!gameStageReplay(&game, 100, 202, &replay));
+    assert(!gameStageReplay(&game, 65536UL + 90, 202, &replay));
+    replay.cigars = 99;
+    assert(!gameStageReplay(&game, 90, 202, &replay));
+    replay.cigars = 100;
+    assert(!gameStageReplay(&game, 90, 201, &replay)); // missing terminal tick
+    replay.cash = 190;
+    assert(!gameStageReplay(&game, 90, 202, &replay));
+    assert(!memcmp(&game, &before, sizeof game));
+
+    replay.cash = 0; // the argument supplies the original cash amount
+    assert(gameStageReplay(&game, 90, 202, &replay) && gameValid(&game));
+    GameState broken = game;
+    broken.loot = 190;
+    assert(!gameValid(&broken));
+    broken = game;
+    broken.replay.cigars = 0;
+    assert(!gameValid(&broken));
+    assert(gameClear(&game, 62, 262) && gameSettle(&game, 67) && gameValid(&game));
+    assert(!game.loot && game.replay.cash == 90 && game.cigars == 100 && game.replay.cigars == 100);
+    broken = game;
+    ++broken.money; // maximum is £12 + floor(£90 * 62%)
+    assert(!gameValid(&broken));
+    broken = game;
+    broken.cigars = 0;
+    assert(!gameValid(&broken));
+    broken = game;
+    broken.replay.cash = 89;
+    assert(!gameValid(&broken));
+
+    game = before;
+    replay = (GameReplay){.count = 2, .people = {{0, 3, 0, 44, 174}, {0, 0, 0, 64, 174}}};
+    assert(!gameStageReplay(&game, 90, 4, &replay)); // no pickup
+    assert(gameStageReplay(&game, 0, 4, &replay) && gameClear(&game, 62, 251));
+    assert(gameValid(&game) && !gameSettle(&game, 13));
+    game.events |= GAME_SETTLED;
+    assert(!gameValid(&game));
+}
+
 static void checkClock(void)
 {
     GameState game;
@@ -164,6 +218,7 @@ int main(void)
 {
     checkStory();
     checkAdventure();
+    checkReplay();
     checkClock();
     printf("GameState: %zu bytes; shortcut, adventure, market, settlement and clock passed\n", sizeof(GameState));
 }

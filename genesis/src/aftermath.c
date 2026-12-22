@@ -88,7 +88,8 @@ int aftermath(GameState *game)
         label(2, 2, "Bargeld:       $", PAPER);
         value(18, 2, game->money);
         label(2, 3, "Beute:         $", PAPER);
-        value(18, 3, game->loot);
+        value(18, 3, game->loot + game->cigars);
+        if (game->cigars) label(2, 4, "Zigarren: beim Hehler in London", PAPER);
         label(2, 5, "Fahrer:", PAPER);
         label(11, 5, marketPerson(game->driver)->name, PAPER);
         if (!game->loot) label(2, 7, "Passwort im Londoner Hotelmen" UE ".", PAPER);

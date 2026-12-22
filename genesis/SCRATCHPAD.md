@@ -2,6 +2,14 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Kiosk inventory and payout — 2026-12-22
+
+- The inquiry accepts safe and register loot by item ID, including empty
+  escapes. The first dealer sells cash; cigars remain in inventory for
+  London's dealers. Host tests exercised all eight combinations, a bag left
+  behind and Justin's handoff, with ASan/UBSan. Chapter tests passed.
+  Next: verify the item choices and restored inventory on the cartridge.
+
 ## Starford restart input — 2026-12-22
 
 - The PAL profiling script sometimes sent its two-frame Start tap during

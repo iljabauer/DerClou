@@ -13,8 +13,12 @@ typedef struct
 
 #include "game_data.h"
 
+// Building_Kiosk, safe 20036. The register has a separate Loot_Geld link.
+enum { SAFE_CASH = 90, SAFE_CIGARS = 100 };
+
 unsigned short gameRelation(const GameState *game, unsigned char kind, GameU32 object)
 {
+    if (kind == GAME_HAS && object == GAME_CIGARS) return game->cigars;
     if (game->events & GAME_ADVENTURE)
     {
         if (kind == GAME_HAS && ((object >= MARKET_TOOL && object < MARKET_TOOL + MARKET_TOOLS) ||
@@ -122,6 +126,11 @@ int gameKioskTools(GameU32 tools)
     return marketHas(&items, GAME_CROWBAR) || (marketHas(&items, 9504) && marketHas(&items, 9503));
 }
 
+static unsigned short escapedCash(const GameState *game)
+{
+    return game->replay.count ? game->replay.cash : REGISTER_CASH;
+}
+
 static int validOrganization(const GameState *game)
 {
     const MarketPerson *driver = marketPerson(game->driver);
@@ -151,8 +160,9 @@ static int validOrganization(const GameState *game)
     }
     if (game->events & GAME_SETTLED)
     {
-        if (!game->money) return 0;
-        budget += marketPayout(REGISTER_CASH, game->share);
+        unsigned short cash = escapedCash(game);
+        if (!cash || !game->money) return 0;
+        budget += marketPayout(cash, game->share);
     }
     return game->money <= budget;
 }
@@ -170,7 +180,7 @@ static void organize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars
     game->events |= GAME_ORGANIZED;
 }
 
-static int escape(GameState *game, GameU32 ticks)
+static int escape(GameState *game, GameU32 ticks, unsigned short cash, unsigned short cigars)
 {
     // StdHandle(PLAN) charges 27153 minutes on committing the organization.
     // Defer it to success here so editing/replaying is free. tcBurglary drops
@@ -178,8 +188,9 @@ static int escape(GameState *game, GameU32 ticks)
     // PlayStory also charges the departing hotel room scene in adventure.
     if (!advance(game, 27153 + ((game->events & GAME_ADVENTURE) ? ROOM_TIME : 0))) return 0;
     game->relations &= ~(GameU32)KIOSK_EDGES;
-    game->relations |= LOOT_EDGE;
-    game->loot = REGISTER_CASH;
+    if (cash) game->relations |= LOOT_EDGE;
+    game->loot = cash;
+    game->cigars = cigars;
     game->ticks = ticks;
     game->events |= GAME_ESCAPED;
     game->location = OFFICE; // tcInitFahndung
@@ -205,24 +216,22 @@ static int validTicks(GameU32 ticks)
     return ticks >= FIXED + MIN_MOVES && ticks <= FIXED + 1024 - 3;
 }
 
-static int validReplay(const GameReplay *r, GameU32 ticks, unsigned short driver)
+static int validReplay(const GameReplay *r, GameU32 ticks, unsigned short driver, GameU32 cash)
 {
     if (!r->count)
     {
-        if (r->flags || r->calls || r->alarmSecond || r->mood) return 0;
+        if (r->flags || r->calls || r->alarmSecond || r->mood || cash || r->cigars) return 0;
     }
-    else if (r->count != (driver ? 2 : 1) || r->alarmSecond > ticks / 3 ||
+    else if (!ticks || r->count != (driver ? 2 : 1) || r->alarmSecond > ticks / 3 ||
+             (cash && cash != SAFE_CASH && cash != REGISTER_CASH && cash != SAFE_CASH + REGISTER_CASH) ||
+             (r->cigars && r->cigars != SAFE_CIGARS) ||
              (r->alarmSecond && !(r->flags & (CREW_ALARM | CREW_QUIET))) ||
              (r->flags & ~(CREW_ALARM | CREW_QUIET | CREW_EMERGENCY | CREW_LOUD |
                            CREW_PATROL | CREW_TOUCH | CREW_MICRO | CREW_RADIO))) return 0;
 
     // A normal replay has a terminal tick. Manual flight can commit on
     // the same tick as the pickup, with an action still in progress.
-    if (r->count && !(r->flags & CREW_EMERGENCY))
-    {
-        if (!ticks) return 0;
-        --ticks;
-    }
+    if (r->count && !(r->flags & CREW_EMERGENCY)) --ticks;
     int pickup = 0;
     for (unsigned i = 0; i < 2; ++i)
     {
@@ -236,18 +245,18 @@ static int validReplay(const GameReplay *r, GameU32 ticks, unsigned short driver
         // Each tick can contribute to at most one trail for this person.
         if (a->walk > ticks || a->wait > ticks - a->walk || a->work > ticks - a->walk - a->wait ||
             a->x >= 640 || a->y >= 256) return 0;
-        // Reaching the register from (44,174) or (64,174), then taking
-        // the cash, is required even if the team flees immediately.
+        // The safe is farther than the register. Either pickup requires
+        // at least this walk from (44,174) or (64,174), even before flight.
         if (a->walk >= (i ? 16U : 26U) + 27U && a->work >= 9) pickup = 1;
     }
-    return !r->count || pickup;
+    return pickup || (!cash && !r->cigars);
 }
 
 int gameValid(const GameState *game)
 {
     // Reconstruct the reachable inventory and earliest time for this story
     // prefix. Reject inconsistent states before they can reopen a spent job.
-    if (!validReplay(&game->replay, game->ticks, game->driver) ||
+    if (!validReplay(&game->replay, game->ticks, game->driver, game->replay.cash) ||
         (game->replay.count && !(game->events & GAME_ESCAPED))) return 0;
     GameState expected;
     gameNew(&expected);
@@ -270,7 +279,7 @@ int gameValid(const GameState *game)
         if (!(expected.events & GAME_ACCEPTED) || (!game->replay.count &&
             (!(expected.relations & CROWBAR_EDGE) || !validTicks(game->ticks)))) return 0;
         if ((expected.events & GAME_ADVENTURE) && !(expected.events & GAME_ORGANIZED)) return 0;
-        escape(&expected, game->ticks);
+        escape(&expected, game->ticks, escapedCash(game), game->replay.cigars);
         if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_CLEARED))
         {
             expected.events |= GAME_CLEARED;
@@ -285,7 +294,7 @@ int gameValid(const GameState *game)
            game->relations == expected.relations && game->money == expected.money &&
            game->tools == expected.tools && game->cars == expected.cars &&
            game->driver == expected.driver && game->share == expected.share &&
-           game->loot == expected.loot && game->ticks == expected.ticks &&
+           game->loot == expected.loot && game->cigars == expected.cigars && game->ticks == expected.ticks &&
            game->exactlyness == expected.exactlyness && game->strike == expected.strike &&
            game->carState == expected.carState && game->burglaries == expected.burglaries;
 }
@@ -327,22 +336,25 @@ int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
     return 1;
 }
 
-static int finish(GameState *game, GameU32 loot, GameU32 ticks)
+static int finish(GameState *game, GameU32 ticks, unsigned short cash, unsigned short cigars)
 {
     if (!(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED)) return 0;
     if ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED)) return 0;
-    return loot == REGISTER_CASH && gameValid(game) && escape(game, ticks);
+    return gameValid(game) && escape(game, ticks, cash, cigars);
 }
 
 int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
 {
-    return (game->relations & CROWBAR_EDGE) && validTicks(ticks) && finish(game, loot, ticks);
+    return (game->relations & CROWBAR_EDGE) && loot == REGISTER_CASH &&
+           validTicks(ticks) && finish(game, ticks, loot, 0);
 }
 
 int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay)
 {
-    if (!replay->count || !validReplay(replay, ticks, game->driver) || !finish(game, loot, ticks)) return 0;
+    if (!replay->count || (replay->cash && replay->cash != loot) ||
+        !validReplay(replay, ticks, game->driver, loot) || !finish(game, ticks, loot, replay->cigars)) return 0;
     game->replay = *replay;
+    game->replay.cash = loot;
     return 1;
 }
 
@@ -360,7 +372,7 @@ int gameClear(GameState *game, unsigned char share, unsigned short minutes)
 int gameSettle(GameState *game, GameU32 money)
 {
     if (!(game->events & GAME_ORGANIZED) || !(game->events & GAME_ESCAPED) ||
-        (game->events & GAME_SETTLED) || !gameValid(game)) return 0;
+        (game->events & GAME_SETTLED) || !game->loot || !gameValid(game)) return 0;
     if (money <= game->money || money - game->money > marketPayout(game->loot, game->share)) return 0;
     settle(game, money);
     return 1;

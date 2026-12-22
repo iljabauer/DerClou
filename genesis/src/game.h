@@ -16,7 +16,7 @@ enum {
 
 // Matt's outgoing SDL relations and selected object numbers (tcdata.h).
 enum { GAME_HAS = 4, GAME_KNOWS = 5, GAME_JOIN = 7, GAME_JOINED_BY = 8, GAME_TAXI = 16 };
-enum { GAME_FIAT = 15, GAME_CROWBAR = 9510, GAME_CASH = 9602, GAME_BRIGGS = 9805 };
+enum { GAME_FIAT = 15, GAME_CROWBAR = 9510, GAME_CASH = 9602, GAME_CIGARS = 9610, GAME_BRIGGS = 9805 };
 #define GAME_KIOSK 509000UL
 
 // Opening detours. Danner only gives money if Matt has less than the room price.
@@ -39,6 +39,7 @@ typedef struct
     GameU32 alarmSecond;
     unsigned short flags, calls;
     unsigned char count, mood, known[2];
+    unsigned short cash, cigars; // Original haul, retained after the cash sale.
 } GameReplay;
 
 // Tutorial only. Relations is a mask indexed by the ROM table.
@@ -49,6 +50,7 @@ typedef struct
     GameU32 ticks;
     unsigned short minute, loot;
     unsigned char location, events, exactlyness, strike, carState, burglaries;
+    unsigned short cigars; // Unsold Loot_Zigarren for London.
     // Adventure only. Zero for shortcut states.
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
@@ -70,9 +72,10 @@ int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
 // Only call on successful escape; ticks includes replay's terminal tick.
 int gameFinish(GameState *game, unsigned short loot, unsigned short ticks);
 // Stage a planner result for police review. Only kioskFinishPlan commits it.
+// loot supplies the cash recorded in replay.cash; replay.cigars is separate.
 int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay);
 int gameClear(GameState *game, unsigned char share, unsigned short minutes);
-int gameSettle(GameState *game, GameU32 money); // Total balance after the dealer sale.
+int gameSettle(GameState *game, GameU32 money); // Total balance after selling cash only.
 // 0 if absent, 1 for unparameterized relations, otherwise the value.
 unsigned short gameRelation(const GameState *game, unsigned char kind, GameU32 object);
 

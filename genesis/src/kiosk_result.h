@@ -4,9 +4,9 @@
 #include "game.h"
 #include "job.h"
 
-// Pass the terminal world from playPlan. Success commits the kiosk once
-// and leaves the adventure ready for aftermath. Failure leaves both inputs
-// untouched so the caller can retry.
+// Pass the terminal world from playPlan. Success commits the kiosk once,
+// even on an empty escape. Only carried cash and cigars reach aftermath.
+// Failure leaves both inputs untouched so the caller can retry.
 int kioskFinishPlan(GameState *game, const Job *world);
 
 #endif

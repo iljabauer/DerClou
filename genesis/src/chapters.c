@@ -159,7 +159,9 @@ int chaptersResume(Campaign *c, const GameState *game)
     marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     learned(c, MARKET_MATT);
     learned(c, game->driver);
-    campaignRetain(c, GAME_CASH, 190);
+    uint16_t cash = game->replay.count ? game->replay.cash : 190;
+    if (cash) campaignRetain(c, GAME_CASH, cash);
+    if (game->cigars) campaignRetain(c, GAME_CIGARS, game->cigars);
     if (campaignFinish(c, GAME_KIOSK, GAME_FIAT, game->driver, &report, 0) != LONDON_ROOM ||
         campaignScene(c, NARRATIVE_FIRST_JOB, LONDON_ROOM, 0) != LONDON_ROOM ||
         campaignScene(c, 25427968UL, LONDON_ROOM, 0) != LONDON_ROOM) return 0;
@@ -172,7 +174,8 @@ int chaptersResume(Campaign *c, const GameState *game)
     c->wallet.money = game->money;
     c->day = game->day;
     c->minute = game->minute;
-    return c->loot[GAME_CASH - MARKET_LOOT] == game->loot;
+    return c->loot[GAME_CASH - MARKET_LOOT] == game->loot &&
+           c->loot[GAME_CIGARS - MARKET_LOOT] == game->cigars;
 }
 
 typedef struct {

@@ -19,15 +19,25 @@ int kioskFinishPlan(GameState *game, const Job *world)
         world->tracks[0].id != MARKET_MATT || (game->driver && world->tracks[1].id != game->driver) ||
         (!(crew->flags & CREW_EMERGENCY) && !jobAtCar(world))) return 0;
 
-    // The safe's £90 and £100 in cigars also total £190. The opening
-    // dealer scene settles only the register cash, carried by either actor.
-    GameU32 cash = jobLoot(world, GAME_CASH);
-    if (jobLoot(world, 0) != cash) return 0;
+    // Both containers total £190. Count carried links by ID, even after
+    // a handoff. A closed container remains unlocked. Dropped bags stay behind.
+    GameU32 cash = 0, cigars = 0;
     for (unsigned i = 0; i < world->start->linkCount; ++i)
-        if (world->owner[i] > count && world->owner[i] <= CREW_BURGLARS) return 0;
+    {
+        unsigned owner = world->owner[i];
+        if (owner > CREW_BURGLARS + JOB_BAGS) return 0;
+        if (!owner || owner > CREW_BURGLARS) continue;
+        const BuildingLink *link = buildingLink(world->start, i);
+        if (owner > count || link->kind != BUILDING_LOOT ||
+            !(jobState(world, world->start->base + link->offset) & BUILDING_UNLOCKED)) return 0;
+        if (link->target == GAME_CASH) cash += link->value;
+        else if (link->target == GAME_CIGARS) cigars += link->value;
+        else return 0;
+    }
+    if (cigars > UINT16_MAX) return 0;
 
     GameReplay replay = {.count = count, .flags = crew->flags, .alarmSecond = crew->alarmSecond,
-                         .calls = crew->calls, .mood = world->lookout.mood};
+                         .calls = crew->calls, .mood = world->lookout.mood, .cigars = cigars};
     for (unsigned i = 0; i < count; ++i)
     {
         const CrewActor *a = &crew->actors[i];
@@ -38,7 +48,7 @@ int kioskFinishPlan(GameState *game, const Job *world)
 
     // A finished track can still lose the car chase or be betrayed during
     // questioning. Losing the only car also deadlocks this opening job.
-    // Resolve before consuming access, time or the cash award.
+    // Resolve before consuming access, time or awarding either item.
     static PoliceReport report;
     GameState next = *game;
     uint8_t share;
