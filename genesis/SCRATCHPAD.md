@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## BlastEm password route — 2026-12-22
+
+- `python3 -B genesis/tests/blastem.py` (build instructions in its docstring),
+  libretro `b910633` Linux arm64, passed `885340a7` and `6b279acc` PAL/NTSC:
+  three-button input, startup notices, pub and monastery branches, backtracking,
+  undo, incomplete escape, speed change and £190 at tick 215. The Maloya code
+  matched GX. A new process entered that code, hired Justin and completed
+  Tante Emma with £128 at both rates.
+- ARM64 core limitation: a long session delivered 3,997 video callbacks in
+  one `retro_run`. Split the routes across processes, check one callback per
+  frame and use 32× for full kiosk replays (135 NTSC / 113 PAL frames).
+  GX covers normal-speed replay. Next: repeat both cores on the final ROM.
+
 ## Alternate exits — 2026-12-22
 
 - `python3 -B genesis/tests/alternate.py --hz 50` and `--hz 60` passed on
