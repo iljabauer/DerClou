@@ -1,5 +1,13 @@
 # Genesis port scratchpad
 
+## Unified panels — 2026-12-22
+
+- Live dialogue: compared GX hotel, narrator and monastery panels to Briggs
+  (`build/genesis/skin2/`). The 2,083,352-byte linked image passed portable
+  checks, SDL diagnostics and GX cartridge/full-route profiling at 50/60 Hz.
+  The two regions produced identical SRAM. Next: menus and smaller overlays;
+  check dense text and bottom-edge readability on hardware.
+
 ## Dialogue portraits — 2026-12-22
 
 - ROM `2e53ae2cebc5ee25924f937a647371dba99be8652073dbd85981ff108c8b6493`,

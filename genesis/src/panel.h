@@ -13,7 +13,7 @@ enum { PAD_UP = 1, PAD_DOWN = 2, PAD_LEFT = 4, PAD_RIGHT = 8,
 // One staging buffer for opening pages and dialogue. Reuse after VBlank.
 typedef union {
     unsigned short words[96 * 16];
-    unsigned int lines[96 * 8];
+    unsigned long lines[96 * 8];
 } PanelBatch;
 extern PanelBatch panelBatch;
 
@@ -21,7 +21,8 @@ void panelInit(unsigned short firstTile, unsigned short height);
 void panelClear(void);
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color);
 // After labels, before panelShow: place the original Say picture beside them.
-void panelPortrait(unsigned short picture);
+enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER };
+void panelPortrait(unsigned short picture, unsigned short hints);
 void panelShow(void);
 unsigned short padRead(void);
 unsigned short nextFrame(void);

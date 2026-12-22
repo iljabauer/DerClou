@@ -23,6 +23,29 @@ TITLE_KEYS = '↑↓ Wahl  A/START OK  C Laden  ← Pläne  → Extras'
 CHOICE_KEYS = '↑↓ Wahl  A/START OK  B Zurück'
 
 
+def keycap(font, key):
+    """The same 10px-high pad buttons are stamped by the live panel renderer."""
+    width = 6 * len(key) + 5
+    face = SILVER if key in '↑↓←→' else GOLD
+    rows = [bytearray([face] * width) for _ in range(10)]
+    rows[0][:] = bytes([INK, INK] + [PAPER] * (width - 4) + [INK, INK])
+    rows[1][0] = rows[1][-1] = rows[-1][0] = rows[-1][-1] = INK
+    if key in '↑↓←→':
+        for dy, length in enumerate((1, 3, 5, 7, 3, 3, 3)):
+            for dx in range(-(length // 2), length // 2 + 1):
+                a = dy if key in '↑←' else 6 - dy
+                x, y = (5 + dx, a) if key in '↑↓' else (2 + a, 3 + dx)
+                rows[2+y][x] = BLACK
+    else:
+        for i, code in enumerate(key.encode('cp437')):
+            row, col = divmod(code - 32, 64)
+            for y in range(7):
+                for x in range(5):
+                    if font[row*9+y][col*5+x]:
+                        rows[2+y][3+6*i+x] = BLACK
+    return rows
+
+
 def story():
     data = (DATA / 'TEXTS' / 'STORY_0D.TXT').read_bytes()
     text = bytes(c ^ 0x75 for c in data).decode('cp437')
@@ -66,22 +89,9 @@ def draw(font, heading, lines, footer, selected=None):
             bar(x + 4, y + dy, length, shades[dy])
 
     def button(x, y, key):
-        width = 6 * len(key) + 5
-        face = SILVER if key in '↑↓←→' else GOLD
-        bar(x + 2, y - 2, width - 4, PAPER)
-        bar(x + 1, y - 1, width - 2, face)
-        for dy in range(7):
-            bar(x, y + dy, width, face)
-        bar(x + 1, y + 7, width - 2, face)
-        if key in '↑↓←→':
-            for dy, length in enumerate((1, 3, 5, 7, 3, 3, 3)):
-                for dx in range(-(length // 2), length // 2 + 1):
-                    a = dy if key in '↑←' else 6 - dy
-                    col, row = (5 + dx, a) if key in '↑↓' else (2 + a, 3 + dx)
-                    pixels[y + row][x + col] = BLACK
-        else:
-            label(x + 3, y, key, BLACK)
-        return x + width
+        for dy, row in enumerate(keycap(font, key)):
+            pixels[y + dy - 2][x:x + len(row)] = row
+        return x + len(row)
 
     def controls(x, y, gap):
         # Two spaces separate commands, including the epilogue's own hints.

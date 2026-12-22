@@ -167,8 +167,9 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     }
 }
 
-void panelPortrait(unsigned short picture)
+void panelPortrait(unsigned short picture, unsigned short hints)
 {
+    (void)hints;
     static const Uint16 paper[] = {0, 0x222, 0xcee};
     const Portrait *face = portraitFor(picture);
     if (!face || height != 10) return;

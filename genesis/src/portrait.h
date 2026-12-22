@@ -34,19 +34,20 @@ static void portraitDecode(const Portrait *face, unsigned short *out)
     }
 }
 
-// Repack columns 1..38 into 228 pixels. The two trailing spaces pad the
-// last group to four glyphs; only the first 29 tiles are displayed.
+// Diagnostic SDL renderer (ink/paper). The cartridge uses the same masks
+// to compose styled strips directly in its DMA buffer.
 static inline void portraitLine(const unsigned char glyphs[40], unsigned int *out)
 {
-    for (unsigned short x = 0; x < 40; x += 4, out += 24)
+    for (unsigned i = 0; i < 30 * 8; ++i) out[i] = 0x11111111;
+    for (unsigned x = 0; x < 40; ++x)
     {
-        const unsigned int *a = speech_font[glyphs[x]], *b = speech_font[glyphs[x+1]];
-        const unsigned int *c = speech_font[glyphs[x+2]], *d = speech_font[glyphs[x+3]];
-        for (unsigned short i = 0; i < 8; ++i)
+        for (unsigned i = 0; i < 7; ++i)
         {
-            out[i] = a[i] | (b[i] >> 24);
-            out[8+i] = (b[i] << 8) | (c[i] >> 16);
-            out[16+i] = (c[i] << 16) | (d[i] >> 8);
+            unsigned bits = speech_masks[speech_font[glyphs[x]][i]] & 0x33333333;
+            unsigned shift = (6 * x % 8) * 4;
+            unsigned int *p = out + (6 * x / 8) * 8 + i;
+            *p ^= bits >> shift;
+            if (shift > 12) p[8] ^= bits << (32 - shift);
         }
     }
 }

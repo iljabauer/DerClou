@@ -25,7 +25,12 @@ void panelClear(void)
     for (unsigned i = 0; i < 10; ++i) memset(rows[i], ' ', 40);
 }
 
-void panelPortrait(unsigned short id) { picture = id; }
+void panelPortrait(unsigned short id, unsigned short hints)
+{
+    assert(hints == (strstr(rows[9], "Antworten") ? HINT_REPLY :
+                     strstr(rows[9], "Fahren") ? HINT_TAXI : HINT_SPEAK));
+    picture = id;
+}
 
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {

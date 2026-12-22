@@ -74,15 +74,18 @@ static void say(const Trip *trip, Speaker speaker, const char *text)
             while (*text == ' ') ++text;
         }
         label(1, 9, "A Weiter", GOLD);
-        if (speaker.picture) panelPortrait(speaker.picture);
+        if (speaker.picture) panelPortrait(speaker.picture, HINT_SPEAK);
         panelShow();
         press(PAD_A | PAD_START);
     }
 }
 
 static int choose(const Trip *trip, Speaker title, const char *const *items,
-                  int count, int cursor, int wait, const char *footer)
+                  int count, int cursor, int wait, unsigned short hints)
 {
+    const char *footer = hints == HINT_REPLY ? "A Antworten    B Abbruch" :
+                         hints == HINT_TAXI ? "A Fahren    B Doch nicht" :
+                         wait ? "A Gehen    C Warten 1h    B Abbruch" : "A Gehen    B Abbruch";
     while (1)
     {
         heading(trip, title.name);
@@ -92,7 +95,7 @@ static int choose(const Trip *trip, Speaker title, const char *const *items,
             label(3, i + 2, items[i], cursor == i ? GOLD : PAPER);
         }
         label(1, 9, footer, GOLD);
-        if (title.picture) panelPortrait(title.picture);
+        if (title.picture) panelPortrait(title.picture, hints);
         panelShow();
         unsigned short key = press(PAD_UP | PAD_DOWN | PAD_A | PAD_START | PAD_B | (wait ? PAD_C : 0));
         if (key & PAD_B) return CANCEL;
@@ -105,7 +108,7 @@ static int choose(const Trip *trip, Speaker title, const char *const *items,
 
 static int reply(const Trip *trip, const char *const *items, int count)
 {
-    return choose(trip, matt, items, count, 0, 0, "A Antworten    B Abbruch");
+    return choose(trip, matt, items, count, 0, 0, HINT_REPLY);
 }
 
 // tcDoneHotelReception. Goldberg gets in without paying; a failed attempt
@@ -271,8 +274,7 @@ static int taxi(Trip *trip, int previous)
     for (int i = first; i < 4; ++i) items[i - first] = londonName(stops[i]);
     items[4 - first] = "...doch nicht!";
     // DoneTaxi uses Bubble's default speaker, Matt.
-    int choice = choose(trip, (Speaker){"Taxi", matt.picture}, items, 5 - first, trip->taxiIndex, 0,
-                        "A Fahren    B Doch nicht");
+    int choice = choose(trip, (Speaker){"Taxi", matt.picture}, items, 5 - first, trip->taxiIndex, 0, HINT_TAXI);
     if (choice == CANCEL || choice == 4 - first)
         say(trip, matt, "Entschuldigen Sie, aber ich wollte nur mal ein Taxi von innen sehen. Wiedersehen.");
     else
@@ -294,8 +296,7 @@ static int walk(Trip *trip, int here)
     int cursor = 0;
     while (1)
     {
-        int choice = choose(trip, (Speaker){londonName(here), 0}, items, loc->exitCount, cursor, wait,
-            wait ? "A Gehen    C Warten 1h    B Abbruch" : "A Gehen    B Abbruch");
+        int choice = choose(trip, (Speaker){londonName(here), 0}, items, loc->exitCount, cursor, wait, 0);
         if (choice == CANCEL) return CANCEL;
         if (choice == WAIT_HOUR)
         {
