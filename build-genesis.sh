@@ -16,6 +16,7 @@ python3 -B tools/genesis/convert_game.py "$project/inc/game_data.h"
 python3 -B tools/genesis/convert_london.py "$project/inc"
 python3 -B tools/genesis/convert_buildings.py "$project/inc"
 python3 -B tools/genesis/convert_market.py "$project/inc"
+python3 -B tools/genesis/convert_streets.py "$project/inc"
 
 # SGDK 2.11, multi-architecture image for arm64 and amd64.
 image=docker.io/ewrogers/sgdk@sha256:1d8dd3f289ef9ed1c7186b68b47a1977bc02b2bcbd72903e7682f6b19ce7d0df
