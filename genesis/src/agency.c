@@ -182,6 +182,7 @@ static void dealerVisit(Campaign *c, const MarketDealer *dealer)
         {
             int index = ids[cursor];
             uint8_t type = marketLoot(MARKET_LOOT + index)->type;
+            if (type >= MARKET_TYPES) return;
             // SDL quotes once per type, before this batch's sympathy changes.
             quote = &quotes[type];
             if (!quote->location)

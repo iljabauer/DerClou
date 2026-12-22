@@ -73,17 +73,14 @@ static int inquiry(GameState *game)
         if (!next || next == NARRATIVE_NEW_GAME) return 0;
     }
     minutes += narrativeLocation(LONDON_ROOM)->minutes + narrativeScene(25165824UL)->minutes;
+    minutes += narrativeLocation(LONDON_HOLLAND)->minutes;
     return gameClear(game, share, minutes);
 }
 
 int aftermath(GameState *game, Plan *plan)
 {
     if (!(game->events & (GAME_CLEARED | GAME_SETTLED)) && !inquiry(game)) return 0;
-    if (game->loot)
-    {
-        gameAdvance(game, narrativeLocation(LONDON_HOLLAND)->minutes);
-        settle(game);
-    }
+    if (game->loot) settle(game);
     travelScene(LONDON_ROOM);
     int saved = 0;
     for (;;)
