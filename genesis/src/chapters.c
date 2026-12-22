@@ -22,12 +22,23 @@ static void record(Campaign *c, uint8_t location)
     narrativeRecord(&c->history, narrativeLocation(location)->id);
 }
 
-static int arrivalToPub(Campaign *c)
+static int arrivalToPub(Campaign *c, unsigned char trip)
 {
     campaignInit(c);
     if (!narrativePlay(NARRATIVE_ARRIVAL, 0, opening, c) ||
         !narrativePlay(NARRATIVE_HOTEL, 0, opening, c) ||
         !narrativePlay(NARRATIVE_MAMI, 0, opening, c)) return 0;
+    // Restore one-shot events and their contacts on both Briggs branches.
+    // Danner's residency depends on Matt's balance *at the meeting*. Room
+    // payment and the optional police loan are already in the trip balance.
+    if ((trip & GAME_FREE_RIDE) && !narrativePlay(NARRATIVE_FREE_RIDE, 0, opening, c)) return 0;
+    if ((trip & GAME_BADGE) && !narrativePlay(NARRATIVE_GLUDO, 0, opening, c)) return 0;
+    if (trip & GAME_DANNER)
+    {
+        NarrativeFacts facts = {.money = trip & GAME_GIFT ? 3 : 13};
+        if (!narrativePlay(NARRATIVE_DANNER, &facts, opening, c)) return 0;
+    }
+    c->wallet.money = gameTripMoney(trip);
     record(c, LONDON_STATION);
     record(c, LONDON_HOLLAND);
     record(c, LONDON_ROOM);
@@ -66,7 +77,7 @@ int chaptersDecline(Campaign *c, const GameState *game)
     if (!c || !game || game->events != (GAME_ARRIVED | GAME_MET_BRIGGS | GAME_ADVENTURE) ||
         !gameValid(game)) return 0;
     Refusal r = {0};
-    if (!narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r) || !arrivalToPub(c)) return 0;
+    if (!narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r) || !arrivalToPub(c, game->trip)) return 0;
     c->day = game->day;
     c->minute = game->minute;
     c->wallet.money = game->money;
@@ -130,10 +141,11 @@ int chaptersResume(Campaign *c, const GameState *game)
     uint8_t share = game->share;
     if (policeKioskTeam(&report, game->ticks, game->driver, &share) != POLICE_ESCAPED || report.caught) return 0;
 
-    if (!arrivalToPub(c)) return 0;
-    static const uint32_t story[] = {NARRATIVE_BRIGGS, NARRATIVE_FREE_RIDE, 31457280UL, 46399488UL};
+    if (!arrivalToPub(c, game->trip)) return 0;
+    static const uint32_t story[] = {NARRATIVE_BRIGGS, 31457280UL, 46399488UL};
     for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
         if (!narrativePlay(story[i], 0, opening, c)) return 0;
+    if (!(game->trip & GAME_FREE_RIDE) && !narrativePlay(NARRATIVE_FREE_RIDE, 0, opening, c)) return 0;
     static const uint8_t route[] = {4, 0, 8, 2, 6, 2, 8, 0, 48, 3};
     for (unsigned i = 0; i < sizeof(route); ++i) record(c, route[i]);
 

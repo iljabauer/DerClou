@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play the Dart, family and Starford prison endings on a three-button GX pad.
+"""Play the police badge detour and Dart, family and Starford prison endings in GX.
 
 Run python3 -B genesis/tests/alternate.py --hz 60 and repeat with --hz 50.
 """
@@ -12,7 +12,7 @@ import cartridge as gx
 import longplay
 from cartridge import check
 from longplay import taps
-from sabien import scenes
+from sabien import restore, scenes
 
 
 # V1 hotel passwords obtained with pad input: longplay after Baker Street,
@@ -45,6 +45,35 @@ def finish(game, title, pages, state, clock, label):
     check(actual == (state, clock), f'{label}: unexpected outcome {actual}')
     check(game.screen() == title, f'{label}: did not return to title')
     print(f'{game.hz} Hz: {label}, ending {state[-1]}, {pages} pages and title OK', flush=True)
+
+
+def badge(game, title):
+    # Refused at reception, decline the police loan, take Danner's £20,
+    # pay £10 for the room, call home, then go to Fat Man's.
+    detour = 'A7A2DA4DA4DAD3AUA3DAUA7DAU2A12U2A'
+    for accept in (False, True):
+        taps(game, detour)
+        if accept:
+            taps(game, 'A12A2BA4S')
+            game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
+            route = gx.read_route()
+            for button, end in route:
+                game.tap(*([button] * (end.count - game.actor('plan').count)), wait=3)
+                game.expect(gx.EDIT, end, 'kiosk with badge')
+            gx.fast_playback(game, route)
+            taps(game, 'ASA2S')  # police shortcut, sell to Maloya and enter London
+        else:
+            taps(game, 'A9DA5DA5')  # monastery and ring
+        code = restore(game, title)
+        scenes(game, 55, 59, 60)  # free taxi, Danner and Gludo
+        data = gx.campaign(game)
+        check(data[860] == 1, 'lost police badge')
+        check(struct.unpack_from('>III', data, 512) == ((139, 190, 117) if accept else (13, 0, 0)),
+              'wrong balance after Danner and hotel payment')
+        check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
+        taps(game, 'B')
+        check(game.screen() == title, 'badge route did not return to title')
+        print(f'{game.hz} Hz: badge, Danner and {"kiosk" if accept else "ring"} restored: {code}', flush=True)
 
 
 def dart(game, title):
@@ -133,6 +162,7 @@ def flight(game, title, world):
 
 def run(core, rom, symbols, hz):
     with longplay.console(core, rom, symbols, hz) as (game, title):
+        badge(game, title)
         dart(game, title)
         family(game, title)
         prison(game, title, longplay.world_offset(symbols))

@@ -208,7 +208,9 @@ static int transfer(Bits *b, const Campaign *src)
     unsigned pending = field(b, src->burglaries - src->milestone, 1);
     unsigned phase = field(b, src->phase, 3);
     unsigned love = field(b, src->inLove, 1);
-    int kiosk = field(b, narrativeCount(&src->history, NARRATIVE_FREE_RIDE) != 0, 1);
+    // The ring route can also take a taxi before meeting Briggs. Without
+    // a completed kiosk, store the free ride in the ordinary event history.
+    int kiosk = field(b, (completed & 1) && narrativeCount(&src->history, NARRATIVE_FREE_RIDE), 1);
     if (b->error || !campaignCheckpoint(&stage, completed, pending, phase, love, kiosk) ||
         (b->out && stage.burglaries != src->burglaries)) return 0;
 

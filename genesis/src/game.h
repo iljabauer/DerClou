@@ -19,6 +19,12 @@ enum { GAME_HAS = 4, GAME_KNOWS = 5, GAME_JOIN = 7, GAME_JOINED_BY = 8, GAME_TAX
 enum { GAME_FIAT = 15, GAME_CROWBAR = 9510, GAME_CASH = 9602, GAME_BRIGGS = 9805 };
 #define GAME_KIOSK 509000UL
 
+// Opening detours. Danner only gives money if Matt has less than the room price.
+enum {
+    GAME_FREE_RIDE = 1, GAME_BADGE = 2, GAME_LOAN = 4, GAME_DANNER = 8,
+    GAME_GIFT = 16, GAME_PAID_ROOM = 32
+};
+
 // Tutorial only. Relations is a mask indexed by the ROM table.
 // Loot is unsold Loot_Geld, separate from money.
 typedef struct
@@ -30,13 +36,15 @@ typedef struct
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
     unsigned char share; // Matt's percentage
+    unsigned char trip;
 } GameState;
 
 void gameNew(GameState *game);
 int gameValid(const GameState *game);
 int gameAdvance(GameState *game, unsigned short minutes);
 int gameMeet(GameState *game);
-int gamePub(GameState *game); // Adventure travel has already advanced the clock.
+unsigned short gameTripMoney(unsigned char trip);
+int gamePub(GameState *game, unsigned char trip); // Travel has already advanced the clock.
 int gameAccept(GameState *game); // Includes gameMeet for the pub shortcut.
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
                  unsigned short driver, unsigned char share, unsigned short minutes);

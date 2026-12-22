@@ -60,12 +60,33 @@ void gameNew(GameState *game)
     };
 }
 
+unsigned short gameTripMoney(unsigned char trip)
+{
+    return START_MONEY + (trip & GAME_LOAN ? 10 : 0) + (trip & GAME_GIFT ? 20 : 0)
+           - (trip & GAME_PAID_ROOM ? 10 : 0);
+}
+
+static int validTrip(unsigned char trip)
+{
+    if (trip & ~(GAME_FREE_RIDE | GAME_BADGE | GAME_LOAN | GAME_DANNER | GAME_GIFT | GAME_PAID_ROOM)) return 0;
+    if (!(trip & GAME_BADGE)) return !(trip & ~GAME_FREE_RIDE);
+    if (!(trip & GAME_FREE_RIDE)) return 0; // Watling is only reachable by taxi
+    if ((trip & GAME_PAID_ROOM) && !(trip & (GAME_LOAN | GAME_GIFT))) return 0;
+    if (!(trip & GAME_DANNER)) return !(trip & GAME_GIFT);
+    if (!(trip & GAME_GIFT)) return trip & GAME_LOAN;
+    // Both gifts are possible only if Matt spent Gludo's loan before meeting Jim.
+    return !(trip & GAME_LOAN) || (trip & GAME_PAID_ROOM);
+}
+
 // The shortcut charges for leaving Victoria. Adventure has already paid for
 // travel and completed tcDoneHotelReception before the first Briggs meeting.
-static int meet(GameState *game, int adventure)
+static int meet(GameState *game, int adventure, unsigned char trip)
 {
     if (adventure)
     {
+        if (!validTrip(trip)) return 0;
+        game->trip = trip;
+        game->money = gameTripMoney(trip);
         game->events |= GAME_ADVENTURE;
         game->relations |= HOTEL_EDGES;
         game->tools = marketInitial.owned.tools;
@@ -111,7 +132,7 @@ static int validOrganization(const GameState *game)
 
     // Trades can lose money. Bound the balance by the cost of retained tools
     // and, once sold, the largest possible dealer payout for Matt's share.
-    GameU32 budget = START_MONEY + 15;
+    GameU32 budget = gameTripMoney(game->trip) + 15;
     for (unsigned short id = MARKET_TOOL; id < MARKET_TOOL + MARKET_TOOLS; ++id)
     {
         if (marketHas(&owned, id) && marketHas(&marketInitial.stock, id))
@@ -183,7 +204,9 @@ int gameValid(const GameState *game)
     // prefix. Reject inconsistent states before they can reopen a spent job.
     GameState expected;
     gameNew(&expected);
-    if (game->events & GAME_MET_BRIGGS) meet(&expected, game->events & GAME_ADVENTURE);
+    if ((game->events & GAME_MET_BRIGGS) &&
+        !meet(&expected, game->events & GAME_ADVENTURE, game->trip)) return 0;
+    if (game->trip != expected.trip) return 0;
     if (game->events & GAME_ACCEPTED)
     {
         if (!(expected.events & GAME_MET_BRIGGS)) return 0;
@@ -226,19 +249,19 @@ int gameAdvance(GameState *game, unsigned short minutes)
 
 int gameMeet(GameState *game)
 {
-    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 0);
+    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 0, 0);
 }
 
-int gamePub(GameState *game)
+int gamePub(GameState *game, unsigned char trip)
 {
-    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 1);
+    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 1, trip);
 }
 
 int gameAccept(GameState *game)
 {
     if ((game->events & GAME_ACCEPTED) || !gameValid(game)) return 0;
     GameState next = *game;
-    if (!(next.events & GAME_MET_BRIGGS) && !meet(&next, 0)) return 0;
+    if (!(next.events & GAME_MET_BRIGGS) && !meet(&next, 0, 0)) return 0;
     if (!acceptOffer(&next)) return 0;
     *game = next;
     return 1;

@@ -2,13 +2,11 @@
 #include "london.h"
 #include "panel.h"
 
-// The tutorial state only represents the station and Briggs milestones.
-// Keep the intervening story flags and cash changes within this excursion.
+// Commit the excursion only on meeting Briggs. B can still cancel the trip.
 typedef struct
 {
     GameState clock;
-    unsigned short cash;
-    unsigned char hotel, freeRide, gludo, danner, taxiIndex;
+    unsigned char hotel, events, taxiIndex;
 } Trip;
 
 // TCSTORY.PC story durations (not the interrupted location's Dauer).
@@ -36,8 +34,9 @@ static void heading(const Trip *trip, const char *title)
     time[1] += h % 10;
     time[3] += m / 10;
     time[4] += m % 10;
-    money[1] += trip->cash / 10;
-    money[2] += trip->cash % 10;
+    unsigned short cash = gameTripMoney(trip->events);
+    money[1] += cash / 10;
+    money[2] += cash % 10;
     panelClear();
     label(1, 0, title, GOLD);
     label(30, 0, money, PAPER);
@@ -127,11 +126,11 @@ static int reception(Trip *trip)
     static const char *const names[] = {
         "Matt Stuvysunt", "Mark Goldberg", "Arthur McLean", "Tom Martinson", "John Brixley"
     };
-    if (trip->cash >= ROOM_PRICE)
+    if (gameTripMoney(trip->events) >= ROOM_PRICE)
     {
         say(trip, matt, "Ich h" AE "tte gerne ein Zimmer.");
         say(trip, ben, "Einen Moment bitte, ich hole gleich den Schl" UE "ssel...");
-        trip->cash -= ROOM_PRICE;
+        trip->events |= GAME_PAID_ROOM;
         trip->hotel = 2;
     }
     else if (trip->hotel)
@@ -216,14 +215,14 @@ static int police(Trip *trip)
         say(trip, john, "Nein, wie schrecklich! Ging ein grosser Betrag verloren?");
         say(trip, matt, "Nein, bloss etwa 50 Pfund f" UE "r mein Zimmer, Verpflegung, Kleidung - das Uebliche halt.");
         say(trip, john, "Oh, d" UE "rfte ich Ihnen im Namen der Gerechtigkeit 10 Pfund leihen?");
-        trip->cash += ROOM_PRICE;
+        trip->events |= GAME_LOAN;
     }
     else if (answer == 1) say(trip, john, "Sie sind wohl ein kleiner Spitzbube... RAUS hier!");
     else if (answer == 2) say(trip, john, "F" UE "r Beschwerden ist Mr. Red Stanson zust" AE "ndig. Wenden Sie sich bitte an ihn.");
     else say(trip, john, "Wiedersehen.");
     say(trip, matt, "Ha! Ha! Gludo hat gar nicht bemerkt, dass ich seine auf dem Schreibtisch liegende Polizeimarke "
         "eingesteckt habe. Wer weiss, wof" UE "r ich die noch brauchen werde...");
-    trip->gludo = 1;
+    trip->events |= GAME_BADGE;
     return gameAdvance(&trip->clock, POLICE);
 }
 
@@ -232,7 +231,7 @@ static int danner(Trip *trip)
     static const char *const options[] = {
         "Mit wem bitte?", "Nicht, dass ich w" UE "sste.", "Sir Henry ist mein Onkel."
     };
-    if (trip->cash < ROOM_PRICE)
+    if (gameTripMoney(trip->events) < ROOM_PRICE)
     {
         say(trip, jim, "Entschuldigen Sie! Sie sehen jemandem, den ich kenne, sehr " AE "hnlich. "
             "Sind Sie zuf" AE "llig verwandt mit Sir Henry Of Yorkshire?");
@@ -254,9 +253,9 @@ static int danner(Trip *trip)
                 "Wer das Pfund nicht ehrt, ist den Schilling nicht wert! Einen sch" OE "nen Tag noch.");
         }
         say(trip, matt, "So kommt man zu Geld. Die 20 Pfund kann ich gut gebrauchen!");
-        trip->cash += 20;
+        trip->events |= GAME_GIFT;
     }
-    trip->danner = 1;
+    trip->events |= GAME_DANNER;
     return gameAdvance(&trip->clock, DANNER);
 }
 
@@ -266,7 +265,7 @@ static int taxi(Trip *trip, int previous)
     static const unsigned char stops[] = {LONDON_CARS, LONDON_WATLING, LONDON_STATION, LONDON_HOLLAND};
     const char *items[5];
     int first = trip->hotel ? 0 : 2;
-    if (!trip->freeRide)
+    if (!(trip->events & GAME_FREE_RIDE))
     {
         say(trip, matt, "Aehh ich m" OE "chte gerne ...");
         say(trip, dan, "Ueberraschung!!! mmh... Junger Mann, ich, Dan Stanford, habe die grosse Ehre Ihnen "
@@ -274,7 +273,7 @@ static int taxi(Trip *trip, int previous)
             "Mund und Augen auf. Sie ahnen nicht, wie der Gewinn des ausgesetzten Preises Ihr Leben ver" AE "ndern wird. "
             "Und hier ist er: Ein Jahr Freifahrt in London mit unseren Taxis!");
         if (!gameAdvance(&trip->clock, FREE_TICKET)) return CANCEL;
-        trip->freeRide = 1;
+        trip->events |= GAME_FREE_RIDE;
     }
     for (int i = first; i < 4; ++i) items[i - first] = londonName(stops[i]);
     items[4 - first] = "...doch nicht!";
@@ -322,13 +321,13 @@ static int walk(Trip *trip, int here)
 int travel(GameState *game)
 {
     if (!gameValid(game) || (game->events & GAME_ACCEPTED)) return 0;
-    Trip trip = {.clock = *game, .cash = (unsigned short)game->money};
+    Trip trip = {.clock = *game};
     int previous = LONDON_STATION, here = LONDON_STATION;
     while (here != CANCEL)
     {
         if (here == LONDON_PUB && trip.hotel == 2)
         {
-            if (!gamePub(&trip.clock)) return 0;
+            if (!gamePub(&trip.clock, trip.events)) return 0;
             *game = trip.clock;
             return 1;
         }
@@ -345,13 +344,14 @@ int travel(GameState *game)
             travelScene(here);
             if (!callHome(&trip)) return 0;
         }
-        if (here == LONDON_POLICE && !trip.gludo)
+        if (here == LONDON_POLICE && !(trip.events & GAME_BADGE))
         {
             if (!police(&trip)) return 0;
             here = LONDON_WATLING;
             continue;
         }
-        if (here == LONDON_CARS && trip.gludo && !trip.danner && !danner(&trip)) return 0;
+        if (here == LONDON_CARS && (trip.events & GAME_BADGE) &&
+            !(trip.events & GAME_DANNER) && !danner(&trip)) return 0;
         previous = here;
         here = walk(&trip, here);
     }

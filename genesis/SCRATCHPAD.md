@@ -1,5 +1,22 @@
 # Genesis port scratchpad
 
+## Gludo's badge and Danner's money — 2026-12-22
+
+- Preserve the taxi ticket, badge, loan, Danner encounter and room payment
+  when the trip reaches Briggs. Carry them through acceptance or the ring
+  ending and V1 passwords. A taxi ride alone no longer implies a completed
+  kiosk. The ordinary Justin/Maloya password is unchanged.
+- In an isolated desktop Profi SDL run (`build/genesis/opening-review/play.c`),
+  called the original story handlers with the loan declined, first Danner
+  answer and Briggs accepted. Checked £3 → £23 → £13 → £28 and
+  `RAID_MATT_1` → hotel with the badge. Skipped intervening jobs and menus.
+  Host travel, game, organization and chapter tests passed, including a
+  restored campaign through job five and the Walrus raid without Dart.
+- GX `alternate.py` on isolated `c5dd5d74` passed at 50/60 Hz:
+  after password entry Matt kept the badge and either £13 plus the £320
+  ring or £139 after the kiosk sale. The regular Dart, family, prison and
+  emergency flight paths passed. Next: repeat on the integrated cartridge.
+
 ## Cartridge validation — 2026-12-22
 
 `build/genesis/DerClou.bin` SHA-256
@@ -465,8 +482,8 @@ shortcut have no checkpoints. Previous `.srm` files are ignored and left intact.
   `SDL_IMAGE=localhost/clou-pc-check sh genesis/sdl/run.sh --check` runs a
   **different** test: the cartridge's portable logic on an SDL panel driver,
   including full and shortened post-job conversations. See [SDL](sdl/README.md).
-- Current limits: travel flags are local to the trip; Jim Danner's surplus
-  cash is not carried forward. The kiosk uses a fixed Matt route model and
+- The opening now retains the [badge and surplus cash](#gludos-badge-and-danners-money--2026-12-22).
+  The kiosk uses a fixed Matt route model and
   driver wait, with no freely editable second track. Shopping and recruitment
   use location menus and measured route charges rather than every intervening
   street scene. The direct pub shortcut preserves the two prototype choices.

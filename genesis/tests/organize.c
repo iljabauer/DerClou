@@ -71,7 +71,7 @@ static GameState prepare(const char *keys, int commit)
 {
     GameState game;
     gameNew(&game);
-    assert(gameAdvance(&game, 77) && gamePub(&game) && gameAccept(&game));
+    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && gameAccept(&game));
     assert(game.minute == 660 && game.money == 18 && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     GameState original = game;
     script = keys;

@@ -102,14 +102,18 @@ static void run(const char *actions, int expected)
         printf("Briggs at %02d:%02d: %s\n", game.minute / 60, game.minute % 60, keys);
         assert(game.location == LONDON_PUB && gameRelation(&game, GAME_KNOWS, GAME_BRIGGS));
         assert(game.minute == expected % 1440 && game.day == start + expected / 1440);
+        assert(!!(game.trip & GAME_FREE_RIDE) == !!ticket);
+        assert(!!(game.trip & GAME_GIFT) == !!fortune);
+        assert(game.money == (fortune ? 13u : 3u));
         assert(gameAccept(&game) && gameValid(&game));
+        assert(game.money == (fortune ? 28u : 18u));
         assert(game.minute == (expected + 33) % 1440); // don't pay station twice
         assert((game.events & GAME_ADVENTURE) && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     }
     else
     {
         assert(game.location == LONDON_STATION && game.events == GAME_ARRIVED);
-        assert(game.day == start && game.minute == 550);
+        assert(game.day == start && game.minute == 550 && !game.trip && game.money == 3);
     }
 }
 
@@ -134,6 +138,8 @@ int main(void)
     assert(closed == 1);
     // No police loan -> Jim Danner at Cars & Vans -> hotel. B rolls back.
     run("AADA" "DA" "DA" "DDDA" "UA" "DA" "UA" "A" "DA" "UUA" "A" "B", 0);
+    assert(fortune && ticket == 1);
+    run("AADA" "DA" "DA" "DDDA" "UA" "DA" "UA" "A" "DA" "UUA" "A" "AUUA", 746 + 36 + 5 + 20);
     assert(fortune && ticket == 1);
     run("B", 0);
     puts("Travel: controller, dialogue, time and state checks passed");

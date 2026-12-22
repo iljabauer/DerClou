@@ -73,11 +73,13 @@ static void checkAdventure(void)
     // reference/pc_story.json: station, hotel, Mami, Holland, pub.
     GameState game;
     gameNew(&game);
-    assert(gameAdvance(&game, 77) && gamePub(&game) && gameValid(&game));
+    assert(!gamePub(&game, GAME_GIFT) && !gamePub(&game, GAME_PAID_ROOM));
+    assert(!gamePub(&game, GAME_FREE_RIDE | GAME_BADGE | GAME_DANNER));
+    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && gameValid(&game));
     assert(game.minute == 627 && game.location == 4 && game.money == 3);
     assert(game.events == (GAME_ARRIVED | GAME_ADVENTURE | GAME_MET_BRIGGS));
     assert(gameRelation(&game, GAME_TAXI, 96) && gameRelation(&game, GAME_TAXI, 97));
-    assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS) && !gamePub(&game));
+    assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS) && !gamePub(&game, 0));
     assert(game.tools == marketInitial.owned.tools && !game.cars);
     assert(gameAccept(&game) && gameValid(&game) && !gameAccept(&game));
     assert(game.minute == 660 && game.money == 18 && game.carState == 80);

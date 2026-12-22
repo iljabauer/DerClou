@@ -92,7 +92,7 @@ static void decline(void)
     GameState game;
     gameNew(&game);
     assert(!chaptersDecline(&c, &game));
-    assert(gameAdvance(&game, 77) && gamePub(&game) && game.minute == 627);
+    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && game.minute == 627);
     // From the first whisky page, after the existing refusal panel. Cancel
     // on the final evil page and verify that no effects were committed.
     taps = "AAADAAAAB";
@@ -127,7 +127,7 @@ static GameState importKiosk(Campaign *c)
     // reference/driver.json: the real two-person trace, including learning.
     GameState g;
     gameNew(&g);
-    assert(gameAdvance(&g, 77) && gamePub(&g) && gameAccept(&g) && g.minute == 660);
+    assert(gameAdvance(&g, 77) && gamePub(&g, 0) && gameAccept(&g) && g.minute == 660);
     MarketInventory items = {g.tools, g.cars};
     marketSet(&items, GAME_CROWBAR, 1);
     assert(gameOrganize(&g, 12, items.tools, items.cars, 9840, 53, 159));
@@ -237,6 +237,48 @@ static void throughFive(Campaign *c)
     assert(campaignTaxi(c, 61) && !c->inLove);
     chaptersNext(c, LONDON_POLICE);
     assert(narrativeCount(&c->history, 27000832));
+}
+
+static void badge(void)
+{
+    Campaign c;
+    GameState g;
+    gameNew(&g);
+    unsigned trip = GAME_FREE_RIDE | GAME_BADGE | GAME_DANNER | GAME_PAID_ROOM;
+    assert(gameAdvance(&g, 257) && gamePub(&g, trip | GAME_GIFT) && g.money == 13);
+    taps = "AAADAAAAA";
+    assert(chaptersDecline(&c, &g) && !*taps);
+    taps = 0;
+    checkpoint(&c);
+    assert(c.identityCard && c.wallet.money == 13 && c.loot[9634 - MARKET_LOOT] == 320);
+    assert(narrativeCount(&c.history, NARRATIVE_FREE_RIDE) == 1);
+    assert(marketContact(&c.contacts, 9822)->flags & MARKET_KNOWS);
+
+    assert(gameAccept(&g) && g.money == 28);
+    MarketInventory items = {g.tools, g.cars};
+    marketSet(&items, GAME_CROWBAR, 1);
+    assert(!gameOrganize(&g, 23, items.tools, items.cars, 9840, 53, 159));
+    assert(gameOrganize(&g, 22, items.tools, items.cars, 9840, 53, 159));
+    assert(gameFinish(&g, 190, 215) && gameClear(&g, 62, 270) && gameSettle(&g, 139));
+    assert(chaptersResume(&c, &g));
+    checkpoint(&c);
+    assert(c.identityCard && c.wallet.money == 139 && c.wallet.myStolen == 117);
+    assert(narrativeCount(&c.history, NARRATIVE_FREE_RIDE) == 1);
+    assert(narrativeCount(&c.history, NARRATIVE_GLUDO) == 1);
+    assert(narrativeCount(&c.history, NARRATIVE_DANNER) == 1);
+    assert(!campaignResident(&c, 9817) && (marketContact(&c.contacts, 9817)->flags & MARKET_KNOWS));
+    throughFive(&c);
+    chaptersNext(&c, LONDON_WALRUS);
+    assert(!c.ending && narrativeCount(&c.history, 30932992) && !narrativeCount(&c.history, 31195136));
+
+    // Visiting Danner with the loan still in hand leaves him in London.
+    gameNew(&g);
+    assert(gamePub(&g, trip | GAME_LOAN) && g.money == 3);
+    taps = "AAADAAAAA";
+    assert(chaptersDecline(&c, &g) && !*taps);
+    taps = 0;
+    checkpoint(&c);
+    assert(c.identityCard && campaignResident(&c, 9817));
 }
 
 static void throughEight(Campaign *c, int romance)
@@ -349,6 +391,7 @@ int main(void)
     assert(pictures[152] == 1);
     forced(&c, 1);
     decline();
+    badge();
     puts("Chapters: kiosk, London jobs, Dart, family, Tower, Starford and both monastery branches passed");
     return 0;
 }
