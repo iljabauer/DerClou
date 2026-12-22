@@ -230,7 +230,8 @@ static void resetTrades(Preparation *job, const GameState *game)
 {
     // pc_story.json: 11:00 -> 13:32 including one visit to Mary. Charge
     // successful trades separately so extra shopping costs additional time.
-    job->minutes = 152 - MARKET_TOOLS_MINUTES;
+    // Measured SDL route plus seven minutes for the driver's job interview.
+    job->minutes = 152 + 7 - MARKET_TOOLS_MINUTES;
     job->shop.stock = marketInitial.stock;
     job->shop.owned = (MarketInventory){game->tools, game->cars};
     job->money = game->money;

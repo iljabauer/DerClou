@@ -102,7 +102,7 @@ int main(void)
     GameState game = prepare("UUA" "AAB" "AA" "AA" "S", 1);
     assert(inspected == 1 && game.driver == 9840 && game.share == 53);
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
-    assert(game.minute == 812 && game.money == 12);
+    assert(game.minute == 819 && game.money == 12);
     settle(&game); // no escape yet
     assert(gameFinish(&game, 190, 215));
     script = "UAB"; // Parker refuses money, leave the loot intact
@@ -116,7 +116,7 @@ int main(void)
 
     // Duplicate and unaffordable purchases; sell and rebuy the crowbar.
     game = prepare("AAADACACDDDAB" "ADA" "AA" "A", 1);
-    assert(soldOut && broke && game.money == 12 && game.minute == 812 + 18);
+    assert(soldOut && broke && game.money == 12 && game.minute == 819 + 18);
     assert(game.driver == MARKET_MALOYA && game.share == 10);
     assert(gameFinish(&game, 190, 215));
     script = "DAA"; // Pooly: 143 gross, 14 for Matt
@@ -127,7 +127,7 @@ int main(void)
     // the job menu, keeping the driver. Buy a pair of gloves as well.
     game = prepare("AAB" "AUA" "ACCACCDDDACCA" "C" "AAUAB" "AA" "A", 1);
     assert(soldCar && boughtCar && game.driver == 9851);
-    assert(game.money == 10 && game.minute == 821 && gameRelation(&game, GAME_HAS, 9506));
+    assert(game.money == 10 && game.minute == 828 && gameRelation(&game, GAME_HAS, 9506));
     puts("Organization: controller, transactions, crew, clock and settlement passed");
     return 0;
 }
