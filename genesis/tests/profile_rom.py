@@ -157,8 +157,27 @@ class Profiler(cart.Console):
         self.tap('a', wait=45)
         check(self.screen() == title, 'result did not return to title')
         self.finish('return')
+        # Profile a four-burglar, three-guard track, then every floor atlas.
+        self.tap('right', 'a', wait=25)
+        self.frames(self.hz * 4, 'c')
+        self.tap('b', wait=40)
+        check(self.screen() == title, 'radio practice did not return')
+        self.finish('Starford radio')
+        self.tap('left', wait=40)
+        for _ in range(28):
+            self.tap('a', 'c', 'c', 'start', wait=30)
+        self.tap('b', wait=40)
+        check(self.screen() == title, 'atlas did not return')
+        self.finish('survey')
+        # Adventure requires empty slot 1 for the post-replay checkpoint.
+        sram[:] = before
+        cart.adventure(self, route, title, sram)
+        self.finish('adventure')
+        cart.second_job(self, sram, title)
+        self.finish('Tante Emma')
         check(self.heap_ready, 'heap not initialized')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), saved
+        check(self.high_water < STACK, 'stack reserve exhausted')
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), saved + bytes(sram)
 
 
 def profile(path, rom, symbols, hz):
@@ -204,7 +223,7 @@ def main():
                   '10 action ends OK, £190, escape at tick 215', flush=True)
             check(previous is None or saved == previous, 'region-dependent SRAM contents')
             previous = saved
-        print('Slot 1 SRAM identical. Menu/record times include scripted waits.')
+        print('Kiosk and campaign SRAM identical. Menu/record times include scripted waits.')
         print('Frame-end peaks only. Stack* = deepest visible nonzero word since boot (estimate).')
         print('DMA = queued VRAM bytes + CRAM/VSRAM words; excludes immediate transfers.')
     except (OSError, RuntimeError, ValueError) as exc:
