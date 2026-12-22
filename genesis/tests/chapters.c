@@ -1,10 +1,12 @@
 #include "chapters.h"
 #include "panel.h"
+#include "progress.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 static unsigned shown, scenes[82], choice, nextButton, frame;
+static const char *taps;
 void travelScene(unsigned short location)
 {
     assert(location < 82);
@@ -17,6 +19,12 @@ unsigned short nextFrame(void)
 {
     assert(++frame < 20000);
     if (!(frame & 1)) return 0;
+    if (taps)
+    {
+        char key = *taps++;
+        assert(key == 'A' || key == 'B' || key == 'D');
+        return key == 'D' ? PAD_DOWN : key == 'B' ? PAD_B : PAD_A;
+    }
     unsigned key = nextButton;
     nextButton = 0;
     return key ? key : PAD_A;
@@ -30,6 +38,42 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
         nextButton = PAD_DOWN;
         choice = 0;
     }
+}
+
+static void decline(void)
+{
+    memset(scenes, 0, sizeof(scenes));
+    Campaign c = {.day = 1};
+    GameState game;
+    gameNew(&game);
+    assert(!chaptersDecline(&c, &game));
+    assert(gameAdvance(&game, 77) && gamePub(&game) && game.minute == 627);
+    // From the first whisky page, after the existing refusal panel. Cancel
+    // on the final evil page and verify that no effects were committed.
+    taps = "AAADAAAAB";
+    assert(!chaptersDecline(&c, &game) && !*taps && c.day == 1);
+    taps = "AAAAAAA";
+    assert(!chaptersDecline(&c, &game) && !*taps);
+    assert(c.ending == CAMPAIGN_MONASTERY && c.day == 712879 && c.minute == 13);
+    assert(!c.loot[9634 - MARKET_LOOT] && scenes[60] == 2);
+    taps = "AAADAAAAA";
+    assert(chaptersDecline(&c, &game) && !*taps);
+    taps = 0;
+    assert(scenes[60] == 3 && scenes[LONDON_HOLLAND] == 1);
+    assert(c.day == 712879 && c.minute == 558 && c.wallet.money == 3);
+    assert(!c.ending && !c.burglaries && c.room == 2 && c.share == 100);
+    assert(!campaignBuilding(&c, GAME_KIOSK)->has && !marketHas(&c.shop.owned, GAME_FIAT));
+    assert(campaignTaxi(&c, 10) && campaignTaxi(&c, 12) && campaignTaxi(&c, 18));
+    assert(campaignTaxi(&c, 20) && campaignTaxi(&c, 68) && !campaignTaxi(&c, 22));
+    assert(progressSave(0, &c) && progressPresent(0));
+    memset(&c, 0, sizeof(c));
+    assert(progressLoad(0, &c) && c.loot[9634 - MARKET_LOOT] == 320);
+    assert(narrativeCount(&c.history, NARRATIVE_BRIGGS) == 1);
+    assert(!narrativeEligible(&c.history, NARRATIVE_BRIGGS, LONDON_PUB));
+    chaptersNext(&c, LONDON_ROOM);
+    assert(narrativeCount(&c.history, 31457280) == 1); // Pooly calls about the ring
+    assert(campaignInvestigate(&c, GAME_KIOSK, 128, 5));
+    assert(gameAccept(&game) && !chaptersDecline(&c, &game));
 }
 
 static GameState importKiosk(Campaign *c)
@@ -198,6 +242,7 @@ int main(void)
     assert(family.ending == CAMPAIGN_FAMILY && !family.southStarted);
     job(&c, 509007, 9);
     forced(&c, 1);
-    puts("Chapters: cleared kiosk, London jobs, Dart, family, both Tower routes and Starford passed");
+    decline();
+    puts("Chapters: kiosk, London jobs, Dart, family, Tower, Starford and both monastery branches passed");
     return 0;
 }

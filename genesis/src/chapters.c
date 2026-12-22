@@ -20,6 +20,61 @@ static void record(Campaign *c, uint8_t location)
     narrativeRecord(&c->history, narrativeLocation(location)->id);
 }
 
+static int arrivalToPub(Campaign *c)
+{
+    campaignInit(c);
+    if (!narrativePlay(NARRATIVE_ARRIVAL, 0, opening, c) ||
+        !narrativePlay(NARRATIVE_HOTEL, 0, opening, c) ||
+        !narrativePlay(NARRATIVE_MAMI, 0, opening, c)) return 0;
+    record(c, LONDON_STATION);
+    record(c, LONDON_HOLLAND);
+    record(c, LONDON_ROOM);
+    record(c, LONDON_HOLLAND);
+    return 1;
+}
+
+typedef struct {
+    Campaign *commit;
+    int visible, evil;
+} Refusal;
+
+// The cartridge's existing pub pages already cover everything up to and
+// including BRIGGS_BRIGGS_5. Only commit the stream after the last page:
+// B can cancel even after Matt receives the ring, without a Campaign copy.
+static int refusal(void *context, const NarrativeEvent *e)
+{
+    Refusal *r = context;
+    if (e->kind == NARRATIVE_CHOICE && e->text == narrativeText("BRIGGS_MATT_3")) return 1;
+    if (r->commit)
+    {
+        if (e->kind == NARRATIVE_CHOICE) return r->evil;
+        campaignOpening(r->commit, e);
+        return 0;
+    }
+    if (!r->visible && e->text == narrativeText("BRIGGS_MR_WHISKY")) r->visible = 1;
+    if (!r->visible) return 0;
+    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    int answer = narrativePanel(0, e);
+    if (e->kind == NARRATIVE_CHOICE) r->evil = answer;
+    return answer;
+}
+
+int chaptersDecline(Campaign *c, const GameState *game)
+{
+    if (!c || !game || game->events != (GAME_ARRIVED | GAME_MET_BRIGGS | GAME_ADVENTURE) ||
+        !gameValid(game)) return 0;
+    Refusal r = {0};
+    if (!narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r) || !arrivalToPub(c)) return 0;
+    c->day = game->day;
+    c->minute = game->minute;
+    c->wallet.money = game->money;
+    r.commit = c;
+    uint32_t next = narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r);
+    if (next != narrativeLocation(LONDON_HOLLAND)->id) return 0;
+    travelScene(LONDON_HOLLAND);
+    return 1;
+}
+
 // Restore the learned totals, not just the original organization quote.
 // policeKioskTeam returns a share, but its scratch contacts do not persist.
 static void learned(Campaign *c, uint16_t person)
@@ -73,12 +128,11 @@ int chaptersResume(Campaign *c, const GameState *game)
     uint8_t share = game->share;
     if (policeKioskTeam(&report, game->ticks, game->driver, &share) != POLICE_ESCAPED || report.caught) return 0;
 
-    campaignInit(c);
-    static const uint32_t story[] = {NARRATIVE_ARRIVAL, NARRATIVE_HOTEL, NARRATIVE_MAMI,
-        NARRATIVE_BRIGGS, NARRATIVE_FREE_RIDE, 31457280UL, 46399488UL};
+    if (!arrivalToPub(c)) return 0;
+    static const uint32_t story[] = {NARRATIVE_BRIGGS, NARRATIVE_FREE_RIDE, 31457280UL, 46399488UL};
     for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
         if (!narrativePlay(story[i], 0, opening, c)) return 0;
-    static const uint8_t route[] = {58, 0, 3, 0, 4, 0, 8, 2, 6, 2, 8, 0, 48, 3};
+    static const uint8_t route[] = {4, 0, 8, 2, 6, 2, 8, 0, 48, 3};
     for (unsigned i = 0; i < sizeof(route); ++i) record(c, route[i]);
 
     c->shop.owned = (MarketInventory){game->tools, game->cars};

@@ -240,3 +240,10 @@ void careerStart(const GameState *completed)
 {
     if (chaptersResume(&campaign, completed)) careerResume();
 }
+
+void careerDecline(const GameState *pub)
+{
+    travelScene(LONDON_PUB);
+    if (chaptersDecline(&campaign, pub)) careerResume();
+    streetStop();
+}

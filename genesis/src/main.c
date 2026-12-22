@@ -246,6 +246,8 @@ int main(bool hardReset)
                     if (!travel(&game)) next = STATION;
                     streetStop();
                 }
+                if (!shortcut && page + 1 == PAGE_COUNT && next == NEW_GAME)
+                    careerDecline(&game);
                 if (next == KIOSK_JOB)
                 {
                     if (gameAccept(&game) && (shortcut || organize(&game)))

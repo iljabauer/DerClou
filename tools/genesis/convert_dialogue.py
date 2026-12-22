@@ -127,7 +127,7 @@ def generate(header):
     header.write(f'#define ACCEPT {len(entries)}\n')
     speech('BRIGGS_BRIGGS_4', final='Auftrag starten')
     header.write(f'#define DECLINE {len(entries)}\n')
-    speech('BRIGGS_BRIGGS_5', final='Zum Titel')
+    speech('BRIGGS_BRIGGS_5')
 
     header.write(f'#define MENU_TILES {max(size for _, size in entries[:len(menu)])}\n')
     largest = max(size for _, size in entries[len(menu):])
