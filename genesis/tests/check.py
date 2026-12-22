@@ -29,6 +29,7 @@ if __name__ == '__main__':
     run('market')
     run('organize', 'organize', 'game', 'market')
     run('buildings')
+    run('investigate', 'buildings')
     run('crew')
     run('police', 'police', 'market', 'crew', 'buildings')
     for pal in (0, 1):

@@ -1,10 +1,9 @@
 #include "organize.h"
+#include "investigate.h"
 #include "london.h"
 #include "market.h"
 #include "panel.h"
 #include "travel.h"
-
-extern void investigate(unsigned long buildingId);
 
 typedef struct
 {

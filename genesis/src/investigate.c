@@ -1,0 +1,406 @@
+#include "buildings.h" // stdint.h before SGDK's integer aliases
+#ifndef INVESTIGATE_HOST
+#include <genesis.h>
+#include "audio.h"
+#include "streets.h"
+#endif
+#include "investigate.h"
+#include "panel.h"
+#include "investigate_data.h"
+
+enum { COLS = 40, ROWS = 20, MAX_OBJECTS = 340, MAX_MARKS = 64 };
+enum { ENTRY = 1, CACHE, WARNING, STAIR, SWITCH, GUARD, MARK_COUNT };
+enum { ART = TILE_USER_INDEX, CURSOR = ART + sizeof(surveyTiles) / 32,
+       FONT = CURSOR + 4 + MARK_COUNT - 1 };
+enum { WIRED = 1, LOCK = 2, LOOT = 4, POWER = 8 };
+_Static_assert((FONT + PANEL_FONT_COUNT + FONT_LEN) * 32 <= 0xc000, "Investigation VRAM full");
+
+// PAL1 entries 1 and 2 are reserved for the shared panel. 3 = dark keyline,
+// 4 = cursor, 5 = entrance, 6 = valuables, 7 = alarm, 8 = guard, 9 = power.
+static const uint16_t inks[] = {0x202, 0xeee, 0xae4, 0x2ce, 0x44e, 0xe8c, 0xee6};
+static const uint32_t marks[][8] = {
+    // SGDK sprite patterns are column-major. White brackets stay unobtrusive.
+    {0x33333330,0x34444430,0x34333330,0x34300000,0x34300000,0x34300000,0x33300000,0},
+    {0,0x33300000,0x34300000,0x34300000,0x34300000,0x34333330,0x34444430,0x33333330},
+    {0x03333333,0x03444443,0x03333343,0x00000343,0x00000343,0x00000343,0x00000333,0},
+    {0,0x00000333,0x00000343,0x00000343,0x00000343,0x03333343,0x03444443,0x03333333},
+    {0x00333300,0x03355330,0x33555533,0x35555553,0x33355333,0x00355300,0x00355300,0x00333300},
+    {0x00033000,0x00366300,0x03666630,0x36644663,0x36644663,0x03666630,0x00366300,0x00033000},
+    {0x00333300,0x00377300,0x00377300,0x00377300,0x00333300,0x00377300,0x00377300,0x00333300},
+    {0x00003333,0x00003553,0x00333553,0x00355553,0x33355333,0x35555300,0x35533300,0x33330000},
+    {0x00033300,0x00399300,0x03993000,0x39999930,0x03399300,0x00393000,0x03930000,0x03300000},
+    {0x00333300,0x03888830,0x03888830,0x00388300,0x03388330,0x38888883,0x38888883,0x33333333}
+};
+static const uint16_t floorInk[16] = {
+    0x200,0,0,0x420,0x422,0x622,0x642,0x644,0x844,0x864,0x866,0xa66,0xa86,0xa88,0xc88,0xca8
+};
+static const uint16_t roomInk[13] = {
+    0x442,0x462,0x662,0x664,0x684,0x884,0x886,0x8a6,0xaa6,0xaa8,0xac8,0xcc8,0xcca
+};
+
+typedef struct
+{
+    const BuildingDef *job;
+    const BuildingFloor *floor;
+    int16_t x, y, left, top, selected, room;
+    int16_t minX, minY, maxX, maxY;
+    uint16_t index, level, browse, guards;
+} Survey;
+
+// DMA_QUEUE reads these during the following VBlank. Keep only the viewport,
+// not the 80x32-tile world. BG_A is transparent except for objects and HUD.
+static uint16_t ground[ROWS * COLS], overlay[ROWS * COLS];
+static uint8_t features[MAX_OBJECTS], symbols[MAX_OBJECTS];
+
+static int bound(int n, int high) { return n < 0 ? 0 : n > high ? high : n; }
+
+// Tile coordinates, high exclusive. Center compact maps such as the kiosk
+// instead of scrolling over the unused part of the 640x256 canvas.
+static int camera(int pixel, int low, int high, int size)
+{
+    int tile = pixel / 8;
+    int origin = high - low <= size ? (low + high - size) / 2 :
+                 low + bound(tile - size / 2 - low, high - size - low);
+    if (tile < origin) return tile;
+    if (tile >= origin + size) return tile - size + 1;
+    return origin;
+}
+
+static uint8_t symbol(const BuildingItem *item, uint8_t flags)
+{
+    if (item->id == 9238) return STAIR;
+    if (item->id == 9213) return SWITCH;
+    if ((flags & WIRED) || (item->id >= 9210 && item->id <= 9212) ||
+        item->id == 9264 || item->id == 9266) return WARNING;
+    if (flags & LOOT) return CACHE;
+    if (item->layer == BUILDING_DOOR || item->id == 9234) return ENTRY;
+    return 0;
+}
+
+static void focus(Survey *s, int i)
+{
+    const BuildingObject *o = buildingObject(s->floor, i);
+    const BuildingItem *item = buildingItem(o);
+    s->selected = i;
+    s->x = bound(o->x + item->dx + item->width / 2, 639);
+    s->y = bound(o->y + item->dy + item->height / 2, 255);
+}
+
+static void nextTarget(Survey *s)
+{
+    int count = s->floor->objectCount, i = s->selected;
+    for (int n = 0; n < count; ++n)
+    {
+        if (++i == count) i = 0;
+        if (symbols[i]) { focus(s, i); return; }
+    }
+}
+
+static int openFloor(Survey *s, unsigned index, unsigned level)
+{
+    s->index = index;
+    s->level = level;
+    s->job = buildingAt(index);
+    s->floor = buildingFloor(s->job, level);
+    const BuildingFloor *floor = s->floor;
+    if (!floor || !floor->objectCount || floor->objectCount > MAX_OBJECTS) return 0;
+    s->guards = 0;
+    for (unsigned f = 0; f < s->job->floorCount; ++f)
+        for (unsigned mask = buildingFloor(s->job, f)->guardMask; mask; mask >>= 1)
+            s->guards += mask & 1;
+    s->left = s->top = -100;
+    s->selected = s->room = -1;
+    s->minX = 80;
+    s->minY = 32;
+    s->maxX = s->maxY = 0;
+    for (int y = 0; y < 32; y += 4)
+        for (int x = 0; x < 80; x += 4)
+        {
+            if (buildingCell(floor, x * 8, y * 8) & BUILDING_NO_FLOOR) continue;
+            if (x < s->minX) s->minX = x;
+            if (y < s->minY) s->minY = y;
+            if (x + 4 > s->maxX) s->maxX = x + 4;
+            if (y + 4 > s->maxY) s->maxY = y + 4;
+        }
+    s->x = floor->startX[0] + 7;
+    s->y = floor->startY[0] + 7;
+    for (unsigned i = 0; i < floor->objectCount; ++i)
+        features[i] = buildingObject(floor, i)->chained & 1 ? WIRED : 0;
+    for (unsigned i = 0; i < floor->linkCount; ++i)
+    {
+        const BuildingLink *link = buildingLink(floor, i);
+        int j = buildingObjectIndex(floor, floor->base + link->offset);
+        if (j < 0) continue;
+        if (link->kind == BUILDING_LOOT) features[j] |= LOOT;
+        if (link->kind == BUILDING_POWER) features[j] |= POWER;
+        if (link->kind == BUILDING_LOCK) features[j] |= LOCK;
+        if (link->kind == BUILDING_ALARM) features[j] |= WIRED;
+    }
+    int entrance = -1;
+    for (unsigned i = 0; i < floor->objectCount; ++i)
+    {
+        const BuildingItem *item = buildingItem(buildingObject(floor, i));
+        symbols[i] = symbol(item, features[i]);
+        if (entrance < 0 && (level ? item->id == 9238 : item->layer == BUILDING_DOOR)) entrance = i;
+    }
+    if (entrance >= 0) focus(s, entrance);
+    else nextTarget(s);
+    return 1;
+}
+
+static void moveCursor(Survey *s, unsigned keys)
+{
+    s->x = bound(s->x + (keys & PAD_LEFT ? -8 : keys & PAD_RIGHT ? 8 : 0), 639);
+    s->y = bound(s->y + (keys & PAD_UP ? -8 : keys & PAD_DOWN ? 8 : 0), 255);
+    // Inspect the closest exact SDL interaction box under the crosshair.
+    int best = 7;
+    s->selected = -1;
+    for (unsigned i = 0; i < s->floor->objectCount; ++i)
+    {
+        const BuildingObject *o = buildingObject(s->floor, i);
+        if ((int)o->x > s->x + 6 || (int)o->x + 54 < s->x || o->y > s->y + 6 || o->y + 54 < s->y) continue;
+        const BuildingItem *item = buildingItem(o);
+        int dx = s->x - o->x - item->dx, dy = s->y - o->y - item->dy;
+        int d = (dx < 0 ? -dx : dx > item->width ? dx - item->width : 0) +
+                (dy < 0 ? -dy : dy > item->height ? dy - item->height : 0);
+        if (d <= best && d <= 6) { s->selected = i; best = d; }
+    }
+}
+
+static int roomAt(const Survey *s)
+{
+    for (unsigned i = 0; i < s->floor->roomCount; ++i)
+    {
+        const BuildingRoom *r = buildingRoom(s->floor, i);
+        if (s->x >= r->left && s->x <= r->left + r->width &&
+            s->y >= r->top && s->y <= r->top + r->height) return i;
+    }
+    return -1;
+}
+
+static const uint16_t *frame(unsigned sheet, unsigned index)
+{
+    return surveyMap + surveyOffsets[surveyBases[sheet] + index];
+}
+
+static void drawMaps(Survey *s)
+{
+    int left = camera(s->x, s->minX, s->maxX, COLS);
+    int top = camera(s->y, s->minY, s->maxY, ROWS);
+    int room = roomAt(s);
+    if (s->left == left && s->top == top && room == s->room) return;
+    s->left = left;
+    s->top = top;
+    s->room = room;
+    const BuildingFloor *floor = s->floor;
+    const BuildingRoom *r = room < 0 ? 0 : buildingRoom(floor, room);
+    for (int y = 0; y < ROWS; ++y)
+    {
+        int wy = y + top;
+        const uint16_t *row = 0;
+        for (int x = 0; x < COLS; ++x)
+        {
+            int wx = x + left;
+            if (!x || !(wx & 3))
+            {
+                unsigned cell = buildingCell(floor, wx * 8, wy * 8);
+                row = cell & BUILDING_NO_FLOOR ? 0 : frame(floor->floorSheet, cell & 15) + (wy & 3) * 4;
+            }
+            int active = r && wx * 8 + 4 >= r->left && wx * 8 + 4 <= r->left + r->width &&
+                         wy * 8 + 4 >= r->top && wy * 8 + 4 <= r->top + r->height;
+            ground[y * COLS + x] = row ? (ART + row[wx & 3]) | (active ? 0x6000 : 0) : 0;
+            overlay[y * COLS + x] = 0;
+        }
+    }
+    // Draw the original transparent frames in landscape layer order. Only the
+    // artwork is snapped to tiles; target markers retain exact coordinates.
+    for (unsigned i = 0; i < floor->objectCount; ++i)
+    {
+        const BuildingObject *o = buildingObject(floor, i);
+        int x = ((o->x + 4) >> 3) - left, y = ((o->y + 4) >> 3) - top;
+        if (x >= COLS || y >= ROWS || x <= -6 || y <= -6) continue;
+        const BuildingItem *item = buildingItem(o);
+        if (item->id == 9261) continue;
+        int w = item->size >> 3;
+        unsigned sheet = w == 2 ? floor->sheet16 : w == 4 ? floor->sheet32 : floor->sheet48;
+        const uint16_t *tiles = frame(sheet, item->frame + (o->state & 3));
+        for (int j = 0; j < w; ++j)
+            for (int k = 0; k < w; ++k)
+            {
+                uint16_t tile = *tiles++;
+                if (tile != 0xffff && (unsigned)(x + k) < COLS && (unsigned)(y + j) < ROWS)
+                    overlay[(y + j) * COLS + x + k] = 0x4000 | (ART + tile);
+            }
+    }
+    VDP_setTileMapDataRect(BG_B, ground, 0, 0, COLS, ROWS, COLS, DMA_QUEUE);
+    VDP_setTileMapDataRect(BG_A, overlay, 0, 0, COLS, ROWS, COLS, DMA_QUEUE);
+}
+
+static void pin(int *count, int x, int y, int icon)
+{
+    if (x < 0 || x >= 320 || y < 0 || y >= 160 || *count >= MAX_MARKS) return;
+    VDP_setSpriteFull(*count, x - 4, y - 4, SPRITE_SIZE(1, 1),
+                      TILE_ATTR_FULL(GOLD, 0, 0, 0, CURSOR + 3 + icon), *count + 1);
+    ++*count;
+}
+
+static void drawMarkers(const Survey *s)
+{
+    int left = s->left * 8, top = s->top * 8, count = 1;
+    VDP_setSpriteFull(0, s->x - left - 8, s->y - top - 8, SPRITE_SIZE(2, 2),
+                      TILE_ATTR_FULL(GOLD, 0, 0, 0, CURSOR), 1);
+    for (unsigned i = 0; i < s->floor->objectCount; ++i)
+        if (symbols[i])
+        {
+            const BuildingObject *o = buildingObject(s->floor, i);
+            const BuildingItem *item = buildingItem(o);
+            pin(&count, o->x + item->dx + item->width / 2 - left,
+                o->y + item->dy + item->height / 2 - top, symbols[i]);
+        }
+    for (int i = 0; i < 4; ++i)
+        if (s->floor->guardMask & (1 << i))
+        {
+            int slot = 4 + (i & 1);
+            pin(&count, s->floor->startX[slot] + 7 - left, s->floor->startY[slot] + 7 - top, GUARD);
+        }
+    VDP_setSpriteLink(count - 1, 0);
+    VDP_updateSprites(count, DMA_QUEUE);
+}
+
+static void number(int x, int y, uint32_t value)
+{
+    char text[20];
+    uintToStr(value, text, 1);
+    label(x, y, text, PAPER);
+}
+
+static void details(const Survey *s)
+{
+    const BuildingFloor *floor = s->floor;
+    const BuildingObject *o = buildingObject(floor, s->selected);
+    if (!o)
+    {
+        label(1, 4, buildingCell(floor, s->x, s->y) & BUILDING_NO_FLOOR ? "Aussenbereich" : "Boden", PAPER);
+        unsigned limit = buildingMicroLimit(floor, s->x, s->y);
+        if (limit != 255) { label(1, 5, "Mikrophon / Grenze", GOLD); number(20, 5, limit); }
+        return;
+    }
+    const BuildingItem *item = buildingItem(o);
+    unsigned flags = features[s->selected];
+    label(1, 4, surveyItems[item->id < 9201 ? item->id - 290 : item->id - 9201 + 6], GOLD);
+    if (flags & WIRED) label(24, 4, "Alarm", GOLD);
+    if (flags & LOCK) label(30, 4, "Schloss", PAPER);
+    else if (flags & POWER) label(30, 4, "Strom", PAPER);
+    if (item->id == 9213) label(1, 5, o->state & BUILDING_OFF ? "Aus" : "Ein", PAPER);
+    for (unsigned i = 0; i < floor->linkCount; ++i)
+    {
+        const BuildingLink *link = buildingLink(floor, i);
+        if (link->offset != o->offset) continue;
+        if (link->kind == BUILDING_STAIR)
+        {
+            label(1, 5, "Nach Etage", PAPER);
+            number(12, 5, buildingArea(link->target)->index - s->job->firstFloor + 1);
+        }
+        if (link->kind == BUILDING_CLOCK)
+        {
+            label(1, 5, "Kontrolle alle      Sek.", PAPER);
+            number(16, 5, link->value);
+        }
+        if (link->kind == BUILDING_LOOT)
+        {
+            label(1, 5, "Beute:", PAPER);
+            label(8, 5, surveyLoot[link->target - 9600], PAPER);
+            if (link->target == 9602) { label(14, 5, "$", GOLD); number(15, 5, link->value); }
+            break;
+        }
+    }
+}
+
+static void drawSurvey(Survey *s)
+{
+    drawMaps(s);
+    drawMarkers(s);
+    panelClear();
+    number(1, 0, s->index + 1);
+    label(4, 0, surveyBuildings[s->index], GOLD);
+    label(30, 0, "Etage  /", GOLD);
+    number(36, 0, s->level + 1);
+    number(38, 0, s->job->floorCount);
+    label(1, 1, "Wert $        Polizei     s  Wachen", PAPER);
+    number(7, 1, s->job->value);
+    number(23, 1, s->job->policeSeconds);
+    number(37, 1, s->guards);
+    label(1, 2, "Raum   /    L" AE "rm      X     Y", PAPER);
+    if (s->room < 0) label(6, 2, "-", PAPER);
+    else number(6, 2, s->room + 1);
+    number(9, 2, s->floor->roomCount);
+    number(18, 2, s->job->maxVolume);
+    number(25, 2, s->x);
+    number(31, 2, s->y);
+    details(s);
+    label(1, 6, "Kreuz Lupe   A Ziel   C Etage   B Ende", GOLD);
+    label(1, 7, s->browse ? "START Haus   Rot Alarm   Gold Beute" : "Gr" UE "n Zugang   Rot Alarm   Gold Beute", PAPER);
+    panelShow();
+}
+
+void investigate(unsigned long buildingId)
+{
+    unsigned index = 0;
+    while (buildingId && index < buildingCount() && buildingAt(index)->id != buildingId) ++index;
+    Survey s = {0};
+    s.browse = buildingId == 0;
+    if (!openFloor(&s, index, 0)) return;
+#ifndef INVESTIGATE_HOST
+    streetStop();
+#endif
+    audioPlay(MUSIC_INVEST);
+    VDP_setEnable(FALSE);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+    VDP_setVerticalScroll(BG_A, 0);
+    VDP_setVerticalScroll(BG_B, 0);
+    VDP_setHorizontalScroll(BG_A, 0);
+    VDP_setHorizontalScroll(BG_B, 0);
+    panelInit(FONT, 28 - ROWS);
+    PAL_setPalette(PAL0, floorInk, CPU);
+    PAL_setPalette(PAL2, surveyPalette, CPU);
+    PAL_setColors(16 * GOLD + 3, inks, 7, CPU);
+    PAL_setColors(16 * PAPER + 3, roomInk, 13, CPU);
+    VDP_loadTileData((const uint32_t *)surveyTiles, ART, CURSOR - ART, DMA);
+    VDP_loadTileData(marks[0], CURSOR, FONT - CURSOR, DMA);
+    drawSurvey(&s);
+    unsigned held = nextFrame(), repeat = 0;
+    VDP_setEnable(TRUE);
+    while (TRUE)
+    {
+        unsigned keys = nextFrame(), pressed = keys & ~held;
+        held = keys;
+        if (pressed & PAD_B) break;
+        if ((pressed & PAD_START) && s.browse)
+        {
+            int delta = keys & PAD_LEFT ? buildingCount() - 1 : 1;
+            if (!openFloor(&s, (s.index + delta) % buildingCount(), 0)) break;
+        }
+        else if (pressed & PAD_C)
+        {
+            if (!openFloor(&s, s.index, (s.level + 1) % s.job->floorCount)) break;
+        }
+        else if (pressed & PAD_A) nextTarget(&s);
+        else if (keys & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN))
+        {
+            if (!(pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN)) && repeat) { --repeat; continue; }
+            repeat = pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN) ? 9 : 2;
+            moveCursor(&s, keys);
+            drawSurvey(&s);
+            continue;
+        }
+        else continue;
+        audioClick(FALSE, FALSE);
+        drawSurvey(&s);
+    }
+    VDP_setEnable(FALSE);
+    VDP_clearSprites();
+    VDP_updateSprites(1, DMA);
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_clearPlane(BG_B, TRUE);
+}
