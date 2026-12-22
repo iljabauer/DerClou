@@ -5,6 +5,7 @@
 #include "kiosk.h"
 #include "panel.h"
 #include "streets.h"
+#include "starford.h"
 #include "travel.h"
 #include "title.h"
 
@@ -159,11 +160,21 @@ int main(bool hardReset)
     {
         u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
-        if (page < ARRIVAL && (pressed & BUTTON_C))
+        if (page < ARRIVAL && (pressed & (BUTTON_C | BUTTON_RIGHT)))
         {
             VDP_setEnable(FALSE);
             panelInit(PORTRAIT, 10);
-            if (loadKiosk(&game))
+            if (pressed & BUTTON_RIGHT)
+            {
+                panelClear();
+                panelShow();
+                nextFrame();
+                VDP_setEnable(TRUE);
+                audioPlay(MUSIC_FINAL);
+                starfordPractice();
+                audioPlay(MUSIC_TITLE);
+            }
+            else if (loadKiosk(&game))
             {
                 playKiosk(&game, 1);
                 audioPlay(MUSIC_TITLE);

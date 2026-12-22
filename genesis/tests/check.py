@@ -29,3 +29,5 @@ if __name__ == '__main__':
     run('market')
     run('buildings')
     run('crew')
+    for pal in (0, 1):
+        run('starford', 'starford', 'crew', flags=[f'-DIS_PAL_SYSTEM={pal}'])

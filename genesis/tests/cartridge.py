@@ -298,6 +298,10 @@ def exercise(game, saved):
     title = game.screen()
     route = read_route()
     if saved is None:
+        game.tap('right')
+        check(game.screen() != title, 'Starford radio exercise did not open')
+        game.tap('down', 'a', 'c', 'start', 'b', wait=25)
+        check(game.screen() == title, 'Starford did not return to title')
         pub(game, title)
         record(game, route)
     before = bytes(sram)
