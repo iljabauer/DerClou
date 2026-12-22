@@ -8,13 +8,19 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
-from zipfile import ZipFile, ZipInfo
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / 'build/genesis'
-NOTICES = ('PublicLicenceContract.txt', 'cosp-0.8.txt', 'mame.txt')
-SOURCES = (*NOTICES, 'README.md', 'build-genesis.sh', 'genesis/', 'tools/genesis/*.py',
+CONTRACT = 'PublicLicenceContract.doc'
+CONTRACT_SHA256 = '7d57fbba6b46cea4e371160c17aa4561013324f57f29e800338a9e90c6ec1028'
+NOTICES = (CONTRACT, 'PublicLicenceContract.txt', 'cosp-0.8.txt', 'mame.txt',
+           'genesis/licenses/README.md', 'genesis/licenses/SGDK.txt',
+           'genesis/licenses/MD-Debugger.txt', 'genesis/licenses/Sozobon.txt',
+           'genesis/licenses/COPYING3', 'genesis/licenses/COPYING.RUNTIME')
+LAUNCHER = ('Play Genesis.command', 'tools/genesis/macos/player.m', 'tools/genesis/macos/Info.plist')
+SOURCES = (*NOTICES, *LAUNCHER, 'README.md', 'build-genesis.sh', 'genesis/', 'tools/genesis/*.py',
            'gamedata/', 'src/', 'CMakeLists.txt', 'build-pc.sh', 'build-web.sh',
            'conanfile.txt', 'conan-*.profile')
 INSTALL = """Der Clou! - Genesis / Mega Drive Edition
@@ -23,16 +29,21 @@ Details darüber finden Sie unter www.neo.at
 
 Original: neo Software Produktions GmbH. Credits: cosp-0.8.txt.
 LOCAL REVIEW ONLY. Free, noncommercial use. Do not publish these drafts.
-Read PublicLicenceContract.txt. The required original DOC is missing.
+Read PublicLicenceContract.doc (original) and PublicLicenceContract.txt
+(text copy). See genesis/licenses/README.md and mame.txt for third-party terms.
 
 Installation: extract the binary ZIP, then load DerClou.bin in a compatible
 Genesis / Mega Drive emulator or copy it to a compatible flash cartridge.
 Use a three-button pad in port 1. Start skips the intro; use the D-pad to
-select, A to confirm and B to go back. No emulator is supplied.
+select, A to confirm and B to go back. Press C at the title to load one of
+three slots. The cartridge requires 32 KiB of battery-backed odd-byte SRAM.
+No emulator is supplied.
 
 Developer ZIP: extract separately into an empty directory. To rebuild, use
 Python 3.9+, Docker with the pinned SGDK image and ./build-genesis.sh.
-Without a cached image Docker may download it. Compare the SHA-256 of
+Without a cached image Docker may download it. The optional Apple Silicon
+launcher is source only. Play Genesis.command may download Genesis Plus GX
+for local use; do not redistribute the resulting app. Compare the SHA-256 of
 build/genesis/DerClou.bin with this review build:
 """
 
@@ -48,10 +59,8 @@ def validate_rom(rom):
         raise ValueError('invalid 68000 reset vector')
     if struct.unpack_from('>II', rom, 0x1A0) != (0, len(rom) - 1):
         raise ValueError('wrong ROM range; use the final, patched DerClou.bin')
-    if rom[0x1B0:0x1B2] == b'RA':
-        start, end = struct.unpack_from('>II', rom, 0x1B4)
-        if not len(rom) <= start <= end:
-            raise ValueError('invalid or overlapping SRAM range')
+    if struct.unpack_from('>2sHII', rom, 0x1B0) != (b'RA', 0xF820, 0x200001, 0x20FFFF) or len(rom) > 0x200000:
+        raise ValueError('invalid or overlapping SRAM range')
     checksum = sum(word for word, in struct.iter_unpack('>H', rom[0x200:])) & 0xFFFF
     if checksum != struct.unpack_from('>H', rom, 0x18E)[0]:
         raise ValueError('cartridge checksum mismatch')
@@ -72,7 +81,7 @@ def sources():
         if Path(name).suffix.lower() in ('.bin', '.so', '.dylib', '.dll', '.exe', '.zip', '.srm'):
             raise ValueError(f'unexpected binary in source set: {name}')
         files[name] = (int(mode, 8), oid)
-    required = (*NOTICES, 'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
+    required = (*NOTICES, *LAUNCHER, 'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
                 'tools/genesis/convert_dialogue.py', 'gamedata/PICTURES/MENU.FNT', 'gamedata/SOUNDS/TITLE.BK')
     for name in required:
         if name not in files:
@@ -105,6 +114,17 @@ def add(archive, name, data, mode=0o100644):
     archive.writestr(entry, data)
 
 
+def validate_notices(path):
+    # Check the completed archive, not an unstaged working-tree copy.
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        for name in NOTICES:
+            if names.count(name) != 1 or not archive.getinfo(name).file_size:
+                raise ValueError(f'{path.name}: missing, empty or duplicate notice: {name}')
+        if hashlib.sha256(archive.read(CONTRACT)).hexdigest() != CONTRACT_SHA256:
+            raise ValueError(f'{path.name}: {CONTRACT} does not match the original DOC (SHA-256)')
+
+
 def package():
     rom = (BUILD / 'DerClou.bin').read_bytes()
     validate_rom(rom)
@@ -126,6 +146,7 @@ def package():
         sums = Path(temp) / 'SHA256SUMS'
         with sums.open('wb') as manifest:
             for path in (binary, developer):
+                validate_notices(path)
                 digest = hashlib.sha256()
                 with path.open('rb') as stream:
                     for block in iter(lambda: stream.read(1024 * 1024), b''):
@@ -133,7 +154,7 @@ def package():
                 manifest.write(f'{digest.hexdigest()}  {path.name}\n'.encode('ascii'))
         for path in (binary, developer, sums):
             path.replace(output / path.name)
-    print(f'Local review only: {output} (original license DOC missing; do not publish)')
+    print(f'Local review only: {output} (original DOC verified in both ZIPs; do not publish)')
     print('Developer sources from Git index only. Verify a clean rebuild against the ROM hash.')
 
 
@@ -142,5 +163,5 @@ if __name__ == '__main__':
     parser.parse_args()
     try:
         package()
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, BadZipFile, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Packaging failed: {error}\n')
