@@ -1,0 +1,157 @@
+// Host link: mission, campaign, narrative, police, job, patrols, market,
+// buildings, crew. Uses the normal generated headers in project/inc.
+#include "mission.h"
+#include "panel.h"
+#include <assert.h>
+#include <stdio.h>
+
+void panelClear(void) { assert(0); }
+void panelShow(void) { assert(0); }
+unsigned short padRead(void) { assert(0); return 0; }
+unsigned short nextFrame(void) { assert(0); return 0; }
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)x; (void)y; (void)text; (void)color;
+    assert(0);
+}
+
+static Mission m;
+static Campaign c;
+static Job world;
+static PoliceReport report;
+
+static void setup(uint32_t id)
+{
+    campaignInit(&c);
+    marketSet(&c.shop.owned, 15, 1);
+    marketSet(&c.shop.owned, 9510, 1);
+    campaignOpening(&c, &(NarrativeEvent){.kind = NARRATIVE_GIVE, .value = id});
+    campaignOpening(&c, &(NarrativeEvent){.kind = NARRATIVE_EXACT, .value = id, .amount = 255});
+    CampaignCrew crew = {id, {MARKET_MATT, 9802}, 9802, 15, 0};
+    assert(missionPrepare(&m, &c, &crew));
+    assert(m.plan.burglars == 2 && m.plan.tools == c.shop.owned.tools && !m.plan.uncertainty);
+    assert(m.plan.people[1]->ability[0] == 160 && m.plan.randomBelow);
+}
+
+#define GO(dir,n) {CREW_GO,n,CREW_##dir,0}
+#define FORCE(id,n) {CREW_USE,n,id,9510}
+static const CrewAction kiosk[] = {
+    GO(RIGHT,23), GO(UP,5), FORCE(20032,45), GO(UP,32), GO(RIGHT,5),
+    FORCE(20039,30), {CREW_TAKE,9,20039,9602}, GO(LEFT,5), GO(DOWN,37), GO(LEFT,23)
+};
+static const CrewAction emma[] = {
+    GO(RIGHT,19), GO(UP,4), FORCE(40029,45), GO(UP,2), GO(RIGHT,10), GO(UP,9),
+    FORCE(40079,30), {CREW_TAKE,9,40079,9602}, GO(DOWN,1), GO(LEFT,10), GO(DOWN,14), GO(LEFT,19)
+};
+
+static void replay(const CrewAction *actions, unsigned count, unsigned ticks, unsigned loot)
+{
+    uint8_t bytes[128], wait[3];
+    JobPlan plan = m.plan;
+    CrewTrack tracks[2] = {plan.tracks[0], plan.tracks[1]};
+    plan.tracks = tracks;
+    tracks[0].data = bytes;
+    tracks[1].data = wait;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        uint16_t n = crewWrite(bytes + tracks[0].size, sizeof bytes - tracks[0].size, actions[i]);
+        assert(n);
+        tracks[0].size += n;
+    }
+    tracks[1].size = crewWrite(wait, sizeof wait, (CrewAction){CREW_WAIT,ticks-1,0,0});
+    assert(jobInit(&world, &plan));
+    assert(!missionHasLoot(&world));
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && m.ready);
+    for (unsigned i = 1; i < ticks; ++i) assert(jobTick(&world) == CREW_RUNNING);
+    assert(jobTick(&world) == CREW_FINISHED && jobAtCar(&world));
+    assert(missionHasLoot(&world) && jobLoot(&world, 9602) == loot);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    assert(report.seconds == ticks / 3 && report.escape == POLICE_ESCAPED && !report.caught);
+    assert(report.flags == POLICE_STANDARD && report.people[0].trail[POLICE_WORK]);
+    assert(!m.ready && c.burglaries == 1 && c.share < 100 && c.share > 0);
+    assert(campaignBuilding(&c, m.crew.building)->completed && campaignPending(&c));
+    assert(m.retained + m.discarded == loot && c.loot[2] == m.retained);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && c.loot[2] == m.retained);
+}
+
+// Inject a specific take relation to test capacity/ownership and the final
+// scene transition independently of planning a route through these buildings.
+static void take(uint16_t loot, uint8_t owner)
+{
+    for (unsigned n = 0; n < world.building->floorCount; ++n)
+    {
+        const BuildingFloor *f = buildingFloor(world.building, n);
+        for (unsigned i = 0; i < f->linkCount; ++i)
+        {
+            const BuildingLink *l = buildingLink(f, i);
+            if (l->kind != BUILDING_LOOT || l->target != loot) continue;
+            world.owner[f->firstLink - world.start->firstLink + i] = owner;
+            return;
+        }
+    }
+    assert(0);
+}
+
+static void finals(void)
+{
+    campaignInit(&c);
+    c.phase = CAMPAIGN_SOUTH;
+    campaignEnterSouth(&c, 0, 0);
+    for (unsigned i = 0; i < 11; ++i) campaignSouth(&c, 210);
+    assert(missionPrepare(&m, &c, campaignForced(&c)));
+    assert(m.plan.burglars == 4 && m.plan.guards == 2 && m.car.motor == 255);
+    assert(m.people[0].ability[4] == 251 && m.people[2].ability[6] == 255);
+    assert(jobInit(&world, &m.plan) && world.tracks[2].combat == 255);
+    take(CAMPAIGN_CROWN, 3);
+    assert(jobTick(&world) == CREW_FINISHED);
+    assert(missionFinish(&m, &c, &world, &report) == 63);
+    assert(c.phase == CAMPAIGN_LAST_JOB && c.jewels && !report.traitor && !report.caught && !report.minutes);
+    assert(missionPrepare(&m, &c, campaignForced(&c)));
+    assert(m.plan.burglars == 4 && m.plan.guards == 3 && !m.slots[0].size);
+    assert(m.slots[1].id == 9803 && m.slots[2].id == 9805 && m.slots[3].id == MARKET_MARC);
+    for (unsigned i = 1; i < 7; ++i) assert(m.slots[i].size);
+    assert(jobInit(&world, &m.plan));
+    assert(jobTick(&world) == CREW_RUNNING);
+    take(CAMPAIGN_DOCUMENT, 2);
+    world.states[buildingObjectIndex(world.start, CAMPAIGN_LEFT)] &= ~CREW_OFF;
+    world.states[buildingObjectIndex(world.start, CAMPAIGN_RIGHT)] |= CREW_OFF;
+    for (unsigned i = 1; i < 4; ++i)
+    {
+        world.crew.actors[i].x = 284;
+        world.crew.actors[i].y = 217;
+    }
+    world.crew.result = CREW_FINISHED;
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
+    assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
+}
+
+int main(void)
+{
+    setup(509000);
+    replay(kiosk, sizeof kiosk / sizeof *kiosk, 215, 190);
+    assert(m.retained == 190);
+    setup(509001);
+    replay(emma, sizeof emma / sizeof *emma, 173, 128);
+    assert(m.retained == 128);
+    setup(509000);
+    m.car.capacity = 999;
+    replay(kiosk, sizeof kiosk / sizeof *kiosk, 215, 190);
+    assert(m.discarded == 190);
+    setup(509104);
+    assert(jobInit(&world, &m.plan));
+    take(CAMPAIGN_DOCUMENT, 5);
+    assert(!missionHasLoot(&world));
+    take(CAMPAIGN_DOCUMENT, 2);
+    assert(missionHasLoot(&world) && !jobLoot(&world, 0));
+    assert(jobTick(&world) == CREW_FINISHED);
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
+    setup(509000);
+    assert(jobInit(&world, &m.plan));
+    world.crew.flags = CREW_SURROUNDED;
+    world.crew.result = CREW_CAUGHT;
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
+    assert(c.ending == CAMPAIGN_PRISON && report.escape == POLICE_NOT_ESCAPED);
+    finals();
+    printf("Mission: Kiosk, Tante Emma, capacity, document, arrest and forced crews passed (%zu bytes)\n", sizeof m);
+}
