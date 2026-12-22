@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Item and contact pictures — 2026-12-22
+
+- Information displays the original portraits and 27 tool pictures over
+  the street, including opaque black outlines. The punch card has no art.
+  The inset uses 72 plain-font tiles and PAL1 while the styled menu is
+  visible. It restores them on exit. The SDL panel diagnostic omits it.
+- On `c3c20909` GX and BlastEm matched the original crop patterns for Matt,
+  Briggs, Justin and the crowbar at 50 Hz and the lock pick at 60 Hz. The
+  isolated renderer also cycled all 92 pictures at both rates with synthetic
+  animation. Next: verify the larger vehicle pictures separately.
+
 ## Inspect before buying — 2026-12-22
 
 - On purchase lists press Start for information. Finish Mary's explanation

@@ -14,6 +14,9 @@ _Static_assert(PAD_UP == BUTTON_UP && PAD_DOWN == BUTTON_DOWN && PAD_LEFT == BUT
 static u16 panel[10 * 40];
 static u16 font, rows;
 static bool dialogue, styled, speechBank, hud;
+static const Portrait *pendingInset;
+static bool insetVisible;
+static const u16 goldPalette[16] = {0, 0x222, 0x4ae};
 static const u16 paper[16] = {0, 0x222, 0xcee};
 PanelBatch panelBatch;
 
@@ -28,11 +31,11 @@ _Static_assert((FACE_TILES + FOOT) * 32 <= sizeof(PanelBatch), "Dialogue DMA ful
 
 void panelInit(u16 firstTile, u16 height)
 {
-    static const u16 gold[16] = {0, 0x222, 0x4ae};
-    hud = dialogue = FALSE;
+    pendingInset = 0;
+    insetVisible = hud = dialogue = FALSE;
     font = firstTile;
     rows = min(height, 10);
-    PAL_setPalette(GOLD, gold, CPU);
+    PAL_setPalette(GOLD, goldPalette, CPU);
     PAL_setPalette(PAPER, paper, CPU);
     VDP_loadTileData((const u32 *)hud_tiles, font, PANEL_FONT_COUNT, DMA);
 }
@@ -71,7 +74,8 @@ void hudInit(u16 firstTile, u16 height)
     static const u16 hardware[16] = {0,0x220,0x6ce,0,0,0xae4,0x2ce,0x44e,0,0,0x28c,0x248,0x226,0x22a,0xeca,0xcee};
     static const u16 tab[] = {0x226,0x6ce};
     hud = TRUE;
-    dialogue = FALSE;
+    pendingInset = 0;
+    insetVisible = dialogue = FALSE;
     font = firstTile;
     rows = height;
     PAL_setPalette(GOLD, hardware, CPU);
@@ -388,6 +392,33 @@ static void menuLine(Strip s, s16 y, u16 row, u16 cursor, bool roomy, char *text
     }
 }
 
+// Styled menus read the labels from RAM and display only the strip banks.
+// Borrow the unused start of the plain font, leaving the footer untouched.
+_Static_assert(FACE_TILES <= PANEL_FONT_COUNT - BORROW, "Inset overlaps menu footer");
+_Static_assert(FACE_TILES * 17 <= sizeof panelBatch.words / sizeof(u16), "Inset DMA full");
+static void queueInset(const Portrait *face)
+{
+    u16 *map = panelBatch.words + FACE_TILES * 16;
+    if (face) portraitDecode(face, panelBatch.words);
+    for (u16 i = 0; i < FACE_TILES; ++i)
+        map[i] = face ? TILE_ATTR_FULL(PAL1, 1, 0, 0, font + i) : 0;
+    VDP_loadTileData(face ? panelBatch.lines : (const u32 *)hud_tiles, font, FACE_TILES, DMA_QUEUE);
+    PAL_setPalette(PAL1, face ? face->palette : goldPalette, DMA_QUEUE);
+    VDP_setTileMapDataRect(BG_A, map, 16, 4, 8, 9, 8, DMA_QUEUE);
+    insetVisible = face != 0;
+}
+
+void panelInset(u16 picture)
+{
+    if (hud || rows != 10) return;
+    pendingInset = portraitFor(picture);
+    if (!pendingInset && insetVisible)
+    {
+        queueInset(0);
+        nextFrame(); // Restore the glyphs and clear their old map together.
+    }
+}
+
 // Otherwise LTO emits one complete copy of the strip loop for each layout.
 __attribute__((noipa, optimize("Os")))
 void panelMenu(u16 layout, const char *keys)
@@ -449,6 +480,14 @@ void panelMenu(u16 layout, const char *keys)
             panel[40*y+x] = x < 4 || x >= 36 ? blank : TILE_ATTR_FULL(PAPER, 1, 0, 0, tile++);
     }
     panelShow();
+    if (pendingInset)
+    {
+        // Flush the footer and replace any live plain glyphs before reusing
+        // panelBatch and the font tiles. The caller's nextFrame shows the inset.
+        nextFrame();
+        queueInset(pendingInset);
+        pendingInset = 0;
+    }
 }
 
 void panelShow(void)

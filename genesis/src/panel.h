@@ -75,9 +75,13 @@ static inline void hudHint(unsigned short x, unsigned short y, const char *butto
 // Separate button commands by two spaces: "A Kaufen  C Verkaufen  B Zurück".
 // Row 1 is reserved for pagination. Call once in place of panelShow().
 enum { MENU_NORMAL, MENU_WALK };
+// Before the first Information detail menu, request its picture on BG_A.
+// The picture stays across pages. Pass 0 when closing the details.
 #ifdef __m68k__
+void panelInset(unsigned short picture);
 void panelMenu(unsigned short layout, const char *keys);
 #else
+static inline void panelInset(unsigned short picture) { (void)picture; }
 static inline void panelMenu(unsigned short layout, const char *keys)
 {
     (void)layout;

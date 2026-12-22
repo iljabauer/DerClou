@@ -302,6 +302,9 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
     const char *title = c ? categories[category] : tool ? "Mary / Werkzeuge" : "Marc / Autos";
     unsigned pages = category == GENERAL ? 3 : private ? 1 : 2;
     if (tool) pages = 1 + (tool->useCount + USES_PER_PAGE - 1) / USES_PER_PAGE;
+    if (tool) panelInset(tool->picture);
+    else if (category == GENERAL || category == PEOPLE)
+        panelInset(marketPerson(MARKET_MATT + index)->picture);
     unsigned page = 0;
     for (;;)
     {
@@ -316,11 +319,12 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
         unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
                               PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
-        if (key & PAD_B) return;
+        if (key & PAD_B) break;
         if (key & PAD_LEFT) page = page ? page - 1 : pages - 1;
         else if (key & PAD_RIGHT) page = page + 1 == pages ? 0 : page + 1;
-        else if (++page == pages) return;
+        else if (++page == pages) break;
     }
+    panelInset(0);
 }
 
 void informationShop(uint16_t id, uint32_t draw)

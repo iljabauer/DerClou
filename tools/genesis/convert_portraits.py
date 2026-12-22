@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile Say pictures and the six-pixel dialogue font for the travel panel."""
+"""Compile dialogue and Information pictures and the six-pixel panel font."""
 
 import argparse
 import struct
@@ -15,25 +15,36 @@ from convert_streets import records as list_rows
 def portraits():
     # Birthday greetings can use any resident's TCMAIN portrait. Additional
     # Say overrides: magician, narrator, sailor, phone, letter, monk, beard.
-    ids = {struct.unpack_from('<H', data)[0] for person, data in records('TCMAIN.DAT')
-           if 9801 <= person <= 9858} | {124, 125, 126, 144, 151, 155, 223}
+    ids = {struct.unpack_from('<H', data)[0] for obj, data in records('TCMAIN.DAT')
+           if 9801 <= obj <= 9858 or 9501 <= obj <= 9528} | {124, 125, 126, 144, 151, 155, 223}
+    ids.discard(0)  # Tool 9528 has no picture.
     pictures, collections = list_rows('PICT.LST'), list_rows('COLL.LST')
     sheets = {}
     for number in sorted(ids):
         _, collection, x, y, w, h, _, _ = map(int, pictures[number])
         name = collections[collection][1].upper()
         if name not in sheets:
-            sheets[name] = read_ilbm(name)
-        sheet = sheets[name]
+            sheets[name] = read_ilbm(name, indexed=True, with_palette=True)
+        sheet, colors = sheets[name]
         if number == 74:  # FACES2 has only one row; Neil is in the third cell.
             y = 0
         if (w, h) != (62, 67) or x + w > len(sheet[0]) or y + h > len(sheet) + 1:
             raise ValueError(f'Bad picture {number} in {name}')
         # FACES3 and FACES5 omit the last scanline of the scratch surface.
         if y + h > len(sheet):
-            sheet.append([BLACK] * len(sheet[0]))
-        # PAL1 is shared with the HUD's ink and gold at indices 1 and 2.
-        art = convert('face', crop_tiles(sheet, x, y, w, h), reserved=((1, 1, 1), (7, 5, 2)))
+            sheet.append(bytes(len(sheet[0])))
+        # gfxMCGABlit(GFX_OVERLAY) leaves only source index 0 transparent.
+        # Reserve PAL1[3] for opaque black outlines over moving scenery;
+        # indices 1 and 2 remain the panel's ink and gold.
+        rows = [row[x:x+w] for row in sheet[y:y+h]]
+        rgb = [[colors[i] if i else BLACK for i in row] for row in rows]
+        art = convert('face', crop_tiles(rgb, 0, 0, w, h), reserved=((1, 1, 1), (7, 5, 2), BLACK))
+        for py, row in enumerate(rows, 2):  # crop_tiles centers 62x67 in 64x72
+            for px, index in enumerate(row, 1):
+                if index and colors[index] == BLACK:
+                    tile = py // 8 * 8 + px // 8
+                    word = tile * 16 + py % 8 * 2 + px % 8 // 4
+                    art['face_tiles'][word] |= 3 << (12 - px % 4 * 4)
         yield number, art['face_palette'], art['face_tiles']
 
 
@@ -151,7 +162,7 @@ def generate(path):
         for number, _, _ in faces:
             out.write(f'    [{number}] = {{palette_{number}, face_{number}}},\n')
         out.write('};\n')
-    print(f'Dialogue: {len(faces)} portraits')
+    print(f'Dialogue and Information: {len(faces)} pictures')
 
 
 if __name__ == '__main__':

@@ -4,7 +4,21 @@ import struct
 
 import cartridge as gx
 from longplay import taps
-from password_ui import Panel
+from password_ui import Panel, read_ilbm
+
+
+def inset(panel, sheet, left, top):
+    # Compare visible pixels with the original 62x67 PICT.LST crop. The
+    # palette is reduced, so several indices may share a display color.
+    rows = read_ilbm(sheet, indexed=True)
+    colors = {}
+    for y, row in enumerate(rows[top:top+67], 34):
+        for x, index in enumerate(row[left:left+62], 129):
+            if index:
+                pixel = panel.pixels[y*320+x]
+                gx.check(colors.setdefault(index, pixel) == pixel,
+                         f'{panel.label}: inset differs at {x},{y}')
+    gx.check(len(set(colors.values())) >= 5, f'{panel.label}: missing inset colors')
 
 
 def baker_street(game, saved, title):
@@ -80,10 +94,12 @@ def shop(game, saved, title):
     gx.check(menu() == catalog and gx.campaign(game) == before, 'reading changed the shop')
     taps(game, 'SAA', wait=25)
     panel.capture(game, 'lock pick skill')
+    inset(panel, 'TOOLS2', 0, 0)
     panel.text(184, 198, 'Schlösser', panel.paper, 6)
     panel.text(250, 198, '100', panel.gold, 6)
     taps(game, 'R', wait=25)
     panel.capture(game, 'lock pick times')
+    inset(panel, 'TOOLS2', 0, 0)
     panel.text(52, 184, 'Mauertor', panel.paper, 6)
     panel.text(238, 184, '00:20', panel.gold, 6)
     taps(game, 'A')
@@ -129,26 +145,31 @@ def london(game, saved, title):
     before = bytearray(gx.campaign(game))
     taps(game, 'U2AA', wait=25)  # hotel → Information → Allgemeines
     panel.capture(game, 'Matt')
+    inset(panel, 'FACES1', 0, 67)
     panel.text(52, 157, 'Matt Stuvysunt', panel.gold, 6)
     for row, value in enumerate(('$129', '$190', '$117', '62%', '1'), 1):
         panel.text(268-6*len(value), 157+9*row, value, panel.gold, 6)
     taps(game, 'BD2AA', wait=25)
     panel.capture(game, 'Briggs without a file')
+    inset(panel, 'FACES1', 62, 0)
     panel.text(52, 169, 'Herbert Briggs', panel.gold, 6)
     panel.text(52, 185, 'Mehr weiss ich noch nicht.', panel.paper, 6)
     taps(game, 'BU2AR', wait=25)
     panel.capture(game, 'Justin with a file')
+    inset(panel, 'FACES3', 124, 67)
     panel.text(52, 169, 'Justin White', panel.gold, 6)
     panel.text(52, 185, 'Autos', panel.paper, 6)
     panel.text(250, 185, '110', panel.gold, 6)
     taps(game, 'B2DADAA', wait=25)  # owned tools → crowbar → first page of targets
     panel.capture(game, 'Brecheisen')
+    inset(panel, 'TOOLS2', 62, 67)
     panel.text(52, 156, 'Brecheisen', panel.gold, 6)
     for row, name, duration in ((4, 'Holztür', '00:15'), (5, 'Kasse', '00:10')):
         panel.text(52, 156 + row*8, name, panel.paper, 6)
         panel.text(238, 156 + row*8, duration, panel.gold, 6)
     taps(game, 'L2', wait=25)
     panel.capture(game, 'last crowbar target')
+    inset(panel, 'TOOLS2', 62, 67)
     panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
     struct.pack_into('>H', before, 724, 893)
