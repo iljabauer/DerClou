@@ -1,5 +1,15 @@
 # Genesis port scratchpad
 
+## Distribution review — 2026-12-22
+
+- The original Word DOC matched both archived source releases. Package tests
+  rejected missing, duplicate, empty and byte-altered DOCs, a missing MIT
+  notice and a bad SRAM header. Both ZIPs passed CRC and notice comparisons;
+  launcher sources were developer-only and no emulator cores were bundled.
+- The [distribution checks](DISTRIBUTION.md) remain open; package validation
+  alone does not clear rights or test hardware. The next verification step is
+  the [flash cartridge run](HARDWARE.md) on NTSC and PAL consoles.
+
 ## Current build — 2026-12-22
 
 Run `./build-genesis.sh`, then `./Play\ Genesis.command` on Apple Silicon or
@@ -7,8 +17,8 @@ open `build/genesis/DerClou.bin` in a Genesis emulator. Start (Return), A
 (Space) or B skips the intro. Choose **Neues Spiel starten** for Victoria
 Station, **Direkt zum Pub** for Briggs or **Intro ansehen** to replay the
 opening. Up/Down selects; Start or A confirms; B goes back. Left at the title
-opens all 28 building surveys; Right opens the Starford radio exercise and
-the ending preview (spoilers). C loads a save.
+opens all 28 building surveys; Right opens the Starford radio exercise, ending
+preview and successful example plan (spoilers). C loads a save.
 
 **New Game:** After the arrival, choose London. From Victoria take Holland
 Street, enter the hotel, bluff as Mark Goldberg, take Mami's call and go to
@@ -57,12 +67,17 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   driver wait, with no freely editable second track. Shopping and recruitment
   use location menus and measured route charges rather than every intervening
   street scene. The direct pub shortcut preserves the two prototype choices.
+  Declining in the adventure plays the original monastery choice: retire or
+  keep the £320 ring and enter London without the free Fiat. Both choices
+  passed at both rates; the latter also passed a host campaign save round trip.
 
 ## Continuing campaign
 
 - Pick a target, A to inspect, B to finish the survey, Start to organize.
   D-pad moves the selected burglar, A interacts, B undoes or leaves an empty
-  plan. C shows commands (switch, wait, signal, receive, close, drop, clear).
+  plan. C shows commands (switch, wait, signal, receive, close, drop, clear,
+  save and load). A standalone crew plan can share an SRAM slot with a campaign,
+  but not a paired kiosk save. Use the same building, crew and equipment to load.
   Up/Down selects and Left/Right changes the argument. Start replays the team,
   hold C for fast playback. After each job, visit the shops and dealers. The
   hotel also offers London visits and saves (876-byte `CA` records).
@@ -88,12 +103,33 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   at 4,040 (49). Frame-end samples exclude immediate transfers. Stack depth
   uses nonzero writes, not a proof of the worst possible depth. The title
   screenshot from BlastEm showed both original notices under the menu.
-- Host tests exercise nine milestones and the final-job outcome branches;
-  substituted police reports and prepared end states are not a playthrough.
-  Next: verify jobs 3–9 and the Tower and Starford with real replay results.
+- Host tests exercise nine milestones and the final-job outcome branches.
+  The separate GX controller run reached Southampton at 50 and 60 Hz with
+  £4,779 after buying the Jaguar. Jobs 3–9: Pink Villa £20, Seniorenheim £311,
+  Baker Street £10, Madame Tussaud £1, Downing Street £50, Victoria & Albert
+  Museum £1,000, Old Curiosity Shop £150. The Tower controller regression
+  turns off X3 and escapes without the optional Crown at tick 2120. Hold C
+  and press A to choose an alternate tool; Left/Right compares speed and
+  noise. In the host check at Tower door 430142 the drill took 117 ticks and
+  raised an alarm; the quieter brace took 309 and avoided it.
+- `python3 -B genesis/tests/longplay.py --hz 60` and `--hz 50` drove this
+  entire route in GX with pad inputs. After the Tower, save and play Starford:
+  Matt's three calls to Ken/Briggs/Briggs start at 2054, 2699 and 5790. All
+  four final positions matched, 17 calls total, tick 6090. Reached the solo
+  epilogue, scrolled credits and returned to title. The other endings have
+  host script coverage, not full emulator runs. No physical cartridge run.
 
 ## Simulation and presentation checks
 
+- Final cartridge `26ba789bc998d651d93e5d3ab0bd22dc864f82327772a83714ce1d97aa186585`:
+  checksum `47BE`, 2,046,536 linked bytes, padded to 2 MiB. The Mac app is
+  signed and the bundled ROM matches. GX full-route profiling including
+  Starford: 31,116 bytes static, 19,300 minimum free heap bytes, estimated
+  stack 2,084 NTSC / 2,088 PAL out of 2,560. Maximum queued DMA across all
+  surveys was 4,088 units, 49 entries. The standalone Starford example used
+  8,917 NTSC / 6,757 PAL frames with C held; 32× is a requested speed,
+  limited by processing time. Simulation ticks and final SRAM matched at
+  both rates. The complete route uses no Crown and ends without Sabien.
 - `python3 -B genesis/tests/check.py` after `./build-genesis.sh` runs portable
   regressions including all 38 floors, collision, mutable doors, 955 survey
   targets, 33 guard patrols, synchronized signals and the 3, 5, 7 and 11-byte
@@ -102,14 +138,21 @@ persists GX's raw 64 KiB image in `~/Library/Application Support/` under
   snapped to tiles, with markers at the source coordinates.
 - Host world simulation: kiosk £190 at tick 215 and Tante Emma £128 at tick
   173. Starford's mandatory tracks synchronize at tick 6090 with three Matt
-  signals in a **timing exercise**; that alone does not test the objective,
-  collision, or escape. Up/Down recipient, A transmit, C held for 32×,
-  Start restart, B exit. Host campaign tests include substituted outcomes.
+  signals in a **timing exercise**. Up/Down recipient, A transmit, C held for
+  32×, Start restart, B exit.
+- The separate `starford_world.c` regression uses the full simulation. Headless
+  SDL reached `KaserneOk=1`; the first port tripped an upstairs alarm at tick
+  3035 and blocked Briggs at tick 3333. Using the displayed floor for checks
+  like `plPlayerAction` matched the desktop result: three guards knocked out,
+  left panel on, right panel off, document £300,000, 17 calls, flags `0x62`,
+  win at tick 6090. This test begins with a completed Tower transition and
+  supplies Matt's track alongside the original mandatory partner scripts.
 - All 31 BK cues converted. Compared SDL opening pitches and loop timing;
   the kiosk switches BRUCH1 → BRUCH2 at tick 43, then OK on success. Six FM
   voices with PSG drums; slides omitted. Eleven original VOC cues use a Z80
-  ring at approximately 6 kHz, temporarily replacing the FM echo. 22 London
-  pictures cover 23 scenes with 12 animations. The preview ending uses the
+  ring at approximately 6 kHz, temporarily replacing the FM echo. Row-coded
+  art and scaled previews cover 78 location IDs with 51 pictures and 16
+  animations. The preview ending uses the
   successful branch without Sabien, original narration, END.BK and credits.
 - BlastEm 1.0.1-pre Libretro (macOS x86_64 via Rosetta) passed the earlier
   save-enabled kiosk build at 50/60 Hz with matching SRAM and replay frames.

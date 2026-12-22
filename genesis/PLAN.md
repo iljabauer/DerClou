@@ -4,11 +4,11 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** The opening adventure passes in Genesis Plus GX. Travel
-from Victoria via the hotel to Briggs, buy the crowbar, recruit a driver,
-plan the kiosk job and sell the loot. The solo pub shortcut remains available
-for comparisons. The full campaign still needs end-to-end testing, including
-the mandatory Starford plan and real cartridge saves.
+**Current status:** A three-button campaign from Victoria Station to the end
+credits passes in Genesis Plus GX at 50 and 60 Hz. It includes a save/reload,
+nine London burglaries, the Tower without the Crown and Starford's mandatory
+plan. The solo pub shortcut remains available for comparisons. Release is
+pending physical cartridge tests and the [distribution review](DISTRIBUTION.md).
 
 ## Milestones
 
@@ -18,8 +18,8 @@ the mandatory Starford plan and real cartridge saves.
 | 2. Kiosk prototype — complete | Convert a building, scroll the viewport, move a sprite with collision, record and replay a plan, open a door, take loot and escape. Compare a fixed plan with PC results. | 3–5 weeks |
 | 3. Gameplay foundation — kiosk slice complete | Platform interfaces, ROM database, mutable relations and inventory, time, events, SRAM. Round-trip a save and a plan. | 3–5 weeks |
 | 4. Adventure — kiosk exit passed | Port story, dialogue, London navigation, shops, dealers, vehicles, recruitment, investigation and organization. Play from the start through the kiosk job. | 4–6 weeks |
-| 5. Full simulation — in progress | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
-| 6. Presentation — in progress | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
+| 5. Full simulation — Starford exit passed | Multiple burglars, signals, guards, alarms, tools, loot, evidence, police, escape, remaining buildings and scripted jobs. Test Starford Kaserne's mandatory plan. | 5–8 weeks |
+| 6. Presentation — main ending passed | Extend music beyond the three demo tracks, add more PCM effects and location animations, fades, controller polish and ending. | 3–5 weeks |
 | 7. Release — validation in progress | Full playthrough, memory and performance profiling, PAL/NTSC timing, persistence, real cartridge testing and distribution packages. | 3–5 weeks |
 
 The 22–36 week total is a planning estimate for one full-time developer. Revisit
@@ -40,13 +40,13 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## Remaining exit tests
 
-1. Complete nine jobs with controller input, including a mid-campaign reload,
-   and reach Southampton. Verify the Tower and Starford against desktop runs;
-   count only real missions with collision, guards and evidence enabled.
-2. Compare music loops, sound effects, animated scenes, controller edges and
-   both successful endings. Profile the largest active building and full crew
-   at both refresh rates with `genesis/tests/profile_rom.py` and an emulator.
-3. Check flash-cartridge startup, controls, SRAM and power cycles. Complete
+1. Cover alternative routes, especially the Crown and Sabien's epilogue, on
+   cartridge. Compare Tower and remaining jobs with desktop runs. See the
+   [work log](SCRATCHPAD.md) for approximations and coverage limits.
+2. Verify timing, effects, controller edges, text legibility and the compiled
+   memory budget on hardware. Re-run `genesis/tests/longplay.py` with `--hz 50`
+   and `--hz 60` on any replacement ROM, then `genesis/tests/profile_rom.py`.
+3. Check [flash-cartridge startup, controls, SRAM and power cycles](HARDWARE.md). Complete
    the review in [DISTRIBUTION.md](DISTRIBUTION.md) before publication.
 
 ## Architecture and budgets
