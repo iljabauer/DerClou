@@ -1,0 +1,203 @@
+#include "chapters.h"
+#include "panel.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static unsigned shown, scenes[82], choice, nextButton, frame;
+void travelScene(unsigned short location)
+{
+    assert(location < 82);
+    ++scenes[location];
+}
+void panelClear(void) { }
+void panelShow(void) { assert(++shown < 3000); }
+unsigned short padRead(void) { return 0; }
+unsigned short nextFrame(void)
+{
+    assert(++frame < 20000);
+    if (!(frame & 1)) return 0;
+    unsigned key = nextButton;
+    nextButton = 0;
+    return key ? key : PAD_A;
+}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)color;
+    assert(x + strlen(text) <= 40 && y < 10);
+    if (choice && x == 3 && (!strcmp(text, "Das kann ich nicht.") || strstr(text, "Dimensionsbrecher")))
+    {
+        nextButton = PAD_DOWN;
+        choice = 0;
+    }
+}
+
+static GameState importKiosk(Campaign *c)
+{
+    // reference/driver.json: the real two-person trace, including learning.
+    GameState g;
+    gameNew(&g);
+    assert(gameAdvance(&g, 77) && gamePub(&g) && gameAccept(&g) && g.minute == 660);
+    MarketInventory items = {g.tools, g.cars};
+    marketSet(&items, GAME_CROWBAR, 1);
+    assert(gameOrganize(&g, 12, items.tools, items.cars, 9840, 53, 159));
+    assert(gameFinish(&g, 190, 215) && g.minute == 622 && g.day == 712897);
+    assert(!chaptersResume(c, &g));
+    assert(gameClear(&g, 62, 58 + 17 + 150 + 10 + 27) && g.minute == 884);
+    assert(chaptersResume(c, &g) && !shown);
+    assert(c->wallet.money == 12 && !c->wallet.stolen && c->loot[2] == 190);
+    assert(c->day == 712897 && c->minute == 884 && c->share == 62);
+    assert(c->room == 2 && !c->identityCard && !c->ending);
+    assert(c->burglaries == 1 && c->milestone == 1 && !campaignPending(c));
+    assert(c->contacts.jobOffers == 1 && c->contacts.people[0].capability == 186);
+    MarketContact *driver = marketContact(&c->contacts, 9840);
+    assert(driver->flags == (MARKET_JOB | MARKET_KNOWS | MARKET_FILE));
+    assert(marketShare(&c->contacts, 9840, 2) == 38);
+    assert(campaignResident(c, 9842) && campaignResident(c, 9840));
+    assert(campaignTaxi(c, 1) && campaignTaxi(c, 2) && !campaignTaxi(c, 10));
+    assert(campaignTaxi(c, 16) && campaignTaxi(c, 22) && campaignTaxi(c, 75));
+    assert(campaignBuilding(c, GAME_KIOSK)->completed && !campaignBuilding(c, GAME_KIOSK)->has);
+    assert(marketHas(&c->shop.owned, 9510) && marketHas(&c->shop.owned, 15));
+    assert(marketHas(&c->shop.stock, 9512) && !marketHas(&c->shop.stock, 9527));
+    assert(narrativeCount(&c->history, NARRATIVE_FREE_RIDE) == 1);
+    assert(narrativeCount(&c->history, narrativeLocation(8)->id) == 2);
+    assert(!narrativeCount(&c->history, NARRATIVE_SEARCH));
+    assert(narrativeCount(&c->history, 25165824) == 1 && narrativeCount(&c->history, 25427968) == 1);
+    assert(gameAdvance(&g, 8) && gameSettle(&g, 129));
+    assert(chaptersResume(c, &g));
+    assert(c->minute == 892 && c->wallet.money == 129 && !c->loot[2]);
+    assert(c->wallet.stolen == 190 && c->wallet.myStolen == 117);
+    assert(marketContact(&c->contacts, MARKET_MALOYA)->flags & MARKET_KNOWS);
+    chaptersNext(c, 0);
+    chaptersNext(c, 3);
+    assert(!shown && c->minute == 892);
+    return g;
+}
+
+static void job(Campaign *c, uint32_t id, unsigned number)
+{
+    assert(campaignInvestigate(c, id, 200, 1));
+    assert(marketRecruit(&c->contacts, 9840, 1));
+    marketContact(&c->contacts, 9840)->flags |= MARKET_CREW;
+    const PoliceReport report = {.escape = POLICE_ESCAPED, .minutes = 90};
+    uint8_t at = campaignFinish(c, id, number == 9 ? 10 : 15, 9840, &report, 0);
+    assert(at == (number == 3 ? 58 : 3));
+    uint32_t pending = campaignPending(c);
+    assert(pending);
+    if (number == 2 || number == 3)
+    {
+        nextButton = PAD_B;
+        chaptersNext(c, at);
+        assert(campaignPending(c) == pending);
+        at = LONDON_ROOM; // career menu retry, including job 3 at Victoria
+    }
+    chaptersNext(c, at);
+    assert(!campaignPending(c) && c->milestone == number && !narrativeCount(&c->history, NARRATIVE_SEARCH));
+    assert(narrativeCount(&c->history, pending) == 1);
+}
+
+static void throughFive(Campaign *c)
+{
+    job(c, 509006, 2);
+    assert(marketHas(&c->shop.stock, 9527));
+    job(c, 509002, 3);
+    assert(scenes[58]);
+    campaignRetain(c, CAMPAIGN_DOCUMENT, 0);
+    job(c, 509104, 4);
+    assert(narrativeCount(&c->history, 26738688) && !c->ending);
+    chaptersNext(c, 3);
+    assert(campaignBuilding(c, 509107)->has && !c->downingDocument);
+    job(c, 509009, 5);
+    assert(campaignTaxi(c, 61) && !c->inLove);
+    chaptersNext(c, LONDON_POLICE);
+    assert(narrativeCount(&c->history, 27000832));
+}
+
+static void throughEight(Campaign *c, int romance)
+{
+    if (romance)
+    {
+        chaptersNext(c, 62);
+        chaptersNext(c, 3);
+        chaptersNext(c, 58);
+        chaptersNext(c, 49);
+        assert(narrativeCount(&c->history, 30932992) && narrativeCount(&c->history, 31195136));
+        assert(c->ending == CAMPAIGN_DART);
+        return;
+    }
+    job(c, 509008, 6);
+    job(c, 509013, 7);
+    uint32_t before = c->wallet.money;
+    job(c, 509017, 8);
+    assert(c->wallet.money == before + 15000);
+    chaptersNext(c, 3);
+    assert(c->wallet.money == before + 15000);
+    assert(marketBuy(&c->shop, &c->wallet.money, 10, marketCar(10)->state) == MARKET_OK);
+}
+
+static void forced(Campaign *c, int romance)
+{
+    assert(c->phase == CAMPAIGN_TOWER_JOB && c->southEvents == 15 && c->southMinutes > 2100);
+    assert(campaignForced(c)->building == CAMPAIGN_TOWER && !marketHas(&c->shop.owned, 10));
+    assert(narrativeCount(&c->history, 40108032) == 1);
+    assert(narrativeCount(&c->history, 41418752) == !romance);
+    assert(narrativeCount(&c->history, 44040192) == romance);
+    unsigned before = shown;
+    chaptersNext(c, 3);
+    assert(shown == before);
+    assert(campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
+    chaptersNext(c, 66);
+    assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
+    Campaign failed = *c;
+    assert(campaignFinal(&failed, CAMPAIGN_STARFORD, POLICE_ESCAPED, 0));
+    before = shown;
+    chaptersEnding(&failed);
+    assert(shown > before && scenes[60]);
+    assert(campaignFinal(c, CAMPAIGN_STARFORD, POLICE_ESCAPED, 1));
+    before = shown;
+    chaptersEnding(c);
+    assert((shown > before) == romance && c->ending == (romance ? CAMPAIGN_WITH_SABIEN : CAMPAIGN_ALONE));
+}
+
+int main(void)
+{
+    Campaign c;
+    GameState game = importKiosk(&c);
+    ++game.loot;
+    assert(!chaptersResume(&c, &game));
+    throughFive(&c);
+    Campaign dart = c;
+    throughEight(&dart, 1);
+    Campaign solo = c;
+    throughEight(&solo, 0);
+    job(&solo, 509007, 9);
+    forced(&solo, 0);
+
+    // Without Gludo's badge, decline Dart's offer before meeting Sabien.
+    chaptersNext(&c, 61);
+    chaptersNext(&c, 3);
+    chaptersNext(&c, 58);
+    choice = 1;
+    chaptersNext(&c, 49);
+    assert(!c.ending && !choice);
+    chaptersNext(&c, 49);
+    assert(narrativeCount(&c.history, 35913728));
+    job(&c, 509008, 6);
+    assert(c.present);
+    chaptersNext(&c, 7);
+    assert(campaignBuilding(&c, CAMPAIGN_TOWER)->exactlyness == 175);
+    job(&c, 509013, 7);
+    chaptersNext(&c, 61);
+    job(&c, 509017, 8);
+    chaptersNext(&c, 61);
+    assert(c.inLove);
+    assert(marketBuy(&c.shop, &c.wallet.money, 10, marketCar(10)->state) == MARKET_OK);
+    Campaign family = c;
+    choice = 1;
+    job(&family, 509007, 9);
+    assert(family.ending == CAMPAIGN_FAMILY && !family.southStarted);
+    job(&c, 509007, 9);
+    forced(&c, 1);
+    puts("Chapters: cleared kiosk, London jobs, Dart, family, both Tower routes and Starford passed");
+    return 0;
+}

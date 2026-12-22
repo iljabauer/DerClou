@@ -30,6 +30,8 @@ if __name__ == '__main__':
     run('agency', 'agency', 'campaign', 'market', 'narrative', 'london')
     run('progress', 'progress', 'campaign', 'storage', 'market', 'narrative')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
+    run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
+        'police', 'buildings', 'progress', 'storage')
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
     run('organize', 'organize', 'game', 'market')
