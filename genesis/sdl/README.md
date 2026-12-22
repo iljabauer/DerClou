@@ -48,6 +48,8 @@ with A. B exits.
 
 This is a 60 Hz panel diagnostic with static street art. It skips the intro,
 investigation view, audio and campaign passwords. The kiosk uses the fixed 215-tick plan
-through `plan.c` without displaying the editor or replay. Canceling the trip,
+through `plan.c` without displaying the editor or replay. A loadout without
+a crowbar ends the preview at organization. Use the cartridge to play the
+axe and hammer route, open the safe or edit Justin's track. Canceling the trip,
 declining the offer or leaving organization ends the preview. Starford runs
 separately and exercises synchronization only.

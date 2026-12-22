@@ -119,6 +119,11 @@ static int adventure(const char *buttons)
     if (narrativePlay(NARRATIVE_BRIGGS, NULL, NULL, NULL) != londonSceneId(LONDON_PUB)) return 0;
     check(gameAccept(&game), "accept offer");
     if (!organize(&game)) return 0;
+    if (!gameRelation(&game, GAME_HAS, GAME_CROWBAR))
+    {
+        puts("The SDL preview uses the crowbar route. Use the cartridge for other kiosk plans.");
+        return 0;
+    }
     if (test) check(game.driver == 9840 && game.share == 53 && game.money == 12 && game.minute == 819,
                     "Justin White, 53%, GBP 12 at 13:39");
     kiosk(&game, &plan);

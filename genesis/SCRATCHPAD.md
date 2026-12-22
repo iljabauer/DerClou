@@ -2,6 +2,12 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## SDL panel diagnostic — 2026-12-22
+
+- The panel-only preview explains its fixed crowbar route when leaving
+  organization with other equipment. `sh genesis/sdl/run.sh --check` passed
+  both post-job paths at £129 and Starford 3/3. Use GX for the full editor.
+
 ## Confirming an unequipped plan — 2026-12-22
 
 - The original organization check permits the Fiat and driver without a
