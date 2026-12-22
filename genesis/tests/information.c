@@ -115,12 +115,28 @@ static void checkpoint(void)
     expect(9, 3, "Autos");
     expect(9, 3, "110");
     expect(10, 7, "> Justin White");
-    play(&c, "DDDADABBB");
+    play(&c, "DDDADALRASABBB");
     expect(4, 2, "> Hand");
     expect(5, 3, "> Brecheisen");
+    expect(6, 1, "< 1/4 >");
     expect(6, 3, "$6");
     expect(6, 4, "35");
     expect(6, 5, "67");
+    expect(7, 1, "< 4/4 >");
+    expect(7, 6, "Holzkiste");
+    expect(8, 1, "< 1/4 >");
+    expect(9, 4, "Gruft");
+    expect(9, 4, "01:00");
+    expect(9, 6, "Holzt" UE "r");
+    expect(9, 6, "00:15");
+    expect(9, 7, "Kasse");
+    expect(9, 7, "00:10");
+    expect(10, 4, "Schreibtisch");
+    expect(10, 8, "Kr" OE "hnungsstuhl");
+    expect(11, 4, "Kiste");
+    expect(11, 5, "grosser Koffer");
+    expect(11, 6, "00:11");
+    expect(12, 3, "> Brecheisen");
     // A taxi stop (Tante Emma) and an old target (kiosk) do not imply has.
     play(&c, "UUADUBB");
     expect(3, 0, "Geb" AE "ude");
@@ -139,6 +155,69 @@ static void checkpoint(void)
     play(&c, "UARBB");
     expect(2, 8, "$0");
     expect(3, 8, "$0");
+}
+
+static void tools(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    // Show each tool alone, even without the equipment or ability it needs.
+    unsigned equipment = 0, skills = 0, uses = 0;
+    for (unsigned id = MARKET_TOOL; id < MARKET_TOOL + MARKET_TOOLS; ++id)
+    {
+        c.shop.owned = (MarketInventory){0};
+        marketSet(&c.shop.owned, id, 1);
+        const MarketTool *tool = marketTool(id);
+        unsigned pages = (tool->useCount + 4) / 5;
+        char script[17] = "DDDAAA";
+        assert(pages <= 8);
+        memset(script + 6, 'A', pages);
+        strcpy(script + 6 + pages, "BB");
+        play(&c, script);
+        expect(5, 2, tool->name);
+        expect(6 + pages, 2, "> ");
+        if (!pages) assert(!strstr(screens[5][1], "/"));
+        unsigned row = 6;
+        for (unsigned i = 0; i < 2 && tool->required[i]; ++i)
+        {
+            expect(5, row, i ? "oder" : "Ben" OE "tigt");
+            expect(5, row++, marketTool(tool->required[i])->name);
+            ++equipment;
+        }
+        if (tool->ability)
+        {
+            expect(5, row, "Erfordert Wissen " UE "ber");
+            expect(5, row, tool->ability);
+            ++skills;
+        }
+        for (unsigned i = 0; i < tool->useCount; ++i)
+        {
+            unsigned screen = 6 + i / 5;
+            expect(screen, 2, tool->name);
+            expect(screen, 3, "Anzuwenden auf");
+            expect(screen, 4 + i % 5, tool->uses[i].name);
+            ++uses;
+        }
+        if (id == 9520)
+        {
+            expect(5, 6, "Batterie");
+            expect(5, 7, "Stromgenerator");
+            expect(5, 8, "Elektronik  20");
+            expect(6, 4, "Alarmanlage X3");
+            expect(6, 4, "00:37");
+            expect(6, 5, "Alarmanlage Z3");
+            expect(6, 5, "01:14");
+        }
+        if (id == 9515)
+        {
+            expect(5, 6, "Schutzanzug");
+            expect(5, 7, "Safes");
+            expect(5, 7, "90");
+            expect(6, 6, "Tresorraum");
+            expect(6, 6, "22:30");
+        }
+    }
+    assert(equipment == 7 && skills == 14 && uses == 56);
 }
 
 static void inventory(void)
@@ -225,6 +304,7 @@ static void tower(void)
 int main(void)
 {
     checkpoint();
+    tools();
     inventory();
     tower();
     puts("Campaign information: categories, access, paging, counters and panel bounds passed.");

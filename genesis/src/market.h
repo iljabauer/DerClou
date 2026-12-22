@@ -14,8 +14,17 @@ enum {
 // Immutable ROM. Names use panel.h's MENU.FNT encoding. Invalid IDs return null.
 typedef struct {
     const char *name;
+    uint16_t seconds; // Relation_break base time, before planner adjustments
+} MarketToolUse;
+
+typedef struct {
+    const char *name;
     uint16_t value;
     uint8_t picture, danger, volume, effect;
+    uint16_t required[2]; // alternative tool IDs, zero if absent
+    uint8_t minimum, useCount;
+    const char *ability; // null if no skill required
+    const MarketToolUse *uses;
 } MarketTool;
 
 typedef struct {

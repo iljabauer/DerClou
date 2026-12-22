@@ -141,6 +141,40 @@ static void player(const Campaign *c)
     field(7, "Einbr" UE "che", c->burglaries, 0);
 }
 
+// InitToolPresent: all Profi requirements fit below the three basic fields.
+// Repeat the tool name and time heading on each page of break targets.
+enum { USES_PER_PAGE = PAGE - 2 };
+static void toolDetails(const Campaign *c, unsigned id, const MarketTool *tool, unsigned page)
+{
+    if (!page)
+    {
+        field(3, "Wert", marketToolOffer(id, c->day + c->minute), '$');
+        field(4, "Verletzungsgefahr", tool->danger, 0);
+        field(5, "Lautst" AE "rke", tool->volume, 0);
+        unsigned row = 6;
+        for (unsigned i = 0; i < 2 && tool->required[i]; ++i)
+        {
+            label(3, row, i ? "oder" : "Ben" OE "tigt", PAPER);
+            label(20, row++, marketTool(tool->required[i])->name, GOLD);
+        }
+        if (tool->ability)
+        {
+            field(row, "Erfordert Wissen " UE "ber", tool->minimum, 0);
+            label(25, row, tool->ability, PAPER);
+        }
+        return;
+    }
+    label(3, 3, "Anzuwenden auf", GOLD);
+    label(34, 3, "mm:ss", GOLD);
+    unsigned first = (page - 1) * USES_PER_PAGE;
+    for (unsigned i = first; i < tool->useCount && i < first + USES_PER_PAGE; ++i)
+    {
+        unsigned row = 4 + i - first;
+        label(3, row, tool->uses[i].name, PAPER);
+        clockLabel(34, row, tool->uses[i].seconds, GOLD);
+    }
+}
+
 static void person(const Campaign *c, unsigned index, const MarketPerson *p, unsigned page)
 {
     if (!page)
@@ -263,7 +297,9 @@ static void details(const Campaign *c, unsigned category, unsigned index)
 {
     // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
     int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
-    unsigned pages = category == GENERAL ? 3 : category == TOOLS || private ? 1 : 2;
+    const MarketTool *tool = category == TOOLS ? marketTool(MARKET_TOOL + index) : 0;
+    unsigned pages = category == GENERAL ? 3 : private ? 1 : 2;
+    if (tool) pages = 1 + (tool->useCount + USES_PER_PAGE - 1) / USES_PER_PAGE;
     unsigned page = 0;
     for (;;)
     {
@@ -273,13 +309,7 @@ static void details(const Campaign *c, unsigned category, unsigned index)
         else if (category == GENERAL && !page) player(c);
         else if (category == BUILDINGS) building(c, index, page);
         else if (category == LOOT) loot(c, page);
-        else if (category == TOOLS)
-        {
-            const MarketTool *tool = marketTool(MARKET_TOOL + index);
-            field(3, "Wert", marketToolOffer(MARKET_TOOL + index, c->day + c->minute), '$');
-            field(4, "Verletzungsgefahr", tool->danger, 0);
-            field(5, "Lautst" AE "rke", tool->volume, 0);
-        }
+        else if (tool) toolDetails(c, MARKET_TOOL + index, tool, page);
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
         unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
                               PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));

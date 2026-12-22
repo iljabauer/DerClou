@@ -95,6 +95,15 @@ def london(game, saved, title):
     panel.text(52, 169, 'Justin White', panel.gold, 6)
     panel.text(52, 185, 'Autos', panel.paper, 6)
     panel.text(250, 185, '110', panel.gold, 6)
+    taps(game, 'B2DADAA', wait=25)  # owned tools → crowbar → first page of targets
+    panel.capture(game, 'Brecheisen')
+    panel.text(52, 156, 'Brecheisen', panel.gold, 6)
+    for row, name, duration in ((4, 'Holztür', '00:15'), (5, 'Kasse', '00:10')):
+        panel.text(52, 156 + row*8, name, panel.paper, 6)
+        panel.text(238, 156 + row*8, duration, panel.gold, 6)
+    taps(game, 'L2', wait=25)
+    panel.capture(game, 'last crowbar target')
+    panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
     struct.pack_into('>H', before, 724, 893)
     gx.check(gx.campaign(game) == before, 'information must charge exactly one minute')

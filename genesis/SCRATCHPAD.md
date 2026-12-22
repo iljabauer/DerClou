@@ -2,6 +2,17 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Tool requirements and base times — 2026-12-22
+
+- **Information → Eigene Werkzeuge** shows 7 equipment requirements,
+  14 skill thresholds and 56 target times across 28 tools. Use A or Start
+  for more, Left/Right to wrap pages and B to return. Times precede crew
+  adjustments. The skill numbers are on the original 0–255 scale.
+- An isolated comparison with Profi SDL `InitToolPresent` matched the
+  requirements, targets, times and order (`build/genesis/info-tools-d0Cwz6/`).
+  GX 50 Hz and BlastEm 60 Hz on `abf71cee` checked the crowbar's door
+  (00:15), till (00:10) and last page. Next: show these before buying.
+
 ## Waiting in London — 2026-12-22
 
 - Tap C for an hour or keep holding it for up to 16. Release C or press
