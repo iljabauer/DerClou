@@ -38,12 +38,33 @@ DRUMS = {
 }
 
 
-def rows(name):
+def opl_pitch(data, instrument, note, effect, previous):
+    # hsc_process_row truncates the effect and instrument offsets separately.
+    delta = (effect & 15) * 131 // 100
+    delta *= {1: 1, 2: -1}.get(effect >> 4, 0)
+    if note == 127 or (not note and not delta):
+        return None
+    if not note:
+        octave, number = previous
+        return octave, number + delta
+
+    # A new attack resets any accumulated slides and applies the patch offset.
+    base = instrument * 12
+    octave, key = divmod(note - 1, 12)
+    octave += {1: 0, 2: 1, 4: 2, 8: 3}[data[base] & 15]
+    number = OPL_NOTES[key] + (data[base + 11] >> 4) * 131 // 100
+    # The desktop's second slide check sees the decremented note.
+    return octave, number + delta * (2 if note == 1 else 1)
+
+
+def rows(name, pitches):
     # HSC layout and effect timing: src/sound/mxr_hsc.c. Keep the original
     # pattern order, including the three opening bass patterns of BAR2.
     data = (SOUNDS / (name + '.BK')).read_bytes()
     order = data[1536:1587].split(b'\xff', 1)[0]
     instruments = list(range(9))
+    # Keep the last pitch even on key-off: TITLE slides its release tails.
+    current = [None] * 9
     hat, kick = DRUMS.get(name, ((7,), (8,)))
     speed, fade = 2, 0
     for index, pattern in enumerate(order):
@@ -57,8 +78,7 @@ def rows(name):
             stop = False
             for source, (note, effect) in enumerate(zip(notes, effects)):
                 if note == 128:
-                    if name not in DEMO:
-                        instruments[source] = effect
+                    instruments[source] = effect
                 else:
                     if effect >= 0xf0:
                         speed = effect - 0xef
@@ -84,14 +104,13 @@ def rows(name):
                 note, effect = notes[source], effects[source]
                 if note == 128:
                     note, effect = 127, 0  # release before a patch change
-                if 0 < note < 127:
-                    # Preserve the AdLib octave when changing operator ratios.
-                    multiplier = data[instruments[source] * 12] & 15
-                    if intro and source in (0, 1, 2, 5, 7):
-                        multiplier = 2
-                    note += {1: 0, 2: 12, 4: 24, 8: 36}[multiplier]
-                    if note > 97:
-                        raise ValueError(f'{name}: FM note out of range')
+                pitch = opl_pitch(data, instruments[source], note, effect, current[source])
+                if pitch is not None:
+                    current[source] = pitch
+                    entry = (*pitch, note == 0)  # slide without retriggering
+                    note = pitches.setdefault(entry, len(pitches) + 1)
+                    if note >= 127:
+                        raise ValueError(f'{name}: too many distinct FM pitches')
                 volume = min(63, fade * 2) if fade else 255
                 if effect >> 4 == 12:
                     volume = (effect & 15) * 2
@@ -110,10 +129,12 @@ def rows(name):
 
 def pack(name):
     # ticks, drum bits + FM change mask, then one byte per changed voice.
-    # 0 holds; 127 releases; bit 7 adds a following attenuation byte.
+    # 1..126 index this cue's pitch table; 0 holds; 127 releases;
+    # bit 7 adds a following attenuation byte.
     stream = bytearray()
+    pitches = {}
     previous = 0
-    for ticks, drums, *voices in rows(name):
+    for ticks, drums, *voices in rows(name, pitches):
         flags = drums << 6
         payload = bytearray()
         for i, (note, level) in enumerate(zip(voices[::2], voices[1::2])):
@@ -133,20 +154,39 @@ def pack(name):
     if not stream:
         raise ValueError(f'{name}: empty score')
     stream.append(0)
-    return stream
+    return stream, list(pitches)
+
+
+def ym_pitch(octave, frequency, slide, clock):
+    # OPL clock / 72 vs YM clock / 144, plus one bit of F-number precision.
+    # DEALER and SND21 reach block 8: double the F-number in block 7.
+    block = min(octave, 7)
+    number = round((frequency << (octave - block)) * 4 * 3579545 / clock)
+    if not 0 < number < 2048:
+        raise ValueError(f'YM2612 F-number out of range: {number}')
+    return (slide << 15) | (block << 11) | number
 
 
 def generate(out):
-    # OPL and YM2612 F-numbers have different clock rates and binary scales.
-    for region, clock in [('ntsc', 7670454), ('pal', 7600489)]:
-        values = [round(n * 2 * 49716 * 144 / clock) for n in OPL_NOTES]
-        out.write(f'static const u16 {region}Notes[] = {{{", ".join(map(str, values))}}};\n')
+    offsets, table = {}, []
     for name in CHANNELS:
-        stream = pack(name)
+        stream, pitches = pack(name)
+        offsets[name] = len(table)
+        table.extend(pitches)
         out.write(f'static const u8 score_{name}[] = {{\n')
         for pos in range(0, len(stream), 24):
             out.write('    ' + ', '.join(map(str, stream[pos:pos + 24])) + ',\n')
         out.write('};\n')
+    for region, clock in [('ntsc', 7670454), ('pal', 7600489)]:
+        out.write(f'static const u16 {region}Notes[] = {{\n')
+        for pos in range(0, len(table), 12):
+            values = [ym_pitch(*pitch, clock) for pitch in table[pos:pos + 12]]
+            out.write('    ' + ', '.join(map(str, values)) + ',\n')
+        out.write('};\n')
+    out.write('static const u16 noteOffsets[] = {\n')
+    for name in CHANNELS:
+        out.write(f'    [MUSIC_{DEMO.get(name, name)}] = {offsets[name]},\n')
+    out.write('};\n')
     out.write('static const u8 *const tracks[] = {\n')
     for name in CHANNELS:
         out.write(f'    [MUSIC_{DEMO.get(name, name)}] = score_{name},\n')

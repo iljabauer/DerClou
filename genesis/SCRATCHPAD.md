@@ -1,5 +1,18 @@
 # Genesis port scratchpad
 
+## HSC detuning and slides — 2026-12-22
+
+- The converter stores each song's pitches in regional YM2612 tables.
+  Slides change the frequency without restarting the envelope, including
+  changes after key-off. Instrument offsets apply when a note starts.
+- `python3 -B genesis/tests/music.py` compared one loop of each of the
+  31 desktop HSC scores with register writes from the host-compiled cartridge
+  driver at 50 and 60 Hz. Matched 25,648 mapped attacks including 3,409
+  detuned notes, 853 slides, releases, drum timing and loop lengths.
+  TITLE still attacks at tick 8 and loops after 2,217 ticks. Six FM voices
+  omit 3,390 source attacks and use different patches. Next: repeat cue
+  and PCM tests in GX and listen on real hardware.
+
 ## Apple Silicon launcher check — 2026-12-22
 
 - After rebuilding the ROM, `./Play\ Genesis.command --check` rebuilds and

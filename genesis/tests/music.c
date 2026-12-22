@@ -22,12 +22,14 @@ int main(int argc, char **argv)
 
     short samples[HSC_BUFFER_SIZE];
     int started = 0, audible = 0;
-    printf("%u %d", HSC_BUFFER_SIZE, OPL_FREQUENCY);
+    printf("%u %d %d", HSC_BUFFER_SIZE, OPL_FREQUENCY, OPL_INTERNAL_FREQ);
     for (int i = 0; i < 12; ++i) printf(" %d", freq_table[i]);
     putchar('\n');
     for (int tick = 0; tick < 50 * 64 * 16; ++tick)
     {
         int index = h->hsc_index, line = h->hsc_line, pattern = h->pattern_table[index];
+        int previous[9];
+        for (int c = 0; c < 9; ++c) previous[c] = h->hsc_ch_note[c];
         MXR_ProcessInputHSC(input, samples, HSC_BUFFER_SIZE);
         for (unsigned i = 0; !audible && i < HSC_BUFFER_SIZE; ++i) audible = samples[i] != 0;
         if (index == h->hsc_index && line == h->hsc_line) continue;
@@ -50,14 +52,9 @@ int main(int argc, char **argv)
         {
             int note = h->pattern[pattern].note[c][line];
             int multiple = h->instrument[h->hsc_ch_inst[c]].car_am_vib_eg_ksr_multi & 15;
-            int detune = 0;
-            if (note && note < 127)
-            {
-                int key = (note - 1) % 12;
-                detune = h->hsc_ch_note[c] - freq_table[key];
-                note = h->hsc_ch_octave[c] * 12 + key + 1;
-            }
-            printf(" %d %d %d", note, multiple, detune);
+            /* Report actual frequency changes, including slides after key-off. */
+            if (!note && previous[c] != h->hsc_ch_note[c]) note = -1;
+            printf(" %d %d %d %d", note, multiple, h->hsc_ch_octave[c], h->hsc_ch_note[c]);
         }
         putchar('\n');
     }

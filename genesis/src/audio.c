@@ -27,7 +27,6 @@ void audioInit(void)
     PSG_reset();
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK2);
     YM2612_reset();
-    notes = IS_PAL_SYSTEM ? palNotes : ntscNotes;
     clockRate = IS_PAL_SYSTEM ? 500 : 600;
     bool taken = Z80_getAndRequestBus(TRUE);
     for (u16 i = 0; i < 6; i++)
@@ -51,6 +50,7 @@ void audioPlay(Music track)
 {
     if (track == MUSIC_TITLE) effectsStop();
     song = tracks[track];
+    notes = (IS_PAL_SYSTEM ? palNotes : ntscNotes) + noteOffsets[track];
     bool taken = Z80_getAndRequestBus(TRUE);
     resetVoices();
     YM2612_write(0, 0x2a); // restore DAC address before letting the Z80 run
@@ -79,14 +79,18 @@ static void playRow(void)
             note &= 0x7f;
         }
         if (!note) continue;
-        YM2612_writeReg(0, 0x28, key[i]);
-        if (note == 127) continue;
-        note--;
-        // DEALER and SND21 reach one note above block 7; double its F-number.
-        u16 pitch = note == 96 ? (7 << 11) | (notes[0] * 2) : ((note / 12) << 11) | notes[note % 12];
-        YM2612_writeReg(port, 0xa4 + channel, pitch >> 8);
+        if (note == 127)
+        {
+            YM2612_writeReg(0, 0x28, key[i]);
+            continue;
+        }
+        // Bit 15 marks a slide. Leave the key and envelope alone, including
+        // slides during release. The other bits are the two YM registers.
+        u16 pitch = notes[note - 1];
+        if (!(pitch & 0x8000)) YM2612_writeReg(0, 0x28, key[i]);
+        YM2612_writeReg(port, 0xa4 + channel, (pitch >> 8) & 0x3f);
         YM2612_writeReg(port, 0xa0 + channel, pitch & 255);
-        YM2612_writeReg(0, 0x28, 0x30 | key[i]);
+        if (!(pitch & 0x8000)) YM2612_writeReg(0, 0x28, 0x30 | key[i]);
     }
     YM2612_write(0, 0x2a);
     if (!taken) Z80_releaseBus();
