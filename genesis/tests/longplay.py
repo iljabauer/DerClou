@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Play Victoria Station through the Tower, Starford and ending in Genesis Plus GX.
+
+Run python3 -B genesis/tests/longplay.py after building the ROM. Uses the same
+local three-button libretro setup as cartridge.py. Only pad input drives play;
+checkpoints read the campaign saves in slot 2 and the final missions' crew.
+"""
+
+import argparse
+import ctypes as C
+import os
+from pathlib import Path
+import re
+import struct
+from tempfile import TemporaryDirectory
+from typing import NamedTuple
+
+import cartridge as gx
+
+
+class Job(NamedTuple):
+    building: int
+    target: str      # from the first unlocked building
+    driver: str      # Justin White in the changing driver roster
+    justin: str      # walk to the car
+    matt: str        # enter, take, return
+    pages: int       # A presses, starting with the police report
+    day: int
+    minute: int
+    share: int
+    money: int
+    loot: int
+    retained: int    # cumulative value of this loot ID
+
+
+# Two surveys each. Keep the crowbar and Fiat; the agent's advance after job
+# eight pays for the mandatory Jaguar without a single further dealer visit.
+JOBS = (
+    # Pink Villa
+    Job(509004, 'R2', 'RD2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
+        7, 712897, 1294, 62, 129, 9608, 20),
+    # Seniorenheim
+    Job(509005, 'R2', 'RD3', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
+        7, 712899, 68, 62, 129, 9602, 439),
+    # 221 B Baker Street
+    Job(509101, 'L5', 'RD3', 'D70', 'R4D25RD3RU2RU22RA2LD71',
+        5, 712899, 565, 62, 129, 9611, 10),
+    # Madame Tussaud
+    Job(509102, 'L5', 'R2D', 'L20', 'U3LU16A2D6LDLD12',
+        1, 712899, 767, 63, 129, 9602, 440),
+    # Downing Street 10
+    Job(509104, 'L3', 'R2D3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
+        1, 712899, 957, 63, 129, 9600, 50),
+    # Victoria & Albert Museum
+    Job(509016, 'L6', 'R2D3', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
+        5, 712899, 1156, 63, 15129, 9607, 1000),
+    # Old Curiosity Shop. The A presses include the flight and Southampton.
+    Job(509003, 'R', 'R2D3', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
+        37, 713521, 771, 25, 4779, 9606, 150),
+)
+
+
+def taps(game, route, wait=55):
+    keys = dict(U='up', D='down', L='left', R='right', A='a', B='b', C='c', S='start')
+    if not re.fullmatch(r'([UDLRABCS](?:[1-9][0-9]*)?)+', route):
+        raise ValueError(f'bad route: {route}')
+    for key, count in re.findall(r'([UDLRABCS])([0-9]*)', route):
+        # A crowbar action can take several preview slices on the 68000.
+        game.tap(*([keys[key]] * int(count or 1)), wait=55 if key in 'AC' else wait)
+
+
+def slot_two(sram):
+    # CA 1 layout in progress.c. GX exposes both bus lanes.
+    lanes = [bytes(sram)[i::2] for i in (0, 1)]
+    return next(lane for lane in lanes if lane[30720:30722] == b'DC')[10240:]
+
+
+def checkpoint(sram, number, job):
+    data = slot_two(sram)
+    index = job.building - (509081 if job.building >= 509101 else 509000)
+    phase = 3 if number == 9 else 0  # CAMPAIGN_TOWER_JOB / CAMPAIGN_LONDON
+    state = (struct.unpack_from('>IH', data, 3), tuple(data[13:18]),
+             struct.unpack_from('>I', data, 60)[0],
+             struct.unpack_from('>I', data, 306 + 4 * (job.loot - 9600))[0],
+             tuple(data[502 + 4 * index:506 + 4 * index]))
+    expected = ((job.day, job.minute), (job.share, number, number, phase, 0),
+                job.money, job.retained, (255, 10, 0, 1))
+    gx.check(data[:3] == b'CA\x01' and state == expected,
+             f'job {number} ({job.building}): expected {expected}, got {state}')
+
+
+def continuing_jobs(game, sram, title):
+    game.tap('c', 'down', 'a', wait=70)  # load the slot written by second_job
+    for number, job in enumerate(JOBS, 3):
+        if number == 9:
+            taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
+        taps(game, 'A' + job.target + 'ABABSA3' + job.driver + 'AS')
+        taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
+        game.tap('start')
+        game.frames(500, 'c')  # x32 until the report
+        game.frames(60)
+        game.tap(*(['a'] * job.pages), wait=55)
+        taps(game, 'CDA3')  # save, slot 2, overwrite, dismiss confirmation
+        checkpoint(sram, number, job)
+        print(f'{game.hz} Hz: job {number} ({job.building}), £{job.money}, '
+              f'loot {job.loot} £{job.retained}, campaign saved', flush=True)
+    game.tap('b', wait=55)
+    gx.check(game.screen() == title, 'return to title after Southampton')
+
+
+def world_offset(symbols):
+    for line in symbols.read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] == 'world':
+            address = int(fields[0], 16)
+            if address & 0xff0000 == 0xff0000:
+                return address & 0xffff
+    raise RuntimeError(f'missing career world in {symbols}')
+
+
+class Finale:
+    # Job starts with Crew. On 68000: a pointer, eight 42-byte actors, then
+    # ticks, alarmSecond, flags, calls, changes, patrols, alarmMinutes, result.
+    def __init__(self, game, world, starford):
+        self.game = game
+        self.world = world
+        self.clock = world + 4 + 8 * 42
+        self.starford = starford
+        self.duration = 1  # planner menu remembers the previous wait
+        game.tap('a', wait=100)
+        self.expect(0)
+
+    def ticks(self):
+        high, low = struct.unpack_from('=2H', self.game.ram, self.clock)
+        return high * 65536 + low
+
+    def expect(self, tick):
+        # A long wait may take many VBlanks per 16-tick preview slice.
+        for _ in range(250):
+            if self.ticks() >= tick:
+                break
+            self.game.frames(8)
+        gx.check(self.ticks() == tick, f'expected tick {tick}, got {self.ticks()}')
+        self.game.frames(12)
+
+    def wait(self, ticks):
+        # In Starford the partners have mandatory tracks: C starts at Wait,
+        # not Switch. Use the same seven durations as planner.c.
+        durations = (1, 3, 15, 30, 90, 180, 540)
+        for index in reversed(range(len(durations))):
+            n, ticks = divmod(ticks, durations[index])
+            for _ in range(n):
+                end = self.ticks() + durations[index]
+                delta = (index - self.duration) % len(durations)
+                move = 'R' * delta if delta <= 3 else 'L' * (7 - delta)
+                taps(self.game, ('C' if self.starford else 'CD') + move + 'A', wait=12)
+                self.duration = index
+                self.expect(end)
+
+    def route(self, keys, tick):
+        taps(self.game, keys, wait=12)
+        self.expect(tick)
+
+    def replay(self, tick, calls, expected_flags, positions):
+        self.game.tap('start', wait=30)
+        for _ in range(1500):
+            self.game.frames(16, 'c')
+            if self.ticks() >= tick:
+                break
+        self.game.frames(80)
+        self.expect(tick)
+        flags, actual, _, _, status = struct.unpack_from('=5H', self.game.ram, self.clock + 8)
+        gx.check(status & 255 == 1 and actual == calls and flags == expected_flags,
+                 f'at {tick}: status={status:#x} flags={flags:#x} calls={actual}')
+        for i, expected in enumerate(positions):
+            xy = struct.unpack_from('=2H', self.game.ram, self.world + 4 + i * 42 + 28)
+            gx.check(xy == expected, f'at {tick}: actor {i}, expected {expected}, got {xy}')
+
+
+def tower(game, world):
+    # tower.c: let the guard pass, go upstairs, open X3 and disable it.
+    plan = Finale(game, world, False)
+    for ticks in (180, 180, 90, 30, 15):
+        plan.wait(ticks)
+    plan.route('L11U4R116U32R15U8R16U35A', 756)
+    plan.route('L26U9LD3LUL33U3A', 848)
+    plan.route('A', 1022)
+    plan.route('CD4AR22D2RD2RU3R32', 1100)  # close X3, return to stairs
+    plan.wait(540)
+    plan.wait(180)
+    plan.route('A', 1844)
+    plan.route('L23D32L2D10LD10L107U2L9D34R41D4', 2119)
+    plan.replay(2120, 0, 0, [(104, 232)])
+
+
+def starford(game, world):
+    # starford_world.c: follow Briggs through the window, change both power
+    # panels and disable the alarm. Matt must stay here, not return to the car.
+    plan = Finale(game, world, True)
+    plan.wait(775)
+    plan.route('DRD13R2D83R177UR9A', 1080)
+    plan.route('R36U9RD3RU6R9U28A', 1197)
+    plan.route('A', 1275)
+    plan.route('D31L46U21L23U15L58U14L24UDA', 1533)
+    plan.route('A', 1611)
+    plan.route('R10UDA', 1638)
+    plan.route('A', 1788)
+    plan.wait(265)
+    plan.route('CDA', 2068)  # Ken at tick 2054
+    plan.wait(630)
+    plan.route('CDRA', 2713)  # Briggs at tick 2699
+    plan.wait(3076)
+    plan.route('CDRA', 5804)  # Briggs at tick 5790
+    # CREW_QUIET | CREW_LOUD, before policeResolve adds POLICE_EMERGENCY.
+    plan.replay(6090, 17, 0x42, [(203, 81), (299, 232), (289, 235), (275, 234)])
+
+
+def final_jobs(game, sram, title, world):
+    game.tap('c', 'down', 'a', wait=80)
+    tower(game, world)
+    taps(game, 'A15CDA3')  # no-Crown briefing, save at the hotel
+    data = slot_two(sram)
+    gx.check(data[16:18] == bytes([4, 0]) and not data[22] and
+             data[577:582] == bytes([1, 255, 0, 1, 0]),
+             'expected Tower complete without jewels and Starford available')
+    print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
+    starford(game, world)
+    epilogue = game.screen()
+    game.tap('start', wait=55)
+    credits = game.screen()
+    game.tap('b', wait=55)
+    gx.check(epilogue != credits and credits != title and game.screen() == title,
+             'expected epilogue, credits and return to title')
+    print(f'{game.hz} Hz: Starford 17 calls, tick 6090, credits and title OK', flush=True)
+
+
+def run(core, rom, symbols, hz):
+    with TemporaryDirectory() as directory:
+        game = gx.Console(core, hz, gx.read_symbols(symbols), directory)
+        lib = game.core
+        lib.retro_init()
+        info = gx.GameInfo(os.fsencode(rom), None, 0, None)
+        loaded = False
+        try:
+            loaded = lib.retro_load_game(C.byref(info))
+            gx.check(loaded, f'could not load {rom}')
+            lib.retro_set_controller_port_device(0, gx.PAD_3_BUTTON)
+            gx.check(lib.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
+            game.ram = game.memory(gx.SYSTEM_RAM)
+            sram = game.memory(gx.SAVE_RAM)
+            game.frames(120)
+            game.tap('start', wait=45)
+            title = game.screen()
+            gx.adventure(game, gx.read_route(), title, sram)
+            gx.second_job(game, sram, title)
+            continuing_jobs(game, sram, title)
+            final_jobs(game, sram, title, world_offset(symbols))
+        finally:
+            if loaded:
+                lib.retro_unload_game()
+            lib.retro_deinit()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
+    parser.add_argument('--core', type=Path, default=gx.CORE)
+    parser.add_argument('--rom', type=Path, default=gx.ROM)
+    parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
+    args = parser.parse_args()
+    run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
