@@ -27,20 +27,14 @@ static unsigned short press(unsigned short mask)
 
 static void heading(const Trip *trip, const char *title)
 {
-    unsigned short h = trip->clock.minute / 60, m = trip->clock.minute % 60;
-    char time[] = "00:00";
     char money[] = "$00";
-    time[0] += h / 10;
-    time[1] += h % 10;
-    time[3] += m / 10;
-    time[4] += m % 10;
     unsigned short cash = gameTripMoney(trip->events);
     money[1] += cash / 10;
     money[2] += cash % 10;
     panelClear();
     label(1, 0, title, GOLD);
     label(30, 0, money, PAPER);
-    label(34, 0, time, GOLD);
+    clockLabel(34, 0, trip->clock.minute, GOLD);
 }
 
 // TCMAIN.DAT portraits and story.c Say overrides (notably ST_31_OLD).

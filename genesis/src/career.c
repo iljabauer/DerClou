@@ -3,6 +3,7 @@
 #include "chapters.h"
 #include "followup.h"
 #include "mission.h"
+#include "observation_ui.h"
 #include "planner.h"
 #include "replay_effects.h"
 #include "password.h"
@@ -150,6 +151,7 @@ static void buildings(void)
         digits(26, 4, info->exactlyness);
         label(2, 5, "Polizei (Sek.)", PAPER);
         digits(26, 5, b->policeSeconds);
+        label(2, 7, "C: Objekt beobachten", GOLD);
         u16 pressed = choose("<>  A Besichtigen  START Plan  B Hotel", 0xffff);
         if (pressed & PAD_B) return;
         if (pressed & (PAD_LEFT | PAD_RIGHT))
@@ -164,6 +166,7 @@ static void buildings(void)
             // Condense a visit to one observation session in the cartridge UI.
             if (campaignInvestigate(&campaign, b->id, 128, 5)) campaignAdvance(&campaign, 60);
         }
+        else if (pressed & PAD_C) observationVisit(&campaign, b->id);
         else if (pressed & PAD_START)
         {
             if (!info->has || info->exactlyness < 128) notice("Zuerst das Objekt besichtigen!");
@@ -236,13 +239,16 @@ static void careerResume(void)
 {
     static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen", "Passwort anzeigen"};
     static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen", "Passwort anzeigen"};
+    static const char *const tower[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
+                                        "Tower beobachten", "Passwort anzeigen"};
     static const char *const onward[] = {"Reise fortsetzen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
     {
         const CampaignCrew *forced = campaignForced(&campaign);
         int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
-        u16 count = interrupted ? 2 : 4;
+        int atTower = forced && forced->building == CAMPAIGN_TOWER;
+        u16 count = interrupted ? 2 : atTower ? 5 : 4;
         if (row >= count) row = 0;
         travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
@@ -254,7 +260,7 @@ static void careerResume(void)
         }
         label(21, 0, "Geld: $", PAPER);
         digits(28, 0, campaign.wallet.money);
-        const char *const *menu = forced ? finale : interrupted ? onward : options;
+        const char *const *menu = atTower ? tower : forced ? finale : interrupted ? onward : options;
         for (u16 i = 0; i < count; ++i)
             label(3, i+2, menu[i], i == row ? GOLD : PAPER);
         label(1, row + 2, ">", GOLD);
@@ -277,8 +283,9 @@ static void careerResume(void)
                 else if (row == 1)
                 {
                     investigate(forced->building);
-                    if (forced->building == CAMPAIGN_TOWER) chaptersTowerSurvey(&campaign);
+                    if (atTower) chaptersTowerSurvey(&campaign, 0);
                 }
+                else if (atTower && row == 3) chaptersTowerSurvey(&campaign, 1);
                 else showCrew(forced);
             }
             else if (interrupted) chaptersNext(&campaign, LONDON_ROOM);

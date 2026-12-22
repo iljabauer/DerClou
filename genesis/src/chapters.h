@@ -23,8 +23,8 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location);
 // After campaignFinal commits the Tower, call once at 66 for Ken's briefing.
 void chaptersNext(Campaign *c, unsigned short location);
 
-// On returning from a Tower survey, apply knowledge and travel both ways.
-void chaptersTowerSurvey(Campaign *c);
+// Southampton round trip, including either the one-hour survey or the log.
+void chaptersTowerSurvey(Campaign *c, int timed);
 
 // Prison and deadlock only. Successful Starford runs use playEnding in
 // the caller. Family and Dart appear in chaptersNext.

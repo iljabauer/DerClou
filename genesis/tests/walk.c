@@ -17,6 +17,13 @@ static unsigned short held, here;
 static unsigned surveys, closed, frames;
 static uint32_t observed;
 static const Campaign *current;
+static int music;
+
+void streetObserve(int active)
+{
+    assert(active != music && londonBuildingId(here));
+    music = active;
+}
 
 void streetIllustration(unsigned short picture) { assert(picture); }
 void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
@@ -89,7 +96,7 @@ static void play(Campaign *c, const char *script)
     here = LONDON_NONE;
     current = c;
     walkLondon(c);
-    assert(!*keys);
+    assert(!*keys && !music);
 }
 
 static Campaign justin(void)
@@ -129,7 +136,26 @@ static void taxi(void)
     play(&c, "ADA" "DDDDADA" "AB"); // driver remembers last choice
     assert(here == 12 && c.minute == 1033 + 38 + 5 + 20);
     play(&c, "ADA" "AB"); // first stop is Postzug
-    assert(here == LONDON_TRAIN && strstr(rows[3], "Besichtigen"));
+    assert(here == LONDON_TRAIN && strstr(rows[3], "Beobachten") && strstr(rows[4], "Besichtigen"));
+}
+
+static void observe(void)
+{
+    Campaign c = justin();
+    play(&c, "ADADDDDA" "UUA" "BAB");
+    // At 15:30 the next scheduled event is the 15:50 Bobby. Acknowledging
+    // it with B ends the watch one minute later. No flat hour or map charge.
+    const CampaignBuilding *info = campaignBuilding(&c, 509001);
+    assert(c.minute == 951 && info->has && info->exactlyness == 10 && !surveys);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code) && passwordDecode(code, &c));
+    assert(c.minute == 951 && info->exactlyness == 10 && info->has);
+    printf("Tante Emma at 15:51: %s\n", code);
+    c = justin();
+    play(&c, "ADADDDDA" "UUA" "CAAB");
+    assert(c.day == 712898 && c.minute == 950 && info->exactlyness == 255 && info->strike);
+    assert(passwordEncode(&c, code) && passwordDecode(code, &c));
+    printf("Tante Emma after 24 hours: %s\n", code);
 }
 
 static void shops(void)
@@ -153,8 +179,8 @@ static void restrictions(void)
 {
     Campaign c;
     assert(campaignCheckpoint(&c, 63, 0, CAMPAIGN_LONDON, 0, 1));
-    play(&c, "ADAAB"); // Palace taxi unlocked; observation never grants plans
-    assert(here == 79 && !strstr(rows[4], "Besichtigen"));
+    play(&c, "ADAA" "UAAB"); // Palace guard refuses; observation never grants plans
+    assert(here == 79 && strstr(rows[4], "Beobachten") && !music);
     assert(!campaignBuilding(&c, 509107)->has);
     assert(campaignCheckpoint(&c, 1 | (1UL << 24), 0, CAMPAIGN_LONDON, 0, 1));
     play(&c, "AUAUAB"); // completed Postzug still reachable on foot
@@ -208,6 +234,7 @@ static void interrupts(void)
 int main(void)
 {
     tanteEmma();
+    observe();
     taxi();
     shops();
     restrictions();

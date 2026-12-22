@@ -2,6 +2,22 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Observation controls — 2026-12-22
+
+- Choose **Beobachten** outside a London target, press **C** on the hotel
+  target list or choose **Tower beobachten** at Southampton. A or Start
+  advances one report, B ends the watch and C runs the rest of the day.
+  Reports wait for input. During the initial search B stays pressed logically
+  until the first scheduled event. The one-hour **Besichtigen** shortcut
+  still grants 128 knowledge and 5 strike. The Palace guard grants neither.
+- GX and BlastEm, both regions, `4d47b1a3`: checked the patrol at 15:14
+  and Bobby at 15:50 against the menu font. Stopping at 15:51 after the
+  taxi ride gave knowledge 10, strike 5 (`CJAE8BG7ZEBH2ASFEZACDBJCSGL`).
+  A full watch from the hotel ended at 15:50 the next day with 255 for
+  both (`CJAE8BJ7YEBH2ASFEZACD999SA2`). Both passwords restored. GX also
+  restored the Tower watch after the return trip, day 713523 at 12:18.
+  Next: use the acquired knowledge inside the building.
+
 ## Observation timing — 2026-12-22
 
 - Host tests passed for the initial wait, patrols, knowledge, strike, midnight,

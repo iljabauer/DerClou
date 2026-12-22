@@ -9,6 +9,7 @@
 static unsigned shown, scenes[82], choice, nextButton, frame;
 static unsigned pictures[256];
 static const char *taps;
+void streetObserve(int active) { (void)active; }
 void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
 void streetIllustration(unsigned short picture)
 {
@@ -340,13 +341,24 @@ static void forced(Campaign *c, int romance)
     for (unsigned i = 0; i < 2; ++i)
     {
         uint32_t start = visit.day * 1440 + visit.minute;
-        chaptersTowerSurvey(&visit);
+        chaptersTowerSurvey(&visit, 0);
         uint32_t elapsed = visit.day * 1440 + visit.minute - start;
         assert(elapsed >= 1180 && elapsed <= 1718);
         assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->strike == 5 * (i+1));
         assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness == (romance || i ? 255 : 128));
         checkpoint(&visit);
     }
+    visit = *c;
+    uint32_t start = visit.day * 1440 + visit.minute;
+    taps = "BA"; // end the timed visit, acknowledge its summary
+    chaptersTowerSurvey(&visit, 1);
+    assert(!*taps && scenes[47]);
+    taps = 0;
+    uint32_t elapsed = visit.day * 1440 + visit.minute - start;
+    assert(elapsed >= 1120 && elapsed < 1658 + 1440);
+    assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness >
+           campaignBuilding(c, CAMPAIGN_TOWER)->exactlyness);
+    checkpoint(&visit);
     Campaign crown = *c;
     campaignRetain(&crown, CAMPAIGN_CROWN, 500000);
     assert(campaignFinal(&crown, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
@@ -362,7 +374,8 @@ static void forced(Campaign *c, int romance)
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
     checkpoint(c);
     Campaign failed = *c;
-    chaptersTowerSurvey(&failed);
+    chaptersTowerSurvey(&failed, 0);
+    chaptersTowerSurvey(&failed, 1);
     assert(!memcmp(&failed, c, sizeof failed));
     assert(campaignFinal(&failed, CAMPAIGN_STARFORD, POLICE_ESCAPED, 0));
     before = shown;

@@ -17,6 +17,7 @@ from tempfile import TemporaryDirectory
 
 import cartridge as cart
 import longplay
+import observation_ui
 from cartridge import check
 
 
@@ -252,15 +253,20 @@ class Profiler(cart.Console):
         self.finish('adventure')
         longplay.streets(self, codes[-1], title)
         self.finish('London streets')
+        visits = [observation_ui.london(self, codes[-1], title),
+                  observation_ui.full_day(self, codes[-1], title)]
+        self.finish('Observation')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
         longplay.continuing_jobs(self, codes, title)
         self.finish('jobs 3-9')
+        visits.append(observation_ui.tower(self, codes[-1], title))
+        self.finish('Tower visit')
         longplay.final_jobs(self, codes, title, world)
         self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits
 
 
 def profile(path, rom, symbols, hz, world):

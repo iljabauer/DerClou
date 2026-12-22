@@ -24,6 +24,15 @@ void panelStill(unsigned short index, unsigned short firstTile);
 void panelInit(unsigned short firstTile, unsigned short height);
 void panelClear(void);
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color);
+static inline void clockLabel(unsigned x, unsigned y, unsigned minute, unsigned color)
+{
+    char time[] = "00:00";
+    time[0] += minute / 600;
+    time[1] += minute / 60 % 10;
+    time[3] += minute % 60 / 10;
+    time[4] += minute % 10;
+    label(x, y, time, color);
+}
 // After labels, before panelShow: add the Say picture (0 centers text only).
 enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER };
 void panelPortrait(unsigned short picture, unsigned short hints);

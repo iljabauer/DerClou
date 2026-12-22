@@ -2,6 +2,7 @@
 #include "agency.h"
 #include "chapters.h"
 #include "investigate.h"
+#include "observation_ui.h"
 #include "panel.h"
 #include "travel.h"
 
@@ -11,7 +12,7 @@ static const uint8_t taxiOrder[] = {
     25, 81,45,41, 79,37,43, 61, 77,39,27, 70,29,31, 74,33,35, 72,14,
     75,16,22, 68,12,20,18,10, 1,2, 58,0
 };
-enum { PAGE = 6, SURVEY = LONDON_COUNT, TRADE, CANCEL_TAXI, SABIEN = 62 };
+enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, TRADE, CANCEL_TAXI, SABIEN = 62 };
 
 // Keep the GO order, including closed doors. Matt can reach the train on
 // foot even before it is a target, and the grave via Highgate (22).
@@ -33,20 +34,13 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
     {
         uint32_t id = londonBuildingId(here);
         const CampaignBuilding *info = campaignBuilding(c, id);
-        if (info && !info->completed && id != 509107UL && id != CAMPAIGN_TOWER &&
-            campaignTaxi(c, here == 23 ? 22 : here)) items[n++] = SURVEY;
+        if (info && !info->completed && id != CAMPAIGN_TOWER && campaignTaxi(c, here == 23 ? 22 : here))
+        {
+            items[n++] = OBSERVE;
+            if (id != 509107UL) items[n++] = SURVEY;
+        }
     }
     return n;
-}
-
-static void clockLabel(unsigned x, unsigned y, unsigned minute)
-{
-    char time[] = "00:00";
-    time[0] += minute / 600;
-    time[1] += minute / 60 % 10;
-    time[3] += minute % 60 / 10;
-    time[4] += minute % 10;
-    label(x, y, time, PAPER);
 }
 
 // Facades can have names longer than the panel. Keep the street address
@@ -83,7 +77,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
     const char *address = "";
     panelClear();
     place(here, 0, GOLD);
-    clockLabel(34, 0, c->minute);
+    clockLabel(34, 0, c->minute, PAPER);
     if (count > PAGE)
     {
         char page[] = "< 1/1 >";
@@ -96,6 +90,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         unsigned row = 2 + i - first, color = i == cursor ? GOLD : PAPER;
         if (i == cursor) label(1, row, ">", GOLD);
         if (items[i] == TRADE) label(3, row, "Handel", color);
+        else if (items[i] == OBSERVE) label(3, row, "Beobachten", color);
         else if (items[i] == SURVEY) label(3, row, "Besichtigen (1h)", color);
         else if (items[i] == CANCEL_TAXI) label(3, row, "...doch nicht!", color);
         else
@@ -105,7 +100,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         }
     }
     unsigned to = items[cursor];
-    if (to == SURVEY)
+    if (to == SURVEY || to == OBSERVE)
     {
         unsigned known = campaignBuilding(c, londonBuildingId(here))->exactlyness;
         char text[] = "Kenntnis: 000 / 255";
@@ -126,9 +121,9 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         else if (dest->openFrom || dest->openTo < 1439) label(2, 8, "Ge" OE "ffnet", PAPER);
         if (dest && (dest->openFrom || dest->openTo < 1439))
         {
-            clockLabel(15, 8, dest->openFrom);
+            clockLabel(15, 8, dest->openFrom, PAPER);
             label(21, 8, "-", PAPER);
-            clockLabel(23, 8, dest->openTo);
+            clockLabel(23, 8, dest->openTo, PAPER);
         }
     }
     unsigned held = padRead();
@@ -166,6 +161,7 @@ void walkLondon(Campaign *c)
             {
                 unsigned to = items[cursor];
                 if (to == TRADE) agencyVisit(c, here);
+                else if (to == OBSERVE) observationVisit(c, londonBuildingId(here));
                 else if (to == SURVEY)
                 {
                     uint32_t id = londonBuildingId(here);

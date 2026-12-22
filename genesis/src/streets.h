@@ -14,6 +14,9 @@ void streetIllustration(unsigned short picture);
 // Apply any explicit story music after loading the location's backdrop.
 void streetStoryMusic(unsigned long scene);
 
+// Keep the exterior animated while INVEST.BK plays; restore its cue on exit.
+void streetObserve(int active);
+
 // Optional: call once per frame while the London backdrop is visible.
 // Queues only tilemap changes. Safe after a failed streetDraw.
 void streetAnimate(void);

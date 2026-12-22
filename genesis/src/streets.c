@@ -63,6 +63,11 @@ static void playMusic(Music track)
     currentMusic = track;
 }
 
+void streetObserve(int observing)
+{
+    playMusic(observing ? MUSIC_INVEST : locationMusic(currentLocation));
+}
+
 void streetStoryMusic(unsigned long scene)
 {
     // story.c explicitly changes the score during these interruptions.

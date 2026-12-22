@@ -1,5 +1,6 @@
 #include "chapters.h"
 #include "followup.h"
+#include "observation_ui.h"
 #include "panel.h"
 #include "replay_effects.h"
 #include "streets.h"
@@ -189,14 +190,15 @@ static uint16_t draw(void *context, uint16_t limit)
 static uint8_t probability(void *context) { return draw(context, 255); }
 static uint8_t guest(void *context) { return draw(context, 10); }
 
-void chaptersTowerSurvey(Campaign *c)
+void chaptersTowerSurvey(Campaign *c, int timed)
 {
-    // tcDoneSouthhampton charges a journey in each direction. Use the same
-    // one-hour observation session as a London survey between those trips.
-    if (!c || !campaignInvestigate(c, CAMPAIGN_TOWER, 128, 5)) return;
+    // tcDoneSouthhampton charges a journey in each direction. Start the
+    // observation clock only once Matt has arrived at the Tower.
+    if (!c || !campaignInvestigate(c, CAMPAIGN_TOWER, timed ? 0 : 128, timed ? 0 : 5)) return;
     Visit visit = {(uint16_t)(c->day ^ c->minute ^ SOUTH), 0};
     campaignAdvance(c, 560 + draw(&visit, 270));
-    campaignAdvance(c, 60);
+    if (timed) observationVisit(c, CAMPAIGN_TOWER);
+    else campaignAdvance(c, 60);
     campaignEnterSouth(c, draw, &visit);
 }
 

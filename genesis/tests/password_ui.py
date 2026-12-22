@@ -35,6 +35,13 @@ CODE = (
 
 
 class Panel(gx.PanelStyle):
+    # The seven-line cartridge font shortens these descenders and uses a
+    # pound sign for $. Other glyphs retain the first seven MENU.FNT rows.
+    fitted = {'$': [6, 9, 8, 28, 8, 8, 31], ',': [0, 0, 0, 0, 4, 4, 8],
+              'g': [0, 0, 14, 18, 14, 2, 28], 'j': [4, 0, 4, 4, 4, 20, 8],
+              'p': [0, 0, 28, 18, 28, 16, 16], 'q': [0, 0, 14, 18, 14, 2, 2],
+              'y': [0, 0, 18, 18, 14, 2, 28]}
+
     def __init__(self, title):
         super().__init__(title)
         self.font = read_ilbm('MENU.FNT', indexed=True)
@@ -50,6 +57,8 @@ class Panel(gx.PanelStyle):
             row, col = divmod(ch - 32, 64)
             for dy in range(7):
                 bits = self.font[9*row + dy][5*col:5*col+5]
+                if text[i] in self.fitted:
+                    bits = [self.fitted[text[i]][dy] & bit for bit in (16, 8, 4, 2, 1)]
                 mask = [0, bits[0], *bits, 0] if width == 8 else [*bits, 0]
                 start = (y + dy)*320 + x + width*i
                 expected = [color if bit else self.ink for bit in mask]
