@@ -2,6 +2,30 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B1 — Campaign history and passwords — 2026-12-23
+
+- The London handoff carries visits, replies, actual hires, stock and the
+  dealer's identity and rate. Goldberg's route leaves the first taxi ride
+  available. Pooly's letter and the credits precede organization. Start
+  stops at the sailor's question; tested both answers and backtracking.
+- [V2 passwords](PASSWORDS.md) preserve full scene counts, replies, room,
+  taxi destinations and a nonzero 32-bit gameplay state. Eight V1 fixtures
+  upgrade with their original scripted history, unknown replies and initial
+  random state. Host checks covered checksum, field and padding errors,
+  unchanged state on rejection, and lengths from 31 characters (fresh) to
+  1,547 (synthetic stress, limit 1,600). The pre-organization test took 32;
+  its player checkpoint is C1. The main GX route took 63 after the kiosk,
+  120 after job nine. The 470-character V1 inventory grew to 518 over four pages.
+- `python3 -B genesis/tests/validate.py -j 7` passed (`validation-zkjd_6mw`).
+  GX and BlastEm checked cold restores of the 890-byte campaign at 50/60 Hz.
+  GX completed solo, Sabien and alternate routes; SDL comparisons passed.
+  Renamed the opening buffer to disambiguate the audio symbol in RAM tests.
+- ROM SHA-256 `cfe13178d04aee14bc66bf9ea8a212737e4c3cf16e81e97519e90167ff02ca9a`;
+  2,589,640 bytes linked, 2,621,440 padded, 1,604,664 free before padding.
+  Work RAM: 30,646 static, 19,770 minimum free heap, estimated stack
+  2,208/2,204 bytes at 60/50 Hz. No extra VRAM. No physical hardware test.
+  Next: B2, use the saved state for gameplay draws.
+
 ## A5 — Title and extras — 2026-12-23
 
 - The title offers a new game and intro replay. Removed solo practice;

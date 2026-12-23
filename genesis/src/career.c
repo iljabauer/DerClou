@@ -209,7 +209,8 @@ static void visit(void)
         else if (key & (PAD_A | PAD_C))
         {
             campaignAdvance(&campaign, key & PAD_C ? 60 : 10);
-            chaptersNext(&campaign, nr);
+            u16 stop = chaptersNext(&campaign, nr);
+            if (stop != LONDON_NONE) narrativeRecord(&campaign.history, londonSceneId(stop));
             return;
         }
         else if (key & PAD_START)

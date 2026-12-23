@@ -15,10 +15,12 @@ def state(game, offset=732):
 
 def restore(game, title, offset=732):
     before = state(game, offset)
+    saved = gx.campaign(game)
     code = gx.password(game)
     taps(game, 'B')
     check(game.screen() == title, 'observation did not return to title')
     gx.enter(game, code)
+    gx.same_campaign(saved, gx.campaign(game), 'observation restore')
     check(state(game, offset) == before, f'observation changed on restore: {code}')
     taps(game, 'B')
     check(game.screen() == title, 'restored campaign did not return to title')
@@ -28,7 +30,7 @@ def restore(game, title, offset=732):
 def london(game, saved, title):
     panel = Panel(title)
     gx.enter(game, saved)
-    taps(game, 'D2ASADAD4AU2A', wait=25)  # hotel, taxi, Tante Emma, Beobachten
+    taps(game, 'D2ASADA4D4AU2A', wait=25)  # hotel, first taxi, Tante Emma, Beobachten
     panel.capture(game, 'Tante Emma')
     panel.text(40, 169, '15:50', panel.gold, 6)
     panel.text(82, 169, 'Bobby macht Routinegang', panel.gold, 6)
@@ -37,7 +39,7 @@ def london(game, saved, title):
     check(state(game) == report, 'clock advanced while reading the log')
     taps(game, 'BA')  # end watch; acknowledge the summary
     early = state(game)
-    check(early == (712897, 951, 10, 5, 1, 0), f'early stop: {early}')
+    check(early == (712897, 951, 10, 1, 1, 0), f'early stop: {early}')
     taps(game, 'B')
     code = restore(game, title)
     print(f'{game.hz} Hz: Bobby at 15:50, stopped at 15:51: {early}, {code}', flush=True)
@@ -67,11 +69,11 @@ def full_day(game, saved, title):
 
 def interior(game, saved, title):
     gx.enter(game, saved)
-    taps(game, 'D2ASADAD4AADA', wait=25)
+    taps(game, 'D2ASADA4D4AADA', wait=25)
     unknown = game.screen()
-    check(state(game) == (712897, 935, 0, 0, 0, 0), 'entering Tante Emma granted knowledge')
+    check(state(game) == (712897, 945, 0, 0, 0, 0), 'entering Tante Emma granted knowledge')
     taps(game, 'BUA')
-    check(state(game)[1] == 961, 'wrong LOOK or exit charge')
+    check(state(game)[1] == 971, 'wrong LOOK or exit charge')
     taps(game, 'UABDADA')  # one quick survey; return to the same interior
     door = game.screen()
     check(door != unknown, 'partial knowledge did not reveal the door')
@@ -79,7 +81,7 @@ def interior(game, saved, title):
     check(door == game.screen(), 'more than one accessible object with 128 knowledge')
     taps(game, 'BUA')
     end = state(game)
-    check(end == (712897, 1052, 128, 5, 1, 0), f'LOOK changed investigation: {end}')
+    check(end == (712897, 1062, 128, 5, 1, 0), f'LOOK changed investigation: {end}')
     taps(game, 'BB')
     check(game.screen() == title, 'interior did not return to title')
     print(f'{game.hz} Hz: interior LOOK at 0 and 128 knowledge, 19 minutes each', flush=True)

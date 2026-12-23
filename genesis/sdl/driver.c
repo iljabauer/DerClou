@@ -151,7 +151,7 @@ int main(int argc, char **argv)
     if (test)
     {
         check(adventure("AAAAAAAAA" "D" "AAAAA"), "full adventure");
-        check(adventure("SAAA"), "Start shortcut");
+        check(adventure("SDAAAAA"), "Start stops at the sailor choice");
     }
     else if (!radio) adventure(NULL);
     if (radio || test)

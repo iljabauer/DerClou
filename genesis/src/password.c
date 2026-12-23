@@ -1,15 +1,19 @@
 #include "password.h"
 
-// V1 uses the Profidisk item, building and narrative table order and the
-// scripted defaults below. Changes to either require a new version.
+// Both versions use Profidisk table order and scripted compression defaults.
+// Changing either requires a new version. V1 is read-only; V2 also covers
+// fresh campaigns, exact visit counts, confirmed answers and gameplay RNG.
 // Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
 const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-enum { VERSION = 1, FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
+enum { VERSION = 2, V1_MAX = 1040, FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
 static Campaign stage;
 
-// Worst case: wide counters and full masks, every optional scene, and all
-// three lists full (including each list's terminating bit).
-_Static_assert(5 * (PASSWORD_MAX - 2) >= 366 + NARRATIVE_SCENES +
+// Wide amounts, full masks and all three lists (including terminators).
+// V2 adds RNG, answers, room, optional taxi mask and a history selector.
+// A dense history takes at most 1 presence + 3 prefix + 16 bits per scene.
+_Static_assert(NARRATIVE_SCENES <= 256, "history index");
+_Static_assert(5 * (PASSWORD_MAX - 2) >= 366 + 32 + 27 + 2 + 1 + LONDON_COUNT +
+               1 + 20 * NARRATIVE_SCENES +
                41 * MARKET_LOOTS + 23 * 28 + 35 * MARKET_PEOPLE, "password buffer");
 
 // Compression defaults from the Justin/Maloya tutorial route (driver.json).
@@ -111,9 +115,8 @@ static uint32_t mask(Bits *b, uint32_t v, unsigned width)
     return result;
 }
 
-// Preserve one-shot story events, including interrupted flight and the
-// agent's advance. Ordinary location visit counts have no gameplay effect.
-static void history(Bits *b, const Campaign *src)
+// Legacy codes only described one-shot interrupts beyond the checkpoint.
+static void historyV1(Bits *b)
 {
     for (unsigned i = 0; i < NARRATIVE_SCENES; ++i)
     {
@@ -128,10 +131,8 @@ static void history(Bits *b, const Campaign *src)
             if (p < s && !stage.history.count[p - narrativeScenes]) break;
         }
         if (j == s->required)
-            stage.history.count[i] = field(b, src->history.count[i] != 0, 1);
+            stage.history.count[i] = field(b, 0, 1);
     }
-    if (stage.phase == CAMPAIGN_LONDON && narrativeCount(&stage.history, 31981568UL))
-        stage.taxi[61 / 8] |= 1u << (61 % 8);
 }
 
 // Sparse lists use a presence bit followed by an ascending index. Reject
@@ -142,6 +143,82 @@ static unsigned next(Bits *b, unsigned i, unsigned end, unsigned width)
     unsigned index = field(b, i, width);
     if (index < i || index >= end) { b->error = 1; return end; }
     return index;
+}
+
+// XOR against the checkpoint so a visit can also *clear* a scripted default.
+// A single toggle costs one bit, 2..4 cost three, larger changes use 16 more.
+static unsigned counter(Bits *b, unsigned delta)
+{
+    if (!field(b, delta != 1, 1)) return 1;
+    unsigned n = field(b, delta >= 2 && delta <= 4 ? delta - 2 : 3, 2);
+    if (n < 3) return n + 2;
+    unsigned value = field(b, delta, 16);
+    if (value <= 4) b->error = 1;
+    return value;
+}
+
+// Use sorted 8-bit indices with presence bits and a terminator until a
+// bitmap is cheaper. Both forms cover all locations and repeatable events.
+static void historyV2(Bits *b, const Campaign *src)
+{
+    const uint16_t *from = src->history.count;
+    uint16_t *to = stage.history.count;
+    unsigned changes = 0;
+    if (b->out)
+        for (unsigned i = 0; i < NARRATIVE_SCENES; ++i)
+            changes += from[i] != to[i];
+    unsigned dense = field(b, 9 * changes + 1 >= NARRATIVE_SCENES, 1);
+    changes = 0;
+    for (unsigned i = 0; !b->error; ++i)
+    {
+        if (dense)
+        {
+            if (i == NARRATIVE_SCENES) break;
+            if (!field(b, from[i] != to[i], 1)) continue;
+        }
+        else
+        {
+            if (b->out) while (i < NARRATIVE_SCENES && from[i] == to[i]) ++i;
+            i = next(b, i, NARRATIVE_SCENES, 8);
+            if (i == NARRATIVE_SCENES) break;
+        }
+        to[i] ^= counter(b, from[i] ^ to[i]);
+        ++changes;
+    }
+    if (dense != (9 * changes + 1 >= NARRATIVE_SCENES)) b->error = 1;
+}
+
+static unsigned answer(Bits *b, unsigned value, unsigned last)
+{
+    unsigned n = field(b, value, last > 3 ? 3 : 2);
+    if (n > last) b->error = 1;
+    return n;
+}
+
+static void choices(Bits *b, CampaignChoices *q, const CampaignChoices *p)
+{
+    q->hotel = answer(b, p->hotel, 5);
+    q->name = answer(b, p->name, 5);
+    q->gludo = answer(b, p->gludo, 4);
+    q->danner = answer(b, p->danner, 3);
+    q->sailor = answer(b, p->sailor, 2);
+    q->briggs = answer(b, p->briggs, 2);
+    q->monastery = answer(b, p->monastery, 2);
+    q->pooly = answer(b, p->pooly, 3);
+    q->raid = answer(b, p->raid, 3);
+    q->dart = answer(b, p->dart, 2);
+    q->confession = answer(b, p->confession, 2);
+    q->kioskDealer = answer(b, p->kioskDealer, MARKET_DEALERS);
+}
+
+static void taxis(Bits *b, const Campaign *src)
+{
+    unsigned changed = 0;
+    for (unsigned i = 0; i < sizeof stage.taxi; ++i)
+        changed |= src->taxi[i] != stage.taxi[i];
+    if (!field(b, changed, 1)) return;
+    for (unsigned i = 0; i < LONDON_COUNT; i += 8)
+        stage.taxi[i/8] = field(b, src->taxi[i/8], LONDON_COUNT - i < 8 ? LONDON_COUNT - i : 8);
 }
 
 static void extras(Bits *b, const Campaign *src)
@@ -199,23 +276,69 @@ static void extras(Bits *b, const Campaign *src)
 
 static int transfer(Bits *b, const Campaign *src)
 {
-    if (field(b, VERSION, 4) != VERSION) return 0;
+    unsigned version = field(b, VERSION, 4);
+    if (version != VERSION && (version != 1 || b->limit > (V1_MAX - 2) * 5)) return 0;
     uint32_t completed = 0;
     if (b->out)
         for (unsigned i = 0; i < 28; ++i)
+        {
+            if (src->buildings[i].completed > 1) return 0;
             if (i != TOWER && src->buildings[i].completed) completed |= 1UL << i;
+        }
     completed = mask(b, completed, 28);
     unsigned pending = field(b, src->burglaries - src->milestone, 1);
     unsigned phase = field(b, src->phase, 3);
     unsigned love = field(b, src->inLove, 1);
-    // The ring route can also take a taxi before meeting Briggs. Without
-    // a completed kiosk, store the free ride in the ordinary event history.
-    int kiosk = field(b, (completed & 1) && narrativeCount(&src->history, NARRATIVE_FREE_RIDE), 1);
-    if (b->error || !campaignCheckpoint(&stage, completed, pending, phase, love, kiosk) ||
-        (b->out && stage.burglaries != src->burglaries)) return 0;
-
-    if (kiosk) tutorialDefaults();
-    history(b, src);
+    // V1 selected the tutorial defaults by completed kiosk AND free ride.
+    // V2 knows Briggs's answer even before the first burglary. Never infer
+    // an answer from a taxi ride, the payout, or a later visit to the kiosk.
+    int postBriggs = version == 1 || field(b, narrativeCount(&src->history, NARRATIVE_BRIGGS) != 0, 1);
+    CampaignChoices answers = {0};
+    uint32_t rng = CAMPAIGN_INITIAL_RNG;
+    int accepted;
+    if (version == 1)
+    {
+        accepted = field(b, 0, 1);
+        if (accepted && !(completed & 1)) return 0;
+    }
+    else
+    {
+        rng = field(b, src->rng, 32);
+        choices(b, &answers, &src->choices);
+        accepted = answers.briggs == 1;
+        if (!rng) return 0;
+    }
+    if (b->error) return 0;
+    if (postBriggs)
+    {
+        if (!campaignCheckpoint(&stage, completed, pending, phase, love, accepted)) return 0;
+        if (accepted && (completed & 1)) tutorialDefaults();
+    }
+    else
+    {
+        if (completed || pending || phase || love) return 0;
+        campaignInit(&stage);
+    }
+    if (b->out && (stage.burglaries != src->burglaries ||
+                   stage.buildings[TOWER].completed != src->buildings[TOWER].completed)) return 0;
+    if (version == 1)
+    {
+        if (accepted) narrativeRecord(&stage.history, NARRATIVE_FREE_RIDE);
+        historyV1(b);
+    }
+    else
+    {
+        stage.rng = rng;
+        stage.choices = answers;
+        stage.room = field(b, src->room, 2);
+        if (b->error || stage.room > 2) return 0;
+        historyV2(b, src);
+        if (b->error || postBriggs != (narrativeCount(&stage.history, NARRATIVE_BRIGGS) != 0) ||
+            (pending && !narrativeCount(&stage.history, NARRATIVE_SEARCH))) return 0;
+    }
+    if (stage.phase == CAMPAIGN_LONDON && narrativeCount(&stage.history, 31981568UL))
+        stage.taxi[61 / 8] |= 1u << (61 % 8);
+    if (version == VERSION) taxis(b, src);
     stage.day = FIRST_DAY + amount(b, src->day - FIRST_DAY);
     stage.minute = field(b, src->minute, 11);
     stage.wallet.money = amount(b, src->wallet.money);
@@ -244,6 +367,11 @@ static int transfer(Bits *b, const Campaign *src)
             (t > 2100) != (phase >= CAMPAIGN_TOWER_JOB)) return 0;
         stage.southEvents = (t > 420) | ((t > 1020) << 1) | ((t > 1500) << 2) | ((t > 2100) << 3);
     }
+    // Refuse to silently discard inconsistent derived or phase-specific state.
+    if (b->out && (src->residents[MARKET_PEOPLE / 8] >> (MARKET_PEOPLE % 8) ||
+                   src->southEvents != stage.southEvents || src->southMinutes != stage.southMinutes ||
+                   src->southStarted != stage.southStarted || src->jewels != stage.jewels ||
+                   src->suitcase != stage.suitcase)) return 0;
     stage.shop.owned.tools ^= mask(b, src->shop.owned.tools ^ stage.shop.owned.tools, MARKET_TOOLS);
     stage.shop.owned.cars = mask(b, src->shop.owned.cars, MARKET_CARS);
     stage.shop.stock.cars &= ~stage.shop.owned.cars;
@@ -263,8 +391,7 @@ static int transfer(Bits *b, const Campaign *src)
 unsigned passwordEncode(const Campaign *c, char code[PASSWORD_MAX + 1])
 {
     Bits b = {.out = code, .limit = (PASSWORD_MAX - 2) * 5};
-    if (!c || !code || c->ending || !narrativeCount(&c->history, NARRATIVE_BRIGGS) ||
-        !transfer(&b, c)) return 0;
+    if (!c || !code || c->ending || !transfer(&b, c)) return 0;
     unsigned n = (b.bit + 4) / 5;
     for (unsigned i = 0; i < n; ++i) code[i] = passwordAlphabet[(unsigned)code[i]];
     unsigned crc = checksum(code, n);

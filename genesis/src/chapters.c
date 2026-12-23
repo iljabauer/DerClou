@@ -8,42 +8,64 @@
 
 enum { LISSON = 61, SABIEN = 62, SOUTH = 63, STARFORD = 66 };
 
-// Rebuild the SDL opening without playing it twice. The short GameState
-// saves the outcome but not the individual counts (reference/pc_story.json).
+// Apply only the effects of completed scenes. The travel panels have
+// already collected each answer and charged the actual elapsed time.
+typedef struct {
+    Campaign *campaign;
+    const Opening *route;
+} Arrival;
+
 static int opening(void *context, const NarrativeEvent *e)
 {
+    Arrival *a = context;
     if (e->kind == NARRATIVE_CHOICE)
-        return e->text == narrativeText("HOTEL_MATT_2"); // reserve, Goldberg, accept Briggs
-    campaignOpening(context, e);
+    {
+        const Opening *o = a->route;
+        if (e->text == narrativeText("HOTEL_MATT_1")) return (int)o->hotel - 1;
+        if (e->text == narrativeText("HOTEL_MATT_2")) return (int)o->name - 1;
+        if (e->text == narrativeText("POLI_MATT_1")) return (int)o->gludo - 1;
+        if (e->text == narrativeText("DANNER_2")) return (int)o->danner - 1;
+        return e->text == narrativeText("BRIGGS_MATT_3") ? 0 : -1;
+    }
+    campaignOpening(a->campaign, e);
     return 0;
 }
 
-static void record(Campaign *c, uint8_t location)
+static int arrivalToPub(Campaign *c, const GameState *game)
 {
-    narrativeRecord(&c->history, narrativeLocation(location)->id);
-}
-
-static int arrivalToPub(Campaign *c, unsigned char trip)
-{
+    const Opening *o = game->opening;
+    if (!o || !o->receptions) return 0;
+    unsigned trip = game->trip;
+    Arrival a = {c, o};
     campaignInit(c);
-    if (!narrativePlay(NARRATIVE_ARRIVAL, 0, opening, c) ||
-        !narrativePlay(NARRATIVE_HOTEL, 0, opening, c) ||
-        !narrativePlay(NARRATIVE_MAMI, 0, opening, c)) return 0;
-    // Restore one-shot events and their contacts on both Briggs branches.
-    // Danner's residency depends on Matt's balance *at the meeting*. Room
-    // payment and the optional police loan are already in the trip balance.
-    if ((trip & GAME_FREE_RIDE) && !narrativePlay(NARRATIVE_FREE_RIDE, 0, opening, c)) return 0;
-    if ((trip & GAME_BADGE) && !narrativePlay(NARRATIVE_GLUDO, 0, opening, c)) return 0;
+    c->choices.hotel = o->hotel;
+    c->choices.name = o->name;
+    c->choices.gludo = o->gludo;
+    c->choices.danner = o->danner;
+    if (!narrativePlay(NARRATIVE_ARRIVAL, 0, opening, &a)) return 0;
+    if (o->hotel && !narrativePlay(NARRATIVE_HOTEL, 0, opening, &a)) return 0;
+    if ((trip & GAME_FREE_RIDE) && !narrativePlay(NARRATIVE_FREE_RIDE, 0, opening, &a)) return 0;
+    if ((trip & GAME_BADGE) && !narrativePlay(NARRATIVE_GLUDO, 0, opening, &a)) return 0;
     if (trip & GAME_DANNER)
     {
         NarrativeFacts facts = {.money = trip & GAME_GIFT ? 3 : 13};
-        if (!narrativePlay(NARRATIVE_DANNER, &facts, opening, c)) return 0;
+        if (!narrativePlay(NARRATIVE_DANNER, &facts, opening, &a)) return 0;
     }
-    c->wallet.money = gameTripMoney(trip);
-    record(c, LONDON_STATION);
-    record(c, LONDON_HOLLAND);
-    record(c, LONDON_ROOM);
-    record(c, LONDON_HOLLAND);
+    if (trip & GAME_PAID_ROOM)
+    {
+        NarrativeFacts facts = {.money = c->wallet.money, .room = c->room};
+        if (!narrativePlay(NARRATIVE_HOTEL, &facts, opening, &a)) return 0;
+    }
+    if (c->room != 2 || c->wallet.money != gameTripMoney(trip) ||
+        !narrativePlay(NARRATIVE_MAMI, 0, opening, &a)) return 0;
+    c->history.count[narrativeScene(NARRATIVE_HOTEL) - narrativeScenes] = o->receptions;
+    for (unsigned i = 0; i < LONDON_COUNT; ++i)
+    {
+        if (!o->visits[i]) continue;
+        const NarrativeScene *place = narrativeScene(londonSceneId(i));
+        if (!place || place->location != (int)i) return 0;
+        c->history.count[place - narrativeScenes] = o->visits[i];
+    }
     return 1;
 }
 
@@ -78,12 +100,14 @@ int chaptersDecline(Campaign *c, const GameState *game)
     if (!c || !game || game->events != (GAME_ARRIVED | GAME_MET_BRIGGS | GAME_ADVENTURE) ||
         !gameValid(game)) return 0;
     Refusal r = {0};
-    if (!narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r) || !arrivalToPub(c, game->trip)) return 0;
+    if (!narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r) || !arrivalToPub(c, game)) return 0;
     c->day = game->day;
     c->minute = game->minute;
     c->wallet.money = game->money;
     r.commit = c;
     uint32_t next = narrativePlay(NARRATIVE_BRIGGS, 0, refusal, &r);
+    c->choices.briggs = 2;
+    c->choices.monastery = r.evil + 1;
     if (next != narrativeLocation(LONDON_HOLLAND)->id) return 0;
     travelScene(LONDON_HOLLAND);
     return 1;
@@ -105,34 +129,16 @@ static void learned(Campaign *c, uint16_t person)
     }
 }
 
-static void sale(Campaign *c, const GameState *game)
+static int sale(Campaign *c, const GameState *game)
 {
-    // settle() stores the balance, not the dealer. Match its fixed draws
-    // against the retained equipment budget; prefer the reference Maloya
-    // sale if intervening trades make the dealer ambiguous.
+    const Opening *o = game->opening;
     uint32_t *cash = &c->loot[GAME_CASH - MARKET_LOOT];
-    uint8_t type = marketLoot(GAME_CASH)->type;
-    MarketQuote quote = {0};
-    for (unsigned i = 0; i < MARKET_DEALERS; ++i)
-    {
-        const MarketDealer *dealer = &marketDealers[i];
-        int reference = dealer->person == MARKET_MALOYA;
-        MarketQuote q = marketQuote(&c->contacts, dealer->location, type, dealer->base[type] / (reference ? 4 : 8));
-        unsigned offer = marketLootOffer(*cash, q.rate);
-        if (!offer) continue;
-        if (reference) quote = q;
-        if (c->wallet.money + marketPayout(offer, game->share) == game->money)
-        {
-            quote = q;
-            break;
-        }
-    }
-    if (marketSellLoot(&c->contacts, &c->wallet, quote, GAME_CASH, cash, game->share))
-    {
-        marketContact(&c->contacts, marketDealer(quote.location)->person)->flags |= MARKET_KNOWS;
-        record(c, LONDON_HOLLAND);
-        record(c, quote.location);
-    }
+    MarketQuote quote = {o->dealer, marketLoot(GAME_CASH)->type, o->rate};
+    if (!marketSellLoot(&c->contacts, &c->wallet, quote, GAME_CASH, cash, game->share)) return 0;
+    const MarketDealer *dealer = marketDealer(quote.location);
+    marketContact(&c->contacts, dealer->person)->flags |= MARKET_KNOWS;
+    c->choices.kioskDealer = 1 + (dealer - marketDealers);
+    return 1;
 }
 
 int chaptersResume(Campaign *c, const GameState *game)
@@ -142,20 +148,21 @@ int chaptersResume(Campaign *c, const GameState *game)
     uint8_t share = game->share;
     if (policeKioskResult(&report, game, &share) != POLICE_ESCAPED || report.caught) return 0;
 
-    if (!arrivalToPub(c, game->trip)) return 0;
+    if (!arrivalToPub(c, game)) return 0;
+    const Opening *o = game->opening;
+    Arrival a = {c, o};
     static const uint32_t story[] = {NARRATIVE_BRIGGS, 31457280UL, 46399488UL};
     for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
-        if (!narrativePlay(story[i], 0, opening, c)) return 0;
-    if (!(game->trip & GAME_FREE_RIDE) && !narrativePlay(NARRATIVE_FREE_RIDE, 0, opening, c)) return 0;
-    static const uint8_t route[] = {4, 0, 8, 2, 6, 2, 8, 0, 48, 3};
-    for (unsigned i = 0; i < sizeof(route); ++i) record(c, route[i]);
+        if (!narrativePlay(story[i], 0, opening, &a)) return 0;
+    c->choices.briggs = 1;
 
     c->shop.owned = (MarketInventory){game->tools, game->cars};
-    c->shop.stock.cars &= ~game->cars;
-    for (uint16_t id = MARKET_TOOL; id < MARKET_TOOL + MARKET_TOOLS; ++id)
-        if (marketHas(&c->shop.owned, id) && marketHas(&c->shop.stock, id))
-            c->wallet.money -= marketTool(id)->value;
-    if (!marketRecruit(&c->contacts, game->driver, 1)) return 0;
+    c->shop.stock = (MarketInventory){o->stockTools, o->stockCars};
+    c->wallet.money = o->balance;
+    if (o->visits[LONDON_TOOLS]) marketContact(&c->contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
+    for (unsigned i = 0; i < sizeof(o->hired) / sizeof(*o->hired); ++i)
+        if (o->hired[i] && !marketRecruit(&c->contacts, o->hired[i], 1)) return 0;
+    if (!(marketContact(&c->contacts, game->driver)->flags & MARKET_JOIN)) return 0;
     marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     learned(c, MARKET_MATT);
     learned(c, game->driver);
@@ -165,13 +172,11 @@ int chaptersResume(Campaign *c, const GameState *game)
     if (campaignFinish(c, GAME_KIOSK, GAME_FIAT, game->driver, &report, 0) != LONDON_ROOM ||
         campaignScene(c, NARRATIVE_FIRST_JOB, LONDON_ROOM, 0) != LONDON_ROOM ||
         campaignScene(c, 25427968UL, LONDON_ROOM, 0) != LONDON_ROOM) return 0;
-    record(c, LONDON_ROOM);
-    if (campaignScene(c, 25165824UL, LONDON_HOLLAND, 1) != LONDON_HOLLAND) return 0;
+    narrativeRecord(&c->history, londonSceneId(LONDON_ROOM));
+    if (!o->sailor || campaignScene(c, 25165824UL, LONDON_HOLLAND, o->sailor - 1) != LONDON_HOLLAND) return 0;
     c->share = game->share;
-    if (game->events & GAME_SETTLED) sale(c, game);
-    // The tutorial is authoritative for trades and elapsed time. The
-    // replay above is solely to reconstruct the missing campaign relations.
-    c->wallet.money = game->money;
+    if ((game->events & GAME_SETTLED) && !sale(c, game)) return 0;
+    if (c->wallet.money != game->money) return 0;
     c->day = game->day;
     c->minute = game->minute;
     return c->loot[GAME_CASH - MARKET_LOOT] == game->loot &&
@@ -227,9 +232,7 @@ static int play(const Campaign *c, uint32_t scene, const FollowupView *view)
     visit->choice = 0;
     NarrativeFacts facts = {c->wallet.money, c->room, c->identityCard, c->loot[9634 - MARKET_LOOT] != 0};
     if (!narrativePlay(scene, &facts, display, visit)) return -1;
-    // The three names in the Walrus raid are cosmetic. The actual branch
-    // depends on the police badge, not on the selected name.
-    return scene == 30932992UL ? 0 : visit->choice;
+    return visit->choice;
 }
 
 static void hotel(Campaign *c)
@@ -306,9 +309,9 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location)
     return location;
 }
 
-void chaptersNext(Campaign *c, unsigned short location)
+unsigned short chaptersNext(Campaign *c, unsigned short location)
 {
-    if (!c || c->ending || location >= LONDON_COUNT) return;
+    if (!c || c->ending || location >= LONDON_COUNT) return LONDON_NONE;
     Visit visit = {(uint16_t)(c->day ^ c->minute ^ location), 0};
     FollowupView view = {display, &visit, guest};
     if (c->phase == CAMPAIGN_LAST_JOB && location == STARFORD)
@@ -316,7 +319,7 @@ void chaptersNext(Campaign *c, unsigned short location)
         travelScene(SOUTH);
         followupTower(c, &view);
         travelScene(STARFORD);
-        return;
+        return STARFORD;
     }
     // The career menu can resume an interrupted result from the hotel. Job
     // three still takes place at Victoria; select there in normal PC order.
@@ -326,7 +329,7 @@ void chaptersNext(Campaign *c, unsigned short location)
     // enter only for a real visit or reunion, and only after the taxi unlock.
     if (c->phase == CAMPAIGN_LONDON && (location == LISSON || location == SABIEN))
     {
-        if (!campaignTaxi(c, LISSON)) return;
+        if (!campaignTaxi(c, LISSON)) return LONDON_NONE;
         if (narrativeEligible(&c->history, 32243712UL, SABIEN) ||
             narrativeEligible(&c->history, 38273024UL, SABIEN)) location = SABIEN;
     }
@@ -336,19 +339,20 @@ void chaptersNext(Campaign *c, unsigned short location)
     {
         if (c->phase == CAMPAIGN_FLIGHT) location = flightStop(c);
         const NarrativeScene *place = narrativeLocation(location);
-        if (!place) return;
+        if (!place) return LONDON_NONE;
         uint32_t scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit);
         if (!scene)
         {
             if (location == LONDON_ROOM) hotel(c);
-            return;
+            return location;
         }
         unsigned next = interrupt(c, location, scene, &view);
-        if (next == LONDON_NONE) return;
-        if (next == location && narrativeScene(scene)->limit == 65535) return;
+        if (next == LONDON_NONE) return LONDON_NONE;
+        if (next == location && narrativeScene(scene)->limit == 65535) return next;
         location = next;
     }
     if (!c->ending && c->phase == CAMPAIGN_SOUTH) south(c, &view);
+    return LONDON_NONE;
 }
 
 void chaptersEnding(Campaign *c)

@@ -237,6 +237,7 @@ static void extras(void)
 int main(bool hardReset)
 {
     static GameState game;
+    static Opening opening;
     u16 page = NEW_GAME;
     playIntro();
     initScene(TITLE_SCREEN);
@@ -296,6 +297,7 @@ int main(bool hardReset)
                     gameNew(&game);
                 if (page == STATION && next == PUB)
                 {
+                    game.opening = &opening;
                     if (!travel(&game)) next = STATION;
                     streetStop();
                 }
@@ -311,7 +313,11 @@ int main(bool hardReset)
                 }
                 if (next == KIOSK_JOB)
                 {
-                    if (gameAccept(&game) && organize(&game))
+                    // Enter the room before planning. The two interrupts
+                    // are included in the opening journey's time allowance.
+                    travelScene(LONDON_ROOM);
+                    if (gameAccept(&game) && narrativePlay(31457280UL, 0, 0, 0) &&
+                        narrativePlay(46399488UL, 0, 0, 0) && organize(&game))
                     {
                         streetStop();
                         careerStart(&game);

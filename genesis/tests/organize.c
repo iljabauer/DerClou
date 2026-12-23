@@ -110,10 +110,14 @@ unsigned short nextFrame(void)
     }
 }
 
+static Opening route;
+
 static GameState prepareTrip(const char *keys, int commit, unsigned char trip)
 {
     GameState game;
     gameNew(&game);
+    route = (Opening){0};
+    game.opening = &route;
     assert(gameAdvance(&game, 77) && gamePub(&game, trip) && gameAccept(&game));
     assert(game.minute == 660 && game.money == gameTripMoney(trip) + 15u);
     assert(!gameRelation(&game, GAME_HAS, GAME_CROWBAR));
@@ -155,16 +159,21 @@ int main(void)
     assert(!warnings && gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
     assert(game.minute == 819 && game.money == 12);
+    assert(route.balance == 12 && route.hired[0] == 9840 && !route.hired[1]);
+    assert(route.visits[LONDON_TOOLS] == 1 && route.visits[LONDON_PUB] == 1 &&
+           route.visits[LONDON_PARKING] == 1 && !route.visits[LONDON_TAXI]);
     settle(&game); // no escape yet
     assert(gameFinish(&game, 190, 215));
     script = "UAB"; // Parker refuses money, leave the loot intact
     settle(&game);
     assert(refused && !*script && game.money == 12 && game.loot == 190);
+    assert(!route.dealer && !route.rate);
     script = "AA"; // Maloya: 175 gross, 92 for Matt
     settle(&game);
     assert(!*script && result == 1 && !game.loot && game.money == 104 && gameValid(&game));
     settle(&game);
     assert(result == 1 && game.money == 104);
+    assert(route.dealer == LONDON_MALOYA && route.visits[route.dealer] == 1);
 
     // Cancel crowbar info, finish axe info with Start, buy the axe. Switch
     // with C, sell with Start, then read the crowbar text to the end with A.
@@ -187,6 +196,12 @@ int main(void)
     script = "DAA"; // Pooly: 143 gross, 14 for Matt
     settle(&game);
     assert(!*script && result == 2 && game.money == 26 && gameValid(&game));
+    assert(marketDealer(route.dealer)->person == MARKET_POOLY && route.visits[route.dealer] == 1);
+
+    // Replace Justin with Maloya. Both job offers survive organization.
+    game = prepare("AAB" "AA" "UADA" "AA" "S", 1);
+    assert(game.driver == MARKET_MALOYA && route.hired[0] == 9840 && route.hired[1] == MARKET_MALOYA);
+    assert(route.visits[LONDON_PUB] == 2);
 
     // Sell the gifted car and purchase the 1936 Fiat. Undo the trades from
     // the job menu, keeping the driver. Buy a pair of gloves as well.

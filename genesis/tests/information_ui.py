@@ -46,7 +46,7 @@ def inset(panel, sheet, left, top):
 
 def baker_street(game, saved, title):
     gx.enter(game, saved)
-    taps(game, 'D2ASADAD3A', wait=25)
+    taps(game, 'D2ASADA4D3A', wait=25)
     # Baker Street: ten poses in a 40x35 rectangle. Sampling the live
     # display also catches a stopped VBlank clock or a stale plane.
     frames = set()
@@ -68,7 +68,7 @@ def baker_street(game, saved, title):
     print(f'{game.hz} Hz: all ten Baker Street poses confined to the source rectangle', flush=True)
 
 
-def waiting(game, saved, title):
+def waiting(game, saved, title, *, cold_restore=False):
     gx.enter(game, saved)
     taps(game, 'D2ASD')  # London besuchen → hotel room, second exit
     before = bytearray(gx.campaign(game))
@@ -86,6 +86,10 @@ def waiting(game, saved, title):
     code = gx.password(game)
     taps(game, 'B')
     gx.check(game.screen() == title, 'waiting did not return to title')
+    if cold_restore:
+        # BlastEm enters this code in a fresh process to stay below 4000 frames.
+        gx.same_campaign(before, gx.campaign(game), 'overnight wait before cold restore')
+        return code
     gx.enter(game, code)
     gx.check(gx.campaign(game) == before, 'overnight wait lost on restore')
     taps(game, 'B')
@@ -226,9 +230,9 @@ def london(game, saved, title):
     taps(game, 'B3', wait=25)
     struct.pack_into('>H', before, 724, 893)
     gx.check(gx.campaign(game) == before, 'information must charge exactly one minute')
-    taps(game, 'UASADAD4AUAB', wait=25)  # street survey
+    taps(game, 'UASADA4D4AUAB', wait=25)  # first taxi and street survey
     building_record(game, title, 128, 5)
     taps(game, 'BB', wait=25)
-    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 992, 'street information charge')
+    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1002, 'street information charge')
     gx.check(game.screen() == title, 'information route did not return to title')
     print(f'{game.hz} Hz: hotel balance, contact privacy, abilities and street information OK', flush=True)

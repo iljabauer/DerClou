@@ -31,13 +31,15 @@ import kiosk_ui
 import longplay
 import observation_ui
 import information_ui
+import password_ui
 from cartridge import check
 
 
 WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
-# V1 Justin/Maloya checkpoint from the Genesis Plus GX run in SCRATCHPAD.md.
-KIOSK_PASSWORD = 'CJAE8BG56EBH2ASFEZAAKT'
+# V2 Justin/Maloya checkpoints captured in Genesis Plus GX.
+KIOSK_PASSWORD = 'EJAGRDQ8P3FAKAANSDNBECE2E2W43HBJFJKLPQEAKY9BAK8AEBKF2ALUAFRCAFW'
+SAFE_PASSWORD = 'EJAGRDQ8P3FAKAANSDNBECE2E2W43HBJFJKLPQEAKY9BQPAENCYZ2ASFEZAEWGJLUAFRCA89'
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -49,6 +51,7 @@ class SystemInfo(C.Structure):
 
 class BlastEm(cart.Console):
     compact = False
+    fast_steps = False
 
     def __init__(self, path, hz, symbols, directory, *, three_button=False):
         self.core = core = C.CDLL(str(path))
@@ -113,6 +116,7 @@ class BlastEm(cart.Console):
             getattr(core, 'retro_set_' + name)(callback)
 
     def frames(self, count, button=None):
+        check(self.presented + count < 4000, f'BlastEm route exceeds 3999 frames at {self.presented}')
         self.mask = sum(1 << BUTTONS[key] for key in button.split('+')) if button else 0
         for _ in range(count):
             previous = self.presented
@@ -121,6 +125,10 @@ class BlastEm(cart.Console):
                   f'got {self.presented - previous} video callbacks at frame {previous}')
 
     def tap(self, *buttons, wait=12):
+        if self.fast_steps and wait == 12 and all(key in ('up', 'down', 'left', 'right') for key in buttons):
+            # Shorten just the runs of walking commands in Tante Emma's
+            # editor. Tool actions and undo need their full preview time.
+            wait = 5
         if self.compact:
             # Keep the full kiosk route below the PAL core's frame limit.
             # No change to button holds, replay timing or HUD checks.
@@ -173,12 +181,13 @@ def campaign(game, title):
     if game.hz == 60:
         game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
     else:
-        game.tap('start', 'a', 'a', wait=40)
+        game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=45)
     data = cart.campaign(game)
     check(struct.unpack_from('>I', data, 512)[0] == 129 and data[861] == 62, 'post-learning payout')
     check(struct.unpack_from('>IH', data, 720) == (712897, 892), 'Maloya visit at 14:52')
     check(not any(data[524:720]), 'sold cash remained in inventory')
+    cart.kiosk_history(data)
     code = cart.password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
@@ -197,15 +206,22 @@ def exercise(game, phase, saved, safe):
     style = cart.PanelStyle(title)
     style.footer(intro, 'intro')
     style.notices(title)
+    if phase in password_ui.FIXTURES:
+        return password_ui.fixture(game, title, phase)
+    if phase == 'reenter':
+        return cart.enter(game, saved, typo=True)
     if phase == 'safe':
         game.compact = True
         code, _ = kiosk_ui.both_job(game, title, *safe)
-        check(code == 'CJAE8BG56F3WATSL49ACAWU6AUS3ALV', 'safe password differs from Genesis Plus GX')
+        check(code == SAFE_PASSWORD, 'safe password differs from Genesis Plus GX')
         return code
     if phase == 'restore':
+        game.fast_steps = True
         return cart.second_job(game, saved, title)
+    if phase == 'watling':
+        return longplay.streets(game, saved, title, trip='shop')
     if phase == 'streets':
-        return longplay.streets(game, saved, title)
+        return longplay.streets(game, saved, title, trip='survey')
     if phase == 'observe':
         return observation_ui.london(game, saved, title)
     if phase == 'day':
@@ -217,7 +233,7 @@ def exercise(game, phase, saved, safe):
     if phase == 'shop':
         return information_ui.shop(game, saved, title)
     if phase == 'wait':
-        return information_ui.waiting(game, saved, title)
+        return information_ui.waiting(game, saved, title, cold_restore=True)
     if phase == 'baker':
         return information_ui.baker_street(game, saved, title)
     if phase == 'record':
@@ -253,7 +269,8 @@ def boot(path, rom, symbols, hz, phase, saved, safe=None):
             code = exercise(game, phase, saved, safe)
             checkpoint = f', password {code}' if code else ''
             print(f'{hz} Hz {phase}: {game.presented} frames{checkpoint}', flush=True)
-            return code
+            if code:
+                return code, cart.campaign(game)
         finally:
             if loaded:
                 core.retro_unload_game()
@@ -272,28 +289,46 @@ def main():
             cli.error(f'missing file: {path}')
         print(f'{path.name} SHA-256 {sha256(path.read_bytes()).hexdigest()}', flush=True)
     symbols = cart.read_symbols(args.symbols)
-    saved = None
-    # A combined pub + kiosk run on arm64 can deliver thousands of
-    # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('pad3', 'pad6', 'pub', 'cancel', 'safe', 'record', 'restore', 'streets', 'observe',
-                  'day', 'inside', 'info', 'shop', 'wait', 'baker'):
+
+    def play(phase, saved=None):
+        # Only the code enters the next process. Keep the RAM snapshot on
+        # this side for comparison, never as an emulator input.
         safe = None
         if phase == 'safe':
             safe = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
-        codes = []
+        results = []
         for hz in (60, 50):
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, phase, saved, safe)
                 try:
-                    codes.append(job.result())
+                    results.append(job.result())
                 except (RuntimeError, ValueError, OSError) as exc:
                     cli.error(f'{hz} Hz {phase}: {exc}')
-        if phase in ('pad3', 'pad6', 'pub', 'cancel'):
-            continue
-        check(codes[0] == codes[1], f'{phase}: PAL and NTSC passwords differ: {codes}')
-        if phase == 'record':
-            saved = codes[0]
-            check(saved == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {saved}')
+        if results[0] is None:
+            check(results[1] is None, f'{phase}: unexpected PAL password')
+            return
+        code, data = results[0]
+        check(results[1] and results[1][0] == code, f'{phase}: PAL and NTSC passwords differ')
+        cart.same_campaign(data, results[1][1], f'{phase} PAL vs NTSC')
+        return code, data
+
+    def cold_restore(phase, saved=None):
+        code, before = play(phase, saved)
+        _, after = play('reenter', code)
+        cart.same_campaign(before, after, f'BlastEm {phase} cold restore')
+        print(f'BlastEm: {phase}, {len(code)} characters, exact cold restore OK', flush=True)
+        return code
+
+    for phase in ('pad3', 'pad6', 'pub', 'cancel', 'legacy-safe', 'legacy-streets', 'legacy-kiosk'):
+        play(phase)
+    for phase in ('fresh', 'late', 'safe'):
+        cold_restore(phase)
+    kiosk = cold_restore('record')
+    check(kiosk == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
+    play('restore', kiosk)
+    cold_restore('wait', kiosk)
+    for phase in ('watling', 'streets', 'observe', 'day', 'inside', 'info', 'shop', 'baker'):
+        play(phase, kiosk)
     print('BlastEm: kiosk, second job and street checkpoints matched across PAL and NTSC')
 
 

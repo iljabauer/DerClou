@@ -204,7 +204,7 @@ class Profiler(cart.Console):
     def known_interior(self, code, title):
         # Restore the result of a full watch. No one-hour shortcut or RAM edits.
         cart.enter(self, code)
-        longplay.taps(self, 'D2ASADAD4AADA', wait=25)
+        longplay.taps(self, 'D2ASADA4D4AADA', wait=25)
         check(self.hud_text(1, 1, 30) == 'Kenntnis 255/255    Objekte 83', 'incomplete floor')
         check(self.hud_text(3, 1, 9) == 'Ziel 1/19', 'missing interior targets')
         door = self.screen()
@@ -214,12 +214,12 @@ class Profiler(cart.Console):
         check(self.hud_text(3, 1, 10) == 'Ziel 13/19' and self.hud_text(4, 1, 5) == 'Kasse' and
               self.hud_text(5, 1, 17) == 'Beute: Geld  $128', 'register missing after full watch')
         longplay.taps(self, 'BUA')
-        check(observation_ui.state(self) == (712898, 1019, 255, 255, 1, 0), 'wrong state after LOOK')
+        check(observation_ui.state(self) == (712898, 1029, 255, 255, 1, 0), 'wrong state after LOOK')
         information_ui.building_record(self, title, 255, 255)
         longplay.taps(self, 'BB')
-        check(observation_ui.state(self)[1] == 1020 and self.screen() == title,
+        check(observation_ui.state(self)[1] == 1030 and self.screen() == title,
               'wrong clock or exit after full watch')
-        print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, street at 17:00', flush=True)
+        print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, street at 17:10', flush=True)
 
     def run(self, world, glyphs):
         self.ram = self.memory(cart.SYSTEM_RAM)

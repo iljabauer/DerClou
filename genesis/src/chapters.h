@@ -21,7 +21,9 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location);
 // resume at their scripted locations. The ninth job runs through
 // Southampton to the Tower or the family ending. Check ending and phase.
 // After campaignFinal commits the Tower, call once at 66 for Ken's briefing.
-void chaptersNext(Campaign *c, unsigned short location);
+// Returns the normal stop actually reached, or LONDON_NONE if interrupted,
+// cancelled or blocked. A direct visit records only the resulting stop.
+unsigned short chaptersNext(Campaign *c, unsigned short location);
 
 // Southampton round trip, including either the one-hour survey or the log.
 void chaptersTowerSurvey(Campaign *c, int timed);

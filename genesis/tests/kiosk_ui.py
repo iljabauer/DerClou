@@ -148,8 +148,14 @@ def bag_recovery(game, title, world, glyphs, route):
     panel = Panel(title)
     panel.capture(game, 'bag recovery police report')
     panel.text(58, 178, 'Justin White', panel.paper, 6)
-    taps(game, 'B')
-    check(game.screen() == title, 'bag recovery police report did not return to title')
+    taps(game, 'S')
+    reply = game.screen()[-80*320*game.pixel_size:]
+    taps(game, 'D')
+    check(not game.screen().endswith(reply), 'Start skipped the sailor decision')
+    taps(game, 'U')
+    check(game.screen().endswith(reply), 'could not reselect the first sailor answer')
+    taps(game, 'A4')
+    check(game.screen() == title, 'showing Gludo the loot did not end the game')
     print(f'{game.hz} Hz: wait, crowbar, close/reopen, drop/recover, idle Justin, escape at 256 OK', flush=True)
 
 
@@ -248,7 +254,8 @@ def checkpoint(game, case):
     check(money == 18 - cost + payout, f'£18 less £{cost} plus £{payout} left £{money}')
     if case == 'standard':
         check(share == 62 and clock == (712897, 892), 'expected 62% share and hotel at 14:52')
-    return tools, money, gross, payout, share, clock
+        gx.kiosk_history(data)
+    return data
 
 
 def driver_job(game, title, world, glyphs):
@@ -265,11 +272,12 @@ def driver_job(game, title, world, glyphs):
     panel = Panel(title)
     panel.capture(game, 'driver job police report')
     panel.text(58, 178, 'Justin White', panel.paper, 6)
-    taps(game, 'SA')  # skip to Maloya and accept the offer
+    taps(game, 'SDA3')  # deny Gludo and accept Maloya's offer
     panel.capture(game, 'driver job settlement')
     taps(game, 'AS')  # hotel, London
     state = checkpoint(game, 'driver')
-    _, money, gross, payout, share, _ = state
+    money, gross, payout = struct.unpack_from('>III', state, 512)
+    share = state[861]
     for y, value in ((172, gross), (184, gross - payout), (196, payout)):
         amount = f'${value}'
         panel.text(256 - 6 * len(amount), y, amount, panel.gold if y == 196 else panel.paper, 6)
@@ -324,10 +332,11 @@ def adventure(game, title, world, glyphs, route):
         panel.text(220, y, recognition, panel.gold, 6)
     panel.text(220, 188, '90', panel.gold, 6)  # Fiat strike
     panel.text(214, 198, '62', panel.gold, 6)
-    taps(game, 'SA2S')  # dealer shortcut, accept Maloya's offer, continue to London
+    taps(game, 'SDA4S')  # deny Gludo, sell to Maloya and enter London
     state = checkpoint(game, 'standard')
     code = gx.password(game)
-    check(code == 'CJAE8BG56EBH2ASFEZAAKT', f'unexpected Justin/Maloya password: {code}')
+    check(code == 'EJAGRDQ8P3FAKAANSDNBECE2E2W43HBJFJKLPQEAKY9BAK8AEBKF2ALUAFRCAFW',
+          f'unexpected Justin/Maloya password: {code}')
     taps(game, 'B')
     check(game.screen() == title, 'hotel did not return to title')
     print(f'{game.hz} Hz: import, cancel, Justin WAIT 214, escape at 215, police and sale OK', flush=True)
@@ -365,7 +374,7 @@ def london(game, title, case):
     panel.capture(game, f'{case} police report')
     panel.text(58, 168, 'Matt Stuvysunt', panel.paper, 6)
     panel.text(58, 178, 'Justin White', panel.paper, 6)
-    taps(game, 'S')  # skip the call and sailor
+    taps(game, 'SDA2')  # skip the call and choose the second sailor answer
     if cash:
         taps(game, 'A')  # Maloya buys only the cash
         panel.capture(game, f'{case} settlement')
@@ -544,8 +553,9 @@ def run(core, rom, symbols, hz):
     for case, (code, before) in saves.items():
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
             after = pool.submit(restore, core, rom, symbols, hz, code, case).result()
-        check(after == before, f'{code}: checkpoint changed on restore: {before} -> {after}')
-        print(f'{hz} Hz: {case} cold restore {code}, tools, loot, wallet, share and clock OK', flush=True)
+        gx.same_campaign(before, after, f'{case} cold restore')
+        print(f'{hz} Hz: {case} cold restore {code} ({len(code)} characters), '
+              'tools, loot, wallet, share, clock, history, choices and RNG OK', flush=True)
 
 
 if __name__ == '__main__':

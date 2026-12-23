@@ -15,6 +15,8 @@ typedef struct
 } Preparation;
 
 enum { TOOLS, DRIVER, CAR, INSPECT, PLAN_JOB, OPTIONS };
+static const uint16_t driversForHire[] = {9840, MARKET_MALOYA, 9851};
+_Static_assert(sizeof(driversForHire) == sizeof(((Opening *)0)->hired), "Opening roster");
 enum { SELECT_CAR, BUY, SELL, LIST_ROWS = 5 };
 static const char toolHint[] = "Kiosk: Brecheisen oder Axt und Hammer";
 
@@ -73,8 +75,8 @@ static void drivers(Preparation *job)
 {
     // TCMAIN.REL: livesIn London (10,30), has Ability_Autos (4,173),
     // and TCMAIN.DAT TalkBits JOB. Later story arrivals are not yet available.
-    static const uint16_t people[] = {9840, MARKET_MALOYA, 9851};
-    enum { COUNT = sizeof(people) / sizeof(people[0]) };
+    const uint16_t *people = driversForHire;
+    enum { COUNT = sizeof(driversForHire) / sizeof(*driversForHire) };
     int cursor = 0;
     for (int i = 0; i < COUNT; ++i) if (people[i] == job->driver) cursor = i;
     travelScene(LONDON_PUB);
@@ -314,11 +316,27 @@ int organize(GameState *game)
             }
             else if (needed != PLAN_JOB) { cursor = needed; continue; }
             if (gameOrganize(game, job.money, job.shop.owned.tools, job.shop.owned.cars,
-                             job.driver, marketMattShare(&job.contacts), job.minutes)) return 1;
+                             job.driver, marketMattShare(&job.contacts), job.minutes))
+            {
+                Opening *o = game->opening;
+                if (o)
+                {
+                    o->balance = job.money;
+                    o->stockTools = job.shop.stock.tools;
+                    o->stockCars = job.shop.stock.cars;
+                    for (unsigned i = 0; i < sizeof(driversForHire) / sizeof(*driversForHire); ++i)
+                        if (marketContact(&job.contacts, driversForHire[i])->flags & MARKET_JOIN)
+                            o->hired[i] = driversForHire[i];
+                }
+                return 1;
+            }
             if (!traded) return 0;
             refused = 1;
             continue;
         }
+        if (game->opening && cursor != INSPECT)
+            openingVisit(game->opening, cursor == DRIVER ? LONDON_PUB :
+                         cursor == CAR ? LONDON_PARKING : LONDON_TOOLS);
         if (cursor == INSPECT) investigate(GAME_KIOSK);
         else if (cursor == DRIVER) drivers(&job);
         else shopMenu(&job, cursor == CAR);
@@ -368,6 +386,12 @@ void settle(GameState *game)
         MarketWallet wallet = {.money = game->money};
         if (!marketSellLoot(&contacts, &wallet, quote, GAME_CASH, &cash, game->share) ||
             !gameSettle(game, wallet.money)) return;
+        if (game->opening)
+        {
+            game->opening->dealer = quote.location;
+            game->opening->rate = quote.rate;
+            openingVisit(game->opening, quote.location);
+        }
         heading("KIOSK / ABRECHNUNG", game->money);
         label(3, 2, marketPerson(dealer->person)->name, GOLD);
         label(3, 4, "Verkaufserl" OE "s", PAPER);

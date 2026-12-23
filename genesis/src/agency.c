@@ -258,7 +258,11 @@ void agencyTrade(Campaign *c)
         unsigned short location = cursor == TOOLS ? LONDON_TOOLS : cursor == CARS ? LONDON_PARKING :
                                   marketDealers[cursor - DEALERS].location;
         // The hotel shortcut must respect the same dealer refusals as walking.
-        if (cursor < DEALERS || chaptersArrive(c, location) == location) agencyVisit(c, location);
+        if (cursor < DEALERS || chaptersArrive(c, location) == location)
+        {
+            agencyVisit(c, location);
+            narrativeRecord(&c->history, londonSceneId(location));
+        }
         travelScene(LONDON_WATLING);
     }
 }

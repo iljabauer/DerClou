@@ -1,6 +1,8 @@
 #ifndef CLOU_GAME_H
 #define CLOU_GAME_H
 
+#include "opening.h"
+
 // Host long can be 64 bits; some 68000 compilers use 16-bit int.
 #if __SIZEOF_INT__ == 4
 typedef unsigned int GameU32;
@@ -56,6 +58,7 @@ typedef struct
     unsigned char share; // Matt's percentage
     unsigned char trip;
     GameReplay replay; // zero for gameFinish's quick route
+    Opening *opening; // Session scratch, never serialized as a pointer.
 } GameState;
 
 void gameNew(GameState *game);

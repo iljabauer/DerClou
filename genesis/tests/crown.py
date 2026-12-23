@@ -22,7 +22,7 @@ finally:
     sys.path.pop(0)
 
 
-# codes[-1] after longplay.continuing_jobs, before surveying the Tower.
+# V1 after longplay.continuing_jobs, before surveying the Tower.
 SOUTHAMPTON = 'DSMCAB5GVYBZJCSPSGTFL23BEDCN659999UEQJTEJAGLCJBZCGEYT4A9JUAFEYAWJB9634ZSEM'
 
 
@@ -149,6 +149,7 @@ def run(core, rom, symbols, hz):
         check(game.screen() == title, 'expected title after Starford briefing')
         gx.enter(game, code)
         restored = gx.campaign(game)
+        gx.same_campaign(after, restored, 'Crown restore')
         check(restored[524:726] == after[524:726] and restored[800:808] == after[800:808]
               and restored[864:871] == after[864:871], 'lost Crown or Starford on password reload')
         starford(game, world)

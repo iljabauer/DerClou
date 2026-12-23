@@ -139,11 +139,13 @@ static void commerce(void)
     Campaign before = c;
     afraid = 1;
     trade(&c, "DDAB");
+    assert(!narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)));
     assert(!memcmp(&c, &before, sizeof c));
     afraid = 0;
     trade(&c, "UAABB"); // Parker refuses cash
     assert(declined && c.loot[2] == 190);
     trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press
+    assert(narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)) == 1);
     assert(!c.loot[2] && c.wallet.stolen == 178 && c.wallet.myStolen == 94 && result == 1);
     assert(c.wallet.money == 273 && empty);
     campaignRetain(&c, 9633, 255);

@@ -14,11 +14,11 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     assert(0);
 }
 
-typedef struct { Campaign *c; unsigned answers; } Opening;
+typedef struct { Campaign *c; unsigned answers; } Responses;
 
 static int opening(void *context, const NarrativeEvent *e)
 {
-    Opening *o = context;
+    Responses *o = context;
     if (e->kind == NARRATIVE_CHOICE)
     {
         int answer = o->answers % 10;
@@ -34,7 +34,7 @@ static void start(Campaign *c, unsigned answers)
     campaignInit(c);
     assert(campaignTaxi(c, 58) && campaignTaxi(c, 0) && !campaignTaxi(c, 10));
     assert(!campaignBuilding(c, 509020UL) && !campaignBuilding(c, 509100UL));
-    Opening o = {c, 10}; // persuade the hotelier on credit (0,1)
+    Responses o = {c, 10}; // persuade the hotelier on credit (0,1)
     NarrativeFacts facts = {.money = 3};
     assert(narrativePlay(NARRATIVE_ARRIVAL, &facts, opening, &o) == NARRATIVE_START);
     assert(narrativePlay(NARRATIVE_HOTEL, &facts, opening, &o));

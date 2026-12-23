@@ -28,6 +28,23 @@ static unsigned short readKey(const char *keys)
     }
 }
 
+typedef struct { int quick, response; } Inquiry;
+
+// Fast advance is for the dialogue leading to a decision. Show every
+// response and its consequences, including the prison branch.
+static int sailor(void *context, const NarrativeEvent *e)
+{
+    Inquiry *scene = context;
+    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_CHOICE)
+    {
+        scene->quick = 0;
+        scene->response = narrativePanel(0, e);
+        return scene->response;
+    }
+    return scene->quick ? 0 : narrativePanel(0, e);
+}
+
 static int inquiry(GameState *game)
 {
     static PoliceReport report;
@@ -51,7 +68,7 @@ static int inquiry(GameState *game)
     }
     label(2, 7, "Matts Anteil nach der Tat:    %", PAPER);
     value(30, 7, share);
-    unsigned short key = readKey("A Weiter  START Zum Hehler  B Titel");
+    unsigned short key = readKey("A Weiter  START Zur Wahl  B Titel");
     if (key & PAD_B) return 0;
 
     // Measured search scene plus the evidence delay. The room event and
@@ -60,16 +77,15 @@ static int inquiry(GameState *game)
     travelScene(LONDON_ROOM);
     if (!(key & PAD_START))
     {
-        narrativePlay(NARRATIVE_FIRST_JOB, 0, 0, 0);
-        narrativePlay(25427968UL, 0, 0, 0);
+        if (!narrativePlay(NARRATIVE_FIRST_JOB, 0, 0, 0) ||
+            !narrativePlay(25427968UL, 0, 0, 0)) return 0;
     }
     minutes += narrativeScene(NARRATIVE_FIRST_JOB)->minutes + 130 + narrativeScene(25427968UL)->minutes;
-    if (!(key & PAD_START))
-    {
-        travelScene(LONDON_HOLLAND);
-        unsigned long next = narrativePlay(25165824UL, 0, 0, 0);
-        if (!next || next == NARRATIVE_NEW_GAME) return 0;
-    }
+    travelScene(LONDON_HOLLAND);
+    Inquiry scene = {key & PAD_START, -1};
+    unsigned long next = narrativePlay(25165824UL, 0, sailor, &scene);
+    if (!next || next == NARRATIVE_NEW_GAME || scene.response < 0) return 0;
+    if (game->opening) game->opening->sailor = scene.response + 1;
     minutes += narrativeLocation(LONDON_ROOM)->minutes + narrativeScene(25165824UL)->minutes;
     minutes += narrativeLocation(LONDON_HOLLAND)->minutes;
     return gameClear(game, share, minutes);

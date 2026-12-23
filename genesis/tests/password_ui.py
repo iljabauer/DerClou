@@ -12,7 +12,7 @@ import sys
 
 import cartridge as gx
 from cartridge import check
-from longplay import console
+from longplay import JOBS, checkpoint, console
 
 sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
 try:
@@ -21,7 +21,7 @@ finally:
     sys.path.pop(0)
 
 
-# V1 output of the host passwordEncode in chapters.c:passwordLimits, just
+# V1 output of the original host passwordEncode in chapters.c:passwordLimits, just
 # before checkpoint(&c) with all 49 loot IDs. Synthetic inventory, real codec.
 CODE = (
     'CJAE8BG5699999992UGTMHTLZVRRRSCBZR9998599999DCCJZC7AR999999SR999999JM9'
@@ -32,6 +32,63 @@ CODE = (
     '999P6Z99999YYP999995HH999997TWR99998Z4R99999MPM99999XQZ999994VN999997H'
     'Y999998U5Z99999J7999999WHB9999936374FEG86W8NEY6AE5'
 )
+
+# Historical output fixtures, now read-only migration inputs. These saves
+# already record the free taxi ride. Campaign play uses its own live save.
+V1_KIOSK = 'CJAE8BG56EBH2ASFEZAAKT'
+V1_SAFE = 'CJAE8BG56F3WATSL49ACAWU6AUS3ALV'
+V1_STREETS = 'CJAE8BHDCEBH2ASFEZACDSACS68'
+
+# Host V2 codec: campaignInit and a synthetic variant of crown.SOUTHAMPTON.
+# Set Holland to 513 visits, clear the free ride, record two Maloya refusals,
+# alternate answers, set dealer 3 and a high-bit RNG. No RAM writes in GX
+# or BlastEm. These distinguish a full restore from replaying defaults.
+V2_FRESH = 'EACRDQ8P3AAAAAAAACD6APUAAAAAAGD'
+V2_LATE = ('FSMCAB5G2CJ4FN7CVGN5UPRAJA4BLCLHLLUW4XC3L3U4L5L6JJCSPSGTFL23BEDCN'
+           '659999UEQJTEJAGLCJBZCGEYT4A9JUAFEYAWJB9634ZSLN')
+FIXTURES = {'fresh': V2_FRESH, 'late': V2_LATE, 'legacy-safe': V1_SAFE,
+            'legacy-streets': V1_STREETS, 'legacy-kiosk': V1_KIOSK}
+
+
+def fixture(game, title, name):
+    source = FIXTURES[name]
+    code = gx.enter(game, source, typo=name in ('fresh', 'late'))
+    data = gx.campaign(game)
+    history = struct.unpack_from('>131H', data)
+    clock = struct.unpack_from('>IH', data, 720)
+    wallet = struct.unpack_from('>3I', data, 512)
+    loot = {9600+i: n for i, n in enumerate(struct.unpack_from('>49I', data, 524)) if n}
+    if name == 'fresh':
+        check(not any(history) and not any(data[873:885]) and
+              struct.unpack_from('>I', data, 886)[0] == gx.INITIAL_RNG,
+              'fresh campaign history, choices or RNG')
+        check(clock == (712878, 543) and wallet == (3, 0, 0) and not loot and
+              data[861:866] == bytes([100, 0, 0, 0, 0]), 'fresh campaign clock, money or flags')
+    elif name == 'late':
+        checkpoint(game, 9, JOBS[-1])
+        visits = {1, 57, 58, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 76, 77,
+                  78, 79, 83, 84, 101, 102, 105, 109, 113}
+        expected = [int(i in visits) for i in range(131)]
+        expected[53], expected[74] = 513, 2
+        check(history == tuple(expected), 'late campaign history')
+        check(data[873:885] == bytes([2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 3]) and
+              struct.unpack_from('>I', data, 886)[0] == 0x81234567, 'late choices or RNG')
+        check(wallet == (4779, 190, 117) and
+              loot == {9600: 50, 9602: 440, 9606: 150, 9607: 1000, 9608: 20, 9611: 10},
+              'late wallet or loot')
+    else:
+        safe = source == V1_SAFE
+        survey = source == V1_STREETS
+        check(clock == (712897, 1122 if survey else 892) and history[55] == 1 and
+              data[861:866] == bytes([62, 1, 1, 0, 0]), f'{name}: clock, free ride or milestone')
+        check(wallet == ((185, 280, 173) if safe else (129, 190, 117)) and
+              loot == ({9610: 100} if safe else {}), f'{name}: wallet or loot')
+        check(data[732:736] == (bytes([128, 5, 1, 0]) if survey else bytes(4)),
+              f'{name}: Tante Emma survey')
+    game.tap('b', wait=45)
+    check(game.screen() == title, f'{name}: did not return to title')
+    print(f'{game.hz} Hz: {name}, {len(source)} -> {len(code)} characters, V2 OK', flush=True)
+    return code
 
 
 class Panel(gx.PanelStyle):
@@ -88,10 +145,11 @@ class Panel(gx.PanelStyle):
     def page(self, game, code, number):
         self.capture(game, f'hotel page {number}')
         self.text(216, 145, f'{len(code):<5}Zeichen', self.paper, 6)
-        # Five code rows plus pagination; the last 50 symbols use two rows.
-        top, pitch = (163, 14) if number == 4 else (157, 9)
+        # panelMenu centers the nonempty rows plus the page indicator.
         page = code[(number-1)*140:number*140]
         offsets = range(0, len(page), 28)
+        top, pitch = {1: (169, 16), 2: (163, 14), 3: (160, 12),
+                      4: (158, 10), 5: (157, 9)}[len(offsets)]
         for row, offset in enumerate(offsets):
             self.line(52, top + row*pitch, page[offset:offset+28], 6)
         self.text(46, top + len(offsets)*pitch, f'Seite {number} / 4', self.paper, 6)
@@ -115,6 +173,18 @@ def type_code(game, panel, code):
 
 
 def run(core, rom, symbols, hz):
+    round_trips = []
+    with console(core, rom, symbols, hz) as (game, title):
+        for name in FIXTURES:
+            code = fixture(game, title, name)
+            if name in ('fresh', 'late'):
+                round_trips.append((name, code, gx.campaign(game)))
+    with console(core, rom, symbols, hz) as (game, title):
+        for name, code, expected in reversed(round_trips):
+            gx.enter(game, code)
+            gx.same_campaign(expected, gx.campaign(game), f'GX {name} V2 reentry')
+            game.tap('b', wait=45)
+            check(game.screen() == title, f'{name}: did not exit after V2 reentry')
     with console(core, rom, symbols, hz) as (game, title):
         panel = Panel(title)
         before = gx.campaign(game)
@@ -144,13 +214,13 @@ def run(core, rom, symbols, hz):
         hotel = game.screen()
         # A dense inventory needs longer to encode than the usual hotel code.
         game.tap('c', wait=140)
-        code = gx.ram_bytes(game, 'passwordText', len(CODE)+1)
-        check(code == CODE.encode() + b'\0', 'hotel did not reproduce host code')
-        panel.page(game, CODE, 1)
+        code = gx.password_text(game)
+        check(code == gx.UPGRADES[CODE], 'V1 inventory did not upgrade to the host V2 password')
+        panel.page(game, code, 1)
         for key, pages in [('left', [1]), ('right', [2, 3, 4, 4]), ('left', [3, 2, 1])]:
             for number in pages:
                 game.tap(key, wait=35)
-                panel.page(game, CODE, number)
+                panel.page(game, code, number)
         game.tap('a', wait=55)
         check(game.screen() == hotel, 'A did not close the password pages')
         game.tap('b', wait=55)
@@ -159,11 +229,14 @@ def run(core, rom, symbols, hz):
     # Only the verified password goes back into the game, through the pad.
     with console(core, rom, symbols, hz) as (game, title):
         check(gx.campaign(game) == before, 'campaign persisted across GX restart')
-        type_code(game, Panel(title), code[:-1].decode())
+        type_code(game, Panel(title), code)
         game.tap('start', wait=180)
-        check(gx.campaign(game) == saved and game.screen() == hotel, 'long password reentry failed')
+        gx.same_campaign(saved, gx.campaign(game), 'long password reentry')
+        check(game.screen() == hotel, 'long password reentry lost the hotel')
+        game.tap('c', wait=140)
+        check(gx.password_text(game) == code, 'long password changed on V2 reentry')
     print(f'{hz} Hz: MENU.FNT grid, wrap, scroll, invalid feedback, correction, '
-          f'{len(CODE)} characters, pages 1–4 and reentry OK')
+          f'V1 {len(CODE)} to V2 {len(code)} characters, pages 1–4 and reentry OK')
 
 
 if __name__ == '__main__':

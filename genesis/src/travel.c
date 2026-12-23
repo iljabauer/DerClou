@@ -1,5 +1,6 @@
 #include "travel.h"
 #include "london.h"
+#include "opening.h"
 #include "panel.h"
 
 // Commit the excursion only on meeting Briggs. B can still cancel the trip.
@@ -145,12 +146,14 @@ static int reception(Trip *trip)
                 say(trip, ben, "Seltsam. Inspektor Gludo war gestern hier und hat sich auch nach ihm erkundigt.");
         } while (answer == 2 || answer == 3);
 
+        trip->clock.opening->hotel = answer + 1;
         trip->hotel = 1;
         if (answer == 0)
         {
             say(trip, ben, "Auf welchen Namen bitte?");
             int name = reply(trip, names, 5);
             if (name == CANCEL) return CANCEL;
+            trip->clock.opening->name = name + 1;
             if (name == 1)
             {
                 say(trip, ben, "Oh, Mr. Goldberg, tut mir leid, dass ich Sie nicht sofort erkannt habe. "
@@ -175,6 +178,7 @@ static int reception(Trip *trip)
     if (trip->hotel == 2)
         say(trip, matt, "Zimmer 8? - Gut. Den Weg zum Zimmer finde ich selbst. Wiedersehen.");
     if (!gameAdvance(&trip->clock, RECEPTION)) return CANCEL;
+    if (trip->clock.opening->receptions < 65535) ++trip->clock.opening->receptions;
     return trip->hotel == 2 ? LONDON_ROOM : LONDON_HOLLAND;
 }
 
@@ -202,6 +206,7 @@ static int police(Trip *trip)
     };
     int answer = reply(trip, options, 4);
     if (answer == CANCEL) return 0;
+    trip->clock.opening->gludo = answer + 1;
     if (!answer)
     {
         say(trip, john, "Einen Moment, ich hole nur schnell das Formular. OK, Sie k" OE "nnen anfangen - ich bin bereit.");
@@ -231,6 +236,7 @@ static int danner(Trip *trip)
             "Sind Sie zuf" AE "llig verwandt mit Sir Henry Of Yorkshire?");
         int answer = reply(trip, options, 3);
         if (answer == CANCEL) return 0;
+        trip->clock.opening->danner = answer + 1;
         if (answer == 2)
             say(trip, jim, "Habe ich es doch gewusst! Meine Augen haben sich nicht geirrt. Wie geht es Sir Henry? "
                 "- Sicher gut, nicht? Ach, wenn Sie w" UE "ssten, was wir alles gemeinsam erlebt haben... seltsam er hat mir "
@@ -281,6 +287,7 @@ static int taxi(Trip *trip, int previous)
         previous = stops[first + choice];
     }
     if (!gameAdvance(&trip->clock, londonLocation(LONDON_TAXI)->minutes)) return CANCEL;
+    openingVisit(trip->clock.opening, LONDON_TAXI);
     return previous;
 }
 
@@ -306,6 +313,7 @@ static int walk(Trip *trip, int here)
         if (londonCanGo(here, to, trip->clock.minute))
         {
             if (!gameAdvance(&trip->clock, loc->minutes)) return CANCEL;
+            openingVisit(trip->clock.opening, here);
             return to;
         }
         say(trip, (Speaker){items[cursor], 0}, "Es ist geschlossen!");
@@ -315,13 +323,18 @@ static int walk(Trip *trip, int here)
 int travel(GameState *game)
 {
     if (!gameValid(game) || (game->events & GAME_ACCEPTED)) return 0;
+    static Opening pendingOpening; // Keep the visit counters off the 68000 stack.
     Trip trip = {.clock = *game};
+    pendingOpening = (Opening){0};
+    trip.clock.opening = &pendingOpening;
     int previous = LONDON_STATION, here = LONDON_STATION;
     while (here != CANCEL)
     {
         if (here == LONDON_PUB && trip.hotel == 2)
         {
             if (!gamePub(&trip.clock, trip.events)) return 0;
+            if (game->opening) *game->opening = pendingOpening;
+            trip.clock.opening = game->opening;
             *game = trip.clock;
             return 1;
         }

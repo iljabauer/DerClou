@@ -56,7 +56,8 @@ void campaignInit(Campaign *c)
     static const uint16_t initial[] = {
         9854,9851,9843,9824,9807,9821,9847,9823,9822,9820,9825,9814,9844,9845,9827,9836,9840,9848
     };
-    *c = (Campaign){.day = 712878UL, .minute = 543, .share = 100, .wallet.money = 3};
+    *c = (Campaign){.day = 712878UL, .minute = 543, .share = 100, .wallet.money = 3,
+                    .rng = CAMPAIGN_INITIAL_RNG};
     c->shop = marketInitial;
     marketInitContacts(&c->contacts);
     for (unsigned i = 0; i < sizeof(initial) / sizeof(*initial); ++i)
@@ -359,6 +360,7 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
             break;
         case 40632320UL: // confess
             if (choice > 1) return LONDON_NONE;
+            c->choices.confession = choice + 1;
             if (choice) { c->ending = CAMPAIGN_FAMILY; next = LONDON_NONE; }
             else { campaignAdvance(c, 2713); next = 63; }
             break;
@@ -377,13 +379,19 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
                 scene != 28311552UL && scene != 30932992UL && scene != 31195136UL &&
                 scene != 31457280UL && scene != 46399488UL) return LONDON_NONE;
             unsigned last = scene == NARRATIVE_GLUDO ? 3 :
-                            scene == NARRATIVE_DANNER || scene == 31457280UL ? 2 :
+                            scene == NARRATIVE_DANNER || scene == 31457280UL || scene == 30932992UL ? 2 :
                             scene == NARRATIVE_FREE_RIDE ? 0 : 1;
             if (choice > last) return LONDON_NONE;
             NarrativeFacts facts = {c->wallet.money, c->room, c->identityCard, c->loot[9634 - MARKET_LOOT] != 0};
             Response response = {c, choice};
             uint32_t dest = narrativePlay(scene, &facts, apply, &response);
             if (!dest) return LONDON_NONE;
+            if (scene == NARRATIVE_GLUDO) c->choices.gludo = choice + 1;
+            if (scene == NARRATIVE_DANNER && facts.money < 10) c->choices.danner = choice + 1;
+            if (scene == 25165824UL) c->choices.sailor = choice + 1;
+            if (scene == 31457280UL && facts.ring) c->choices.pooly = choice + 1;
+            if (scene == 30932992UL) c->choices.raid = choice + 1;
+            if (scene == 31195136UL && !facts.identityCard) c->choices.dart = choice + 1;
             if (job) ++c->milestone;
             if (dest == NARRATIVE_NEW_GAME)
             {
@@ -425,10 +433,9 @@ static void forceCrew(Campaign *c, const CampaignCrew *crew)
 // then the same later milestone handler as live play. No dialogue, RNG or
 // player rewards are replayed. A cancelled police follow-up stays pending.
 int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
-                       unsigned phase, int inLove, int kiosk)
+                       unsigned phase, int inLove, int accepted)
 {
-    if (completed >> 28 || (completed & (3UL << TOWER)) || phase > CAMPAIGN_LAST_JOB ||
-        (kiosk && !(completed & 1))) return 0;
+    if (completed >> 28 || (completed & (3UL << TOWER)) || phase > CAMPAIGN_LAST_JOB) return 0;
     campaignInit(c);
     c->inLove = inLove;
     c->room = 2;
@@ -439,11 +446,10 @@ int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
     narrativeRecord(&c->history, NARRATIVE_HOTEL);
     narrativeRecord(&c->history, NARRATIVE_MAMI);
     narrativeRecord(&c->history, narrativeLocation(LONDON_ROOM)->id);
-    Response response = {c, !kiosk};
+    Response response = {c, !accepted};
     if (!narrativePlay(NARRATIVE_BRIGGS, 0, apply, &response)) return 0;
     c->loot[9634 - MARKET_LOOT] = 0; // the ring may have been sold
     c->shop.owned = marketInitial.owned;
-    if (kiosk) narrativeRecord(&c->history, NARRATIVE_FREE_RIDE);
     for (unsigned i = 0; i < 28; ++i)
         if (completed & (1UL << i)) ++c->burglaries;
     if (c->burglaries > 9 || pending > c->burglaries ||
@@ -466,7 +472,7 @@ int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
     for (unsigned i = 0; i < 28; ++i)
         if (completed & (1UL << i))
         {
-            c->buildings[i] = (CampaignBuilding){255, i == KIOSK && kiosk ? 5 : 10, 0, 1};
+            c->buildings[i] = (CampaignBuilding){255, i == KIOSK && accepted ? 5 : 10, 0, 1};
             set(c->taxi, stops[i], 0);
         }
     c->phase = phase;

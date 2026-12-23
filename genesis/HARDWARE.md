@@ -47,8 +47,11 @@ and release Mode before switching on. Use that pad for all steps below.
    At Victoria, read all five pages, wait on a page and backtrack.
    Check for music gaps during page turns and text clipping on the TV.
    Accept the job, press B on Matt's closing comment and confirm the last
-   Briggs page returns. Press A twice to organize. Recruit Justin, then finish the job
-   and sell to Maloya. Press Start to enter London, then C in the hotel menu.
+   Briggs page returns. Continue through the letter and credits. Buy the
+   crowbar, recruit Justin, select the Fiat and play the reference route.
+   At the police report, press Start and verify the sailor still asks
+   what Matt has with him. Choose the second reply and sell to Maloya.
+   Press Start to enter London, then C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
@@ -56,7 +59,10 @@ and release Mode before switching on. Use that pad for all steps below.
    the crowbar, Fiat and the same password. Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
-   the password is `CJAE 8BG5 6EBH 2ASF EZAA KT`.
+   the V2 password is
+   `EJAG RDQ8 P3FA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KY9B AK8A EBKF 2ALU AFRC AFW`.
+   Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check the same money
+   and equipment and a new V2 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
    button. The first C opens password entry. Only the last Up should
    unlock the two additional title controls. Try incomplete and wrong

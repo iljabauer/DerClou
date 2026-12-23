@@ -162,6 +162,8 @@ static void tanteEmma(void)
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(&c, code));
     assert(passwordDecode(code, &c));
+    assert(narrativeCount(&c.history, londonSceneId(11)) == 1);
+    assert(narrativeCount(&c.history, londonSceneId(12)) == 1);
     assert(c.buildings[1].has && c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
     assert(c.minute == 1122 && c.wallet.money == 129);
     printf("Tante Emma at 18:42: %s\n", code);
@@ -272,6 +274,7 @@ static void restrictions(void)
 {
     Campaign c;
     assert(campaignCheckpoint(&c, 63, 0, CAMPAIGN_LONDON, 0, 1));
+    narrativeRecord(&c.history, NARRATIVE_FREE_RIDE); // skip the first cab greeting
     play(&c, "ADAA" "UAAB"); // Palace guard refuses; observation never grants plans
     assert(here == 79 && strstr(rows[4], "Beobachten") && !music);
     assert(!campaignBuilding(&c, 509107)->has);
@@ -308,6 +311,7 @@ static void interrupts(void)
 {
     Campaign c;
     assert(campaignCheckpoint(&c, 31, 0, CAMPAIGN_LONDON, 0, 1));
+    narrativeRecord(&c.history, NARRATIVE_FREE_RIDE);
     c.minute = 600;
     play(&c, "ADDDA" "AB"); // Maloya turns Matt away; no Handel or normal exit time
     assert(here == LONDON_HOLLAND && c.minute == 600 + 10 + 8 + 21);

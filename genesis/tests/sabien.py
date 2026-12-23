@@ -36,8 +36,7 @@ def restore(game, title):
     check(game.screen() == title, 'hotel did not return to title')
     gx.enter(game, code)  # includes reopening the password and comparing every character
     after = gx.campaign(game)
-    check(after[720:728] == before[720:728] and after[859:] == before[859:],
-          f'password lost the clock or story flags: {code}')
+    check(after == before, f'password changed campaign state: {code}')
     return code
 
 

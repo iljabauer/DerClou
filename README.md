@@ -31,6 +31,11 @@ replay the intro. Reach the kiosk by accepting Briggs's offer. Press **C**
 at the hotel to see your password and at the title to enter it. Leaving a
 mission discards its plan.
 
+New [passwords](genesis/PASSWORDS.md) use version 2. The cartridge also reads version 1 codes and
+displays an upgraded code on your next visit to the password screen. Keep
+the old code if you still play an older ROM. Version 1 saves lack the
+individual replies and exact visit counts recorded by version 2.
+
 <details>
 <summary>Optional previews (spoilers)</summary>
 

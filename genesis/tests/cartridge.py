@@ -6,6 +6,7 @@ Requires Python 3.9+ and the matching SGDK symbol.txt. No downloads or save file
 """
 
 import argparse
+import csv
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import ctypes as C
@@ -32,8 +33,13 @@ PAD_3_BUTTON = 257
 PAD_6_BUTTON = 513
 SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-PASSWORD_MAX = 1040
+PASSWORD_MAX = 1600
+INITIAL_RNG = 0x9e3779b9
 EDIT, PLAY, RESULT = 0, 1, 2
+
+# Golden V1 inputs and their exact upgrades from the host V2 codec.
+with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
+    UPGRADES = {row['V1']: row['V2'] for row in csv.DictReader(fixtures, delimiter='\t')}
 
 
 def check(condition, message):
@@ -192,7 +198,8 @@ class Console:
 
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
 # Full campaign: arrival, Goldberg, Briggs's offer and Matt's closing narration.
-TO_ORGANIZATION = ['a'] * 7 + HOTEL + ['a'] * 13
+TO_BRIGGS_ACCEPTANCE = ['a'] * 7 + HOTEL + ['a'] * 13
+TO_ORGANIZATION = TO_BRIGGS_ACCEPTANCE + ['a'] * 6  # Ben's letter and the credits
 UNLOCK = ('c', 'right', 'a', 'left', 'a', 'up') * 3
 
 
@@ -319,13 +326,13 @@ def pub(game, title, style):
 
 def open_kiosk(game, *, backtrack=False):
     if backtrack:
-        game.tap(*TO_ORGANIZATION[:-2], wait=25)
+        game.tap(*TO_BRIGGS_ACCEPTANCE[:-2], wait=25)
         last = game.screen()
         game.tap('a', wait=35)
         check(game.screen() != last, 'missing Matt narration after accepting')
         game.tap('b', wait=35)
         check(game.screen() == last, 'back from Matt did not restore Briggs')
-        game.tap(*TO_ORGANIZATION[-2:], wait=25)
+        game.tap(*TO_BRIGGS_ACCEPTANCE[-2:], *(['a'] * 6), wait=25)
     else:
         game.tap(*TO_ORGANIZATION, wait=25)
     game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
@@ -497,36 +504,86 @@ def controller(game, six):
 
 def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
-    # taxi/residents and flags. No host padding or pointer fields.
-    return ram_bytes(game, 'campaign', 873)
+    # taxi/residents, flags, saved answers and word-aligned gameplay RNG.
+    return ram_bytes(game, 'campaign', 890)
+
+
+def same_campaign(before, after, label):
+    if before != after:
+        changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
+        raise RuntimeError(f'{label}: Campaign changed at byte offsets {changed[:20]}')
+
+
+def kiosk_history(data):
+    counts = struct.unpack_from('>131H', data)
+    check(counts[53] == 2 and not counts[6] and not counts[55], 'invented taxi or street history')
+    check(data[873:885] == bytes([1, 2, 0, 0, 2, 1, 0, 0, 0, 0, 0, 1]),
+          'Goldberg, sailor, Briggs or Maloya choice missing')
+    check(any(data[886:890]), 'missing gameplay RNG')
+
+
+def password_text(game):
+    text = ram_bytes(game, 'passwordText', PASSWORD_MAX + 1)
+    code = text.split(b'\0', 1)[0].decode('ascii')
+    check(3 <= len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code),
+          'invalid or unterminated password')
+    # Four version bits at the high end of the first five-bit symbol.
+    check(ALPHABET.index(code[0]) >> 1 == 2, f'expected a V2 password: {code}')
+    return code
 
 
 def password(game):
+    before = campaign(game)
     room = game.screen()
     game.tap('c', wait=40)
     check(game.screen() != room, 'hotel password did not open')
-    code = ram_bytes(game, 'passwordText', PASSWORD_MAX + 1).split(b'\0')[0].decode('ascii')
-    check(0 < len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code), 'invalid password')
+    code = password_text(game)
     game.tap('a', wait=40)
+    same_campaign(before, campaign(game), 'showing password')
     return code
 
 
 def enter(game, code, typo=False):
+    version = ALPHABET.index(code[0]) >> 1
+    check(version in (1, 2), f'unknown input version {version}')
     game.tap('c', wait=35)
+    # Flip the last checksum bit. The two symbols are horizontal neighbours.
+    last = ALPHABET.index(code[-1])
+    typed = code[:-1] + ALPHABET[last ^ 1] if typo else code
     x = y = 0
-    for ch in code:
+    for ch in typed:
         row, col = divmod(ALPHABET.index(ch), 8)
         dx, dy = (col-x) % 8, (row-y) % 4
+        # Two frames down and one up keep long entries within BlastEm's budget.
         game.tap(*(['right']*dx if dx <= 4 else ['left']*(8-dx)),
-                 *(['down']*dy if dy <= 2 else ['up']*(4-dy)), 'a', wait=3)
+                 *(['down']*dy if dy <= 2 else ['up']*(4-dy)), 'a', wait=1)
         x, y = col, row
     if typo:
         before = campaign(game)
-        game.tap('a', 'start', wait=30)
-        check(campaign(game) == before, 'invalid password changed campaign')
-        game.tap('b')
+        grid = game.screen()
+        game.tap('start', wait=45)
+        check(ram_bytes(game, 'passwordText', len(typed)+1) == typed.encode() + b'\0',
+              'wrong input in checksum rejection test')
+        check(game.screen() != grid, 'invalid checksum did not show an error')
+        same_campaign(before, campaign(game), 'invalid checksum')
+        game.tap('b', 'right' if last & 1 else 'left', 'a', wait=3)
+    check(ram_bytes(game, 'passwordText', len(code)) == code.encode(), 'password input lost a tap')
     game.tap('start', wait=85)
-    check(password(game) == code, 'password did not reproduce the checkpoint')
+    written = password(game)
+    if version == 2:
+        check(written == code, f'V2 password changed: {code} -> {written}')
+    else:
+        # V1 has no answers or RNG. Check its migration before continuing
+        # from a second load of the V2 password it actually produced.
+        check(code in UPGRADES, f'missing V1 migration fixture: {code}')
+        check(written == UPGRADES[code], f'unexpected V1 upgrade: {code} -> {written}')
+        before = campaign(game)
+        check(before[873:885] == bytes(12) and struct.unpack_from('>I', before, 886)[0] == INITIAL_RNG,
+              f'V1 migration invented choices or changed the initial RNG: {code}')
+        game.tap('b', wait=45)
+        enter(game, written)
+        same_campaign(before, campaign(game), 'V1 to V2 upgrade')
+    return written
 
 
 def adventure(game, route, title):
@@ -540,12 +597,13 @@ def adventure(game, route, title):
     if game.hz == 60:
         game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
     else:
-        game.tap('start', 'a', 'a', wait=40)
+        game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=55)
     data = campaign(game)
     check(struct.unpack_from('>I', data, 512)[0] == 129 and data[861] == 62, 'post-learning payout')
     check(struct.unpack_from('>IH', data, 720) == (712897, 892), 'Maloya visit at 14:52')
     check(not any(data[524:720]), 'sold cash remained in inventory')
+    kiosk_history(data)
     code = password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
@@ -553,10 +611,12 @@ def adventure(game, route, title):
     return code
 
 
-def second_job(game, code, title):
+def second_job(game, code, title, expected=None):
     # Load the continuing campaign. Two survey visits remove the knowledge
     # penalty; choose the Fiat and Justin, then give him 30s at the car.
     enter(game, code, typo=True)
+    if expected is not None:
+        same_campaign(expected, campaign(game), 'kiosk cold restore')
     game.tap('a', 'a', 'b', 'a', 'b', 'start',
              'a', 'a', 'a', 'right', 'down', 'a', 'start', wait=55)
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
@@ -583,6 +643,7 @@ def second_job(game, code, title):
 
 def hotel_cursor(game, title, code):
     enter(game, code)
+    restored = campaign(game)
     room = game.screen()
     # The hotel backdrop is static. A redundant scene load blanks several
     # frames, which is invisible to a single screenshot after the menu settles.
@@ -594,6 +655,7 @@ def hotel_cursor(game, title, code):
     check(moved != room, 'hotel cursor did not move')
     game.tap('b', wait=45)
     check(game.screen() == title, 'hotel cursor test did not return to title')
+    return restored
 
 
 def locked_paths(game, title):
@@ -710,10 +772,10 @@ def exercise(game, saved):
     style.notices(title)
     locked_paths(game, title)
     if saved is not None:
-        hotel_cursor(game, title, saved)
+        restored = hotel_cursor(game, title, saved)
         locked_paths(game, title)
         print(f'{game.hz} Hz: cold boot and password restore kept extras locked', flush=True)
-        return second_job(game, saved, title)
+        return second_job(game, saved, title), restored
     password_attempts(game, title)
     game.tap('down')  # start on Intro; the last Up must select New Game
     title = unlock(game, title)
@@ -745,7 +807,7 @@ def exercise(game, saved):
     check(game.screen() == title, 'extras cancel did not return to title')
     print(f'{game.hz} Hz: both pub branches, recorded plan; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)
-    return adventure(game, route, title)
+    return adventure(game, route, title), campaign(game)
 
 
 def boot(path, rom, symbols, hz, saved, phase):
@@ -805,7 +867,13 @@ def main():
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved, phase)
                 try:
-                    saved = job.result()
+                    result = job.result()
+                    if phase == 'record':
+                        saved, before = result
+                    elif phase == 'restore':
+                        _, restored = result
+                        same_campaign(before, restored, 'GX kiosk cold restore')
+                        print(f'{hz} Hz: {len(saved)} characters, exact GX campaign restore OK')
                 except (RuntimeError, ValueError, OSError) as exc:
                     cli.error(f'{hz} Hz {phase}: {exc}')
 

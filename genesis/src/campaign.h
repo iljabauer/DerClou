@@ -21,6 +21,17 @@ typedef struct {
     uint8_t exactlyness, strike, has, completed;
 } CampaignBuilding;
 
+// Last confirmed response to each prompt: 0 = unanswered/unknown (including
+// V1 imports), otherwise 1 + the zero-based narrative response. kioskDealer
+// is 1 + the marketDealers[] index of the actual sale, 0 if none/unknown.
+typedef struct {
+    uint8_t hotel, name, gludo, danner, sailor;
+    uint8_t briggs, monastery, pooly, raid, dart, confession, kioskDealer;
+} CampaignChoices;
+
+// Initial gameplay sequence, also used when migrating a V1 password.
+#define CAMPAIGN_INITIAL_RNG 0x9e3779b9UL
+
 // Live campaign, no pointers. Passwords store changes relative to the
 // scripted hotel checkpoint. Use shop, contacts, wallet and loot with market.c.
 typedef struct {
@@ -36,6 +47,8 @@ typedef struct {
     uint8_t room, identityCard, share, burglaries, milestone, phase, ending;
     uint8_t downingDocument; // DOWNETA0.REL: 580215 -> 9636 has value ZERO
     uint8_t present, inLove, suitcase, jewels, southEvents, southStarted;
+    CampaignChoices choices;
+    uint32_t rng; // Nonzero gameplay state; previews and cosmetics use separate draws.
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
@@ -45,7 +58,7 @@ void campaignInit(Campaign *c);
 // Recreate the hotel checkpoint's scripted unlocks. The password codec
 // applies the player's inventory, clock and optional events afterwards.
 int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
-                       unsigned phase, int inLove, int kiosk);
+                       unsigned phase, int inLove, int accepted);
 void campaignOpening(Campaign *c, const NarrativeEvent *event);
 void campaignAdvance(Campaign *c, uint16_t minutes);
 int campaignTaxi(const Campaign *c, unsigned location);

@@ -54,20 +54,25 @@ def badge(game, title):
     for accept in (False, True):
         taps(game, detour)
         if accept:
-            taps(game, 'A13A2BA4S')
+            taps(game, 'A19A2BA4S')
             game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
             route = gx.read_route()
             for button, end in route:
                 game.tap(*([button] * (end.count - game.actor('zoomPlan').count)), wait=3)
                 game.expect(gx.EDIT, end, 'kiosk with badge')
             gx.fast_playback(game, route)
-            taps(game, 'ASA2S')  # police shortcut, sell to Maloya and enter London
+            taps(game, 'ASDA4S')  # deny Gludo, sell to Maloya and enter London
         else:
             taps(game, 'A9DA5DA5')  # monastery and ring
         code = restore(game, title)
         scenes(game, 55, 59, 60)  # free taxi, Danner and Gludo
         data = gx.campaign(game)
         check(data[860] == 1, 'lost police badge')
+        counts = struct.unpack_from('>131H', data)
+        check((counts[6], counts[53], counts[58]) == (3, 4, 2),
+              'wrong taxi, Holland or reception count after detour')
+        check(data[873:880] == bytes([2, 0, 4, 1, 2, 1, 0] if accept else [2, 0, 4, 1, 0, 2, 2]),
+              'lost reception, police, Danner, sailor or pub choice')
         check(struct.unpack_from('>III', data, 512) == ((139, 190, 117) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')

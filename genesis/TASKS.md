@@ -45,7 +45,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 
 ## B. Campaign state and London
 
-- [ ] **B1 — Establish campaign state and password tests (D1, D10, D30).**
+- [x] **B1 — Establish campaign state and password tests (D1, D10, D30).**
   Track actual visits and choices. Round-trip a fresh and a late campaign,
   reject corrupt codes without mutating state and measure lengths. Document
   format compatibility. Extend these tests with each new persistent field.
