@@ -23,6 +23,12 @@ def check_rng(plan, live, *, settled=False):
     job, = struct.unpack('>I', ram(plan.game, plan.world + 828, 4))
     saved, = struct.unpack_from('>I', gx.campaign(plan.game), 886)
     expected = live if settled else 0x000008c2
+    if settled:
+        # tcDoneMafia passes 420 individual minutes plus one scene charge.
+        for _ in range(2 * (420 + 1)):
+            expected ^= (expected << 13) & 0xffffffff
+            expected ^= expected >> 17
+            expected ^= (expected << 5) & 0xffffffff
     check((job, saved) == (live, expected),
           f'tick {plan.ticks()}: expected job/campaign RNG {live:08x}/{expected:08x}, '
           f'got {job:08x}/{saved:08x}')

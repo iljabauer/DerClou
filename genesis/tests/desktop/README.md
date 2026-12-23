@@ -122,6 +122,22 @@ sides of each opening and closing boundary within the day. Repeated boundary
 times count separately. This isolates `StdHandle(GO)` from taxi destination
 selection, story interrupts and the cartridge interface.
 
+## Residents and waiting
+
+`python3 -B genesis/tests/desktop/residents.py` runs 29 German Profi SDL
+cases with controlled person draws. `check.py` uses the same cases with
+the cartridge's movement code and real generator. Compare the order of
+people present, clock, two draws per time advance, arrivals and the
+16-hour limit. The desktop wait compares occupancy after consecutive
+hours. It requires a nonzero previous count, so a first-hour arrival
+or someone entering a previously empty room does not trigger a notice.
+
+Run `python3 -B genesis/tests/residents_ui.py --hz 60` and repeat at 50 Hz.
+GX loads two V2 test codes, walks to Fat Man's and waits for Justin.
+One route continues past his noon arrival until he leaves for the Walrus.
+The other stops when he arrives at 00:30. Both check the rendered notice,
+the complete ordered list and the next random state after a V3 cold boot.
+
 ## London animation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/animations.py`.
@@ -208,10 +224,14 @@ printed separately and do not by themselves fail the comparison.
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
 saved random state. On the solo route Justin waits 15 ticks after walking to
-the car at Old Curiosity. This changes subsequent draws and avoids a radio
-alarm at Starford. SDL seed 1 matched all nine scenes again, including
+the car at Old Curiosity. This wait avoided a radio alarm at Starford
+on the B2 cartridge. SDL seed 1 matched all nine scenes again, including
 Justin's wait, the original terminal ticks and the loot below. The Sabien
-route reaches Starford without that extra wait.
+route reaches Starford without that extra wait. With B3 (`d3f45140…`),
+resident movement changed seven of the nine start times. Both regions
+reached the quiet Tower on day 713525 at 11:31. The recorded actions,
+ticks, positions and loot stayed identical. The solo route takes 37 A
+presses after Old Curiosity, including the Southampton choices.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical

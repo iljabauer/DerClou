@@ -4,6 +4,7 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / 'build/genesis'
@@ -15,6 +16,8 @@ def run(test, *modules, flags=()):
     sources = [SOURCES / (module + '.c') for module in modules or (test,)]
     if 'job' in modules:
         sources.append(SOURCES / 'lookout.c')
+    if 'campaign' in modules:
+        sources.append(SOURCES / 'residents.c')
     if 'narrative' in modules or test == 'narrative':
         sources.append(ROOT / 'genesis/tests/portrait.c')
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
@@ -30,10 +33,15 @@ if __name__ == '__main__':
     run('kiosk_result', 'game', 'kiosk_result', 'job', 'market', 'police', 'buildings', 'crew')
     run('game', 'game', 'market')
     run('london')
+    resident_inc = BUILD / 'check-residents-inc'
+    subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/desktop/residents.py',
+                    '--header', resident_inc / 'b3_cases.h'], cwd=ROOT, check=True)
+    run('residents', 'campaign', 'market', 'narrative', flags=('-I', resident_inc))
     run('observation_data')
     run('observation', 'observation', 'observation_data', 'campaign', 'market', 'narrative')
     run('narrative', 'narrative', 'market')
     run('campaign', 'campaign', 'market', 'narrative')
+    run('passwords', 'password', 'campaign', 'market', 'narrative')
     run('information', 'information', 'password', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('agency', 'agency', 'information', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('followup', 'campaign', 'market', 'narrative', 'followup')

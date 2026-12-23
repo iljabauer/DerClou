@@ -50,9 +50,9 @@ def london(game, title):
         if number == 6:
             job = job._replace(pages=7, day=712901, minute=275)  # dinner and tombola
         elif number == 7:
-            job = job._replace(pages=3, day=712901, minute=464)  # Sabien calls
+            job = job._replace(pages=3, day=712901, minute=479)  # Sabien calls
         elif number == 8:
-            job = job._replace(day=712901, minute=986)
+            job = job._replace(day=712901, minute=1005)
         elif number == 9:
             taps(game, 'A20')  # police report through to ST_18_MATT_0
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
@@ -62,7 +62,7 @@ def london(game, title):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=30, day=713523, minute=533)  # first answer, Southampton
+            job = job._replace(pages=29, day=713521, minute=452)  # first answer, Southampton
         taps(game, f'A{job.pages}')
         longplay.checkpoint(game, number, job)
 
@@ -70,7 +70,8 @@ def london(game, title):
             # London visits: Lisson Grove, hotel dream, Rosenblatt at Victoria,
             # then the Walrus. Visiting the police first would trigger the raid.
             taps(game, 'D2ALA10')
-            taps(game, 'A13')
+            taps(game, 'A12')
+            game.tap('a', wait=115)  # advance residents overnight during the dream
             taps(game, 'AL4A3')
             taps(game, 'AR3A5')
             scenes(game, 84, 85, 87, 88, 90)

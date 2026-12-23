@@ -49,6 +49,7 @@ typedef struct {
     uint8_t present, inLove, suitcase, jewels, southEvents, southStarted;
     CampaignChoices choices;
     uint32_t rng; // Nonzero gameplay state; previews and cosmetics use separate draws.
+    uint8_t placements[MARKET_PEOPLE - 1]; // newest person/location tokens, zero tail
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
@@ -60,6 +61,8 @@ void campaignInit(Campaign *c);
 int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
                        unsigned phase, int inLove, int accepted);
 void campaignOpening(Campaign *c, const NarrativeEvent *event);
+// One SDL AddVTime call: advance the clock then make two resident draws,
+// even for zero minutes. Use residentsWait for hourly waiting and notices.
 void campaignAdvance(Campaign *c, uint16_t minutes);
 int campaignTaxi(const Campaign *c, unsigned location);
 int campaignResident(const Campaign *c, uint16_t person);

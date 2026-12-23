@@ -80,6 +80,7 @@ def validate(work, jobs, *, local_release=False):
                   ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
+        checks.append(pool.submit(test, 'desktop-residents', 'desktop/residents.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py'))
@@ -87,7 +88,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-cars', 'desktop/cars.py'))
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
         for hz in ('60', '50'):
-            for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'password_ui', 'cues', 'kiosk_ui',
+            for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'password_ui', 'residents_ui', 'cues', 'kiosk_ui',
                          'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):

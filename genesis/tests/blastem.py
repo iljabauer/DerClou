@@ -37,9 +37,11 @@ from cartridge import check
 
 WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
-# V2 Justin/Maloya checkpoints captured in Genesis Plus GX.
-KIOSK_PASSWORD = 'EJAERF8E3KFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRCA9K'
-SAFE_PASSWORD = 'EJAE8PF8ZQFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBUCWSBM2SA2X'
+# V3 Justin/Maloya checkpoints captured in Genesis Plus GX.
+KIOSK_PASSWORD = ('GJAHCH5HBRFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRC'
+                  'BPY5VUSX3GKSE4EKBPNQL6TV4XGHRPVLTM2GSDKQGUK2RAYJ')
+SAFE_PASSWORD = ('GJAFZ4QF2GFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBUCWS'
+                 'BM2SMPJG3MWSXKTZCUCZJBCMGYWDZXW67GN8CPKUYU8HWUQD2ZL')
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -127,8 +129,11 @@ class BlastEm(cart.Console):
     def tap(self, *buttons, wait=12):
         if self.fast_steps and wait == 12 and all(key in ('up', 'down', 'left', 'right') for key in buttons):
             # Shorten just the runs of walking commands in Tante Emma's
-            # editor. Tool actions and undo need their full preview time.
-            wait = 5
+            # editor. Keep two frames down on the longer V3 password grid:
+            # one can be missed on PAL. Tool actions and undo need full pauses.
+            wait = 3
+        if wait == 150:  # Skip a day of observation, including resident moves.
+            return super().tap(*buttons, wait=wait)
         if self.fast_steps and wait == 100:
             # Undo recomputes 171 ticks. A shorter gap drops the replacement
             # step and silently changes the police draws even with full loot.
@@ -227,9 +232,9 @@ def exercise(game, phase, saved, safe):
     if phase == 'streets':
         return longplay.streets(game, saved, title, trip='survey')
     if phase == 'observe':
-        return observation_ui.london(game, saved, title)
+        return observation_ui.london(game, saved, title, cold_restore=True)
     if phase == 'day':
-        return observation_ui.full_day(game, saved, title)
+        return observation_ui.full_day(game, saved, title, cold_restore=True)
     if phase == 'inside':
         return observation_ui.interior(game, saved, title)
     if phase == 'info':
@@ -330,8 +335,9 @@ def main():
     kiosk = cold_restore('record')
     check(kiosk == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
     play('restore', kiosk)
-    cold_restore('wait', kiosk)
-    for phase in ('watling', 'streets', 'observe', 'day', 'inside', 'info', 'shop', 'baker'):
+    for phase in ('wait', 'streets', 'observe', 'day'):
+        cold_restore(phase, kiosk)
+    for phase in ('watling', 'inside', 'info', 'shop', 'baker'):
         play(phase, kiosk)
     print('BlastEm: kiosk, second job and street checkpoints matched across PAL and NTSC')
 

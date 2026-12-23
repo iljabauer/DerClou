@@ -6,6 +6,7 @@
 #include "panel.h"
 #include "password.h"
 #include "random_game.h"
+#include "residents.h"
 #include "streets.h"
 #include "travel.h"
 #include <assert.h>
@@ -21,7 +22,9 @@ static const char *keys;
 static char rows[10][41];
 static unsigned short held, here;
 static unsigned surveys, closed, frames;
-static unsigned holdC, waited, warnings;
+static unsigned holdC, waited, warnings, arrivals, arrivalMinute, arrivalHour;
+static uint16_t visitor;
+static uint8_t benWhileWaiting;
 static uint32_t observed;
 static int inspected;
 static const Campaign *current;
@@ -65,14 +68,43 @@ void panelShow(void)
         ++warnings;
     }
     const char *wait = strstr(rows[9], "Warten abbrechen");
-    if (!wait && !strstr(rows[9], "B Hotel")) return;
-    if (wait)
+    int arrival = strstr(rows[3], "Es ist wieder jemand gekommen.") != NULL;
+    if (!wait && !arrival && !strstr(rows[9], "B Hotel")) return;
+    if (arrival)
+    {
+        assert(!warnings && (londonLocation(here)->actions & LONDON_WAIT));
+        unsigned limit;
+        assert(sscanf(rows[5], " Warten: %u/%u", &arrivalHour, &limit) == 2 && limit == 16);
+        assert(arrivalHour == waited + 1 && arrivalHour <= 16);
+        assert(strstr(rows[9], arrivalHour == 16 ? "A Weiter" : "C Weiter warten  B Anhalten"));
+        assert(residentsHere(current, here, &visitor, 1) > 1);
+        waited = arrivalHour;
+        arrivalMinute = current->minute;
+        ++arrivals;
+    }
+    else if (wait)
     {
         unsigned hour, limit;
         assert(londonLocation(here)->actions & LONDON_WAIT);
+        assert(strstr(rows[9], "C loslassen: Warten abbrechen"));
         assert(sscanf(wait, "Warten abbrechen %u/%u", &hour, &limit) == 2);
         assert(limit == 16 && hour <= limit && (hour == 1 || hour == waited + 1));
         waited = hour;
+        if (here == LONDON_HOTEL) benWhileWaiting = residentsLocation(current, 9844);
+    }
+    else if (here == LONDON_TOOLS)
+    {
+        assert(!campaignResident(current, MARKET_MARY));
+        assert(residentsLocation(current, MARKET_MARY) == LONDON_TOOLS);
+    }
+    else if (marketDealer(here))
+    {
+        for (unsigned i = 0; i < MARKET_DEALERS; ++i)
+        {
+            const MarketDealer *d = &marketDealers[i];
+            assert(!campaignResident(current, d->person));
+            assert(residentsLocation(current, d->person) == d->location);
+        }
     }
     char time[8];
     snprintf(time, sizeof time, "%02u:%02u", current->minute / 60, current->minute % 60);
@@ -135,10 +167,13 @@ static void play(Campaign *c, const char *script)
     keys = script;
     inspected = -1;
     held = frames = surveys = observed = closed = waited = warnings = 0;
+    arrivals = arrivalMinute = arrivalHour = visitor = 0;
+    benWhileWaiting = LONDON_NONE;
     here = LONDON_NONE;
     current = c;
     walkLondon(c);
     assert(!*keys && !music && !holdC);
+    assert(residentsValid(c));
 }
 
 static Campaign justin(void)
@@ -182,10 +217,17 @@ static void inside(void)
     assert(c.buildings[1].exactlyness == 128 && c.buildings[1].strike == 5);
 }
 
+static void residentDraws(uint32_t *rng)
+{
+    gameDraw(rng, 57);
+    gameDraw(rng, 57);
+}
+
 static void informationMenu(void)
 {
     Campaign c = justin();
     uint32_t rng = c.rng;
+    residentDraws(&rng);
     play(&c, "RABBB"); // general information and back to the hotel room
     assert(here == LONDON_ROOM && c.minute == 893 && c.rng == rng);
     play(&c, "ADADDDDA" "UAB" "LUUAARBBBB"); // two pages, one minute
@@ -204,13 +246,17 @@ static void waiting(void)
     assert(strstr(rows[3], "> Ugley Dog Hotel"));
 
     c = justin();
+    Campaign expected = c;
+    for (unsigned i = 0; i < 16; ++i) campaignAdvance(&expected, 60);
     holdC = 17 * HZ; // holding through Matt's thought cannot start a second wait
     play(&c, "CAB");
     assert(here == LONDON_ROOM && waited == 16 && warnings == 1);
     assert(c.day == 712898 && c.minute == 412 && c.wallet.money == 129);
+    assert(c.rng == expected.rng && !memcmp(c.placements, expected.placements, sizeof c.placements));
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(&c, code) && passwordDecode(code, &c));
     assert(c.day == 712898 && c.minute == 412);
+    assert(c.rng == expected.rng && !memcmp(c.placements, expected.placements, sizeof c.placements));
 
     c = justin();
     c.minute = 1141 - 38; // Watling at 19:01. Wait at Mary's door until 08:01.
@@ -221,6 +267,61 @@ static void waiting(void)
     c = justin();
     play(&c, "ADACRLB"); // C in the taxi leaves paging and the clock alone
     assert(here == LONDON_TAXI && !waited && c.minute == 910);
+}
+
+static void visitors(void)
+{
+    // Two journeys, then wait at Fat Man's from 10:00. This seed draws
+    // (9812,9853), (9840,9834), (9840,9858) on the first three hours.
+    // Justin comes at noon and leaves for the Walrus at 13:00.
+    Campaign start = justin();
+    start.minute = 600 - 18;
+    start.rng = 66670;
+    Campaign c = start;
+    holdC = 2 * HZ; // holding C through the arrival can't skip it
+    play(&c, "AUUA" "CBB"); // stop with B, then leave the menu with B
+    assert(here == LONDON_PUB && waited == 2 && arrivals == 1 && !warnings);
+    assert(arrivalMinute == 720 && arrivalHour == 2 && c.minute == 720 && visitor == 9840);
+    uint16_t ids[2];
+    assert(residentsHere(&c, here, ids, 2) == 2 && ids[0] == 9845 && ids[1] == 9840);
+    uint32_t rng = c.rng;
+    c = start;
+    holdC = HZ;
+    play(&c, "AUUA" "CAB"); // A also stops, without taking the selected exit
+    assert(here == LONDON_PUB && waited == 2 && arrivals == 1 && c.minute == 720 && c.rng == rng);
+    c = start;
+    play(&c, "AUUA" "CCB"); // two taps: each wait starts with no previous count
+    assert(here == LONDON_PUB && waited == 1 && !arrivals && c.minute == 720 && c.rng == rng);
+    assert(residentsLocation(&c, 9840) == LONDON_PUB);
+    c = start;
+    holdC = HZ;
+    play(&c, "AUUA" "CCB"); // a fresh C resumes the same wait
+    assert(here == LONDON_PUB && waited == 3 && arrivals == 1 && arrivalMinute == 720);
+    assert(c.minute == 780 && residentsLocation(&c, 9840) == LONDON_WALRUS);
+    assert(residentsHere(&c, here, ids, 2) == 1 && ids[0] == 9845);
+    assert(gameDraw(&rng, 57) + 9802 == 9840 && gameDraw(&rng, 57) + 9802 == 9858);
+    assert(c.rng == rng);
+
+    // At 23:00 start a 16-hour wait. Dan arrives on the last hour:
+    // NEW_PEOPLE must precede WURZEL_SEPP, with no option for hour 17.
+    c = start;
+    c.minute = 1380 - 18;
+    c.rng = 63410;
+    holdC = 15 * HZ;
+    play(&c, "AUUA" "CAAB");
+    assert(here == LONDON_PUB && waited == 16 && arrivals == 1 && warnings == 1);
+    assert(arrivalHour == 16 && visitor == 9821 && arrivalMinute == 900);
+    assert(c.minute == 900 && c.day == 712898);
+
+    // Ben is allowed to leave the hotel during the hour. The next
+    // standard action menu puts him back, with no first-hour notice.
+    c = start;
+    c.minute = 1320 - 10;
+    c.rng = 7;
+    play(&c, "DA" "CB");
+    assert(here == LONDON_HOTEL && waited == 1 && !arrivals && c.minute == 1380);
+    assert(benWhileWaiting == LONDON_HOLLAND && residentsLocation(&c, 9844) == LONDON_HOTEL);
+    printf("Residents %u Hz: stop, continue, departure, host return and overnight limit passed\n", HZ);
 }
 
 static void taxi(void)
@@ -240,10 +341,23 @@ static void observe(void)
 {
     Campaign c = justin();
     uint32_t rng = c.rng;
-    // Three uninterrupted arrivals, then 21 search rolls and the Bobby.
-    for (unsigned i = 0; i < 3 * 52; ++i) gameDraw(&rng, 255);
+    // Each journey charges two resident draws before the interrupt scan.
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        residentDraws(&rng);
+        for (unsigned j = 0; j < 52; ++j) gameDraw(&rng, 255);
+    }
+    // Search advances before the first twenty rolls. The matching line
+    // needs no advance; the last Bobby roll precedes the final minute.
     unsigned strike = 0;
-    for (unsigned i = 0; i < 22; ++i) strike += gameDraw(&rng, 6) == 1;
+    for (unsigned i = 0; i < 20; ++i)
+    {
+        residentDraws(&rng);
+        strike += gameDraw(&rng, 6) == 1;
+    }
+    strike += gameDraw(&rng, 6) == 1;
+    strike += gameDraw(&rng, 6) == 1;
+    residentDraws(&rng);
     play(&c, "ADADDDDA" "UUA" "BAB");
     // At 15:30 the next scheduled event is the 15:50 Bobby. Acknowledging
     // it with B ends the watch one minute later. No flat hour or map charge.
@@ -290,6 +404,7 @@ static void shops(void)
     // C is ignored inside the shop. B from Handel resumes in the shop,
     // leaving then costs seven minutes in addition to the session's nine.
     assert(here == LONDON_WATLING && c.minute == 954 && c.wallet.money == 129);
+    assert(campaignResident(&c, MARKET_MARY));
     assert(marketContact(&c.contacts, MARKET_MARY)->flags & MARKET_KNOWS);
     assert(narrativeCount(&c.history, londonSceneId(LONDON_TOOLS)) == 1);
     c.minute = 1140 - 38; // open at departure, closed when Matt arrives
@@ -298,6 +413,21 @@ static void shops(void)
     c.minute = 1141 - 38;
     play(&c, "ADA" "RDDA" "DDA" "CCCCCCCCCCCCC" "AB");
     assert(closed && here == LONDON_TOOLS && c.minute == 489 && c.day == 712898);
+    assert(campaignResident(&c, MARKET_MARY));
+
+    // Entering the shop places the shopkeeper before Handel. Info's
+    // minute draws Mary, who must remain at work. B restores roaming.
+    c = justin();
+    c.rng = 37;
+    assert(residentsPlace(&c, MARKET_MARY, LONDON_WALRUS));
+    play(&c, "ADARDDADDA" "RBB");
+    assert(here == LONDON_TOOLS && c.minute == 939 && campaignResident(&c, MARKET_MARY));
+    assert(residentsLocation(&c, MARKET_MARY) == LONDON_TOOLS);
+    c = justin();
+    play(&c, "ADDDA" "B");
+    assert(here == LONDON_MALOYA);
+    for (unsigned i = 0; i < MARKET_DEALERS; ++i)
+        assert(campaignResident(&c, marketDealers[i].person));
 }
 
 static void restrictions(void)
@@ -364,6 +494,7 @@ int main(void)
     inside();
     informationMenu();
     waiting();
+    visitors();
     observe();
     restoreTrade();
     taxi();

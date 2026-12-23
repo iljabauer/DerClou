@@ -1,7 +1,9 @@
 #include "chapters.h"
 #include "panel.h"
 #include "password.h"
+#include "password_reject.h"
 #include "random_game.h"
+#include "residents.h"
 #include "streets.h"
 #include <assert.h>
 #include <stdio.h>
@@ -56,7 +58,7 @@ static unsigned checkpoint(Campaign *c)
     char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
     unsigned n = passwordEncode(c, code);
     assert(n && n == strlen(code) && n <= PASSWORD_MAX);
-    assert(code[0] == 'E' || code[0] == 'F'); // high four bits: V2
+    assert(code[0] == 'G' || code[0] == 'H'); // high four bits: V3
     for (unsigned i = 0; i < n; ++i)
     {
         char ch = code[i];
@@ -74,6 +76,7 @@ static unsigned checkpoint(Campaign *c)
     assert(!memcmp(&original.shop, &c->shop, sizeof c->shop));
     assert(!memcmp(original.taxi, c->taxi, sizeof c->taxi));
     assert(!memcmp(original.residents, c->residents, sizeof c->residents));
+    assert(!memcmp(original.placements, c->placements, sizeof c->placements));
     assert(c->phase == original.phase && c->inLove == original.inLove && c->jewels == original.jewels);
     assert(c->room == original.room && c->identityCard == original.identityCard);
     assert(c->present == original.present && c->suitcase == original.suitcase);
@@ -281,7 +284,10 @@ static void interrupts(void)
     assert(!c.present && c.rng == 0xb5c7be0aUL);
     c.rng = 273; // 221: select and stop
     assert(chaptersArrive(&c, LONDON_HOTEL) == LONDON_HOTEL);
-    assert(c.present && c.rng == 0xde0fcc84UL);
+    uint32_t rng = 0xde0fcc84UL; // after selecting the scene
+    gameDraw(&rng, 57);
+    gameDraw(&rng, 57);
+    assert(c.present && c.rng == rng);
 
     campaignInit(&c);
     narrativeRecord(&c.history, 28835840UL); // seventh job enables the birthday
@@ -293,39 +299,8 @@ static void interrupts(void)
     before = shown;
     assert(chaptersArrive(&guests, LONDON_WALRUS) == LONDON_WALRUS);
     assert(narrativeCount(&c.history, 38797312UL) && shown - before > pages);
-    assert(c.rng == guests.rng); // extra greetings are cosmetic
-}
-
-// Edit a payload field and recompute the checksum so malformed inputs
-// actually reach the version, bounds, value and trailing-padding checks.
-static void reject(Campaign *c, const char *source, unsigned start, unsigned width, uint32_t value)
-{
-    char code[PASSWORD_MAX+1];
-    strcpy(code, source);
-    unsigned n = strlen(code) - 2;
-    assert(start + width <= n * 5);
-    while (width--)
-    {
-        unsigned i = start / 5, bit = 16 >> (start % 5);
-        unsigned x = strchr(passwordAlphabet, code[i]) - passwordAlphabet;
-        code[i] = passwordAlphabet[(value >> width) & 1 ? x | bit : x & ~bit];
-        ++start;
-    }
-    unsigned crc = 1023;
-    for (unsigned i = 0; i < n; ++i)
-    {
-        unsigned x = strchr(passwordAlphabet, code[i]) - passwordAlphabet;
-        for (unsigned bit = 16; bit; bit >>= 1)
-        {
-            unsigned feedback = ((crc >> 9) ^ !!(x & bit)) & 1;
-            crc = ((crc << 1) & 1023) ^ (feedback ? 0x233 : 0);
-        }
-    }
-    code[n] = passwordAlphabet[crc >> 5];
-    code[n+1] = passwordAlphabet[crc & 31];
-    Campaign before;
-    memcpy(&before, c, sizeof before);
-    assert(!passwordDecode(code, c) && !memcmp(c, &before, sizeof before));
+    assert(c.rng != guests.rng); // attendance moves a real person
+    assert(residentsLocation(&guests, MARKET_MARY) == LONDON_WALRUS);
 }
 
 static void exactHistory(Campaign c)
@@ -388,9 +363,9 @@ static void passwordLimits(Campaign c, GameState game)
     campaignInit(&c);
     assert(c.rng == CAMPAIGN_INITIAL_RNG && checkpoint(&c));
     unsigned n = passwordEncode(&c, code);
-    assert(!strcmp(code, "EACRDQ8P3AAAAAAAACD6APUAAAAAAGD"));
+    assert(!strcmp(code, "GACRDQ8P3AAAAAAAACD6APUAAAAAASG"));
     // Empty completed mask: 13 header bits, RNG, answers, room, history.
-    reject(&original, code, 0, 4, 3); // unrecognized version
+    reject(&original, code, 0, 4, 4); // unrecognized version
     reject(&original, code, 13, 32, 0);
     reject(&original, code, 45, 3, 6); // invalid hotel answer
     reject(&original, code, 72, 2, 3); // invalid room
@@ -584,7 +559,9 @@ static void forced(Campaign *c, int romance)
         uint32_t start = visit.day * 1440 + visit.minute;
         uint32_t rng = visit.rng;
         unsigned minutes = 1180 + gameDraw(&rng, 270);
+        for (unsigned j = 0; j < 4; ++j) gameDraw(&rng, 57); // outward and survey
         minutes += gameDraw(&rng, 270);
+        for (unsigned j = 0; j < 2; ++j) gameDraw(&rng, 57); // return journey
         chaptersTowerSurvey(&visit, 0);
         uint32_t elapsed = visit.day * 1440 + visit.minute - start;
         assert(elapsed == minutes && visit.rng == rng);

@@ -4,6 +4,7 @@
 #include "panel.h"
 #include "random_game.h"
 #include "replay_effects.h"
+#include "residents.h"
 #include "streets.h"
 #include "travel.h"
 
@@ -186,8 +187,9 @@ int chaptersResume(Campaign *c, const GameState *game)
 }
 
 typedef struct {
-    uint32_t guests; // Birthday greetings are presentation only.
+    uint32_t rng;
     int choice;
+    uint8_t guests[(MARKET_PEOPLE + 7) / 8];
 } Visit;
 
 static uint16_t draw(void *context, uint16_t limit)
@@ -196,7 +198,7 @@ static uint16_t draw(void *context, uint16_t limit)
 }
 
 static uint8_t probability(void *context) { return gameDraw(context, 255); }
-static uint8_t guest(void *context) { return gameDraw(&((Visit *)context)->guests, 10); }
+static uint8_t guest(void *context) { return gameDraw(&((Visit *)context)->rng, 10); }
 
 void chaptersTowerSurvey(Campaign *c, int timed)
 {
@@ -214,6 +216,11 @@ void chaptersTowerSurvey(Campaign *c, int timed)
 static int display(void *context, const NarrativeEvent *e)
 {
     Visit *visit = context;
+    if (e->kind == NARRATIVE_SAY && e->value >= MARKET_MATT && e->value < MARKET_MATT + MARKET_PEOPLE)
+    {
+        unsigned i = e->value - MARKET_MATT;
+        visit->guests[i / 8] |= 1u << (i % 8);
+    }
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
     if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT && e->value == CAMPAIGN_TOWER) travelScene(47);
@@ -289,18 +296,25 @@ static unsigned short interrupt(Campaign *c, unsigned short location, const Foll
     if (!place) return LONDON_NONE;
     // Stage the selection until the player accepts the scene. B must
     // leave a pending interrupt replayable with the same probability.
-    uint32_t rng = c->rng;
-    *scene = narrativeInterrupt(&c->history, place->id, location, probability, &rng);
+    Visit *visit = view->context;
+    *visit = (Visit){.rng = c->rng};
+    *scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit->rng);
     if (!*scene)
     {
-        c->rng = rng;
+        c->rng = visit->rng;
         return location;
     }
     travelScene(location);
     streetStoryMusic(*scene);
     int answer = play(c, *scene, view);
     if (answer < 0) return LONDON_NONE;
-    c->rng = rng;
+    // Birthday guests move in the same order as their greetings. Publish
+    // the attendance draws and moves together only after the final page.
+    c->rng = visit->rng;
+    if (*scene == 38797312UL)
+        for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
+            if (visit->guests[i / 8] & (1u << (i % 8)))
+                residentsPlace(c, MARKET_MATT + i, LONDON_WALRUS);
     return campaignScene(c, *scene, location, answer);
 }
 
@@ -308,7 +322,7 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || c->phase != CAMPAIGN_LONDON || campaignPending(c) ||
         location >= LONDON_COUNT) return LONDON_NONE;
-    Visit visit = {c->rng, 0};
+    Visit visit = {0};
     FollowupView view = {display, &visit, guest};
     // PlayStory disables further interrupts until the returned scene finishes.
     // Lisson Grove and Sabien's flat have distinct menus on the walking route.
@@ -321,7 +335,7 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location)
 unsigned short chaptersNext(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || location >= LONDON_COUNT) return LONDON_NONE;
-    Visit visit = {c->rng, 0};
+    Visit visit = {0};
     FollowupView view = {display, &visit, guest};
     if (c->phase == CAMPAIGN_LAST_JOB && location == STARFORD)
     {

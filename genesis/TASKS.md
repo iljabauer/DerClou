@@ -52,7 +52,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **B2 — Share gameplay randomness (D30).** Route missions, fatigue,
   lookouts, observations and trade through the saved sequence. Compare the
   next draws before and after restore; previews and music must leave them intact.
-- [ ] **B3 — Restore residents and waiting (D13).** Compare a timed arrival,
+- [x] **B3 — Restore residents and waiting (D13).** Compare a timed arrival,
   departure, interrupted wait and overnight change of location against SDL.
 - [ ] **B4 — Restore Look and Talk (D12).** Inspect a scene and someone
   present, ask questions and meet Luthmilla through play. Demonstrate the

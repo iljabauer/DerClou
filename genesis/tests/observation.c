@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-// Host link: observation, observation_data, campaign, market, narrative, portrait.
+// Host link: observation, observation_data, campaign, residents, market, narrative, portrait.
 void panelClear(void) { assert(0); }
 void panelShow(void) { assert(0); }
 unsigned short padRead(void) { assert(0); return 0; }
@@ -75,6 +75,7 @@ static void unavailable(void)
     c.buildings[1].completed = 1;
     assert(!observeBuilding(&c, EMMA, show, draw, &t));
     assert(!t.draws && !t.count && !t.info->has && c.minute == 330);
+    assert(c.rng == CAMPAIGN_INITIAL_RNG);
 }
 
 static void cancellation(void)
@@ -87,12 +88,19 @@ static void cancellation(void)
     assert(t.count == 1 && t.patrols == 1 && t.log[0].minute == 914 && t.log[0].clock == 915);
     assert(t.log[0].draws == 1 && !t.log[0].knowledge && t.draws == 38 && c.minute == 950);
     assert(t.info->exactlyness == 10 && t.info->strike == 7);
+    assert(c.rng == 0x681719b7UL); // only residents: 37 advances, no advance on the match
     t = (Trace){.campaign = &c, .info = t.info, .stop = 1};
     assert(observeBuilding(&c, EMMA, show, draw, &t) == 1);
     assert(t.count == 1 && !strcmp(t.log[0].text, "Bobby macht Routinegang"));
     assert(t.log[0].knowledge == 10 && t.draws == 2 && c.minute == 951);
     assert(t.info->exactlyness == 20 && t.info->strike == 8);
-    assert(c.rng == CAMPAIGN_INITIAL_RNG); // injected rolls bypass gameplay
+    assert(c.rng == 0x29d754c0UL); // one more advance; injected strike rolls consume nothing
+
+    // With live rolls the search draws for residents before each strike,
+    // then checks once more at the matching minute (37 * 3 + 1 draws).
+    t = start(&c, EMMA, 913, 1);
+    assert(observeBuilding(&c, EMMA, show, NULL, &t) == 1);
+    assert(c.minute == 950 && t.info->strike == 5 && c.rng == 0x7f5ed555UL);
 
     // 22:22: two patrols in the search, a third in the main loop, then
     // a scheduled line if the third patrol timed out instead of stopping.
@@ -160,8 +168,9 @@ int main(void)
     Campaign repeat = c;
     assert(observeBuilding(&c, EMMA, show, NULL, &t) == 2);
     assert(observeBuilding(&repeat, EMMA, NULL, NULL, NULL) == 2);
-    assert(t.info->strike == 230 && campaignBuilding(&repeat, EMMA)->strike == 230);
-    assert(c.rng == 0xc97a9ac2UL && repeat.rng == c.rng); // 1441 draws, including the search
+    // One search roll, then 1440 strike rolls each followed by two resident draws.
+    assert(t.info->strike == 228 && campaignBuilding(&repeat, EMMA)->strike == 228);
+    assert(c.rng == 0x897f0c1dUL && repeat.rng == c.rng);
     puts("Observation: initial search, patrols, stops, strike, knowledge and full days passed");
     return 0;
 }

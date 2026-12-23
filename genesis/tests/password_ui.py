@@ -58,6 +58,9 @@ def fixture(game, title, name):
     clock = struct.unpack_from('>IH', data, 720)
     wallet = struct.unpack_from('>3I', data, 512)
     loot = {9600+i: n for i, n in enumerate(struct.unpack_from('>49I', data, 524)) if n}
+    placements = ([172, 85, 81, 115, 42, 71, 164, 161, 75, 86, 91, 156, 60] if name == 'late'
+                  else [115, 42, 71, 164, 161, 75, 86, 91, 156, 79, 83, 60])
+    check(data[890:947] == bytes(placements).ljust(57, b'\0'), f'{name}: legacy placements')
     if name == 'fresh':
         check(not any(history) and not any(data[873:885]) and
               struct.unpack_from('>I', data, 886)[0] == gx.INITIAL_RNG,
@@ -87,7 +90,7 @@ def fixture(game, title, name):
               f'{name}: Tante Emma survey')
     game.tap('b', wait=45)
     check(game.screen() == title, f'{name}: did not return to title')
-    print(f'{game.hz} Hz: {name}, {len(source)} -> {len(code)} characters, V2 OK', flush=True)
+    print(f'{game.hz} Hz: {name}, {len(source)} -> {len(code)} characters, V3 OK', flush=True)
     return code
 
 
@@ -182,9 +185,9 @@ def run(core, rom, symbols, hz):
     with console(core, rom, symbols, hz) as (game, title):
         for name, code, expected in reversed(round_trips):
             gx.enter(game, code)
-            gx.same_campaign(expected, gx.campaign(game), f'GX {name} V2 reentry')
+            gx.same_campaign(expected, gx.campaign(game), f'GX {name} V3 reentry')
             game.tap('b', wait=45)
-            check(game.screen() == title, f'{name}: did not exit after V2 reentry')
+            check(game.screen() == title, f'{name}: did not exit after V3 reentry')
     with console(core, rom, symbols, hz) as (game, title):
         panel = Panel(title)
         before = gx.campaign(game)
@@ -215,7 +218,7 @@ def run(core, rom, symbols, hz):
         # A dense inventory needs longer to encode than the usual hotel code.
         game.tap('c', wait=140)
         code = gx.password_text(game)
-        check(code == gx.UPGRADES[CODE], 'V1 inventory did not upgrade to the host V2 password')
+        check(code == gx.UPGRADES[CODE], 'V1 inventory did not upgrade to the host V3 password')
         panel.page(game, code, 1)
         for key, pages in [('left', [1]), ('right', [2, 3, 4, 4]), ('left', [3, 2, 1])]:
             for number in pages:
@@ -234,9 +237,9 @@ def run(core, rom, symbols, hz):
         gx.same_campaign(saved, gx.campaign(game), 'long password reentry')
         check(game.screen() == hotel, 'long password reentry lost the hotel')
         game.tap('c', wait=140)
-        check(gx.password_text(game) == code, 'long password changed on V2 reentry')
+        check(gx.password_text(game) == code, 'long password changed on V3 reentry')
     print(f'{hz} Hz: MENU.FNT grid, wrap, scroll, invalid feedback, correction, '
-          f'V1 {len(CODE)} to V2 {len(code)} characters, pages 1–4 and reentry OK')
+          f'V1 {len(CODE)} to V3 {len(code)} characters, pages 1–4 and reentry OK')
 
 
 if __name__ == '__main__':

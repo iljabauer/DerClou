@@ -31,10 +31,10 @@ replay the intro. Reach the kiosk by accepting Briggs's offer. Press **C**
 at the hotel to see your password and at the title to enter it. Leaving a
 mission discards its plan.
 
-New [passwords](genesis/PASSWORDS.md) use version 2. The cartridge also reads version 1 codes and
-displays an upgraded code on your next visit to the password screen. Keep
-the old code if you still play an older ROM. Version 1 saves lack the
-individual replies and exact visit counts recorded by version 2.
+New [passwords](genesis/PASSWORDS.md) use version 3 and save everyone's
+location. Versions 1 and 2 still load, with people at their starting
+positions for that checkpoint. The next password screen shows an upgraded
+code. Keep the original if you still play an older ROM.
 
 <details>
 <summary>Optional previews (spoilers)</summary>
@@ -75,7 +75,8 @@ you do the door and register and take you straight to the full planner.
 After the kiosk, choose **London besuchen** at the hotel. Press **Start**
 to explore on foot or by taxi, or **A** for a short visit. Where the
 street menu offers waiting, tap **C** for an hour or hold it for up to
-16 hours. Release it to stop. Outside a target,
+16 hours. Release it to stop. If someone arrives, release **C** and press
+it again to keep waiting, or press **B** to stop. Outside a target,
 choose **Beobachten** to follow patrols and events. **A** advances, **B**
 stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
 **Umsehen** shows what Matt has learned. **Information** at the hotel

@@ -33,13 +33,14 @@ PAD_3_BUTTON = 257
 PAD_6_BUTTON = 513
 SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-PASSWORD_MAX = 1600
+PASSWORD_MAX = 1680
 INITIAL_RNG = 0x9e3779b9
 EDIT, PLAY, RESULT = 0, 1, 2
 
-# Golden V1 inputs and their exact upgrades from the host V2 codec.
+# Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
-    UPGRADES = {row['V1']: row['V2'] for row in csv.DictReader(fixtures, delimiter='\t')}
+    UPGRADES = {source: row['V3'] for row in csv.DictReader(fixtures, delimiter='\t')
+                for source in (row['V1'], row['V2']) if source}
 
 
 def check(condition, message):
@@ -505,8 +506,9 @@ def controller(game, six):
 
 def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
-    # taxi/residents, flags, saved answers and word-aligned gameplay RNG.
-    return ram_bytes(game, 'campaign', 890)
+    # taxi/residents, flags, answers, word-aligned RNG and 57 placements.
+    # Byte 947 is trailing alignment padding, outside the saved state.
+    return ram_bytes(game, 'campaign', 947)
 
 
 def same_campaign(before, after, label):
@@ -529,7 +531,7 @@ def password_text(game):
     check(3 <= len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code),
           'invalid or unterminated password')
     # Four version bits at the high end of the first five-bit symbol.
-    check(ALPHABET.index(code[0]) >> 1 == 2, f'expected a V2 password: {code}')
+    check(ALPHABET.index(code[0]) >> 1 == 3, f'expected a V3 password: {code}')
     return code
 
 
@@ -546,7 +548,7 @@ def password(game):
 
 def enter(game, code, typo=False):
     version = ALPHABET.index(code[0]) >> 1
-    check(version in (1, 2), f'unknown input version {version}')
+    check(version in (1, 2, 3), f'unknown input version {version}')
     game.tap('c', wait=35)
     # Flip the last checksum bit. The two symbols are horizontal neighbours.
     last = ALPHABET.index(code[-1])
@@ -571,19 +573,18 @@ def enter(game, code, typo=False):
     check(ram_bytes(game, 'passwordText', len(code)) == code.encode(), 'password input lost a tap')
     game.tap('start', wait=85)
     written = password(game)
-    if version == 2:
-        check(written == code, f'V2 password changed: {code} -> {written}')
+    if version == 3:
+        check(written == code, f'V3 password changed: {code} -> {written}')
     else:
-        # V1 has no answers or RNG. Check its migration before continuing
-        # from a second load of the V2 password it actually produced.
-        check(code in UPGRADES, f'missing V1 migration fixture: {code}')
-        check(written == UPGRADES[code], f'unexpected V1 upgrade: {code} -> {written}')
-        before = campaign(game)
-        check(before[873:885] == bytes(12) and struct.unpack_from('>I', before, 886)[0] == INITIAL_RNG,
-              f'V1 migration invented choices or changed the initial RNG: {code}')
-        game.tap('b', wait=45)
-        enter(game, written)
-        same_campaign(before, campaign(game), 'V1 to V2 upgrade')
+        check(code in UPGRADES, f'missing V{version} migration fixture: {code}')
+        check(written == UPGRADES[code], f'unexpected V{version} upgrade: {code} -> {written}')
+        if version == 1:
+            before = campaign(game)
+            check(before[873:885] == bytes(12) and struct.unpack_from('>I', before, 886)[0] == INITIAL_RNG,
+                  f'V1 migration invented choices or changed the initial RNG: {code}')
+            game.tap('b', wait=45)
+            enter(game, written)
+            same_campaign(before, campaign(game), 'V1 to V3 upgrade')
     return written
 
 
@@ -603,7 +604,7 @@ def adventure(game, route, title):
     data = campaign(game)
     check(struct.unpack_from('>III', data, 512) == (110, 159, 98) and data[861] == 62, 'post-learning payout')
     check(struct.unpack_from('>IH', data, 720) == (712897, 901), 'Maloya visit at 15:01')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x1e5f1329, 'wrong police and sale draw count')
+    check(struct.unpack_from('>I', data, 886)[0] == 0xc47d9c2f, 'wrong kiosk handoff draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
     code = password(game)
@@ -632,8 +633,8 @@ def second_job(game, code, title, expected=None):
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1095), 'second job date/time')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x0ca4739e, 'wrong second job draw count')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1102), 'second job date/time')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x7549fe8c, 'wrong second job draw count')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')

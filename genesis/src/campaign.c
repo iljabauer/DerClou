@@ -1,4 +1,8 @@
 #include "campaign.h"
+#include "residents.h"
+#ifdef __m68k__
+#include "audio.h"
+#endif
 
 // TCBUILD locations in database number order. The grave is at 23, but
 // gp_app.c removes Highgate (22) from the taxi list after that burglary.
@@ -52,32 +56,54 @@ uint16_t campaignActions(const Campaign *c, uint16_t actions)
 
 void campaignInit(Campaign *c)
 {
-    // TCMAIN.REL, livesIn(London_London_1, ...), before story additions.
-    static const uint16_t initial[] = {
-        9854,9851,9843,9824,9807,9821,9847,9823,9822,9820,9825,9814,9844,9845,9827,9836,9840,9848
-    };
     *c = (Campaign){.day = 712878UL, .minute = 543, .share = 100, .wallet.money = 3,
                     .rng = CAMPAIGN_INITIAL_RNG};
     c->shop = marketInitial;
     marketInitContacts(&c->contacts);
-    for (unsigned i = 0; i < sizeof(initial) / sizeof(*initial); ++i)
-        set(c->residents, initial[i] - MARKET_MATT, 1);
+    residentsInit(c);
     set(c->taxi, LONDON_STATION, 1);
     set(c->taxi, LONDON_HOLLAND, 1);
     c->buildings[STARFORD].exactlyness = 255;
 }
 
-void campaignAdvance(Campaign *c, uint16_t minutes)
+static void advanceClock(Campaign *c, uint16_t minutes)
 {
     uint32_t total = (uint32_t)c->minute + minutes;
-    c->day += total / 1440;
-    c->minute = total % 1440;
+    if (total >= 1440)
+    {
+        c->day += total / 1440;
+        total %= 1440;
+    }
+    c->minute = total;
+}
+
+void campaignAdvance(Campaign *c, uint16_t minutes)
+{
+    advanceClock(c, minutes);
+    residentsAdvance(c);
+#ifdef __m68k__
+    // Skipped observations and overnight scenes can move people for a
+    // whole day before the next panel. Keep audio independent of the clock.
+    audioService();
+#endif
+}
+
+// tcAsTimeGoesBy runs AddVTime(1) per minute; a single AddVTime(n)
+// instead would move just two people and consume only two draws.
+static void passMinutes(Campaign *c, uint16_t minutes)
+{
+    while (minutes--) campaignAdvance(c, 1);
 }
 
 static void until(Campaign *c, uint16_t minute)
 {
-    if (minute < c->minute) ++c->day;
-    c->minute = minute;
+    passMinutes(c, minute + (minute < c->minute ? 1440 : 0) - c->minute);
+}
+
+static void leaveLondon(Campaign *c, uint16_t person)
+{
+    set(c->residents, person - MARKET_MATT, 0);
+    residentsPlace(c, person, RESIDENT_NIRVANA);
 }
 
 static uint8_t add(uint8_t n, uint8_t gain)
@@ -130,12 +156,18 @@ void campaignOpening(Campaign *c, const NarrativeEvent *e)
             break;
         case NARRATIVE_RESIDENT:
             if (id >= MARKET_MATT && id < MARKET_MATT + MARKET_PEOPLE)
-                set(c->residents, id - MARKET_MATT, e->amount);
+            {
+                if (e->amount) set(c->residents, id - MARKET_MATT, 1);
+                else leaveLondon(c, id);
+            }
             break;
         case NARRATIVE_RESTOCK: marketRestock(&c->shop, id); break;
-        case NARRATIVE_TIME: campaignAdvance(c, id); break;
+        case NARRATIVE_TIME:
+            if (id == 1439) campaignAdvance(c, id); // arrest: a single AddVTime
+            else passMinutes(c, id); // Briggs's refusal and phone call
+            break;
         case NARRATIVE_DAY: c->day = id; break;
-        case NARRATIVE_TOMORROW: ++c->day; c->minute = id; break;
+        case NARRATIVE_TOMORROW: campaignAdvance(c, 1440 + id - c->minute); break;
         case NARRATIVE_RESET: narrativeReset(&c->history, id); break;
         case NARRATIVE_DONE:
             if (id == NARRATIVE_BRIGGS && !c->buildings[KIOSK].has && !c->loot[9634 - MARKET_LOOT])
@@ -165,7 +197,7 @@ unsigned campaignHotel(Campaign *c)
         c->wallet.money += money;
         c->wallet.stolen += 2000;
         c->wallet.myStolen += money;
-        set(c->residents, LUTHMILLA - MARKET_MATT, 0);
+        leaveLondon(c, LUTHMILLA);
         c->loot[CAMPAIGN_BONES - MARKET_LOOT] = 0;
         events |= CAMPAIGN_SOLD_BONES;
     }
@@ -242,7 +274,7 @@ uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
         if (!(p->flags & MARKET_CREW)) continue;
         const PoliceEvidence *e = &r->people[slot++];
         p->known = e->known;
-        if (e->status != POLICE_CLEAR) set(c->residents, j, 0);
+        if (e->status != POLICE_CLEAR) leaveLondon(c, MARKET_MATT + j);
     }
     c->share = marketMattShare(&c->contacts);
     marketForgetCrew(&c->contacts);
@@ -294,9 +326,9 @@ static void milestone(Campaign *c)
         case 9:
             c->minute = 540;
             c->suitcase = c->loot[CAMPAIGN_CASE - MARKET_LOOT] != 0;
-            set(c->residents, 9822 - MARKET_MATT, 0);
-            set(c->residents, 9823 - MARKET_MATT, 0);
-            set(c->residents, 9847 - MARKET_MATT, 0);
+            leaveLondon(c, 9822);
+            leaveLondon(c, 9823);
+            leaveLondon(c, 9847);
             for (unsigned i = 0; i < sizeof(c->taxi); ++i) c->taxi[i] = 0;
             set(c->taxi, LONDON_CARS, 1);
             if (c->inLove) set(c->taxi, 61, 1);
@@ -318,7 +350,7 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
         // story.c STORY_1 Done handlers. TCSTORY conditions, exclusions and
         // occurrence limits stay with narrativeEligible, including missed dates.
         case 31981568UL: // beautiful morning
-            campaignAdvance(c, 187);
+            passMinutes(c, 187);
             until(c, 546);
             set(c->taxi, 61, 1);
             break;
@@ -338,7 +370,7 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
         case 44302336UL: break; // fetch Jaguar
         case 36175872UL: // dinner
             until(c, 1210);
-            campaignAdvance(c, 160);
+            passMinutes(c, 160);
             next = LONDON_WALRUS;
             break;
         case 36438016UL: // tombola
@@ -429,6 +461,24 @@ static void forceCrew(Campaign *c, const CampaignCrew *crew)
     }
 }
 
+// Reconstruct the compression defaults without spending gameplay draws
+// or moving anyone while replaying the checkpoint's clock changes.
+static int checkpointEvent(void *context, const NarrativeEvent *e)
+{
+    Campaign *c = ((Response *)context)->campaign;
+    switch (e->kind)
+    {
+        case NARRATIVE_TIME: advanceClock(c, e->value); break;
+        case NARRATIVE_TOMORROW: ++c->day; c->minute = e->value; break;
+        case NARRATIVE_DONE:
+            narrativeRecord(&c->history, e->value);
+            advanceClock(c, e->amount);
+            break;
+        default: return apply(context, e);
+    }
+    return 0;
+}
+
 // Use the original event stream for the initial taxi list and jobs 1..5,
 // then the same later milestone handler as live play. No dialogue, RNG or
 // player rewards are replayed. A cancelled police follow-up stays pending.
@@ -447,7 +497,7 @@ int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
     narrativeRecord(&c->history, NARRATIVE_MAMI);
     narrativeRecord(&c->history, narrativeLocation(LONDON_ROOM)->id);
     Response response = {c, !accepted};
-    if (!narrativePlay(NARRATIVE_BRIGGS, 0, apply, &response)) return 0;
+    if (!narrativePlay(NARRATIVE_BRIGGS, 0, checkpointEvent, &response)) return 0;
     c->loot[9634 - MARKET_LOOT] = 0; // the ring may have been sold
     c->shop.owned = marketInitial.owned;
     for (unsigned i = 0; i < 28; ++i)
@@ -459,7 +509,7 @@ int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
         uint32_t id = milestones[c->milestone];
         if (c->milestone < 5)
         {
-            if (!narrativePlay(id, 0, apply, &response)) return 0;
+            if (!narrativePlay(id, 0, checkpointEvent, &response)) return 0;
             ++c->milestone;
         }
         else
@@ -499,7 +549,7 @@ unsigned campaignSouth(Campaign *c, uint16_t minutes)
 {
     static const uint16_t thresholds[] = {420, 1020, 1500, 2100};
     if (c->ending || !c->southStarted || c->phase != CAMPAIGN_SOUTH || minutes < 180 || minutes >= 300) return 0;
-    campaignAdvance(c, minutes);
+    passMinutes(c, minutes);
     c->southMinutes += minutes;
     unsigned old = c->southEvents;
     for (unsigned i = 0; i < 4; ++i)
@@ -553,7 +603,7 @@ int campaignFinal(Campaign *c, uint32_t building, unsigned escape, int starfordO
     {
         c->buildings[TOWER].completed = 1;
         c->jewels = c->loot[CAMPAIGN_CROWN - MARKET_LOOT] != 0;
-        campaignAdvance(c, 420); // tcDoneMafia
+        passMinutes(c, 420); // tcDoneMafia
         done(c, 43778048UL);
         c->phase = CAMPAIGN_LAST_JOB;
         forceCrew(c, &starford);

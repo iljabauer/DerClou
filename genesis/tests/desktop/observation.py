@@ -38,7 +38,7 @@ if __name__ == '__main__':
     pc.BUILD = pc.BUILD / 'observation'
     pc.BUILD.mkdir(parents=True, exist_ok=True)
     src = pc.ROOT / 'genesis/src'
-    modules = ['observation', 'observation_data', 'campaign', 'market', 'narrative']
+    modules = ['observation', 'observation_data', 'campaign', 'residents', 'market', 'narrative']
     pc.build(pc.HERE / 'observation.c', (*(src / f'{m}.c' for m in modules),
                                         pc.HERE.parent / 'portrait.c', '-I', src,
                                         '-I', pc.ROOT / 'build/genesis/project/inc'))

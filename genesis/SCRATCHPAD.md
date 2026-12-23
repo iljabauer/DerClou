@@ -2,6 +2,33 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B3 — London residents and waiting — 2026-12-23
+
+- Converted TCMAIN residence, current locations and preferences. Each
+  `AddVTime` equivalent makes two draws, including zero-minute advances.
+  The second move sees the first move's scaled time as in Profi. Waiting
+  compares consecutive hourly counts, starting with the second hour. A
+  fresh C continues after an arrival; A, Start or B returns to the street.
+- `desktop/residents.py` matched 29 Profi SDL cases, 43 hours, 110 draws,
+  seven arrivals, the 16-hour limit and 28 Talk lists. The portable tests
+  exercise all 214 tokens, 57 occupants, invalid lists and 512 subsequent
+  advances. [V3 passwords](PASSWORDS.md) preserve placement order. Eight
+  V1 and 14 V2 fixtures upgrade from deterministic checkpoint positions.
+  The dense case takes 1,652 of 1,680 characters.
+- At 50/60 Hz Genesis Plus GX checked Justin's noon arrival, 13:00
+  departure, overnight move from the Walrus to the pub, interruption
+  at 00:30 and both cold restores. Solo, Sabien, Crown and alternate
+  routes passed. The kiosk ends at 15:01 (`c47d9c2f`, 112 characters),
+  Tante Emma at 18:22 (`7549fe8c`); job nine takes 212 characters.
+  BlastEm needs two-frame password presses and separate cold boots for
+  long London routes. Keep audio serviced during long clock advances.
+- ROM SHA-256 `d3f4514040e310a8d245c6dca6b82cf82c6bab84e43140102bc7e1274c3fc0fb`;
+  2,596,380 bytes linked, 2,621,440 padded, 1,597,924 free before padding.
+  Work RAM: 30,852 static, 19,564 minimum free heap, estimated stack
+  2,264/2,260 bytes at 60/50 Hz. VRAM layout unchanged. Physical hardware
+  remains untested. The opening still reconstructs its campaign effects;
+  B8 will replace direct travel. Next: B4, Look, Talk and the bones sale.
+
 ## B2 — Saved gameplay randomness — 2026-12-23
 
 - Missions, lookouts, fatigue, police, travel, observations and trade use

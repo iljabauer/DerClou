@@ -1,7 +1,8 @@
-// Host link: mission, campaign, narrative, police, job, patrols, market,
+// Host link: mission, campaign, residents, narrative, police, job, patrols, market,
 // buildings, crew, lookout. Uses the normal generated headers in project/inc.
 #include "mission.h"
 #include "panel.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -19,6 +20,12 @@ static Mission m;
 static Campaign c;
 static Job world;
 static PoliceReport report;
+
+static uint32_t afterAdvances(uint32_t rng, unsigned count)
+{
+    for (unsigned i = 0; i < 2 * count; ++i) gameDraw(&rng, MARKET_PEOPLE - 1);
+    return rng;
+}
 
 static void fullInventoryFits(void)
 {
@@ -90,15 +97,16 @@ static void replay(const CrewAction *actions, unsigned count, unsigned ticks, un
     uint32_t beforePolice = world.plan.rng;
     assert(c.rng == start && beforePolice != start);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
-    uint32_t settled = c.rng;
-    assert(settled == world.plan.rng && settled != beforePolice);
+    uint32_t afterPolice = world.plan.rng;
+    uint32_t settled = afterAdvances(afterPolice, 2); // investigation time and search scene
+    assert(afterPolice != beforePolice && c.rng == settled);
     assert(report.seconds == ticks / 3 && report.escape == POLICE_ESCAPED && !report.caught);
     assert(report.flags == POLICE_STANDARD && report.people[0].trail[POLICE_WORK]);
     assert(!m.ready && c.burglaries == 1 && c.share < 100 && c.share > 0);
     assert(campaignBuilding(&c, m.crew.building)->completed && campaignPending(&c));
     assert(m.retained + m.discarded == loot && c.loot[2] == m.retained);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && c.loot[2] == m.retained);
-    assert(c.rng == settled && world.plan.rng == settled);
+    assert(c.rng == settled && world.plan.rng == afterPolice);
 }
 
 // Inject a specific take relation to test capacity/ownership and the final
@@ -125,6 +133,7 @@ static void finals(void)
     c.phase = CAMPAIGN_SOUTH;
     campaignEnterSouth(&c, 0, 0);
     for (unsigned i = 0; i < 11; ++i) campaignSouth(&c, 210);
+    assert(c.rng == afterAdvances(CAMPAIGN_INITIAL_RNG, 1 + 11 * 210));
     assert(missionPrepare(&m, &c, campaignForced(&c)));
     assert(m.plan.burglars == 4 && m.plan.guards == 2 && m.car.motor == 255);
     assert(m.people[0].ability[4] == 251 && m.people[2].ability[6] == 255);
@@ -137,10 +146,13 @@ static void finals(void)
     assert(jobTick(&world) == CREW_FINISHED);
     uint32_t end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == 63);
-    assert(c.rng == end); // no investigation in either final job
+    // Neither final job investigates. The Tower passes 420 individual
+    // minutes before completing its scene, then hands off to Starford.
+    uint32_t starford = afterAdvances(end, 420 + 1);
+    assert(world.plan.rng == end && c.rng == starford);
     assert(c.phase == CAMPAIGN_LAST_JOB && c.jewels && !report.traitor && !report.caught && !report.minutes);
     assert(missionPrepare(&m, &c, campaignForced(&c)));
-    assert(m.plan.rng == end);
+    assert(m.plan.rng == starford && c.rng == starford);
     assert(m.plan.burglars == 4 && m.plan.guards == 3 && !m.slots[0].size);
     assert(m.slots[1].id == 9803 && m.slots[2].id == 9805 && m.slots[3].id == MARKET_MARC);
     assert(m.people[2].known == 96); // Briggs moved from slot 1 to 2, no police learning
@@ -158,7 +170,7 @@ static void finals(void)
     world.crew.result = CREW_FINISHED;
     end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
-    assert(c.rng == end);
+    assert(world.plan.rng == end && c.rng == afterAdvances(end, 1)); // Starford scene only
     assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
 }
 
@@ -214,8 +226,10 @@ int main(void)
     assert(jobInit(&world, &m.plan));
     world.crew.flags = CREW_SURROUNDED;
     world.crew.result = CREW_CAUGHT;
+    uint32_t arrested = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(c.ending == CAMPAIGN_PRISON && report.escape == POLICE_NOT_ESCAPED);
+    assert(world.plan.rng == arrested && c.rng == afterAdvances(arrested, 1));
     radio();
     finals();
     printf("Mission: Kiosk, Tante Emma, capacity, document, arrest and forced crews passed (%zu bytes)\n", sizeof m);

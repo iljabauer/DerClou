@@ -6,6 +6,7 @@ static const u8 *song, *row;
 static const u16 *notes;
 static u16 clockRate, untilRow;
 static u8 click, hat, kick;
+static u32 lastTick;
 
 // Algorithm 4: use the first modulator/carrier pair and leave the other
 // pair keyed off. The register order is operator 1, 3, 2, 4.
@@ -113,6 +114,7 @@ void audioClick(bool back, bool moving)
 
 void audioTick(void)
 {
+    lastTick = vtimer;
     // HSC ticks at 18.2 Hz, including frames spent uploading dialogue tiles.
     if (untilRow <= 182) playRow();
     untilRow -= 182;
@@ -124,4 +126,9 @@ void audioTick(void)
         PSG_setTone(2, 1020 - (kick - 1) * 112);
         PSG_setEnvelope(2, 15 - 2 * --kick);
     }
+}
+
+void audioService(void)
+{
+    if (lastTick != vtimer) audioTick();
 }

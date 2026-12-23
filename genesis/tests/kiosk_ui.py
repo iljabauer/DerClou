@@ -24,6 +24,18 @@ from password_ui import Panel
 CASH, CIGARS = 9602, 9610
 DOOR, SAFE, TILL, BAG = 20032, 20036, 20039, 9701
 SHARE = 62  # Matt's post-learning share with Justin
+# chaptersResume on the Goldberg route: arrival/hotel/Mami, Briggs/Pooly/credits,
+# burglary/search, then first job/Briggs call/sailor. The call also advances
+# 130 individual minutes. Each campaignAdvance makes two resident draws.
+RESIDENT_DRAWS = 2 * (3 + 3 + 2 + 3 + 130)
+STANDARD_PASSWORD = (
+    'GJAGHCFKZTFAKAANSDNBECE2E2W43HBJFJKLPQEAKY9TAK8AEBKF2ALUAFRC'
+    'BPW86LHL6946TFVNPPJHRMKUDHKVH2VXKYFJL4N28UK2RAKS'
+)
+SAFE_PASSWORD = (
+    'GJAFZ4QF2GFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBU'
+    'CWSBM2SMPJG3MWSXKTZCUCZJBCMGYWDZXW67GN8CPKUYU8HWUQD2ZL'
+)
 
 
 class Outcome(NamedTuple):
@@ -33,7 +45,11 @@ class Outcome(NamedTuple):
     justin: int
     gross: int
     minute: int
-    draws: int      # from a new game through police and any accepted quote
+    kiosk_draws: int  # from a new game through police and any accepted quote
+
+    @property
+    def draws(self):
+        return self.kiosk_draws + RESIDENT_DRAWS
 
     @property
     def payout(self):
@@ -347,8 +363,7 @@ def adventure(game, title, world, glyphs, route):
     plan.totals(0, 130, 0, 84)
     plan.totals(1, 0, 214, 0)
     code, state = london(game, title, 'standard')
-    check(code == 'EJAHPUBR2GFAKAANSDNBECE2E2W43HBJFJKLPQEAKY9TAK8AEBKF2ALUAFRCA3F',
-          f'unexpected Justin/Maloya password: {code}')
+    check(code == STANDARD_PASSWORD, f'unexpected Justin/Maloya password: {code}')
     print(f'{game.hz} Hz: import, cancel, Justin WAIT 214, escape at 215, police and sale OK', flush=True)
     return code, state
 
@@ -483,7 +498,9 @@ def both_job(game, title, world, glyphs):
     plan.text(2, 5, 'Davon Zigarren im Wert von $100')
     plan.totals(0, 144, 0, 126)
     plan.totals(1, 0, 180, 0)
-    return london(game, title, 'both')
+    code, state = london(game, title, 'both')
+    check(code == SAFE_PASSWORD, f'unexpected safe and register password: {code}')
+    return code, state
 
 
 def handoff_job(game, title, world, glyphs):

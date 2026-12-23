@@ -39,25 +39,25 @@ class Job(NamedTuple):
 JOBS = (
     # Pink Villa
     Job(509004, 'R2', 'RD2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712897, 1301, 62, 110, 9608, 20),
+        7, 712897, 1302, 62, 110, 9608, 20),
     # Seniorenheim
     Job(509005, 'R2', 'RD3', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712899, 67, 62, 110, 9602, 439),
+        7, 712899, 65, 62, 110, 9602, 439),
     # 221 B Baker Street
     Job(509101, 'L5', 'RD3', 'D70', 'R4D25RD3RU2RU22RA2LD71',
         5, 712899, 565, 62, 110, 9611, 10),
     # Madame Tussaud
     Job(509102, 'L5', 'R2D', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712899, 761, 63, 110, 9602, 440),
+        1, 712899, 756, 63, 110, 9602, 440),
     # Downing Street 10
     Job(509104, 'L3', 'R2D3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 712899, 962, 63, 110, 9600, 50),
+        1, 712899, 956, 63, 110, 9600, 50),
     # Victoria & Albert Museum
     Job(509016, 'L6', 'R2D3', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 712899, 1157, 63, 15110, 9607, 1000),
+        5, 712899, 1156, 63, 15110, 9607, 1000),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'R', 'R2D3', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        38, 713524, 855, 25, 4760, 9606, 150),
+        37, 713525, 691, 25, 4760, 9606, 150),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -88,11 +88,11 @@ def streets(game, code, title, *, trip='both'):
     if trip != 'survey':
         gx.enter(game, code)
         press('D2ASADA4RD2AD2A')  # first taxi includes Dan's free ticket
-        clock(957, 0x1c4b7118)
+        clock(957, 0xe9d786ac)
         press('CDAB')
-        clock(966, 0x1c4b7118)
+        clock(966, 0x46ea3d54)
         press('UABB')
-        clock(973, 0xb5c483ee)
+        clock(973, 0xdc6c5986)
         gx.check(game.screen() == title, 'tool shop route did not return to title')
         if trip == 'shop':
             print(f'{game.hz} Hz: Watling Street taxi and tool shop OK', flush=True)
@@ -100,21 +100,25 @@ def streets(game, code, title, *, trip='both'):
 
     gx.enter(game, code)
     press('D2ASADA4D4A')
-    clock(949, 0x7ad860f4)
+    clock(949, 0x03153ef5)
     press('UABDAA')  # survey, enter, leave
-    clock(1021, 0xb5c483ee)
+    clock(1021, 0xdc6c5986)
     press('C2')  # past the 18:00 closing time
     closed = game.screen()[-320*80*game.pixel_size:]
     press('A')
-    clock(1141, 0xb5c483ee)
+    clock(1141, 0x5bba3fef)
     gx.check(game.screen().endswith(closed), 'Tante Emma let Matt in after closing')
     press('B')
     before = gx.campaign(game)
     gx.check(struct.unpack_from('>H', before, 55 * 2)[0] == 1, 'missing free ticket')
     survey = gx.password(game)
     press('B')
+    gx.check(game.screen() == title, 'street survey did not return to title')
+    gx.check(before[732:736] == bytes([128, 5, 1, 0]), 'missing street survey')
+    if trip == 'survey':  # BlastEm checks the entire campaign in a fresh process.
+        return survey
     gx.enter(game, survey)
-    clock(1141, 0xb5c483ee)
+    clock(1141, 0x5bba3fef)
     gx.check(gx.campaign(game) == before, 'street checkpoint changed on restore')
     gx.check(gx.campaign(game)[732:736] == bytes([128, 5, 1, 0]), 'lost street survey')
     press('B')
@@ -158,8 +162,7 @@ def continuing_jobs(game, codes, title):
     gx.enter(game, codes[-1])
     for number, job in enumerate(JOBS, 3):
         if number == 9:
-            # On the solo route Justin waits five seconds at the car.
-            # Without it a radio alarm leads to capture at Starford.
+            # Keep the five-second wait from the solo comparison fixture.
             job = job._replace(justin=job.justin + 'CDRA')
         start_job(game, number, job)
         game.tap(*(['a'] * job.pages), wait=55)

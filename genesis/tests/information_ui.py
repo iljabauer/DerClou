@@ -1,5 +1,6 @@
 """Verify campaign information on the six-button controller in GX and BlastEm."""
 
+import re
 import struct
 import sys
 
@@ -12,6 +13,50 @@ try:
     from convert_cars import sheet as car_sheet
 finally:
     sys.path.pop(0)
+
+
+class CampaignClock:
+    """Predict AddVTime effects from the pre-action save and converted Profi tables."""
+
+    def __init__(self, game):
+        table = (gx.BUILD / 'project/inc/residents_data.h').read_text('ascii')
+
+        def values(name):
+            body = table.split(name + '[] = {', 1)[1].split('};', 1)[0]
+            return list(map(int, re.findall(r'\d+', body)))
+
+        self.first, self.likes = values('firstPlace'), values('likes')
+        self.data = bytearray(gx.campaign(game))
+        self.day, self.minute = struct.unpack_from('>IH', self.data, 720)
+        self.rng, = struct.unpack_from('>I', self.data, 886)
+        # Keep oldest first so a move is a remove followed by an append.
+        person = values('places')[::2]  # (person, location) pairs indexed by token
+        self.places = {person[t]: t for t in reversed(self.data[890:947]) if t}
+        self.residents = int.from_bytes(self.data[851:859], 'little')  # low bit first
+
+    def draw(self, limit):
+        self.rng ^= (self.rng << 13) & 0xffffffff
+        self.rng ^= self.rng >> 17
+        self.rng ^= (self.rng << 5) & 0xffffffff
+        return (self.rng >> 16) * limit >> 16
+
+    def advance(self, minutes):
+        days, self.minute = divmod(self.minute + minutes, 1440)
+        self.day += days
+        time = self.minute
+        for _ in range(2):
+            person = 1 + self.draw(57)
+            if self.likes[person] and self.residents & (1 << person):
+                # tcMovePersons reuses the scaled time on the second draw.
+                time = time * self.likes[person] // 1441
+                self.places.pop(person, None)
+                self.places[person] = self.first[person] + time
+
+    def verify(self, game, label):
+        struct.pack_into('>IH', self.data, 720, self.day, self.minute)
+        struct.pack_into('>I', self.data, 886, self.rng)
+        self.data[890:947] = bytes(reversed(self.places.values())).ljust(57, b'\0')
+        gx.same_campaign(self.data, gx.campaign(game), label)
 
 
 def vehicle(panel, parking, name, x, y):
@@ -72,8 +117,8 @@ def baker_street(game, saved, title):
 
 def waiting(game, saved, title, *, cold_restore=False):
     gx.enter(game, saved)
+    expected = CampaignClock(game)
     taps(game, 'D2ASD')  # London besuchen → hotel room, second exit
-    before = bytearray(gx.campaign(game))
     # Hold through the cap and Matt's warning. Releasing C must not
     # dismiss the dialogue, enter the selected door or start another hour.
     game.frames(20 * game.hz, 'c')
@@ -82,18 +127,21 @@ def waiting(game, saved, title, *, cold_restore=False):
     panel.capture(game, '16 hours at the hotel')
     panel.text(80, 160, 'Wenn ich hier noch weiter herumstehe,', panel.paper, 6)
     panel.text(80, 171, 'wachse ich früher oder später an.', panel.paper, 6)
-    struct.pack_into('>IH', before, 720, 712898, 421)
-    gx.check(gx.campaign(game) == before, 'waiting should advance only the clock')
+    for _ in range(16):
+        expected.advance(60)
+    gx.check((expected.day, expected.minute, expected.rng) == (712898, 421, 0x8123c71b),
+             'unexpected overnight route')
+    expected.verify(game, '16 hourly waits')
     taps(game, 'AB')
     code = gx.password(game)
     taps(game, 'B')
     gx.check(game.screen() == title, 'waiting did not return to title')
     if cold_restore:
         # BlastEm enters this code in a fresh process to stay below 4000 frames.
-        gx.same_campaign(before, gx.campaign(game), 'overnight wait before cold restore')
+        expected.verify(game, 'overnight wait before cold restore')
         return code
     gx.enter(game, code)
-    gx.check(gx.campaign(game) == before, 'overnight wait lost on restore')
+    expected.verify(game, 'overnight wait restore')
     taps(game, 'B')
     gx.check(game.screen() == title, 'restored wait did not return to title')
     print(f'{game.hz} Hz: 16-hour wait, warning and 07:01 restore {code}', flush=True)
@@ -186,7 +234,7 @@ def shop(game, saved, title):
 
 
 def building_record(game, title, knowledge, strike):
-    before = bytearray(gx.campaign(game))
+    expected = CampaignClock(game)
     street = game.screen()[-320*65*game.pixel_size:]  # exclude clock and street animation
     taps(game, 'LU2AA', wait=25)
     panel = Panel(title)
@@ -196,17 +244,19 @@ def building_record(game, title, knowledge, strike):
         text = str(value)
         panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
     taps(game, 'RLB3', wait=25)
-    minute, = struct.unpack_from('>H', before, 724)
-    struct.pack_into('>H', before, 724, minute + 1)
-    gx.same_campaign(before, gx.campaign(game), 'street information one-minute charge')
+    expected.advance(1)
+    expected.verify(game, 'street information one-minute charge')
     gx.check(game.screen().endswith(street), 'building record lost the street selection')
 
 
 def london(game, saved, title):
     gx.enter(game, saved)
     panel = Panel(title)
-    before = bytearray(gx.campaign(game))
+    expected = CampaignClock(game)
     taps(game, 'U2AA', wait=25)  # hotel → Information → Allgemeines
+    expected.advance(1)
+    gx.check(expected.minute == 902, 'wrong start time for hotel information')
+    expected.verify(game, 'hotel information one-minute charge')
     panel.capture(game, 'Matt')
     inset(panel, 'FACES1', 0, 67)
     panel.text(52, 157, 'Matt Stuvysunt', panel.gold, 6)
@@ -235,8 +285,7 @@ def london(game, saved, title):
     inset(panel, 'TOOLS2', 62, 67)
     panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
-    struct.pack_into('>H', before, 724, 902)
-    gx.check(gx.campaign(game) == before, 'information must charge exactly one minute')
+    expected.verify(game, 'browsing hotel information')
     taps(game, 'UASADA4D4AUAB', wait=25)  # first taxi and street survey
     building_record(game, title, 128, 5)
     taps(game, 'BB', wait=25)

@@ -2,6 +2,7 @@
 #include "chapters.h"
 #include "information.h"
 #include "panel.h"
+#include "residents.h"
 #include "travel.h"
 
 enum { PAGE = 5, CONFIRM = PAD_A | PAD_START };
@@ -258,7 +259,9 @@ void agencyTrade(Campaign *c)
         // The hotel shortcut must respect the same dealer refusals as walking.
         if (cursor < DEALERS || chaptersArrive(c, location) == location)
         {
+            residentsShop(c, location, 1);
             agencyVisit(c, location);
+            residentsShop(c, location, 0);
             narrativeRecord(&c->history, londonSceneId(location));
         }
         travelScene(LONDON_WATLING);

@@ -49,7 +49,7 @@ void panelShow(void)
     if (strstr(rows[0], "Mary / Werkzeuge"))
     {
         assert(strstr(rows[2], "Dietrich"));
-        if (!toolPages) assert(strstr(rows[3], "$17") && strstr(rows[6], "Schl" OE "sser") && strstr(rows[6], "100"));
+        if (!toolPages) assert(strstr(rows[3], "$16") && strstr(rows[6], "Schl" OE "sser") && strstr(rows[6], "100"));
         else assert(strstr(rows[4], "Mauertor") && strstr(rows[4], "00:20"));
         ++toolPages;
     }
@@ -129,13 +129,14 @@ static void commerce(void)
     marketSet(&c.shop.owned, 15, 1);
     trade(&c, "ADDD" "AADA" "BB"); // crowbar, duplicate, unaffordable battery
     assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
+    assert(c.rng == 0xe02e553eUL); // only two resident draws for the visit
     trade(&c, "ACABB");
     assert(c.wallet.money == 18 && !marketHas(&c.shop.owned, 9510));
-    assert(c.rng == 0xe02e553eUL); // two rolls from Mary's max macro
+    assert(c.rng == 0xf989d237UL); // two rolls from Mary's max macro, then two resident draws
     trade(&c, "DA" "CA" "CDDDABB"); // sell 1940 Fiat for 421 and buy 1936 Fiat for 260
     assert(c.wallet.money == 179 && marketHas(&c.shop.owned, 14) && marketHas(&c.shop.stock, 15));
     assert(c.minute == 543 + 18 + 108 + 7 + 9);
-    assert(c.rng == 0xe02e553eUL); // car prices are deterministic
+    assert(c.rng == 0xf918a8b4UL); // sale, purchase prompt and visit: residents only
     c.share = 53;
     campaignRetain(&c, 9602, 190);
     Campaign before = c;
@@ -144,21 +145,23 @@ static void commerce(void)
     assert(!narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)));
     assert(!memcmp(&c, &before, sizeof c));
     afraid = 0;
+    // Each visit draws once per loot category (even a refusal), then twice for residents.
     trade(&c, "UAABB"); // Parker refuses cash
-    assert(declined && c.loot[2] == 190 && c.rng == 0x7bb98f3aUL);
+    assert(declined && c.loot[2] == 190 && c.rng == 0x0c1870b8UL);
     trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press
     assert(narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)) == 1);
-    assert(!c.loot[2] && c.wallet.stolen == 154 && c.wallet.myStolen == 81 && result == 1);
-    assert(c.wallet.money == 260 && empty);
+    assert(!c.loot[2] && c.wallet.stolen == 165 && c.wallet.myStolen == 87 && result == 1);
+    assert(c.wallet.money == 266 && empty && c.rng == 0x761dc0deUL);
     campaignRetain(&c, 9633, 255);
     campaignRetain(&c, 9603, 255);
     trade(&c, "DDDAAABB"); // Pooly: common and named jewels at one frozen rate
-    assert(c.wallet.stolen == 154 + 2 * 255 && c.wallet.myStolen == 81 + 2 * 135);
+    assert(c.wallet.stolen == 165 + 2 * 211 && c.wallet.myStolen == 87 + 2 * 111);
+    assert(!c.loot[33] && !c.loot[3] && c.rng == 0x84d44cbfUL);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 40);
     campaignRetain(&c, 9607, 100000);
     trade(&c, "UAABB"); // Parker buys historical art
-    assert(!c.loot[7] && c.wallet.money == 52906 && c.wallet.stolen == 99487 && c.wallet.myStolen == 52727);
-    assert(c.rng == 0xf989d237UL);
+    assert(!c.loot[7] && c.wallet.money == 48915 && c.wallet.stolen == 91959 && c.wallet.myStolen == 48736);
+    assert(c.rng == 0x02e9f4a2UL);
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
     trade(&c, "DDABB");
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
@@ -180,8 +183,9 @@ static void explanations(void)
         assert(!*script && pages == 1 && c.wallet.money == 10000 && !marketHas(&c.shop.owned, id));
         marketSet(&c.shop.stock, id, 0);
     }
-    // The lock pick spans two pages. Backtrack and finish, then purchase
-    // the same selected tool, with just the normal nine-minute visit charge.
+    // The lock pick spans two pages. Preview the $16 resale offer without
+    // consuming its rolls, then buy for $17 with just the normal visit charge.
+    assert(c.rng == 0x5dfe0dfdUL); // 26 visits, two resident draws each
     c.shop.stock.tools = 3u << 1;
     uint16_t before = c.minute;
     pages = 0;
@@ -189,6 +193,7 @@ static void explanations(void)
     agencyVisit(&c, LONDON_TOOLS);
     assert(!*script && pages == 5 && toolPages == 2 && c.minute == before + 9);
     assert(marketHas(&c.shop.owned, 9502) && c.wallet.money == 9983);
+    assert(c.rng == 0x493f1344UL);
 
     // Both car pages return to the same entry. Only A buys and costs seven minutes.
     before = c.minute;
@@ -196,7 +201,7 @@ static void explanations(void)
     agencyVisit(&c, LONDON_PARKING);
     assert(!*script && carPages == 2 && c.minute == before + 9 + 7);
     assert(marketHas(&c.shop.owned, 14) && c.wallet.money == 9983 - 260);
-    assert(c.rng == CAMPAIGN_INITIAL_RNG); // tool and car previews, fixed purchases
+    assert(c.rng == 0x6ae429e5UL); // only residents for the car prompt and visit
 }
 
 static void shops(void)

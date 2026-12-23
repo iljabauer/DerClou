@@ -6,6 +6,8 @@
 
 typedef uint8_t u8;
 typedef uint16_t u16;
+typedef uint32_t u32;
+static u32 vtimer;
 static bool pal, tracing;
 #define IS_PAL_SYSTEM pal
 #define TRUE true
@@ -43,7 +45,13 @@ int main(int argc, char **argv)
     audioPlay(MUSIC_END);
     audioTick();
     if (carriers[1][0] != 17 + 63) return 1;
-    for (unsigned frame = 1; frame < (pal ? 50 : 60); ++frame) audioTick();
+    for (unsigned frame = 1; frame < (pal ? 50 : 60); ++frame)
+    {
+        ++vtimer;
+        // A skipped observation can process many game minutes per VBlank.
+        audioService();
+        audioService();
+    }
     if (carriers[1][0] != 17 + 52) return 1;
     audioPlay(testTracks[index].track);
     if (carriers[1][0] != 17) return 1;

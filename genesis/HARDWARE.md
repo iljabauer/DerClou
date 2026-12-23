@@ -60,10 +60,10 @@ and release Mode before switching on. Use that pad for all steps below.
    the crowbar, Fiat and the same password. Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
-   the V2 password is
-   `EJAE RF8E 3KFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KZBJ 5WV6 NK8A EBKF 2ALU AFRC A9K`.
+   the V3 password is
+   `GJAH CH5H BRFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KZBJ 5WV6 NK8A EBKF 2ALU AFRC BPY5 VUSX 3GKS E4EK BPNQ L6TV 4XGH RPVL TM2G SDKQ GUK2 RAYJ`.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
-   same equipment and a new V2 code with legacy history.
+   same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
    button. The first C opens password entry. Only the last Up should
    unlock the two additional title controls. Try incomplete and wrong
@@ -91,7 +91,7 @@ and release Mode before switching on. Use that pad for all steps below.
    and leave. Check 17:01. Press C twice: at 19:01 expect **Geschlossen**.
    A should leave the menu and clock
    unchanged. B returns to the hotel. Verify the password
-   `EJAG 46KA 9QFA KAAP NUJL AAAA AAAL DLSA WAAA SAAA AAJA AAAK 27J5 WV6N K8AE BKF2 AS6A AXM2 SALY`
+   `GJAF P5WR 9RFA KAAP NUJL AAAA AAAL DLSA WAAA SAAA AAJA AAAK 27J5 WV6N K8AE BKF2 AS6A AXM2 SMPJ LBT4 MLU8 TEMM TPZH L7GC EKBP KDLV DYPM 2GSD KWUQ D2PL`
    and restore it on the other console.
 8. Restore the Southampton checkpoint from step 6. Give Matt one 30-second
    wait. Start playback and press Up. Check **Funken an alle** and a frozen
@@ -102,13 +102,13 @@ and release Mode before switching on. Use that pad for all steps below.
 9. Restore step 4 and press A, C at the hotel to observe Tante Emma. Check
    the patrol at 15:14. A advances to Bobby at 15:50. Press C to finish,
    A twice to close the reports and B to leave the target list. Expect
-   `EJAG RU9C U7FA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LHPS 5WV6 NK8A EBKF 2AS9 97KL JAX6 JAWX`.
+   `GJAF WEEF NKFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LHPS 5WV6 NK8A EBKF 2AS9 95XL JAX6 JFYY WTKB HYUS E3XK MUZN VTNR HBET F7LV D2HH 5NX3 GLKH B6GP`.
    Restore it after a cold boot.
    Take the taxi as in step 7. Press A to enter and Down, A for **Umsehen**.
    Expect 83 objects and 19 targets. Left+A then A should return to the door.
    A ×12 selects the £128 register. B, Up, A leaves at 17:09.
 10. From the street press Left for **Information**. Up twice, A twice
-    opens the building record: knowledge 255, suspicion 234, police 700 s.
+    opens the building record: knowledge 255, suspicion 221, police 700 s.
     Check page changes with Right and Left. Press B three times to return
     to the street at 17:10. Check that the selected exit has not changed.
 11. Repeat step 4 with the crowbar and Justin. At the kiosk press C, then
@@ -119,7 +119,7 @@ and release Mode before switching on. Use that pad for all steps below.
     Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
     A, Start, Down, A ×4, Start answers the sailor, sells the cash and enters
-    London. Restore `EJAE 8PF8 ZQFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KY7T JW8J U38A EBKF 2BFB UCWS BM2S A2X`
+    London. Restore `GJAF Z4QF 2GFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KY7T JW8J U38A EBKF 2BFB UCWS BM2S MPJG 3MWS XKTZ CUCZ JBCM GYWD ZXW6 7GN8 CPKU YU8H WUQD 2ZL`
     and check for the cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.
@@ -134,10 +134,17 @@ and release Mode before switching on. Use that pad for all steps below.
 14. Restore step 4 again. Down twice, A, Start opens street travel.
     Hold C through 16 hours, release it at Matt's warning and press A.
     Check 07:01, press B, C for
-    `EJAE RF8E 3KFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LDKJ 5WV6 NK8A EBKF 2ALU AFRC AZK` and restore
+    `GJAG AUHT 25FA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LDKJ 5WV6 NK8A EBKF 2ALU AFRC BPWQ R2UV 3KXX GXPF TJG6 6YQK TCNR EPLN Q85G X6DP GUK2 RA7W` and restore
     it after power off. Open street travel again. From the room, press A,
     Down, A ×4, Down three times, A to take a taxi to Baker
     Street. Watch a full animation cycle for flicker or stray tiles.
+
+15. Load the [overnight test](tests/residents_ui.py) from V2:
+    `EJAE AACB DQAA AAAE VQWC WEXG ZCAE 69AS GM6H L9AC AWU6 AJD9 SLSD 6EMW VNQH 3KW7 UWTB L2SY ELHK V36N JRJ8 5`.
+    Press Down twice, A, Start, A, Up twice, A. At Fat Man's, hold C
+    from 21:30. Check that the arrival message at 00:30 stays up while
+    holding C. Release C and press B once. Expect the pub menu at 00:30.
+    Press B and C to copy the V3 password. Restore it after power off.
 
 ## Run record
 

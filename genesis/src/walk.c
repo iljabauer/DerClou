@@ -5,6 +5,7 @@
 #include "investigate.h"
 #include "observation_ui.h"
 #include "panel.h"
+#include "residents.h"
 #include "travel.h"
 
 #ifdef __m68k__
@@ -92,22 +93,49 @@ static int canReadInfo(unsigned here, unsigned count)
     return here != LONDON_TAXI && count <= PAGE && (londonLocation(here)->actions & LONDON_INFO);
 }
 
-// tcWait advances immediately, then allows a second to stop between hours.
-// Keep the clock and the selected door's opening hours visible throughout.
-static unsigned waitKey(unsigned hours)
+static unsigned prompt(const char *hint, unsigned mask)
 {
-    const unsigned hz = IS_PAL_SYSTEM ? 50 : 60;
-    char hint[] = "C loslassen: Warten abbrechen 00/16";
-    hint[30] += hours / 10;
-    hint[31] += hours % 10;
+    unsigned held = padRead();
     panelMenu(MENU_NORMAL, hint);
-    unsigned frame = 0;
-    for (; frame < hz; ++frame)
+    for (;;)
     {
-        unsigned buttons = nextFrame();
-        if (!(buttons & PAD_C) || (buttons & (PAD_A | PAD_B | PAD_START))) break;
+        unsigned buttons = nextFrame(), pressed = buttons & ~held & mask;
+        if (pressed) return pressed;
+        held = buttons;
     }
-    if (hours < 16) return frame == hz ? PAD_C : 0;
+}
+
+// tcWait advances immediately, then allows a second to stop between hours.
+// On NEW_PEOPLE, wait for a fresh choice so holding C can't skip a visitor.
+static unsigned waitKey(unsigned hours, unsigned notices)
+{
+    if (notices & RESIDENT_ARRIVAL)
+    {
+        char count[] = "Warten: 00/16";
+        count[8] += hours / 10;
+        count[9] += hours % 10;
+        label(2, 3, "Es ist wieder jemand gekommen.", GOLD);
+        label(2, 5, count, PAPER);
+        const unsigned stop = PAD_A | PAD_B | PAD_START;
+        if (!(notices & RESIDENT_LIMIT))
+            return (prompt("C Weiter warten  B Anhalten", PAD_C | stop) & stop) ? 0 : PAD_C;
+        prompt("A Weiter", stop);
+    }
+    else
+    {
+        const unsigned hz = IS_PAL_SYSTEM ? 50 : 60;
+        char hint[] = "C loslassen: Warten abbrechen 00/16";
+        hint[30] += hours / 10;
+        hint[31] += hours % 10;
+        panelMenu(MENU_NORMAL, hint);
+        unsigned frame = 0;
+        for (; frame < hz; ++frame)
+        {
+            unsigned buttons = nextFrame();
+            if (!(buttons & PAD_C) || (buttons & (PAD_A | PAD_B | PAD_START))) break;
+        }
+        if (!(notices & RESIDENT_LIMIT)) return frame == hz ? PAD_C : 0;
+    }
 
     // THECLOUD.TXT, WURZEL_SEPP.
     static const NarrativeText thought = {
@@ -119,7 +147,7 @@ static unsigned waitKey(unsigned hours)
 }
 
 static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
-                     unsigned count, unsigned cursor, unsigned hours)
+                     unsigned count, unsigned cursor, unsigned hours, unsigned notices)
 {
     const LondonLocation *loc = londonLocation(here);
     unsigned first = cursor / PAGE * PAGE;
@@ -127,6 +155,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
     panelClear();
     place(here, 0, GOLD);
     clockLabel(34, 0, c->minute, PAPER);
+    if (notices & RESIDENT_ARRIVAL) return waitKey(hours, notices);
     if (count > PAGE)
     {
         char page[] = "< 1/1 >";
@@ -177,19 +206,12 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
             clockLabel(23, 8, dest->openTo, PAPER);
         }
     }
-    if (hours) return waitKey(hours);
-    unsigned held = padRead();
+    if (hours) return waitKey(hours, notices);
     const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr  B Hotel" : "A W" AE "hlen  B Hotel";
     if (here == LONDON_TAXI) keys = "A Fahren  B Hotel";
     else if (canReadInfo(here, count))
         keys = loc->actions & LONDON_WAIT ? "A OK  C 1h/mehr  <> Info  B Hotel" : "A OK  <> Info  B Hotel";
-    panelMenu(MENU_NORMAL, keys);
-    for (;;)
-    {
-        unsigned buttons = nextFrame(), pressed = buttons & ~held;
-        if (pressed) return pressed;
-        held = buttons;
-    }
+    return prompt(keys, ~0u);
 }
 
 void walkLondon(Campaign *c)
@@ -202,12 +224,20 @@ void walkLondon(Campaign *c)
         unsigned count = choices(c, here, items);
         if (!count || loc->minutes < 0) return;
         unsigned cursor = here == LONDON_TAXI && taxiCursor < count - 1 ? taxiCursor : 0;
-        unsigned hours = 0;
+        ResidentWait wait = {0};
+        unsigned notices = 0;
+        residentsShop(c, here, 1);
         for (;;)
         {
+            // StdDone refreshes the hosts only outside tcWait.
+            if (!wait.hours) residentsMenu(c, here);
             travelScene(here);
-            unsigned key = menu(c, here, items, count, cursor, hours);
-            if (key & PAD_B) return;
+            unsigned key = menu(c, here, items, count, cursor, wait.hours, notices);
+            if (key & PAD_B)
+            {
+                residentsShop(c, here, 0);
+                return;
+            }
             if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
             else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
             else if ((key & (PAD_LEFT | PAD_RIGHT)) && canReadInfo(here, count))
@@ -219,8 +249,7 @@ void walkLondon(Campaign *c)
             else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
             else if ((key & PAD_C) && (loc->actions & LONDON_WAIT))
             {
-                campaignAdvance(c, 60);
-                ++hours;
+                notices = residentsWait(c, here, &wait);
                 continue;
             }
             else if (key & (PAD_A | PAD_START))
@@ -251,6 +280,7 @@ void walkLondon(Campaign *c)
                         else taxiCursor = cursor;
                     }
                     else if (!openDoor(c, here, to)) continue;
+                    residentsShop(c, here, 0);
                     narrativeRecord(&c->history, londonSceneId(here));
                     campaignAdvance(c, loc->minutes);
                     previous = here;
@@ -258,7 +288,8 @@ void walkLondon(Campaign *c)
                     break;
                 }
             }
-            hours = 0;
+            wait = (ResidentWait){0};
+            notices = 0;
         }
     }
 }

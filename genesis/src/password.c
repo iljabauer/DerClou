@@ -1,20 +1,23 @@
 #include "password.h"
+#include "residents.h"
 
-// Both versions use Profidisk table order and scripted compression defaults.
-// Changing either requires a new version. V1 is read-only; V2 also covers
-// fresh campaigns, exact visit counts, confirmed answers and gameplay RNG.
+// All versions use Profidisk table order and scripted compression defaults.
+// Changing either requires a new version. V3 adds ordered person/location
+// relations to V2's exact visits, confirmed answers and gameplay RNG.
 // Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
 const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-enum { VERSION = 2, V1_MAX = 1040, FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
+enum { VERSION = 3, V1_MAX = 1040, V2_MAX = 1600, FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
 static Campaign stage;
 
 // Wide amounts, full masks and all three lists (including terminators).
 // V2 adds RNG, answers, room, optional taxi mask and a history selector.
 // A dense history takes at most 1 presence + 3 prefix + 16 bits per scene.
 _Static_assert(NARRATIVE_SCENES <= 256, "history index");
+_Static_assert(sizeof stage.placements < 64, "placement count");
 _Static_assert(5 * (PASSWORD_MAX - 2) >= 366 + 32 + 27 + 2 + 1 + LONDON_COUNT +
                1 + 20 * NARRATIVE_SCENES +
-               41 * MARKET_LOOTS + 23 * 28 + 35 * MARKET_PEOPLE, "password buffer");
+               41 * MARKET_LOOTS + 23 * 28 + 35 * MARKET_PEOPLE +
+               1 + 6 + 8 * sizeof stage.placements, "password buffer");
 
 // Compression defaults from the Justin/Maloya tutorial route (driver.json).
 // Using a fixed reference saves ~20 characters even many jobs later. The
@@ -274,10 +277,38 @@ static void extras(Bits *b, const Campaign *src)
     }
 }
 
+// V3 appends the newest-first relation list, independent of livesIn.
+// On decode src aliases stage. Compare each token before replacing it;
+// never look up unvalidated placement codes in the ROM table.
+static int placements(Bits *b, const Campaign *src)
+{
+    unsigned n = 0, changed = 0;
+    if (b->out)
+        for (unsigned i = 0; i < sizeof stage.placements; ++i)
+        {
+            if (src->placements[i]) n = i + 1; // gaps must fail the nonzero check below
+            changed |= src->placements[i] != stage.placements[i];
+        }
+    if (!field(b, changed, 1)) return !b->error;
+    n = field(b, n, 6);
+    if (n > sizeof stage.placements) return 0;
+    changed = 0;
+    for (unsigned i = 0; i < sizeof stage.placements; ++i)
+    {
+        unsigned code = i < n ? field(b, src->placements[i], 8) : 0;
+        if (i < n && !code) return 0;
+        changed |= code != stage.placements[i];
+        stage.placements[i] = code;
+    }
+    return changed && !b->error; // reject explicit copies of the defaults
+}
+
 static int transfer(Bits *b, const Campaign *src)
 {
     unsigned version = field(b, VERSION, 4);
-    if (version != VERSION && (version != 1 || b->limit > (V1_MAX - 2) * 5)) return 0;
+    if (!version || version > VERSION ||
+        (version == 1 && b->limit > (V1_MAX - 2) * 5) ||
+        (version == 2 && b->limit > (V2_MAX - 2) * 5)) return 0;
     uint32_t completed = 0;
     if (b->out)
         for (unsigned i = 0; i < 28; ++i)
@@ -338,7 +369,7 @@ static int transfer(Bits *b, const Campaign *src)
     }
     if (stage.phase == CAMPAIGN_LONDON && narrativeCount(&stage.history, 31981568UL))
         stage.taxi[61 / 8] |= 1u << (61 % 8);
-    if (version == VERSION) taxis(b, src);
+    if (version >= 2) taxis(b, src);
     stage.day = FIRST_DAY + amount(b, src->day - FIRST_DAY);
     stage.minute = field(b, src->minute, 11);
     stage.wallet.money = amount(b, src->wallet.money);
@@ -378,8 +409,9 @@ static int transfer(Bits *b, const Campaign *src)
     stage.shop.stock.cars ^= mask(b, src->shop.stock.cars ^ stage.shop.stock.cars, MARKET_CARS);
     stage.shop.stock.tools ^= mask(b, src->shop.stock.tools ^ stage.shop.stock.tools, MARKET_TOOLS);
     extras(b, src);
+    if (b->error || (version >= 3 && !placements(b, src)) || !residentsValid(&stage)) return 0;
     const CampaignCrew *forced = campaignForced(&stage);
-    return !b->error && stage.day >= FIRST_DAY && stage.minute < 1440 &&
+    return stage.day >= FIRST_DAY && stage.minute < 1440 &&
            (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&
            stage.wallet.myStolen <= stage.wallet.stolen &&
            (stage.contacts.people[0].flags & MARKET_CREW) &&

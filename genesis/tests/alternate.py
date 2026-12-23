@@ -111,7 +111,7 @@ def dealers(game, title):
     data = gx.campaign(game)
     check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 620,
           'unsold goods or wrong time after visiting Maloya')
-    check(struct.unpack_from('>III', data, 512) == (415, 653, 403),
+    check(struct.unpack_from('>III', data, 512) == (394, 620, 382),
           'unexpected balance or stolen totals after three sales')
     restore(game, title)
     check(gx.campaign(game)[512:720] == data[512:720], 'sale lost on restore')
