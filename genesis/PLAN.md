@@ -64,6 +64,21 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
    with the three-button controller in GX at 50 and 60 Hz. Repeat the
    software and local packaging checks below.
 
+## German voice port — cartridge exit criteria
+
+1. Convert the supplied German recordings offline. Keep the unbanked 4 MiB
+   limit. Check decoded samples, duration, cancellation and memory use,
+   including a line longer than 65,535 bytes.
+2. Stream speech through the existing Z80 DAC alongside music and effects.
+   Verify audible output, music attenuation and recovery, and both refresh rates.
+3. Match the desktop intro's WAV triggers, including the single continuous
+   `INTRO_11`. Stop speech on skip and return to title.
+4. Play the matching recording once per displayed speech across the opening,
+   London trip, story and both epilogues. Retain all subtitles, controls
+   and text-only lines. Check backtracking, early exits and both campaigns.
+5. Run the integrated emulator and local release checks below. Record the
+   image digest, coverage, playback compromises and outstanding listening tests.
+
 ## Remaining exit tests
 
 1. Run the [physical checklist](HARDWARE.md) on NTSC and PAL consoles.
@@ -133,9 +148,8 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   parameters). Compare timing and outcomes against the desktop game.
 - The demo converts HSC/BK scores offline and plays rows directly on the YM2612
   and PSG. Check cue selection, opening patterns, tempo and loop points against
-  a running PC scene. Assess XGM/XGM2 if driver or PCM needs change. Keep written
-  dialogue; the cartridge intro uses tile updates and subtitles. Full speech
-  is a CD candidate.
+  a running PC scene. Keep written dialogue and play available German speech
+  from ROM. The cartridge intro uses tile updates and timed audio.
 
 ## Release checks
 

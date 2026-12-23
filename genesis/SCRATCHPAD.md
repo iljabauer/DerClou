@@ -2,6 +2,16 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Speech budget — 2026-12-23
+
+- Python `wave` found 148 mono, 16-bit, 22,050 Hz recordings in `gamedata/AUDIO/`
+  totalling 1,641.85 seconds. The previous build leaves 1,580,008 bytes.
+  Even 4-bit audio at 6 kHz would need over 4.9 MB for speech alone.
+- The desktop intro uses 22 WAV files. Its other two sequence markers
+  leave `INTRO_11` running. The dialogue files primarily cover Matt and
+  the narrator; there are no `BRIGGS_BRIGGS_*` WAVs. Next: measure a
+  2-bit adaptive encoding and verify the actual DAC stream.
+
 ## Final integration checks — 2026-12-22
 
 - The SDL panel diagnostic still expected doubled survey tiles. Switched
