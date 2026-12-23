@@ -105,10 +105,35 @@ The randomized trader offer is excluded.
 
 Run `python3 -B genesis/tests/desktop/cars.py` with the same dependencies.
 It generates `car_art.h` under `build/genesis/desktop/cars/` and runs the
-original `SetCarColors` and `gfxShow` for all 27 vehicles. It checks every
-pixel of each overlay against the converted tilemap and palette, including
+original `SetCarColors` and `gfxShow` for all 27 vehicles in all ten
+colors. It checks 12,441,600 pixels against the converted maps and palettes, including
 the distinction between opaque black paint and transparent background.
 The emulator shop routes check the Jeep and Fiat truck on the actual lot.
+
+## Shops, dealers and garage
+
+Run `python3 -B genesis/tests/desktop/b6.py` to replay the German Profi
+handlers against [the recorded transactions](b6.tsv). The probe scripts
+menu selections, repair timeouts and random draws. It supplies initial
+inventory, funds and contacts, and keeps the original scene clocks.
+`build/genesis/desktop/b6/cases.tsv` summarizes the 70 cases. The probe
+also checks 1,769,472 car bids across all vehicles, wear and sympathy.
+
+`repair-paint-sell-rebuy` starts with £500 and the 1940 Fiat. Three paid
+increments and a stop for each part, then blue paint, leave £468 at 15:02.
+The component scores are 83/73/93, overall 83. Selling for £437 and
+repurchasing for £550 leaves £355 at 17:06. The cartridge host tests
+cover complete repairs, cancellation, insufficient funds, a simultaneous
+click and timeout, and exactly enough money to buy back a car.
+
+`python3 -B genesis/tests/garage_ui.py` uses pad input in Genesis Plus GX.
+The kiosk checkpoint has £110. After the same work it has £78; after a
+cold restore and sale it has £515. Both regions check Marc's Start preview,
+the new paint and a refused purchase. A preview uses a copy of the RNG.
+Requesting a firm offer from Mary consumes the desktop divisor draws
+even if Matt declines. Dealers roll once per category on each request.
+Within a category the cartridge offers items in object ID order; the
+campaign stores values without acquisition order.
 
 ## London navigation
 

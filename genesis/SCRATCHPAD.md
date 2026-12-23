@@ -2,6 +2,33 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B6 — Trading, repairs and paint — 2026-12-23
+
+- Restored German purchase and resale dialogue, dealer questions, repeat
+  offers, refusals and separate clock charges. Start previews preserve the
+  gameplay RNG. Each dealer category is quoted once per request; items in
+  it use ID order because the inventory lacks acquisition order. The kiosk
+  still has its own preparation and settlement until C1/C6.
+- The garage offers overhaul, body, tyres, engine and paint. Include menu
+  transfers in the half second per increment. Pay once up front, then on
+  each timeout. Paint is charged before color selection. Missions, police,
+  deadlock prices, Information and Marc use the current car. Factory cars
+  retain V3 codes. [V4](PASSWORDS.md) saves changes even after a sale;
+  dense test 1,879/1,960 characters, Campaign 1,082 bytes.
+- `validate.py -j 8` passed (`validation-ojirmfp9`). German Profi SDL:
+  70 cases, 751 repair polls, 855 clock calls, 1,769,472 car bids and
+  60 dealer outcomes. Portable checks: 135 quotes and 108 full repairs.
+  Genesis Plus GX at 60/50 Hz measured 30/25 frames per repair. From the
+  15:01 checkpoint, £32 bought nine increments and blue paint. The
+  123-character code restored condition 83 and color 8. Marc paid £437,
+  asked £550 and refused £515. Both endings and BlastEm routes passed.
+- ROM SHA-256 `6169614cf42d957716d06853dfca50ea40527066fad33147164ef3c65dde5a71`;
+  2,711,380 linked, 2,752,512 padded, 1,482,924 free before padding.
+  Work RAM: 31,768 static, 18,648 minimum free heap, estimated peak stack
+  2,240/2,224 bytes at 60/50 Hz. The 270 overlays matched all 12,441,600
+  SDL pixels. Fifteen maps share the existing VRAM banks, 365 patterns
+  maximum. No physical hardware test. Next: B7, expand Information.
+
 ## B5 — Hotel telephone and individual recruitment — 2026-12-23
 
 - Press Z in room 3. Calls cost four minutes before the directory opens,

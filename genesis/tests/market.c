@@ -37,6 +37,19 @@ static void shops(void)
     uint16_t preview = marketToolOffer(9518, rng);
     assert(marketSellTool(&battery, &paid, 9518, &rng) == MARKET_OK);
     assert(paid == preview && rng == 0x0183a8b5UL);
+    // The quote consumes its draws once. Settlement is optional and cannot
+    // pay twice; the zero-value punch card only evaluates max's first test.
+    uint32_t seed = 0x9e3779b9UL;
+    assert(!marketQuoteTool(9501, &seed) && seed == 0x9e3779b9UL);
+    assert(marketQuoteTool(9518, &seed) == 19 && seed == 0xe02e553eUL);
+    uint16_t quote = marketQuoteTool(9518, &seed);
+    assert(quote == 18 && seed == 0x0183a8b5UL);
+    assert(marketSellQuotedTool(&battery, &paid, 9525, quote) == MARKET_INVALID);
+    assert(marketSellQuotedTool(&battery, &paid, 15, quote) == MARKET_INVALID);
+    marketSet(&battery.owned, 9518, 1);
+    assert(marketSellQuotedTool(&battery, &paid, 9518, quote) == MARKET_OK);
+    assert(marketSellQuotedTool(&battery, &paid, 9518, quote) == MARKET_NOT_OWNED);
+    assert(paid == 36 && marketQuoteTool(9528, &seed) == 1 && seed == 0xe6336d1fUL);
 
     // tcGetCarPrice, tcGetCarTraderOffer with Marc's initial Known = 60.
     const MarketCar *fiat = marketCar(15);
@@ -45,6 +58,20 @@ static void shops(void)
     assert(marketCarPrice(15, fiat->state) == 530 && marketCarOffer(15, fiat->state, known) == 421);
     assert(marketCarPrice(10, 220) == 10350 && marketCarOffer(10, 220, known) == 8228);
     assert(marketCarPrice(23, 102) == 100 && marketCarOffer(23, 102, known) == 79);
+    for (unsigned id = MARKET_CAR; id < MARKET_CAR + MARKET_CARS; ++id)
+        for (int state = 0; state < 256; ++state)
+        {
+            // dataappl.h: minimum £100, then Round truncates to tens.
+            int base = marketCar(id)->value * state / 255;
+            int price = base < 100 ? 100 : base / 10 * 10;
+            assert(marketCarPrice(id, state) == price);
+            int reduced = price - price / 4;
+            for (int sympathy = 0; sympathy < 256; ++sympathy)
+            {
+                int change = (30 * (126 + sympathy / 2) - 30 * 128) / 127;
+                assert(marketCarOffer(id, state, sympathy) == reduced + reduced * change / 100);
+            }
+        }
     assert(marketSellCar(&shop, &money, 15, fiat->state, known) == MARKET_OK && money == 439);
     assert(!marketHas(&shop.owned, 15) && marketHas(&shop.stock, 15));
     assert(marketBuy(&shop, &money, 15, fiat->state) == MARKET_NO_MONEY);

@@ -140,11 +140,34 @@ def checkpoint(game, number, job):
              f'job {number} ({job.building}): expected {expected}, got {state}')
 
 
+def buy_jaguar(game):
+    # Job nine resets the clock to 09:00. Check both charges before the flight.
+    from information_ui import CampaignClock
+    state = CampaignClock(game)
+    data = state.data
+    taps(game, 'DADAARD3A')  # Marc → buy → Jaguar XK 1950
+    state.verify(game, 'Jaguar before confirmation')
+    taps(game, 'DA')
+    state.advance(7)
+    stock, owned = struct.unpack_from('>I4xI', data, 266)
+    jaguar = 1 << (10 - 1)
+    struct.pack_into('>I', data, 266, stock & ~jaguar)
+    struct.pack_into('>I', data, 274, owned | jaguar)
+    money, = struct.unpack_from('>I', data, 512)
+    struct.pack_into('>I', data, 512, money - 10350)
+    state.verify(game, 'Jaguar purchase')
+    taps(game, 'ADABU')  # receipt → goodbye → hotel
+    state.advance(9)
+    visits, = struct.unpack_from('>H', data, 48 * 2)  # Autoh_parking
+    struct.pack_into('>H', data, 48 * 2, visits + 1)
+    state.verify(game, 'return from Marc')
+
+
 def start_job(game, number, job):
     from phone_ui import rehire
     rehire(game)
     if number == 9:
-        taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
+        buy_jaguar(game)
     taps(game, 'A' + job.target + 'ABABSA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     game.tap('start')

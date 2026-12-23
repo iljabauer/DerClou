@@ -11,5 +11,6 @@ void informationPerson(const Campaign *c, uint16_t person);
 // Inspect a stock item without buying. Mary explains tools first; show
 // the shop's next offer without consuming its draws.
 void informationShop(uint16_t id, uint32_t rng);
+void informationPreviewFor(const Campaign *c, uint16_t id);
 
 #endif

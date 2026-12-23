@@ -54,11 +54,33 @@ uint16_t campaignActions(const Campaign *c, uint16_t actions)
     return c->phase == CAMPAIGN_FLIGHT ? actions & (LONDON_GO | LONDON_WAIT) : actions;
 }
 
+int campaignCar(const Campaign *c, uint16_t id, MarketCar *out)
+{
+    const MarketCar *base = marketCar(id);
+    if (!base || !out) return 0;
+    *out = *base;
+    if (c)
+    {
+        const CampaignCar *car = &c->cars[id - MARKET_CAR];
+        out->state = car->state;
+        out->motor = car->motor;
+        out->body = car->body;
+        out->tyres = car->tyres;
+        out->color = car->color;
+    }
+    return 1;
+}
+
 void campaignInit(Campaign *c)
 {
     *c = (Campaign){.day = 712878UL, .minute = 543, .share = 100, .wallet.money = 3,
                     .rng = CAMPAIGN_INITIAL_RNG};
     c->shop = marketInitial;
+    for (unsigned i = 0; i < MARKET_CARS; ++i)
+    {
+        const MarketCar *car = marketCar(MARKET_CAR + i);
+        c->cars[i] = (CampaignCar){car->state, car->motor, car->body, car->tyres, car->color};
+    }
     marketInitContacts(&c->contacts);
     residentsInit(c);
     set(c->taxi, LONDON_STATION, 1);

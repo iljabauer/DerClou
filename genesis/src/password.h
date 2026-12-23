@@ -6,10 +6,11 @@
 
 // Each character holds five bits. Allow even a full inventory of unsold
 // goods, without allocating a second copy of the encoded data on the stack.
-enum { PASSWORD_MAX = 1680 }; // 12 pages of 140 symbols, including the CRC
+enum { PASSWORD_MAX = 1960 }; // 14 pages of 140 symbols, including the CRC
 extern const char passwordAlphabet[33];
 
-// Write V3, read V1/V2/V3. V1 restores its original scripted history, with
+// Write V4 for modified cars, otherwise V3. V1..V3 restore factory cars.
+// V1 restores its original scripted history, with
 // unknown answers and the initial RNG. V1/V2 inherit checkpoint placements
 // without consuming gameplay draws. The codec also accepts a fresh
 // campaign; the caller controls which menus offer a password. NUL-terminated,

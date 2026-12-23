@@ -31,9 +31,8 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
             }
     }
     const CampaignBuilding *b = campaignBuilding(c, crew->building);
-    const MarketCar *car = marketCar(crew->car);
-    if (!b || !car || !eligible(c, &m->crew) || m->crew.people[0] != MARKET_MATT) return 0;
-    m->car = *car;
+    if (!b || !campaignCar(c, crew->car, &m->car) ||
+        !eligible(c, &m->crew) || m->crew.people[0] != MARKET_MATT) return 0;
     m->retained = m->discarded = 0;
     m->plan = (JobPlan){.tracks = m->slots, .tools = c->shop.owned.tools, .rng = c->rng,
                         .uncertainty = (uint8_t)(255 - b->exactlyness)};
@@ -52,7 +51,7 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
         m->plan.people[i] = &m->people[i];
         ++count;
     }
-    if (!driver || count > car->seats) return 0;
+    if (!driver || count > m->car.seats) return 0;
     m->people[0].popularity = c->contacts.popularity;
     campaignPrepare(campaignForced(c), m->people, &m->car);
     // Starford's ROM descriptors fill the three non-player burglar slots.
@@ -186,5 +185,7 @@ uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
         c->contacts.people[i].flags &= (uint8_t)~MARKET_CREW;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
         c->contacts.people[m->crew.people[i] - MARKET_MATT].flags |= MARKET_CREW;
-    return campaignFinish(c, id, m->crew.car, m->crew.driver, r, 0);
+    uint8_t states[MARKET_CARS];
+    for (unsigned i = 0; i < MARKET_CARS; ++i) states[i] = c->cars[i].state;
+    return campaignFinish(c, id, m->crew.car, m->crew.driver, r, states);
 }

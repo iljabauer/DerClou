@@ -1,0 +1,1133 @@
+model	1	3700	70	90	50	70	1	196	1010	60	803	14	5	1	7	10
+model	2	3700	130	130	160	100	1	179	1880	60	1494	14	5	1	7	10
+model	3	4200	150	180	170	100	0	130	2470	60	1964	16	6	1	8	20
+model	4	4200	184	190	200	150	7	181	3030	60	2409	16	6	1	8	20
+model	5	7000	248	250	250	244	2	194	6800	60	5406	27	10	2	13	30
+model	6	2500	239	247	250	230	6	255	2340	60	1860	9	3	1	4	10
+model	7	3200	200	200	220	180	4	70	2500	60	1987	12	5	1	6	10
+model	8	3200	190	200	200	170	0	58	2380	60	1892	12	5	1	6	10
+model	9	3200	255	255	255	255	1	67	3200	60	2544	12	5	1	6	10
+model	10	12000	220	210	240	180	9	215	10350	60	8228	47	18	4	23	60
+model	11	5900	140	150	150	120	4	162	3230	60	2568	23	9	2	11	20
+model	12	5900	160	180	160	140	0	141	3700	60	2941	23	9	2	11	20
+model	13	5900	190	180	185	205	9	205	4390	60	3490	23	9	2	11	20
+model	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+model	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+model	16	1700	100	105	95	100	3	50	660	60	524	6	2	1	3	8
+model	17	1900	170	180	160	170	0	44	1260	60	1001	7	2	1	3	9
+model	18	1900	200	210	210	180	5	59	1490	60	1185	7	2	1	3	9
+model	19	1900	240	230	250	240	9	72	1780	60	1415	7	2	1	3	9
+model	20	1900	172	180	165	171	0	24	1280	60	1017	7	2	1	3	9
+model	21	2620	197	190	195	206	8	33	2020	60	1605	10	4	1	5	10
+model	22	3400	247	250	245	246	2	31	3290	60	2616	13	5	1	6	10
+model	23	99	102	80	110	116	3	168	100	60	79	5	2	1	2	1
+model	24	6300	225	223	226	226	6	88	5550	60	4412	24	9	2	12	30
+model	25	7400	247	252	248	241	7	94	7160	60	5692	29	11	2	14	30
+model	26	1920	122	120	124	122	4	116	910	60	723	7	3	1	3	9
+model	27	4200	175	180	175	170	2	119	2880	60	2289	16	6	1	8	20
+tool	9502	17	16
+tool	9503	2	2
+tool	9504	5	5
+tool	9505	120	113
+tool	9506	2	2
+tool	9507	25	24
+tool	9508	3	3
+tool	9509	5	5
+tool	9510	6	6
+tool	9511	34	32
+tool	9512	50	47
+tool	9513	11	11
+tool	9514	6	6
+tool	9515	180	169
+tool	9516	270	254
+tool	9517	34	32
+tool	9518	20	19
+tool	9519	340	319
+tool	9520	35	33
+tool	9521	150	141
+tool	9522	120	113
+tool	9523	275	258
+tool	9524	16	15
+tool	9526	10	10
+tool	9527	140	132
+tool	9528	0	1
+case	garage-no-car	50	15	500		0	0
+say	REPAIR_HERE	59	0	Falls Sie Ihr Auto reparieren, umlackieren oder	frisieren lassen wollen, so bringen Sie es 	hierher!
+leave	1
+ownership	15	0	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	720	0	0	0	0
+case	garage-cancel-car	50	15	500	!	3	0
+say	ES GEHT UM..	7	0	Mein Wagen steht auf dem Parkplatz.	Es handelt sich um einen...
+bubble	-	7	2	*Jaguar XK 1950	*Fiat Topolino 1940	*...doch nicht!
+say	REPAIR_HERE	59	0	Falls Sie Ihr Auto reparieren, umlackieren oder	frisieren lassen wollen, so bringen Sie es 	hierher!
+leave	1
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	720	0	0	0	0
+case	garage-choose	50	15	500	@5	3	0
+say	ES GEHT UM..	7	0	Mein Wagen steht auf dem Parkplatz.	Es handelt sich um einen...
+bubble	-	7	1	*Jaguar XK 1950	*Fiat Topolino 1940	*...doch nicht!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	729	500
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	729	9	0	2	0
+case	overhaul-decline	50	15	500	015	1	0
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	1	*Dann fangen Sie mal an.	*Danke, nein.
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	729	500
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	729	9	0	2	0
+case	overhaul-start-poor	50	15	5	005	1	0
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+say	NO MONEY	7	0	Tja, sieht so aus, als ob ich schon wieder zu 	wenig Geld hätte... irgendwie kann ich mir das	nicht mehr leisten...
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	729	5
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	5	712878	729	9	0	2	0
+case	overhaul-stop-now	50	15	500	005	1	0
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	732	494
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	494	712878	732	12	1	4	0
+case	overhaul-click-timeout	50	15	500	005	257	0
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	732	488
+leave	2
+ownership	15	1	0	0
+car	15	1700	81	81	71	91	7	59	540	60	429	6	2	1	3	8
+result	488	712878	732	12	1	4	0
+case	overhaul-stop-two	50	15	500	005	1	2
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+work	1	6	488	726
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	738	482
+leave	2
+ownership	15	1	0	0
+car	15	1700	82	82	72	92	7	59	540	60	429	6	2	1	3	8
+result	482	712878	738	18	3	8	0
+case	overhaul-exhaust	50	15	18	005	1	255
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	12
+work	0	0	12	723
+work	1	6	6	726
+say	NO MONEY	7	0	Tja, sieht so aus, als ob ich schon wieder zu 	wenig Geld hätte... irgendwie kann ich mir das	nicht mehr leisten...
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	738	0
+leave	2
+ownership	15	1	0	0
+car	15	1700	82	82	72	92	7	59	540	60	429	6	2	1	3	8
+result	0	712878	738	18	3	8	0
+case	overhaul-complete	50	15	2000	005	1	255
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 191 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	1994
+work	0	0	1994	723
+work	1	6	1988	726
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	1275	902
+leave	2
+ownership	15	1	0	0
+car	15	1700	254	255	252	255	7	68	1690	60	1344	6	2	1	3	8
+result	902	712878	1275	555	182	366	0
+case	body-complete	50	15	500	15	1	255
+say	GARAGE	7	1	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	498
+work	0	0	498	723
+work	1	2	496	726
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	1284	128
+leave	2
+ownership	15	1	0	0
+car	15	1700	141	80	255	90	7	68	940	60	747	6	2	1	3	8
+result	128	712878	1284	564	185	372	0
+case	tyres-complete	50	15	500	25	1	255
+say	GARAGE	7	2	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	499
+work	0	0	499	723
+work	1	1	498	726
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	1224	334
+leave	2
+ownership	15	1	0	0
+car	15	1700	135	80	70	255	7	59	900	60	715	6	2	1	3	8
+result	334	712878	1224	504	165	332	0
+case	motor-complete	50	15	600	35	1	255
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	597
+work	0	0	597	723
+work	1	3	594	726
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	1254	72
+leave	2
+ownership	15	1	0	0
+car	15	1700	138	255	70	90	7	59	920	60	731	6	2	1	3	8
+result	72	712878	1254	534	175	352	0
+case	perfect-click	50	9	500	35	1	0
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	732	494
+leave	2
+ownership	9	1	0	0
+car	9	3200	255	255	255	255	1	67	3200	60	2544	12	5	1	6	10
+result	494	712878	732	12	1	4	0
+case	perfect-timeout	50	9	500	35	1	1
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	732	488
+leave	2
+ownership	9	1	0	0
+car	9	3200	255	255	255	255	1	67	3200	60	2544	12	5	1	6	10
+result	488	712878	732	12	1	4	0
+case	perfect-total	50	9	500	005	1	1
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 382 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	488
+work	0	0	488	723
+say	REP_READY	59	0	Die Reparatur ist fertig!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	732	476
+leave	2
+ownership	9	1	0	0
+car	9	3200	255	255	255	255	1	67	3200	60	2544	12	5	1	6	10
+result	476	712878	732	12	1	4	0
+case	jaguar-start	50	10	500	35	1	1
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	477
+work	0	0	477	723
+work	1	23	454	726
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	735	454
+leave	2
+ownership	10	1	0	0
+car	10	12000	210	211	240	180	9	215	9880	60	7854	47	18	4	23	60
+result	454	712878	735	15	2	6	0
+case	triumph-start	50	4	500	15	1	1
+say	GARAGE	7	1	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	494
+work	0	0	494	723
+work	1	6	488	726
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	735	488
+leave	2
+ownership	4	1	0	0
+car	4	4200	180	190	201	150	7	181	2960	60	2353	16	6	1	8	20
+result	488	712878	735	15	2	6	0
+case	opel-start	50	6	500	25	1	1
+say	GARAGE	7	2	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	499
+work	0	0	499	723
+work	1	1	498	726
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	735	498
+leave	2
+ownership	6	1	0	0
+car	6	2500	242	247	250	231	6	255	2370	60	1884	9	3	1	4	10
+result	498	712878	735	15	2	6	0
+case	ford-minimum	50	23	50	005	1	2
+say	GARAGE	7	0	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Wir können Ihren Wagen generalüberholen. Das 	dauert bis zu 8 Stunden und kostet 159 Pfund	pro Stunde.
+say	GENERAL_OVERHOUL_QUEST	7	0	*Dann fangen Sie mal an.	*Danke, nein.
+wait	30	500
+clock	3	712878	723	45
+work	0	0	45	723
+work	1	5	40	726
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	738	35
+leave	2
+ownership	23	1	0	0
+car	23	99	104	82	112	118	3	168	100	60	79	5	2	1	2	1
+result	35	712878	738	18	3	8	0
+case	paint-decline	50	15	500	415	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	1	*Geht in Ordnung!	*Das ist mir zu teuer!
+clock	137	712878	857	500
+paint	7
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	500
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	866	146	0	4	0
+case	paint-poor	50	15	7	405	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+say	NO MONEY	7	0	Tja, sieht so aus, als ob ich schon wieder zu 	wenig Geld hätte... irgendwie kann ich mir das	nicht mehr leisten...
+clock	137	712878	857	7
+paint	7
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	7
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	7	712878	866	146	0	4	0
+case	paint-cancel	50	15	500	40x5	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	255	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+clock	137	712878	857	492
+paint	7
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	492
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	492	712878	866	146	0	4	0
+case	paint-last	50	15	500	40!5	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	10	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+clock	137	712878	857	492
+paint	7
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	492
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	492	712878	866	146	0	4	0
+case	paint-same	50	15	8	4075	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	7	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	857	0
+paint	7
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	0
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	0	712878	866	146	0	4	0
+case	paint-change	50	15	8	4065	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	6	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	857	0
+paint	6
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	0
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	6	57	530	60	421	6	2	1	3	8
+result	0	712878	866	146	0	4	0
+case	paint-jaguar	50	10	500	45	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+say	JAGUAR_COLOR	59	0	Sie können doch nicht einen Jaguar	umlackieren!!! Tut mir leid, nein, das 	machen wir nicht!
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	729	500
+leave	2
+ownership	10	1	0	0
+car	10	12000	220	210	240	180	9	215	10350	60	8228	47	18	4	23	60
+result	500	712878	729	9	0	2	0
+case	paint-cadillac	50	5	500	4005	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 30 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	0	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	857	470
+paint	0
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	866	470
+leave	2
+ownership	5	1	0	0
+car	5	7000	248	250	250	244	0	179	6800	60	5406	27	10	2	13	30
+result	470	712878	866	146	0	4	0
+case	paint-all	50	15	500	4004014024034044054064074084095	1	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	0	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	857	492
+paint	0
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	1	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	994	484
+paint	1
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	2	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	1131	476
+paint	2
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	3	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	1268	468
+paint	3
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	4	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	1405	460
+paint	4
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	5	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712879	102	452
+paint	5
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	6	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712879	239	444
+paint	6
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	7	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712879	376	436
+paint	7
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	8	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712879	513	428
+paint	8
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	9	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712879	650	420
+paint	9
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712879	659	420
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	9	64	530	60	421	6	2	1	3	8
+result	420	712879	659	1379	0	22	0
+case	repair-paint	50	15	500	1234085	1	3
+say	GARAGE	7	1	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	498
+work	0	0	498	723
+work	1	2	496	726
+say	GARAGE	7	2	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	735	491
+work	0	0	491	735
+work	1	1	490	738
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	747	485
+work	0	0	485	747
+work	1	3	482	750
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	8	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	893	468
+paint	8
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	902	468
+leave	2
+ownership	15	1	0	0
+car	15	1700	83	83	73	93	8	61	550	60	437	6	2	1	3	8
+result	468	712878	902	182	12	28	0
+case	repair-paint-sell-rebuy	50	15	500	1234085100@+11	129	3
+say	GARAGE	7	1	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	723	498
+work	0	0	498	723
+work	1	2	496	726
+say	GARAGE	7	2	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	735	491
+work	0	0	491	735
+work	1	1	490	738
+say	GARAGE	7	3	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+wait	30	500
+clock	3	712878	747	485
+work	0	0	485	747
+work	1	3	482	750
+say	GARAGE	7	4	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+bubble	-	59	0	Das Umlackieren Ihres Wagens kostet	Sie 8 Pfund.
+say	LACKIEREN_ANT	7	0	*Geht in Ordnung!	*Das ist mir zu teuer!
+bubble	-	7	8	*Grau	*Grün	*Türkis	*Violett	*Beige	*Silber	*Rot	*Hellgrün	*Blau	*Gelb	*...doch nicht!
+wait	180	3000
+clock	137	712878	893	468
+paint	8
+say	GARAGE	7	5	*Was können Sie aus dem Wagen herausholen?	*Bessern Sie die Karosserie aus.	*Erneuern Sie die Reifen.	*Warten Sie den Motor.	*Lackieren Sie ihn um in...	*Wiedersehen.
+clock	9	712878	902	468
+leave	2
+serviced	15	1700	83	83	73	93	8	61	550	60	437	6	2	1	3	8
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	59	0	Neu kostet Ihr Wagen 1700 Pfund. Hmmm, Ihr Wagen 	ist 13 Jahre alt... Ich biete Ihnen 	437 Pfund!
+say	VERKAUF	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+clock	97	712878	999	905
+clock	11	712878	1010	905
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	0	*Fiat Topolino 1940                   (550 Pfund)	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	1017	905
+say	GOOD CAR	59	0	Viel Freude mit Ihrem neuen Wagen. Sie können	Ihren Wagen übrigens jederzeit hier auf dem	Parkplatz abstellen!
+say	NACH_AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Wiedersehen.
+clock	9	712878	1026	355
+leave	2
+ownership	15	1	0	0
+car	15	1700	83	83	73	93	8	61	550	60	437	6	2	1	3	8
+result	355	712878	1026	306	12	36	0
+case	parking-leave	51	14	500	2	0	0
+bubble	-	7	2	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	720	0	0	0	0
+case	parking-no-stock	51	14	500	0	4	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+say	NO_CAR	59	0	Tur mir leid, aber ich habe im Moment keinen 	eigenen Wagen.
+clock	9	712878	729	500
+leave	2
+ownership	14	0	0	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	729	9	0	2	0
+case	parking-list-exit	51	14	500	0!	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	8	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+clock	9	712878	729	500
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	729	9	0	2	0
+case	parking-sheet-back	51	14	500	0@-2	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	-
+say	AUTOKAUF	7	2	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	500
+clock	9	712878	736	500
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	736	16	0	4	0
+case	parking-decline	51	14	500	0@+2	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	2	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	500
+clock	9	712878	736	500
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	736	16	0	4	0
+case	parking-browse	51	14	500	0@+0@+2	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	0	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	500
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	2	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	734	500
+clock	9	712878	743	500
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	500	712878	743	23	0	6	0
+case	parking-poor	51	14	259	0@+11	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	259
+say	NO MONEY	7	0	Tja, sieht so aus, als ob ich schon wieder zu 	wenig Geld hätte... irgendwie kann ich mir das	nicht mehr leisten...
+say	NACH_AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Wiedersehen.
+clock	9	712878	736	259
+leave	2
+ownership	14	0	1	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	259	712878	736	16	0	4	0
+case	parking-exact	51	14	260	0@+11	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	260
+say	GOOD CAR	59	0	Viel Freude mit Ihrem neuen Wagen. Sie können	Ihren Wagen übrigens jederzeit hier auf dem	Parkplatz abstellen!
+say	NACH_AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Wiedersehen.
+clock	9	712878	736	0
+leave	2
+ownership	14	1	0	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	0	712878	736	16	0	4	0
+case	parking-buy-more	51	14	500	0@+10!	0	0
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	2	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	727	500
+say	GOOD CAR	59	0	Viel Freude mit Ihrem neuen Wagen. Sie können	Ihren Wagen übrigens jederzeit hier auf dem	Parkplatz abstellen!
+say	NACH_AUTOKAUF	7	0	*Ich schaue mir noch ein anderes Auto an...	*Wiedersehen.
+bubble	-	7	7	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+clock	9	712878	736	240
+leave	2
+ownership	14	1	0	0
+car	14	1700	40	40	40	40	8	66	260	60	206	6	2	1	3	8
+result	240	712878	736	16	0	4	0
+case	parking-no-car	51	15	500	1	0	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+say	SELL_HERE	59	0	Falls Sie Ihr Auto verkaufen wollen, so bringen	Sie es hierher!
+leave	2
+ownership	15	0	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	720	0	0	0	0
+case	parking-sell-cancel	51	15	500	1!	3	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+say	ES GEHT UM..	7	0	Mein Wagen steht auf dem Parkplatz.	Es handelt sich um einen...
+bubble	-	7	2	*Jaguar XK 1950	*Fiat Topolino 1940	*...doch nicht!
+say	SELL_HERE	59	0	Falls Sie Ihr Auto verkaufen wollen, so bringen	Sie es hierher!
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	720	0	0	0	0
+case	parking-sell-decline	51	15	500	112	1	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	59	0	Neu kostet Ihr Wagen 1700 Pfund. Hmmm, Ihr Wagen 	ist 13 Jahre alt... Ich biete Ihnen 	421 Pfund!
+say	VERKAUF	7	1	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+clock	97	712878	817	500
+clock	11	712878	828	500
+bubble	-	7	2	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	500	712878	828	108	0	4	0
+case	parking-sell	51	15	500	102	1	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	59	0	Neu kostet Ihr Wagen 1700 Pfund. Hmmm, Ihr Wagen 	ist 13 Jahre alt... Ich biete Ihnen 	421 Pfund!
+say	VERKAUF	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+clock	97	712878	817	921
+clock	11	712878	828	921
+bubble	-	7	2	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+leave	2
+ownership	15	0	1	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	921	712878	828	108	0	4	0
+case	parking-sell-friend	51	15	500	102	65	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	59	0	Neu kostet Ihr Wagen 1700 Pfund. Hmmm, Ihr Wagen 	ist 13 Jahre alt... Ich biete Ihnen 	513 Pfund!
+say	VERKAUF	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+clock	97	712878	817	1013
+clock	11	712878	828	1013
+bubble	-	7	2	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+leave	2
+ownership	15	0	1	0
+car	15	1700	80	80	70	90	7	59	530	255	513	6	2	1	3	8
+result	1013	712878	828	108	0	4	0
+case	parking-sell-rebuy	51	15	500	100@+11	1	0
+bubble	-	7	1	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	59	0	Neu kostet Ihr Wagen 1700 Pfund. Hmmm, Ihr Wagen 	ist 13 Jahre alt... Ich biete Ihnen 	421 Pfund!
+say	VERKAUF	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+clock	97	712878	817	921
+clock	11	712878	828	921
+bubble	-	7	0	*Zeigen Sie mir...	*Ich verkaufe...	*Wiedersehen.
+bubble	-	7	0	*Fiat Topolino 1940                   (530 Pfund)	*Jeep 1940                           (1010 Pfund)	*Pontiac Streamliner 1944            (3230 Pfund)	*Fiat Topolino 1936                   (260 Pfund)	*Morris Minor 1948                   (1260 Pfund)	*Morris Minor 1953                   (1780 Pfund)	*Opel Olympia 1953                   (2340 Pfund)	*Rover 75 1949                       (1280 Pfund)	*Fiat 634 N 1936                      (910 Pfund)	*Gut, vielen Dank.
+sheet	+
+say	AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Gut, den kaufe ich!	*Wiedersehen.
+clock	7	712878	835	921
+say	GOOD CAR	59	0	Viel Freude mit Ihrem neuen Wagen. Sie können	Ihren Wagen übrigens jederzeit hier auf dem	Parkplatz abstellen!
+say	NACH_AUTOKAUF	7	1	*Ich schaue mir noch ein anderes Auto an...	*Wiedersehen.
+clock	9	712878	844	391
+leave	2
+ownership	15	1	0	0
+car	15	1700	80	80	70	90	7	59	530	60	421	6	2	1	3	8
+result	391	712878	844	124	0	8	0
+case	tools-exit	6	9518	20	4	0	0
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	20
+leave	2
+ownership	9518	0	1	1
+result	20	712878	729	9	0	2	0
+case	tools-none	6	9518	20	14	0	0
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+say	MATT_HAS_NO_TOOL	7	0	Ich besitze kein Werkzeug, das ich verkaufen	könnte.
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	20
+leave	2
+ownership	9518	0	1	1
+result	20	712878	729	9	0	2	0
+case	tools-poor	6	9518	19	0@!4	0	0
+say	Tools Shop	7	0	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	NO MONEY	7	0	Tja, sieht so aus, als ob ich schon wieder zu 	wenig Geld hätte... irgendwie kann ich mir das	nicht mehr leisten...
+bubble	-	7	5	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	19
+leave	2
+ownership	9518	0	1	1
+result	19	712878	729	9	0	2	0
+case	tools-exact-duplicate	6	9518	20	0@@!4	0	0
+say	Tools Shop	7	0	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	GOOD TOOL	136	0	Viel Spaß bei der Arbeit - und falls Sie andere	Werkzeuge benötigen - wir bekommen laufend neue	Modelle... schauen Sie einfach vorbei.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	AUSVERKAUFT	136	0	Im Moment haben wir von diesem Artikel leider	nur ein Exemplar lagernd, und das benötigen wir	zur Vorführung hier.	Aber wir bekommen nächste Woche hoffentlich	wieder eine Lieferung.
+bubble	-	7	5	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	0
+leave	2
+ownership	9518	1	1	1
+result	0	712878	729	9	0	2	0
+case	tools-preview	6	9518	20	2@+!3@!4	0	0
+say	Tools Shop	7	2	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+draw	10	20	10
+draw	10	20	16
+sheet	+
+bubble	-	7	5	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	Tools Shop	7	3	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+bubble	-	136	0	Hierbei handelt es sich um eine gewöhnliche	6-Volt Autobatterie. Außer ihres ursprünglichen	Gebrauches eignet sie sich auch hervorragend zum	Anschließen kleiner, elektrischer Geräte, wie	zum Beispiel eines Lötkolbens.
+bubble	-	7	5	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	20
+leave	2
+ownership	9518	0	1	1
+result	20	712878	729	9	0	2	2
+case	tools-sell-refuse	6	9518	20	1@1!4	1	0
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	0	*Batterie	*...doch nicht!
+draw	10	20	10
+draw	10	20	16
+bubble	-	136	0	Ich biete Ihnen 19 Pfund für Ihr Werkzeug.
+bubble	-	7	1	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+bubble	-	7	1	*Batterie	*...doch nicht!
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	20
+leave	2
+ownership	9518	1	1	1
+result	20	712878	729	9	0	2	2
+case	tools-sell-accept	6	9518	20	1@04	1	0
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	0	*Batterie	*...doch nicht!
+draw	10	20	10
+draw	10	20	16
+bubble	-	136	0	Ich biete Ihnen 19 Pfund für Ihr Werkzeug.
+bubble	-	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	39
+leave	2
+ownership	9518	0	1	1
+result	39	712878	729	9	0	2	2
+case	tools-renegotiate	6	9516	20	1@1@04	1	0
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	0	*Sauerstofflanze	*...doch nicht!
+draw	10	20	10
+draw	10	20	16
+bubble	-	136	0	Ich biete Ihnen 254 Pfund für Ihr Werkzeug.
+bubble	-	7	1	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+bubble	-	7	0	*Sauerstofflanze	*...doch nicht!
+draw	10	20	11
+draw	10	20	18
+bubble	-	136	0	Ich biete Ihnen 255 Pfund für Ihr Werkzeug.
+bubble	-	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	275
+leave	2
+ownership	9516	0	1	1
+result	275	712878	729	9	0	2	4
+case	tools-sell-minimum	6	9528	0	1@04	1	0
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	0	*Stechkarte	*...doch nicht!
+draw	10	20	10
+bubble	-	136	0	Ich biete Ihnen 1 Pfund für Ihr Werkzeug.
+bubble	-	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	1
+leave	2
+ownership	9528	0	1	1
+result	1	712878	729	9	0	2	1
+case	tools-buy-sell	6	9518	20	0@!1@04	0	0
+say	Tools Shop	7	0	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	4	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	GOOD TOOL	136	0	Viel Spaß bei der Arbeit - und falls Sie andere	Werkzeuge benötigen - wir bekommen laufend neue	Modelle... schauen Sie einfach vorbei.
+bubble	-	7	5	*Hammer                                 (2 Pfund)	*Axt                                    (5 Pfund)	*Handschuhe                             (2 Pfund)	*Brecheisen                             (6 Pfund)	*Batterie                              (20 Pfund)	*Gut, vielen Dank.
+say	Tools Shop	7	1	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+bubble	-	7	0	*Batterie	*...doch nicht!
+draw	10	20	10
+draw	10	20	16
+bubble	-	136	0	Ich biete Ihnen 19 Pfund für Ihr Werkzeug.
+bubble	-	7	0	*Gut, einverstanden!	*Dieses Angebot ist mir zu schlecht!
+say	Tools Shop	7	4	*Ich kaufe...	*Ich verkaufe...	*Zeigen Sie mir...	*Erzählen Sie mir etwas über...	*Wiedersehen.
+clock	9	712878	729	19
+leave	2
+ownership	9518	0	1	1
+result	19	712878	729	9	0	2	2
+case	dealer-ask	53	0	0	02	0	0
+say	DEALER_QUEST	7	0	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+say	DEALER_MALOYA	62	0	Ich handle nur mit Kuriositäten, 	Gebrauchsartikel, Gold und Delikatessen, das 	kann man nämlich sehr gewinnreich nach Peru 	verhökern.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	0
+leave	2
+dealer	9814	0	0	30	30	60
+result	0	712878	731	11	0	2	0
+case	dealer-empty	52	0	0	12	0	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+say	NO_LOOT	60	0	Sie haben eigentlich nichts, das mich 	interessiert.
+clock	17	712878	737	0
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	748	0
+leave	2
+dealer	9820	0	0	30	30	60
+result	0	712878	748	28	0	4	0
+case	dealer-empty-twice	54	0	0	0112	0	0
+say	DEALER_QUEST	7	0	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+say	DEALER_POOLY	148	0	Ich handle prinzipiell mit Allem, aber bei 	Schmuck, Vasen, Gold und Möbeln habe ich 	besonders gute Kontakte.
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+say	NO_LOOT	148	0	Sie haben eigentlich nichts, das mich 	interessiert.
+clock	17	712878	737	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+say	NO_LOOT	148	0	Sie haben eigentlich nichts, das mich 	interessiert.
+clock	17	712878	754	0
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	765	0
+leave	2
+dealer	9825	0	0	30	30	60
+result	0	712878	765	45	0	6	0
+case	dealer-cash-decline	53	9602	0	112	0	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	0
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 207 Pfund.
+say	DEALER_ANSWER	7	1	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	0
+leave	2
+dealer	9814	0	0	30	30	60	9602:255
+result	0	712878	731	11	0	2	1
+case	dealer-cash-refuse	52	9602	0	12	0	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	1	0
+bubble	-	60	0	Aha. Geld.	Tut mir leid, damit handle ich nicht.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	0
+leave	2
+dealer	9820	0	0	30	30	60	9602:255
+result	0	712878	731	11	0	2	1
+case	dealer-cash-accept	53	9602	0	102	0	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	0
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 207 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	76
+leave	2
+dealer	9814	207	76	31	29	59
+result	76	712878	731	11	0	2	1
+case	dealer-requote	53	9602	0	11102	0	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	0
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 207 Pfund.
+say	DEALER_ANSWER	7	1	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	36
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 246 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	91
+leave	2
+dealer	9814	246	91	31	29	59
+result	91	712878	731	11	0	2	2
+case	dealer-generic-special	54	9604	0	10002	32	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	20	0
+bubble	-	148	0	Oh! Eine Zigarrenkiste! 	Ich biete Ihnen 362 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+bubble	-	148	0	Sie haben Delikatessen im Wert	von 255 Pfund. Ich biete Ihnen 75 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	28	18
+bubble	-	148	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 122 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	205
+leave	2
+dealer	9825	559	205	18	42	48
+result	205	712878	731	11	0	2	2
+case	maloya-low	53	0	0	10000000002	8	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	18	0
+bubble	-	62	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 66 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	38	0
+bubble	-	62	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 141 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	56	0
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 207 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	23	0
+bubble	-	62	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 84 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	53	0
+bubble	-	62	0	Sie haben Delikatessen im Wert	von 255 Pfund. Ich biete Ihnen 197 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	28	0
+bubble	-	62	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 104 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	0
+bubble	-	62	0	Sie haben Eine Kuriosität im Wert	von 255 Pfund. Ich biete Ihnen 187 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	62	0	Aha. Ein historisches Kunstobjekt.	Tut mir leid, damit handle ich nicht.
+draw	0	48	0
+bubble	-	62	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 178 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	21	0
+bubble	-	62	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 74 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	454
+leave	2
+dealer	9814	1238	454	39	21	51	9607:255
+result	454	712878	731	11	0	2	10
+case	maloya-high	53	0	0	10000000002	24	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	18	17
+bubble	-	62	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 85 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	38	37
+bubble	-	62	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 181 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	56	55
+bubble	-	62	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 255 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	23	22
+bubble	-	62	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 108 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	53	52
+bubble	-	62	0	Sie haben Delikatessen im Wert	von 255 Pfund. Ich biete Ihnen 253 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	28	27
+bubble	-	62	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 132 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	50
+bubble	-	62	0	Sie haben Eine Kuriosität im Wert	von 255 Pfund. Ich biete Ihnen 241 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	62	0	Aha. Ein historisches Kunstobjekt.	Tut mir leid, damit handle ich nicht.
+draw	0	48	47
+bubble	-	62	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 229 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	21	20
+bubble	-	62	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 96 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	579
+leave	2
+dealer	9814	1580	579	39	21	51	9607:255
+result	579	712878	731	11	0	2	10
+case	pooly-low	54	0	0	1000000002	8	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	31	0
+bubble	-	148	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 113 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	0
+bubble	-	148	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 188 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	46	0
+bubble	-	148	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 169 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	56	0
+bubble	-	148	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 207 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	20	0
+bubble	-	148	0	Sie haben Delikatessen im Wert	von 255 Pfund. Ich biete Ihnen 75 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	28	0
+bubble	-	148	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 104 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	148	0	Aha. Eine Kuriosität.	Tut mir leid, damit handle ich nicht.
+draw	0	1	0
+bubble	-	148	0	Aha. Ein historisches Kunstobjekt.	Tut mir leid, damit handle ich nicht.
+draw	0	28	0
+bubble	-	148	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 103 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	0
+bubble	-	148	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 187 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	420
+leave	2
+dealer	9825	1146	420	22	38	52	9606:255	9607:255
+result	420	712878	731	11	0	2	10
+case	pooly-high	54	0	0	1000000002	24	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	31	30
+bubble	-	148	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 145 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	50
+bubble	-	148	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 242 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	46	45
+bubble	-	148	0	Sie haben Geld im Wert	von 255 Pfund. Ich biete Ihnen 218 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	56	55
+bubble	-	148	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 255 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	20	19
+bubble	-	148	0	Sie haben Delikatessen im Wert	von 255 Pfund. Ich biete Ihnen 95 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	28	27
+bubble	-	148	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 132 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	148	0	Aha. Eine Kuriosität.	Tut mir leid, damit handle ich nicht.
+draw	0	1	0
+bubble	-	148	0	Aha. Ein historisches Kunstobjekt.	Tut mir leid, damit handle ich nicht.
+draw	0	28	27
+bubble	-	148	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 132 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	51	50
+bubble	-	148	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 240 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	535
+leave	2
+dealer	9825	1459	535	22	38	52	9606:255	9607:255
+result	535	712878	731	11	0	2	10
+case	parker-low	52	0	0	100000002	8	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	0
+bubble	-	60	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 203 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	17	0
+bubble	-	60	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 61 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Geld.	Tut mir leid, damit handle ich nicht.
+draw	0	28	0
+bubble	-	60	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 101 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Delikatessen.	Tut mir leid, damit handle ich nicht.
+draw	0	56	0
+bubble	-	60	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 202 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Eine Kuriosität.	Tut mir leid, damit handle ich nicht.
+draw	0	54	0
+bubble	-	60	0	Sie haben Ein historisches Kunstobjekt im Wert	von 255 Pfund. Ich biete Ihnen 195 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	6	0
+bubble	-	60	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 18 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	33	0
+bubble	-	60	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 119 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	330
+leave	2
+dealer	9820	899	330	23	23	67	9602:255	9604:255	9606:255
+result	330	712878	731	11	0	2	10
+case	parker-high	52	0	0	100000002	24	0
+say	DEALER_QUEST	7	1	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+draw	0	56	55
+bubble	-	60	0	Sie haben Ein Bild im Wert	von 255 Pfund. Ich biete Ihnen 255 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	17	16
+bubble	-	60	0	Sie haben Gold im Wert	von 255 Pfund. Ich biete Ihnen 77 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Geld.	Tut mir leid, damit handle ich nicht.
+draw	0	28	27
+bubble	-	60	0	Sie haben Juwelen im Wert	von 255 Pfund. Ich biete Ihnen 130 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Delikatessen.	Tut mir leid, damit handle ich nicht.
+draw	0	56	55
+bubble	-	60	0	Sie haben Eine Statue im Wert	von 255 Pfund. Ich biete Ihnen 255 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	1	0
+bubble	-	60	0	Aha. Eine Kuriosität.	Tut mir leid, damit handle ich nicht.
+draw	0	54	53
+bubble	-	60	0	Sie haben Ein historisches Kunstobjekt im Wert	von 255 Pfund. Ich biete Ihnen 250 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	6	5
+bubble	-	60	0	Sie haben Gebrauchsartikel im Wert	von 255 Pfund. Ich biete Ihnen 24 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+draw	0	33	32
+bubble	-	60	0	Sie haben Eine Vase im Wert	von 255 Pfund. Ich biete Ihnen 153 Pfund.
+say	DEALER_ANSWER	7	0	*Gut, akzeptiert.	*Das ist mir zuwenig.
+say	DEALER_QUEST	7	2	*Womit handeln Sie?	*Machen Sie mir ein Angebot...	*Wiedersehen.
+clock	11	712878	731	420
+leave	2
+dealer	9820	1144	420	23	23	67	9602:255	9604:255	9606:255
+result	420	712878	731	11	0	2	10
+done	70 cases, 751 repair polls, 855 clock calls, 80 trade draws, 1769472 host car offers and 60 dealer outcomes matched

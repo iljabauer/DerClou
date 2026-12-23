@@ -70,7 +70,7 @@ int marketCanSellTool(uint16_t id)
     return marketTool(id) && id != 9501 && id != 9525; // hand, foot
 }
 
-static uint16_t toolOffer(uint16_t id, uint32_t *rng)
+uint16_t marketQuoteTool(uint16_t id, uint32_t *rng)
 {
     if (!marketCanSellTool(id)) return 0;
     const MarketTool *tool = marketTool(id);
@@ -82,7 +82,7 @@ static uint16_t toolOffer(uint16_t id, uint32_t *rng)
 
 uint16_t marketToolOffer(uint16_t id, uint32_t rng)
 {
-    return toolOffer(id, &rng);
+    return marketQuoteTool(id, &rng);
 }
 
 uint16_t marketCarPrice(uint16_t id, uint8_t state)
@@ -137,10 +137,16 @@ static int sell(MarketShop *shop, uint32_t *money, uint16_t id, uint16_t offer)
     return MARKET_OK;
 }
 
+int marketSellQuotedTool(MarketShop *shop, uint32_t *money, uint16_t id, uint16_t offer)
+{
+    if (!marketCanSellTool(id)) return MARKET_INVALID;
+    return sell(shop, money, id, offer);
+}
+
 int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t *rng)
 {
     uint32_t next = *rng;
-    int result = sell(shop, money, id, toolOffer(id, &next));
+    int result = marketSellQuotedTool(shop, money, id, marketQuoteTool(id, &next));
     if (result == MARKET_OK) *rng = next;
     return result;
 }

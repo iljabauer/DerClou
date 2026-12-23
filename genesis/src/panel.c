@@ -24,6 +24,7 @@ static bool dialogue, styled, speechBank, hud;
 static const Portrait *pendingInset;
 static bool insetVisible;
 static const CarArt *car;
+static u16 paint;
 static bool carVisible;
 static const u16 goldPalette[16] = {0, 0x222, 0x4ae};
 static const u16 paper[16] = {0, 0x222, 0xcee};
@@ -467,14 +468,14 @@ static u16 showCar(void)
                    font + index - BANK : extra + index - BANK - GLYPHS;
         panelBatch.words[i] = TILE_ATTR_FULL(PAL1, 1, 0, 0, tile);
     }
-    PAL_setPalette(PAL1, car->palette, DMA_QUEUE);
+    PAL_setPalette(PAL1, car->palette + paint * 16, DMA_QUEUE);
     VDP_setTileMapDataRect(BG_A, panelBatch.words, car->x, car->y, car->width,
                            car->height, car->width, DMA_QUEUE);
     carVisible = TRUE;
     return pressed;
 }
 
-void panelCar(u16 id)
+void panelCar(u16 id, u16 color)
 {
     if (hud || rows != 10) return;
     if (carVisible)
@@ -487,7 +488,13 @@ void panelCar(u16 id)
         nextFrame();
         carVisible = FALSE;
     }
-    car = id && id <= sizeof carArt / sizeof *carArt ? carArt + id - 1 : 0;
+    car = 0;
+    if (id && id <= sizeof carStock / sizeof *carStock && color < 10)
+    {
+        const u8 *variant = carVariants[carStock[id-1][0] + color];
+        car = carArt + variant[0];
+        paint = variant[1];
+    }
 }
 
 // Otherwise LTO emits one complete copy of the strip loop for each layout.

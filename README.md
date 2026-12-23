@@ -56,7 +56,16 @@ job to open organization.
 On a purchase list, **Start** previews the selected item. Finish Mary's
 explanation with **A** to see a tool's requirements and base times. Marc
 shows the car, specifications and condition. **Left/Right** changes detail
-pages and **B** returns to the list. Press **A** on the list to buy.
+pages and **B** returns to the list. Press **A** to buy a tool or open
+Marc's purchase dialogue. In London, **C** switches between buying and
+selling tools. At Marc's, choose **Ich verkaufe...** to offer a car.
+
+At **Cars & Vans**, enter the **Werkstatt** and select **Werkstatt**
+below the three exits. Choose an overhaul, a single part or new paint.
+Repairs cost one installment up front and another every half second.
+Press **A** or **B** to stop. Approving a repaint spends the money even
+if you cancel the color choice. [Passwords](genesis/PASSWORDS.md) keep
+your car's condition and paint after you sell it.
 
 In the zoomed kiosk, **A** performs the action shown. **C** copies your
 steps into **Erweiterter Plan**. There, **C** opens commands to switch

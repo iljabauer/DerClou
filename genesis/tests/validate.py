@@ -77,12 +77,13 @@ def validate(work, jobs, *, local_release=False):
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         checks = [pool.submit(test, name, name + '.py') for name in
-                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music', 'grave', 'phone_ui')]
+                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music', 'grave', 'phone_ui', 'garage_ui')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
         checks.append(pool.submit(test, 'desktop-residents', 'desktop/residents.py'))
         checks.append(pool.submit(test, 'desktop-conversation', 'desktop/b4.py'))
         checks.append(pool.submit(test, 'desktop-phone', 'desktop/b5.py'))
+        checks.append(pool.submit(test, 'desktop-business', 'desktop/b6.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py'))

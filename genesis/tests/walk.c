@@ -556,7 +556,7 @@ static void restoreTrade(void)
         // after the restore must leave Matt with the same sale and next roll.
         current = run;
         held = frames = 0;
-        keys = i ? "DDADUAABB" : "DDAABB";
+        keys = i ? "DDA" "AA" "DAAA" "BB" : "DDA" "DAAA" "BB";
         agencyTrade(run);
         assert(!*keys && !run->loot[2] && run->wallet.money > 129);
     }

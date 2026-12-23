@@ -2,6 +2,7 @@
 #include "agency.h"
 #include "chapters.h"
 #include "conversation.h"
+#include "garage_ui.h"
 #include "information.h"
 #include "investigate.h"
 #include "observation_ui.h"
@@ -21,7 +22,7 @@ static const uint8_t taxiOrder[] = {
     25, 81,45,41, 79,37,43, 61, 77,39,27, 70,29,31, 74,33,35, 72,14,
     75,16,22, 68,12,20,18,10, 1,2, 58,0
 };
-enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, INSPECT, TRADE, CANCEL_TAXI, SABIEN = 62 };
+enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, INSPECT, TRADE, SERVICE, CANCEL_TAXI, SABIEN = 62 };
 
 // DoneInsideHouse uses the next location's building. LinkScenes excludes
 // the kiosk; neither the grave nor the train has a separate interior.
@@ -49,6 +50,7 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
     if (loc->actions & LONDON_GO)
         for (unsigned i = 0; i < loc->exitCount; ++i) items[n++] = londonExit(here, i);
     if (agencyCanVisit(here)) items[n++] = TRADE;
+    if (here == LONDON_GARAGE) items[n++] = SERVICE;
     if (interior(here)) items[n++] = INSPECT;
     if (loc->actions & LONDON_INVESTIGATE)
     {
@@ -177,6 +179,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         unsigned row = 2 + i - first, color = i == cursor ? GOLD : PAPER;
         if (i == cursor) label(1, row, ">", GOLD);
         if (items[i] == TRADE) label(3, row, "Handel", color);
+        else if (items[i] == SERVICE) label(3, row, "Werkstatt", color);
         else if (items[i] == OBSERVE) label(3, row, "Beobachten", color);
         else if (items[i] == INSPECT) label(3, row, "Umsehen (19 Min.)", color);
         else if (items[i] == SURVEY) label(3, row, "Besichtigen (1h)", color);
@@ -198,7 +201,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         text[12] += known % 10;
         label(2, 8, text, PAPER);
     }
-    else if (to != TRADE)
+    else if (to != TRADE && to != SERVICE)
     {
         char duration[] = "00 Min.";
         duration[0] += loc->minutes / 10;
@@ -273,6 +276,11 @@ void walkLondon(Campaign *c)
             else if (key & (PAD_A | PAD_START))
             {
                 unsigned to = items[cursor];
+                if (to == SERVICE)
+                {
+                    if (garageVisit(c)) continue;
+                    to = londonExit(here, 0);
+                }
                 if (to == TRADE) agencyVisit(c, here);
                 else if (to == OBSERVE) observationVisit(c, londonBuildingId(here));
                 else if (to == INSPECT)

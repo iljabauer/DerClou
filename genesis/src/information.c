@@ -229,24 +229,20 @@ __attribute__((noinline))
 static void crewDetails(const Campaign *c, unsigned category, unsigned index, unsigned page)
 {
     const CampaignCrew *crew = campaignForced(c);
-    const MarketCar *vehicle = category == CARS ? marketCar(MARKET_CAR + index) : 0;
-    const MarketPerson *who = vehicle ? 0 : marketPerson(MARKET_MATT + index);
+    const MarketPerson *who = category == CARS ? 0 : marketPerson(MARKET_MATT + index);
     MarketPerson people[CREW_BURGLARS];
     MarketCar cadillac;
-    if (crew)
+    if (category == CARS) campaignCar(c, MARKET_CAR + index, &cadillac);
+    if (crew && (category != CARS || crew->car == MARKET_CAR + index))
     {
         for (unsigned i = 0; i < CREW_BURGLARS; ++i) people[i] = *marketPerson(crew->people[i]);
-        cadillac = *marketCar(crew->car);
+        if (category != CARS) campaignCar(c, crew->car, &cadillac);
         campaignPrepare(crew, people, &cadillac);
-        if (vehicle)
-        {
-            if (crew->car == MARKET_CAR + index) vehicle = &cadillac;
-        }
-        else
+        if (category != CARS)
             for (unsigned i = 0; i < CREW_BURGLARS; ++i)
                 if (crew->people[i] == MARKET_MATT + index) who = &people[i];
     }
-    if (vehicle) car(index, vehicle, page);
+    if (category == CARS) car(index, &cadillac, page);
     else person(c, index, who, page);
 }
 
@@ -296,8 +292,8 @@ static void loot(const Campaign *c, unsigned page)
     field(8, "Gesamtwert", total, '$');
 }
 
-// A null campaign is shop stock: no ownership or forced crew adjustments.
-static void details(const Campaign *c, unsigned category, unsigned index, uint32_t rng)
+static void details(const Campaign *c, unsigned category, unsigned index, uint32_t rng,
+                    const MarketCar *preview)
 {
     // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
     int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
@@ -318,7 +314,7 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
         else if (category == BUILDINGS) building(c, index, page);
         else if (category == LOOT) loot(c, page);
         else if (tool) toolDetails(MARKET_TOOL + index, tool, page, rng);
-        else if (!c) car(index, marketCar(MARKET_CAR + index), page);
+        else if (preview) car(index, preview, page);
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
         unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
                               PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
@@ -332,19 +328,23 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
 
 void informationPerson(const Campaign *c, uint16_t person)
 {
-    if (marketPerson(person)) details(c, PEOPLE, person - MARKET_MATT, c->rng);
+    if (marketPerson(person)) details(c, PEOPLE, person - MARKET_MATT, c->rng, 0);
 }
 
-void informationShop(uint16_t id, uint32_t rng)
+static void preview(const Campaign *c, uint16_t id, uint32_t rng)
 {
-    if (marketCar(id))
+    MarketCar vehicle;
+    if (campaignCar(c, id, &vehicle))
     {
-        panelCar(id);
-        details(0, CARS, id - MARKET_CAR, rng);
-        panelCar(0);
+        panelCar(id, vehicle.color);
+        details(0, CARS, id - MARKET_CAR, rng, &vehicle);
+        panelCar(0, 0);
     }
-    else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, rng);
+    else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, rng, 0);
 }
+
+void informationShop(uint16_t id, uint32_t rng) { preview(0, id, rng); }
+void informationPreviewFor(const Campaign *c, uint16_t id) { preview(c, id, c->rng); }
 
 void information(const Campaign *c)
 {
@@ -354,13 +354,13 @@ void information(const Campaign *c)
     {
         category = selectEntry(CATEGORIES, 0, CATEGORIES, category);
         if (category < 0) return;
-        if (category == GENERAL || category == LOOT) details(c, category, 0, c->rng);
+        if (category == GENERAL || category == LOOT) details(c, category, 0, c->rng, 0);
         else
         {
             unsigned count = entries(c, category, items);
             int cursor = 0;
             while ((cursor = selectEntry(category, items, count, cursor)) >= 0)
-                details(c, category, items[cursor], c->rng);
+                details(c, category, items[cursor], c->rng, 0);
         }
     }
 }

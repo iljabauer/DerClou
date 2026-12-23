@@ -194,6 +194,14 @@ static void radio(void)
 
 int main(void)
 {
+    setup(509001);
+    CampaignCrew selected = m.crew;
+    c.cars[15 - MARKET_CAR] = (CampaignCar){83, 83, 73, 93, 8};
+    assert(missionPrepare(&m, &c, &selected));
+    assert(m.car.state == 83 && m.car.motor == 83 && m.car.body == 73 &&
+           m.car.tyres == 93 && m.car.color == 8);
+    assert(marketCar(15)->state == 80 && marketCar(15)->color == 7);
+
     fullInventoryFits();
     setup(509000);
     replay(kiosk, sizeof kiosk / sizeof *kiosk, 215, 190);

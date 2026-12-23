@@ -60,7 +60,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **B5 — Restore calls and individual recruitment (D14, D15).** Test
   answered, busy and unanswered calls, an accepted and a refused offer,
   sympathy, time and the resulting roster after password restore.
-- [ ] **B6 — Restore transactions and garage work (D16, D20).** Compare
+- [x] **B6 — Restore transactions and garage work (D16, D20).** Compare
   quotes, refusals, purchases, sales, repairs and paint costs with SDL.
   Check Start previews and restore changed car condition and color.
 - [ ] **B7 — Expand Information (D19, D43).** Check individual loot, contact

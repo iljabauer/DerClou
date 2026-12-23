@@ -81,12 +81,12 @@ enum { MENU_NORMAL, MENU_WALK };
 // The picture stays across pages. Pass 0 when closing the details.
 #ifdef __m68k__
 void panelInset(unsigned short picture);
-// Marc's parking lot: request a stock car by ID, then 0 on exit.
-void panelCar(unsigned short id);
+// Marc's parking lot or garage. Clear with panelCar(0, 0) before a portrait.
+void panelCar(unsigned short id, unsigned short color);
 unsigned short panelMenu(unsigned short layout, const char *keys);
 #else
 static inline void panelInset(unsigned short picture) { (void)picture; }
-static inline void panelCar(unsigned short id) { (void)id; }
+static inline void panelCar(unsigned short id, unsigned short color) { (void)id; (void)color; }
 static inline unsigned short panelMenu(unsigned short layout, const char *keys)
 {
     (void)layout;

@@ -45,20 +45,24 @@ static uint32_t parking(void)
 {
     unsigned total = 0, opaque = 0, black = 0, peak = 0;
     assert(bProfidisk && !GamePlayMode);
-    assert(sizeof carArt / sizeof *carArt == Car_Fiat_634_N_1943);
+    assert(sizeof carStock / sizeof *carStock == Car_Fiat_634_N_1943);
     // Load the parking palette once. Clear just the pixel indices before
     // each tcBuyCar overlay so we can check transparency independently.
     gfxShow(27, GFX_NO_REFRESH | GFX_ONE_STEP | GFX_BLEND_UP, 0, -1, -1);
     for (unsigned id = Car_Jeep_1940; id <= Car_Fiat_634_N_1943; ++id)
+    for (unsigned paint = 0; paint < 10; ++paint)
     {
         Car car = dbGetObject(id);
-        const CarArt *art = &carArt[id - 1];
+        assert(car && carStock[id-1][1] == car->ColorIndex);
+        const unsigned char *variant = carVariants[carStock[id-1][0] + paint];
+        const CarArt *art = &carArt[variant[0]];
+        const uint16_t *colors = art->palette + 16 * variant[1];
         assert(car && art->count && art->count <= 375);
         assert(art->x + art->width <= 40 && art->y + art->height <= 18);
         if (art->count > peak) peak = art->count;
         ubyte *pixels = gfxGetGfxBoardBase(), palette[GFX_COLORTABLE_SIZE];
         memset(pixels, 0, 320 * 144);
-        SetCarColors(car->ColorIndex);
+        SetCarColors(paint);
         gfxShow(car->PictID, GFX_NO_REFRESH | GFX_OVERLAY, 0, -1, -1);
         gfxGetColorTableFromReg(palette);
 
@@ -68,10 +72,10 @@ static uint32_t parking(void)
             {
                 unsigned index = pixels[y * 320 + x], slot = slotAt(art, x, y);
                 unsigned color = vdpColor(palette + 3 * index);
-                if ((index == 0) != (slot == 0) || (index && color != art->palette[slot]))
+                if ((index == 0) != (slot == 0) || (index && color != colors[slot]))
                 {
                     fprintf(stderr, "Car %u at (%u,%u): SDL index %u (%03x), cartridge slot %u (%03x)\n",
-                            id, x, y, index, color, slot, (unsigned)art->palette[slot]);
+                            id, x, y, index, color, slot, (unsigned)colors[slot]);
                     abort();
                 }
                 ++total;
@@ -87,7 +91,7 @@ static uint32_t parking(void)
         assert(art->width == right + 1 - left && art->height == bottom + 1 - top);
     }
     assert(black && opaque < total);
-    printf("Cars: 27 Profi overlays matched, %u pixels (%u opaque including %u black), %u tiles max\n",
+    printf("Cars: 27 Profi overlays x 10 paints matched, %u pixels (%u opaque including %u black), %u tiles max\n",
            total, opaque, black, peak);
     return SCENE_THE_END;
 }

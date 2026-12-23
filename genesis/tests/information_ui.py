@@ -187,7 +187,7 @@ def shop(game, saved, title):
     gx.same_campaign(before, gx.campaign(game), 'hammer preview')
     taps(game, 'BA')
     gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 108, 'wrong purchase after reading')
-    taps(game, 'BDA')  # Marc's stock
+    taps(game, 'ABDAA')  # acknowledge Mary, then choose Marc's stock
     before, catalog = gx.campaign(game), menu()
     panel.capture(game, 'parking lot')
     parking = panel.pixels[:320*144]

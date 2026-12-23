@@ -327,6 +327,9 @@ class Profiler(cart.Console):
         information_ui.london(self, codes[-1], title)
         information_ui.shop(self, codes[-1], title)
         self.finish('Information')
+        import garage_ui
+        garage_ui.repair(self, title, codes[-1])
+        self.finish('Garage')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
         longplay.continuing_jobs(self, codes, title)

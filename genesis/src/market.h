@@ -70,14 +70,17 @@ void marketRestock(MarketShop *shop, uint8_t burglary); // tcDone1st..7thBurglar
 // Current car states indexed by id - MARKET_CAR, or null for factory data.
 int marketDeadlock(const MarketShop *shop, const uint8_t *states, uint32_t money, uint32_t unsoldValue);
 
-// Tool purchase price = marketTool(id)->value. Preview the next sale on a
-// copy of the sequence; only a successful sale advances the caller's state.
+// Tool purchase price = marketTool(id)->value. Lists and Start previews
+// use a copy. Asking Mary for a firm offer consumes draws even if declined.
 int marketCanSellTool(uint16_t id);
 uint16_t marketToolOffer(uint16_t id, uint32_t rng); // 0 for hand/foot or invalid
+uint16_t marketQuoteTool(uint16_t id, uint32_t *rng);
 uint16_t marketCarPrice(uint16_t id, uint8_t state);
 uint16_t marketCarOffer(uint16_t id, uint8_t state, uint8_t marcKnown);
 enum { MARKET_OK, MARKET_INVALID, MARKET_SOLD_OUT, MARKET_NO_MONEY, MARKET_NOT_OWNED };
 int marketBuy(MarketShop *shop, uint32_t *money, uint16_t id, uint8_t carState);
+int marketSellQuotedTool(MarketShop *shop, uint32_t *money, uint16_t id, uint16_t offer);
+// Single-step sale for kiosk preparation.
 int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t *rng);
 int marketSellCar(MarketShop *shop, uint32_t *money, uint16_t id, uint8_t state, uint8_t marcKnown);
 
@@ -124,7 +127,9 @@ int marketSellLoot(MarketContacts *contacts, MarketWallet *wallet, MarketQuote q
 // Menu timing, including declined transactions (scenes/done.c, cars.c, dealer.c).
 enum {
     MARKET_TOOLS_MINUTES = 9, MARKET_CARS_MINUTES = 9, MARKET_CAR_PROMPT_MINUTES = 7,
-    MARKET_CAR_SALE_MINUTES = 97 + 11, MARKET_DEALER_MINUTES = 11, MARKET_EMPTY_MINUTES = 17
+    MARKET_CAR_OFFER_MINUTES = 97, MARKET_CAR_RETURN_MINUTES = 11,
+    MARKET_CAR_SALE_MINUTES = MARKET_CAR_OFFER_MINUTES + MARKET_CAR_RETURN_MINUTES,
+    MARKET_DEALER_MINUTES = 11, MARKET_EMPTY_MINUTES = 17
 };
 
 #endif

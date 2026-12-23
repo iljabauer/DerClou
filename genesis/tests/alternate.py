@@ -107,7 +107,7 @@ def dealers(game, title):
           'frightened Maloya traded or charged the wrong time')
     taps(game, 'DAL3A17')  # Gludo burns the office, dealers will now trade
     scenes(game, 72)
-    taps(game, 'UADDAA3BB')
+    taps(game, 'UADDADA7BB')
     data = gx.campaign(game)
     check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 620,
           'unsold goods or wrong time after visiting Maloya')

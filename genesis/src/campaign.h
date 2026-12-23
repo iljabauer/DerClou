@@ -21,6 +21,8 @@ typedef struct {
     uint8_t exactlyness, strike, has, completed;
 } CampaignBuilding;
 
+typedef struct { uint8_t state, motor, body, tyres, color; } CampaignCar;
+
 // Last confirmed response to each prompt: 0 = unanswered/unknown (including
 // V1 imports), otherwise 1 + the zero-based narrative response. kioskDealer
 // is 1 + the marketDealers[] index of the actual sale, 0 if none/unknown.
@@ -50,12 +52,16 @@ typedef struct {
     CampaignChoices choices;
     uint32_t rng; // Nonzero gameplay state; previews and cosmetics use separate draws.
     uint8_t placements[MARKET_PEOPLE - 1]; // newest person/location tokens, zero tail
+    CampaignCar cars[MARKET_CARS]; // id - MARKET_CAR, retained across sales
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
 // to campaignOpening (text, choices and presentation stay with the caller).
 // For normal location visits record history and advance time in the caller.
 void campaignInit(Campaign *c);
+// Copy the car with its current condition and paint. NULL campaign previews
+// the factory record. Invalid IDs and a missing output return zero.
+int campaignCar(const Campaign *c, uint16_t id, MarketCar *out);
 // Recreate the hotel checkpoint's scripted unlocks. The password codec
 // applies the player's inventory, clock and optional events afterwards.
 int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,

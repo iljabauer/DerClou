@@ -16,7 +16,7 @@ static union {
     char questions[TALK_TOPICS][TALK_BUFFER];
 } scratch;
 
-static int say(uint16_t id, const char *text)
+int conversationSay(uint16_t id, const char *text)
 {
     const MarketPerson *p = marketPerson(id);
     if (!text || !p) return -1;
@@ -36,9 +36,10 @@ static const char *line(const char *s, unsigned row, int selected)
     return *s == '\n' ? s + 1 : s;
 }
 
-static int choose(const char *title, const char *const *items, unsigned count,
-                  unsigned cursor, int cancel)
+int conversationChoose(const char *title, const char *const *items, unsigned count,
+                       unsigned cursor, int cancel)
 {
+    if (cursor >= count || count > MARKET_PEOPLE) return -1;
     // At most 58 one-line names (including cancel), or ten questions
     // with up to two lines each. Leave a sentinel after the last page.
     uint8_t first[(MARKET_PEOPLE + 6) / 7 + 1] = {0};
@@ -49,6 +50,7 @@ static int choose(const char *title, const char *const *items, unsigned count,
         for (const char *p = items[i]; *p; ++p) height += *p == '\n';
         if (rows + height > 7)
         {
+            if (pages >= sizeof first - 1) return -1;
             first[pages++] = i;
             rows = 0;
         }
@@ -76,13 +78,12 @@ static int choose(const char *title, const char *const *items, unsigned count,
             const char *p = items[i];
             do p = line(p, row++, i == cursor); while (*p);
         }
-        panelMenu(MENU_NORMAL, !cancel ? "A W" AE "hlen" :
-                  pages > 1 ? "<> Seite  A OK  B Zur" UE "ck" : "A W" AE "hlen  B Zur" UE "ck");
-        unsigned key;
+        unsigned key = panelMenu(MENU_NORMAL, !cancel ? "A W" AE "hlen" :
+                       pages > 1 ? "<> Seite  A OK  B Zur" UE "ck" : "A W" AE "hlen  B Zur" UE "ck");
         do
         {
             unsigned pad = nextFrame();
-            key = pad & ~held;
+            key |= pad & ~held;
             held = pad;
         } while (!key);
         if (cancel && (key & PAD_B)) return -1;
@@ -98,7 +99,7 @@ static int menu(const char *title, unsigned first, unsigned count, int cancel)
 {
     const char *items[3];
     for (unsigned i = 0; i < count; ++i) items[i] = talkLabel(first + i);
-    return choose(title, items, count, 0, cancel);
+    return conversationChoose(title, items, count, 0, cancel);
 }
 
 static uint16_t people(const Campaign *c, unsigned location, int talk)
@@ -108,7 +109,7 @@ static uint16_t people(const Campaign *c, unsigned location, int talk)
     unsigned count = residentsHere(c, location, ids, MARKET_PEOPLE - 1);
     if (!count)
     {
-        say(MARKET_MATT, talkLabel(talk ? TALK_EMPTY : LOOK_EMPTY));
+        conversationSay(MARKET_MATT, talkLabel(talk ? TALK_EMPTY : LOOK_EMPTY));
         return 0;
     }
     for (unsigned i = 0; i < count; ++i) items[i] = marketPerson(ids[i])->name;
@@ -116,13 +117,13 @@ static uint16_t people(const Campaign *c, unsigned location, int talk)
     unsigned cursor = 0;
     for (;;)
     {
-        int answer = choose(talkLabel(talk ? TALK_MENU : LOOK_PEOPLE), items, count+1, cursor, 1);
+        int answer = conversationChoose(talkLabel(talk ? TALK_MENU : LOOK_PEOPLE), items, count+1, cursor, 1);
         if (answer < 0 || (unsigned)answer == count) return 0;
         cursor = answer;
         uint16_t id = ids[cursor];
         if (talk) return id;
         if (c->contacts.people[id - MARKET_MATT].flags & MARKET_FILE) informationPerson(c, id);
-        else say(MARKET_MATT, lookPerson(id));
+        else conversationSay(MARKET_MATT, lookPerson(id));
     }
 }
 
@@ -131,7 +132,7 @@ void conversationLook(Campaign *c, unsigned location)
     for (;;)
     {
         int action = menu(talkLabel(LOOK_MENU), LOOK_AREA, 3, 1);
-        if (action == 0) say(MARKET_MATT, lookScene(location));
+        if (action == 0) conversationSay(MARKET_MATT, lookScene(location));
         else if (action == 1) people(c, location, 0);
         else break;
     }
@@ -143,10 +144,10 @@ static void offer(Campaign *c, uint16_t id)
     char text[TALK_BUFFER];
     unsigned group = 2 + menu("Wie viele Leute?", TALK_TWO, 3, 0);
     unsigned share = marketShare(&c->contacts, id, group);
-    say(id, talkOffer(share, text));
+    conversationSay(id, talkOffer(share, text));
     int accept = menu("Angebot", TALK_ACCEPT, 2, 0) == 0;
     marketRecruit(&c->contacts, id, accept);
-    if (!accept) say(id, talkLabel(TALK_REFUSED));
+    if (!accept) conversationSay(id, talkLabel(TALK_REFUSED));
 }
 
 static void speak(Campaign *c, uint16_t id, unsigned location)
@@ -160,7 +161,7 @@ static void speak(Campaign *c, uint16_t id, unsigned location)
     int greeting = 1;
     while (node)
     {
-        if (greeting && say(id, node->text) < 0) return;
+        if (greeting && conversationSay(id, node->text) < 0) return;
         const char *items[TALK_TOPICS + 5];
         uint8_t choice[TALK_TOPICS + 4];
         unsigned n = 0;
@@ -180,7 +181,7 @@ static void speak(Campaign *c, uint16_t id, unsigned location)
                 choice[n++] = bit;
             }
         items[n] = talkLabel(TALK_BYE);
-        int picked = choose(p->name, items, n+1, 0, 1);
+        int picked = conversationChoose(p->name, items, n+1, 0, 1);
         if (picked < 0 || (unsigned)picked == n) return;
         unsigned index = choice[picked];
         greeting = (unsigned)picked < topics;
@@ -191,7 +192,7 @@ static void speak(Campaign *c, uint16_t id, unsigned location)
             node = topic->reply;
         }
         else if (index == TALK_OFFER) offer(c, id);
-        else say(id, talkAnswer(id, index, p->knownToPolice));
+        else conversationSay(id, talkAnswer(id, index, p->knownToPolice));
     }
 }
 
@@ -218,12 +219,12 @@ static uint16_t phoneBook(const Campaign *c)
         }
     if (!count)
     {
-        say(MARKET_MATT, talkLabel(TALK_NO_CONTACTS));
+        conversationSay(MARKET_MATT, talkLabel(TALK_NO_CONTACTS));
         return 0;
     }
-    if (say(MARKET_MATT, talkLabel(TALK_CONNECT)) < 0) return 0;
+    if (conversationSay(MARKET_MATT, talkLabel(TALK_CONNECT)) < 0) return 0;
     items[count] = talkLabel(TALK_HANG_UP);
-    int picked = choose(talkLabel(TALK_PHONE), items, count + 1, 0, 1);
+    int picked = conversationChoose(talkLabel(TALK_PHONE), items, count + 1, 0, 1);
     return picked < 0 || (unsigned)picked == count ? 0 : ids[picked];
 }
 
@@ -237,9 +238,9 @@ void conversationPhone(Campaign *c)
     if (id)
     {
         // Ben's aside still falls through to the ordinary livesIn and busy checks.
-        if (id == BEN) say(BEN, talkLabel(TALK_BEN));
-        if (!campaignResident(c, id)) say(BEN, talkLabel(TALK_ABSENT));
-        else if (gameDraw(&c->rng, 9) == 3) say(BEN, talkLabel(TALK_BUSY));
+        if (id == BEN) conversationSay(BEN, talkLabel(TALK_BEN));
+        if (!campaignResident(c, id)) conversationSay(BEN, talkLabel(TALK_ABSENT));
+        else if (gameDraw(&c->rng, 9) == 3) conversationSay(BEN, talkLabel(TALK_BUSY));
         else speak(c, id, LONDON_NONE);
     }
     streetIllustration(173);

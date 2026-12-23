@@ -77,6 +77,7 @@ static unsigned checkpoint(Campaign *c)
     assert(!memcmp(original.taxi, c->taxi, sizeof c->taxi));
     assert(!memcmp(original.residents, c->residents, sizeof c->residents));
     assert(!memcmp(original.placements, c->placements, sizeof c->placements));
+    assert(!memcmp(original.cars, c->cars, sizeof c->cars));
     assert(c->phase == original.phase && c->inLove == original.inLove && c->jewels == original.jewels);
     assert(c->room == original.room && c->identityCard == original.identityCard);
     assert(c->present == original.present && c->suitcase == original.suitcase);
@@ -365,7 +366,8 @@ static void passwordLimits(Campaign c, GameState game)
     unsigned n = passwordEncode(&c, code);
     assert(!strcmp(code, "GACRDQ8P3AAAAAAAACD6APUAAAAAASG"));
     // Empty completed mask: 13 header bits, RNG, answers, room, history.
-    reject(&original, code, 0, 4, 4); // unrecognized version
+    reject(&original, code, 0, 4, 5); // unrecognized version
+    reject(&original, code, 0, 4, 4); // V4 with an empty car list
     reject(&original, code, 13, 32, 0);
     reject(&original, code, 45, 3, 6); // invalid hotel answer
     reject(&original, code, 72, 2, 3); // invalid room

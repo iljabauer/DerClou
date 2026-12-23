@@ -61,7 +61,19 @@ def layout(key, lines):
     return '\n'.join(textwrap.fill(glyphs(p), 38) for p in paragraphs if p), 0
 
 
+# BUSINESD: DoneParking, tcBuyCar, tcSellCar, tcBuyTool, tcSellTool and
+# tcSpendMoney. Bubble resets the portrait to Matt after every speech.
+SHOP = {
+    'PARKING': 9801, 'ES GEHT UM..': 9801, 'AUTOKAUF': 9801, 'NACH_AUTOKAUF': 9801,
+    'VERKAUF': 9801, 'NO MONEY': 9801, 'MATT_HAS_NO_TOOL': 9801,
+    'AUSVERKAUFT': 9824, 'GOOD TOOL': 9824, 'ANGEBOT_WERKZ': 9824,
+    'NO_CAR': 9832, 'SELL_HERE': 9832, 'GOOD CAR': 9832, 'ANGEBOT': 9832,
+}
+
+
 def speaker(key):
+    if key in SHOP:
+        return SHOP[key], None
     # story.c Say calls. Return TCMAIN person and optional picture override.
     if key == 'THE_END_MONASTERY':
         return 9801, 155
@@ -99,13 +111,30 @@ def speaker(key):
     raise ValueError(f'Unknown speaker for {key}')
 
 
+def offer_layout(key, lines):
+    # Wrap at the largest possible amounts: 16-bit prices, eight digits
+    # for day / 365. The cartridge inserts the digits in agency.c:showOffer.
+    template = ' '.join(lines)
+    widths = (5, 8, 5) if key == 'ANGEBOT' else (5,)
+    if template.count('%ld') != len(widths) or '#' in template:
+        raise ValueError(f'Unexpected offer template {key}')
+    padded = template.replace('%ld', '%s') % tuple('#' * n for n in widths)
+    text, choices = layout(key, [padded])
+    if choices or len(text) >= 128:
+        raise ValueError(f'Invalid offer layout: {key}')
+    return text.replace('########', '%ld').replace('#####', '%ld'), 0
+
+
 def write_dialogue(out):
     story = sections('STORY_0D')
     if len(story) != 118:
         raise ValueError('Unexpected STORY_0D section count')
     # Cross-file calls from Gludo, prison and the credits interrupt.
-    extras = {'BUSINESS_BYE': sections('BUSINESD')['Bye'],
+    business = sections('BUSINESD')
+    extras = {'BUSINESS_BYE': business['Bye'],
               'THE_END_PRISON': sections('STORY_1D')['THE_END_PRISON']}
+    for key in SHOP:
+        extras[key] = business[key]
     credits = sections('THECLOUD')
     for key in ('A_LETTER_FOR_YOU', 'SOME_CREDITS', 'SO_EIN_SCH'):
         extras[key] = credits[key]
@@ -115,7 +144,8 @@ def write_dialogue(out):
     out.write('static const NarrativeText texts[] = {\n')
     for table in (story, extras):
         for key in sorted(table):
-            text, choices = layout(key, table[key])
+            wrap = offer_layout if key in ('ANGEBOT', 'ANGEBOT_WERKZ') else layout
+            text, choices = wrap(key, table[key])
             person, picture = speaker(key)
             if isinstance(person, int):
                 if picture is None:

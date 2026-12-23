@@ -128,7 +128,7 @@ and release Mode before switching on. Use that pad for all steps below.
     full editor opens directly and Justin can use both tools.
 13. Restore step 4. Down, A twice opens Mary's purchase list. Start, A
     twice should show the lock pick and **Schlösser 100**. Right shows
-    **Mauertor 00:20**. B twice, Down, A opens Marc's list. Start shows
+    **Mauertor 00:20**. B twice, Down, A twice opens Marc's list. Start shows
     the £1,010 Jeep. B, Up, Start shows the Fiat truck. Turn pages, then
     press B. Check the parking lot for leftover tiles, the bottom row for
     clipping and the music for gaps. The balance should still be £110.
@@ -165,6 +165,15 @@ and release Mode before switching on. Use that pad for all steps below.
     surveys of Tante Emma. Repeat from 15:01, declining the first quote.
     Check that she is unavailable until you agree to a subsequent offer.
     Calling Herbert Briggs should give no answer.
+18. Restore step 4. Press Down twice, A, Start, A, Down, A four times,
+    Right, Down, A, Down twice, A. Expect **Cars & Vans Werkstatt** at
+    15:54. Press Up, A to service the Fiat. Choose body, tyres and engine
+    in turn. Each should improve by one every half second; B stops work.
+    Stop after three increments each and approve the £8 repaint. Pick
+    **Blau**, then leave the service menu. Check £78 and 18:56. Return to
+    the hotel, copy the password, power off and restore. Sell to Marc
+    for £437. Preview the Fiat with Start and check blue paint, £550,
+    condition 83, body 73, tyres 93, engine 83 and conspicuousness 61.
 
 ## Run record
 
@@ -194,5 +203,6 @@ Controller:
 15. Arrival notice, stop at 00:30 and restore:
 16. Look, Talk, offer pages and one sale:
 17. Telephone, busy line, refusal, acceptance and restored roster:
+18. Garage timing, repaint, cold restore, sale and Start preview:
 Issues and evidence:
 ```

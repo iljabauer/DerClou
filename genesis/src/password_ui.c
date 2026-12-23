@@ -2,6 +2,7 @@
 #include "panel.h"
 
 enum { LINE = 28, PAGE = 5 * LINE };
+_Static_assert(PASSWORD_MAX <= 99 * PAGE && PASSWORD_MAX <= 9999, "password display width");
 static char passwordText[PASSWORD_MAX + 1];
 
 static void number(unsigned x, unsigned y, unsigned value)

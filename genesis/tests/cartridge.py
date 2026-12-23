@@ -33,7 +33,7 @@ PAD_3_BUTTON = 257
 PAD_6_BUTTON = 513
 SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-PASSWORD_MAX = 1680
+PASSWORD_MAX = 1960
 INITIAL_RNG = 0x9e3779b9
 EDIT, PLAY, RESULT = 0, 1, 2
 
@@ -506,9 +506,9 @@ def controller(game, six):
 
 def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
-    # taxi/residents, flags, answers, word-aligned RNG and 57 placements.
-    # Byte 947 is trailing alignment padding, outside the saved state.
-    return ram_bytes(game, 'campaign', 947)
+    # taxi/residents, flags, answers, word-aligned RNG, 57 placements and
+    # 27 five-byte cars (state, motor, body, tyres, color) at offset 947.
+    return ram_bytes(game, 'campaign', 947 + 27 * 5)
 
 
 def same_campaign(before, after, label):
@@ -531,7 +531,7 @@ def password_text(game):
     check(3 <= len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code),
           'invalid or unterminated password')
     # Four version bits at the high end of the first five-bit symbol.
-    check(ALPHABET.index(code[0]) >> 1 == 3, f'expected a V3 password: {code}')
+    check(ALPHABET.index(code[0]) >> 1 in (3, 4), f'expected a V3 or V4 password: {code}')
     return code
 
 
@@ -548,7 +548,7 @@ def password(game):
 
 def enter(game, code, typo=False):
     version = ALPHABET.index(code[0]) >> 1
-    check(version in (1, 2, 3), f'unknown input version {version}')
+    check(version in (1, 2, 3, 4), f'unknown input version {version}')
     game.tap('c', wait=35)
     # Flip the last checksum bit. The two symbols are horizontal neighbours.
     last = ALPHABET.index(code[-1])
@@ -573,8 +573,8 @@ def enter(game, code, typo=False):
     check(ram_bytes(game, 'passwordText', len(code)) == code.encode(), 'password input lost a tap')
     game.tap('start', wait=85)
     written = password(game)
-    if version == 3:
-        check(written == code, f'V3 password changed: {code} -> {written}')
+    if version >= 3:
+        check(written == code, f'V{version} password changed: {code} -> {written}')
     else:
         check(code in UPGRADES, f'missing V{version} migration fixture: {code}')
         check(written == UPGRADES[code], f'unexpected V{version} upgrade: {code} -> {written}')
