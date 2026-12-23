@@ -13,6 +13,7 @@ typedef struct
     unsigned short hired[3]; // All accepted offers, including replaced drivers.
     unsigned char dealer, rate; // Cash sale: location and rate out of 255.
     unsigned char sailor;
+    unsigned long rng; // Gameplay state until London takes over.
 } Opening;
 
 static inline void openingVisit(Opening *o, unsigned location)

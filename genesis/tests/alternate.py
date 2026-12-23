@@ -73,7 +73,7 @@ def badge(game, title):
               'wrong taxi, Holland or reception count after detour')
         check(data[873:880] == bytes([2, 0, 4, 1, 2, 1, 0] if accept else [2, 0, 4, 1, 0, 2, 2]),
               'lost reception, police, Danner, sailor or pub choice')
-        check(struct.unpack_from('>III', data, 512) == ((139, 190, 117) if accept else (13, 0, 0)),
+        check(struct.unpack_from('>III', data, 512) == ((120, 159, 98) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
         taps(game, 'B')
@@ -111,7 +111,7 @@ def dealers(game, title):
     data = gx.campaign(game)
     check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 620,
           'unsold goods or wrong time after visiting Maloya')
-    check(struct.unpack_from('>III', data, 512) == (407, 641, 395),
+    check(struct.unpack_from('>III', data, 512) == (415, 653, 403),
           'unexpected balance or stolen totals after three sales')
     restore(game, title)
     check(gx.campaign(game)[512:720] == data[512:720], 'sale lost on restore')
@@ -122,7 +122,7 @@ def dealers(game, title):
 
 def dart(game, title):
     gx.enter(game, BAKER)
-    longplay.checkpoint(game, 5, longplay.JOBS[2])
+    longplay.checkpoint(game, 5, longplay.JOBS[2]._replace(money=129))  # V1 sale
     check(not gx.campaign(game)[860], 'expected Matt without a police badge')
     taps(game, 'D2AL3A17')  # London visit: Gludo burns the office
     scenes(game, 72)

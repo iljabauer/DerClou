@@ -51,7 +51,7 @@ static int show(void *context, uint16_t minute, const char *text)
 
 static Trace start(Campaign *c, uint32_t id, uint16_t minute, unsigned stop)
 {
-    *c = (Campaign){.minute = minute, .day = 712897};
+    *c = (Campaign){.minute = minute, .day = 712897, .rng = CAMPAIGN_INITIAL_RNG};
     memset(c->taxi, 255, sizeof c->taxi);
     if (id == CAMPAIGN_TOWER) c->phase = CAMPAIGN_TOWER_JOB;
     return (Trace){.campaign = c, .info = campaignBuilding(c, id), .stop = stop};
@@ -92,6 +92,7 @@ static void cancellation(void)
     assert(t.count == 1 && !strcmp(t.log[0].text, "Bobby macht Routinegang"));
     assert(t.log[0].knowledge == 10 && t.draws == 2 && c.minute == 951);
     assert(t.info->exactlyness == 20 && t.info->strike == 8);
+    assert(c.rng == CAMPAIGN_INITIAL_RNG); // injected rolls bypass gameplay
 
     // 22:22: two patrols in the search, a third in the main loop, then
     // a scheduled line if the third patrol timed out instead of stopping.
@@ -159,7 +160,8 @@ int main(void)
     Campaign repeat = c;
     assert(observeBuilding(&c, EMMA, show, NULL, &t) == 2);
     assert(observeBuilding(&repeat, EMMA, NULL, NULL, NULL) == 2);
-    assert(t.info->strike == 236 && campaignBuilding(&repeat, EMMA)->strike == 236);
+    assert(t.info->strike == 230 && campaignBuilding(&repeat, EMMA)->strike == 230);
+    assert(c.rng == 0xc97a9ac2UL && repeat.rng == c.rng); // 1441 draws, including the search
     puts("Observation: initial search, patrols, stops, strike, knowledge and full days passed");
     return 0;
 }

@@ -9,7 +9,7 @@
 #define TOOL(id) (1UL << ((id) - MARKET_TOOL))
 static Job world;
 static char panel[8][41];
-static unsigned hz, frame, selected, replayStart, playing, rolls, draws;
+static unsigned hz, frame, selected, replayStart, playing, patrols, draws;
 static unsigned short pad[6000];
 static unsigned length;
 
@@ -70,7 +70,7 @@ static uint16_t roll(void *context, uint16_t exclusive)
 {
     (void)context;
     assert(playing && exclusive);
-    ++rolls;
+    if (exclusive == 30 * (271 - world.scheduler.guardRate / 2)) ++patrols;
     return exclusive - 1;
 }
 
@@ -98,7 +98,7 @@ static void walk(unsigned short button, unsigned steps) { hold(button, steps * (
 static void begin(unsigned rate)
 {
     hz = rate;
-    frame = length = count = cursor = playing = replayStart = draws = rolls = 0;
+    frame = length = count = cursor = playing = replayStart = draws = patrols = 0;
     tap(PAD_A);
 }
 
@@ -175,7 +175,7 @@ static void kiosk(unsigned rate, int fast)
     shown(3, "00:14");
     hold(fast ? PAD_C : 0, frames - work);
     run(&plan, 1);
-    assert(playing && frame - replayStart == frames && rolls >= 71);
+    assert(playing && frame - replayStart == frames && patrols >= 71);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 215 && jobAtCar(&world));
     assert(jobLoot(&world, 0) == 190 && !world.skipped && world.tracks[0].size == 61);
     assert(world.crew.actors[0].x == 44 && world.crew.actors[0].y == 174);
@@ -322,7 +322,7 @@ static void encouragement(unsigned rate)
     shown(7, "Stimmung  126");
     tap(PAD_START); tap(PAD_A);
     run(&plan, 1);
-    assert(world.crew.calls == 2 && world.lookout.callValue == -30 && rolls == 5);
+    assert(world.crew.calls == 2 && world.lookout.callValue == -30 && patrols == 5);
     assert(world.crew.flags == CREW_EMERGENCY && world.crew.ticks == 15);
     assert(world.lookout.known[2] == 96 && world.plan.people[2]->known == 120);
     assert(!world.tracks[0].size && world.tracks[1].data == script && world.tracks[2].data == script);
@@ -341,10 +341,17 @@ static void encouragement(unsigned rate)
     assert(world.crew.calls == 1 && world.lookout.known[0] == 160 && world.lookout.known[1] == 10);
 }
 
+static uint16_t effort(void *context, uint16_t exclusive)
+{
+    unsigned tick = world.crew.ticks;
+    if (exclusive == 15 && ((tick <= 1800 && !(tick % 15)) || tick == 1910)) return 1;
+    return roll(context, exclusive);
+}
+
 static void exhaustion(unsigned rate)
 {
-    // Frank paces beside the car while the camera stays on Matt. With seed
-    // 10 his 121st fatigue increase is at 1910. At both rates the automatic
+    // Frank paces beside the car while the camera stays on Matt. Force
+    // his 121st fatigue increase at 1910. At both rates the automatic
     // rest at 1911 and the resumed step at 1912 share one accelerated frame.
     uint8_t script[192 * 4 + 3];
     CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9804, .data = script}};
@@ -356,7 +363,7 @@ static void exhaustion(unsigned rate)
     assert(crewWrite(script + 192 * 4, 3, (CrewAction){CREW_WAIT, 540, 0, 0}) == 3);
     cast[1].size = sizeof script;
     JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2,
-                    .randomBelow = roll, .lookoutSeed = 10};
+                    .randomBelow = effort};
     begin(rate);
     hold(PAD_START, 1);
     hold(PAD_C, (1911 * rate + 95) / 96 - 1);

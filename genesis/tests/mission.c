@@ -49,7 +49,7 @@ static void setup(uint32_t id)
     CampaignCrew crew = {id, {MARKET_MATT, 9802}, 9802, 15, 0};
     assert(missionPrepare(&m, &c, &crew));
     assert(m.plan.burglars == 2 && m.plan.tools == c.shop.owned.tools && !m.plan.uncertainty);
-    assert(m.plan.people[1]->ability[0] == 160 && m.plan.randomBelow);
+    assert(m.plan.people[1]->ability[0] == 160 && m.plan.rng == c.rng);
 }
 
 #define GO(dir,n) {CREW_GO,n,CREW_##dir,0}
@@ -78,19 +78,27 @@ static void replay(const CrewAction *actions, unsigned count, unsigned ticks, un
         tracks[0].size += n;
     }
     tracks[1].size = crewWrite(wait, sizeof wait, (CrewAction){CREW_WAIT,ticks-1,0,0});
+    uint32_t start = c.rng;
     assert(jobInit(&world, &plan));
+    assert(jobTick(&world) == CREW_RUNNING && world.plan.rng != start && c.rng == start);
+    assert(jobInit(&world, &plan) && world.plan.rng == start); // discard playback
     assert(!missionHasLoot(&world));
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && m.ready);
     for (unsigned i = 1; i < ticks; ++i) assert(jobTick(&world) == CREW_RUNNING);
     assert(jobTick(&world) == CREW_FINISHED && jobAtCar(&world));
     assert(missionHasLoot(&world) && jobLoot(&world, 9602) == loot);
+    uint32_t beforePolice = world.plan.rng;
+    assert(c.rng == start && beforePolice != start);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    uint32_t settled = c.rng;
+    assert(settled == world.plan.rng && settled != beforePolice);
     assert(report.seconds == ticks / 3 && report.escape == POLICE_ESCAPED && !report.caught);
     assert(report.flags == POLICE_STANDARD && report.people[0].trail[POLICE_WORK]);
     assert(!m.ready && c.burglaries == 1 && c.share < 100 && c.share > 0);
     assert(campaignBuilding(&c, m.crew.building)->completed && campaignPending(&c));
     assert(m.retained + m.discarded == loot && c.loot[2] == m.retained);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && c.loot[2] == m.retained);
+    assert(c.rng == settled && world.plan.rng == settled);
 }
 
 // Inject a specific take relation to test capacity/ownership and the final
@@ -121,13 +129,18 @@ static void finals(void)
     assert(m.plan.burglars == 4 && m.plan.guards == 2 && m.car.motor == 255);
     assert(m.people[0].ability[4] == 251 && m.people[2].ability[6] == 255);
     assert(jobInit(&world, &m.plan) && world.tracks[2].combat == 255);
+    assert(jobStart(&world, 0, (CrewAction)GO(LEFT, 1)));
+    assert(jobTick(&world) == CREW_RUNNING && world.plan.rng != c.rng);
     assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
     assert(world.lookout.known[1] == 96 && m.people[1].known == 120);
     take(CAMPAIGN_CROWN, 3);
     assert(jobTick(&world) == CREW_FINISHED);
+    uint32_t end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == 63);
+    assert(c.rng == end); // no investigation in either final job
     assert(c.phase == CAMPAIGN_LAST_JOB && c.jewels && !report.traitor && !report.caught && !report.minutes);
     assert(missionPrepare(&m, &c, campaignForced(&c)));
+    assert(m.plan.rng == end);
     assert(m.plan.burglars == 4 && m.plan.guards == 3 && !m.slots[0].size);
     assert(m.slots[1].id == 9803 && m.slots[2].id == 9805 && m.slots[3].id == MARKET_MARC);
     assert(m.people[2].known == 96); // Briggs moved from slot 1 to 2, no police learning
@@ -143,7 +156,9 @@ static void finals(void)
         world.crew.actors[i].y = 217;
     }
     world.crew.result = CREW_FINISHED;
+    end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
+    assert(c.rng == end);
     assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
 }
 

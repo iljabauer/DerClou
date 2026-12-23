@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "london.h"
+#include "campaign.h"
 #include "opening.h"
 #include "panel.h"
 #include "travel.h"
@@ -136,7 +137,7 @@ int main(void)
     // Holland -> hotel -> Goldberg -> room -> Holland -> Fat Man's.
     Opening goldberg = {
         .visits = {[LONDON_STATION] = 1, [LONDON_HOLLAND] = 2, [LONDON_ROOM] = 1},
-        .receptions = 1, .hotel = 1, .name = 2
+        .receptions = 1, .hotel = 1, .name = 2, .rng = CAMPAIGN_INITIAL_RNG
     };
     run("AAADA" "AUUA", 627, &goldberg);
     assert(!pub && !ticket);
@@ -145,7 +146,7 @@ int main(void)
     Opening police = {
         .visits = {[LONDON_STATION] = 1, [LONDON_HOLLAND] = 4, [LONDON_ROOM] = 1,
                    [LONDON_TAXI] = 2, [LONDON_WATLING] = 2},
-        .receptions = 2, .hotel = 2, .gludo = 1
+        .receptions = 2, .hotel = 2, .gludo = 1, .rng = CAMPAIGN_INITIAL_RNG
     };
     run("AADA" "DA" "DA" "DDDA" "A" "DA" "DDA" "A" "AUUA", 746, &police);
     assert(ticket == 1 && loan && !fortune);

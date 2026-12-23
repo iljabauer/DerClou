@@ -110,7 +110,7 @@ static void caller(void)
     slots[3] = (CrewTrack){0}; // jobInit retained its own descriptor
     assert(job.tracks[3].area == 508032 && job.tracks[3].x == 556 && job.tracks[3].y == 43);
     run(3);
-    assert(draws == 1 && job.crew.actors[0].x == job.start->startX[0] + 6);
+    assert(draws == 4 && job.crew.actors[0].x == job.start->startX[0] + 6); // three steps + patrol
 }
 
 static void callbacks(void)

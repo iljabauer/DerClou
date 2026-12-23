@@ -1,5 +1,7 @@
 #include "kiosk_result.h"
 #include "police.h"
+#include "campaign.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +30,8 @@ static void add(CrewTrack *t, unsigned slot, CrewAction a)
 
 static void init(const GameState *game, CrewTrack tracks[2])
 {
-    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = 2, .tools = game->tools};
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = 2, .tools = game->tools,
+                    .rng = game->opening ? game->opening->rng : 0};
     assert(jobInit(&world, &plan));
 }
 
@@ -70,8 +73,57 @@ static void reject(GameState *game)
 {
     GameState before = *game;
     Job original = world;
+    unsigned long rng = game->opening ? game->opening->rng : 0;
     assert(!kioskFinishPlan(game, &world));
     assert(!memcmp(game, &before, sizeof before) && !memcmp(&world, &original, sizeof original));
+    if (game->opening) assert(game->opening->rng == rng);
+}
+
+static void sequence(int quick)
+{
+    GameState game = prepare();
+    Opening opening = {.rng = CAMPAIGN_INITIAL_RNG};
+    game.opening = &opening;
+    uint32_t expected = opening.rng;
+    if (quick)
+    {
+        assert(!kioskFinishQuick(&game, 190, 1) && opening.rng == expected);
+        assert(kioskFinishQuick(&game, 190, 215));
+        assert(!kioskFinishQuick(&game, 190, 215));
+    }
+    else
+    {
+        start(&game, 0, 0, 214);
+        finish();
+        assert(opening.rng == expected);
+        world.crew.flags = CREW_QUIET | CREW_PATROL;
+        world.crew.alarmSecond = 20;
+        reject(&game); // a lost chase publishes neither playback nor police draws
+        world.crew.flags = world.crew.alarmSecond = 0;
+        for (unsigned i = 0; i < 490; ++i) gameDraw(&expected, 1);
+        assert(world.plan.rng == expected);
+        assert(kioskFinishPlan(&game, &world));
+        reject(&game);
+    }
+    assert(game.policeRng == expected && !policeKioskCommit(&game, expected));
+    for (unsigned i = 0; i < (quick ? 42u : 43u); ++i) gameDraw(&expected, 1);
+    assert(expected == (quick ? 0x66bb3273UL : 0x5f3208d2UL) && opening.rng == expected);
+    // Both the inquiry and chapter import read the original report, even
+    // when another gameplay draw intervenes (for example a dealer quote).
+    for (unsigned review = 0; review < 2; ++review)
+    {
+        PoliceReport report;
+        uint8_t share;
+        assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
+        assert(!report.caught && !report.carFound && share == 62 && report.minutes == (quick ? 20 : 13));
+        assert(opening.rng == expected);
+        if (!review)
+        {
+            assert(gameClear(&game, share, 251 + report.minutes));
+            gameDraw(&expected, 255);
+            opening.rng = expected;
+        }
+    }
 }
 
 // desktop/kiosk.c: Justin takes both safe items, Matt takes the other routes.
@@ -278,6 +330,8 @@ static void longWait(void)
 
 int main(void)
 {
+    sequence(0);
+    sequence(1);
     adventure();
     alternative();
     haul(SAFE | CIGARS, 202, 90, 100);

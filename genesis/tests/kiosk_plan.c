@@ -14,6 +14,7 @@ static void check(const GameState *game, const Plan *quick)
     assert(config->burglars == 2);
     assert(config->tracks[1].id == game->driver);
     assert(config->tools == game->tools);
+    assert(game->opening && config->rng == game->opening->rng);
     assert(editorInit(&editor, GAME_KIOSK, config->tracks, config->burglars));
     assert(kioskImport(&editor, quick));
     assert(editor.actors[0].ticks == quick->end.ticks);
@@ -21,6 +22,7 @@ static void check(const GameState *game, const Plan *quick)
     assert(jobInit(&job, config));
     for (unsigned n = 0; n < quick->end.ticks; ++n) assert(jobTick(&job) == CREW_RUNNING);
     assert(jobTick(&job) == CREW_FINISHED && !job.skipped);
+    assert(game->opening->rng == config->rng);
     assert(job.crew.actors[0].x == quick->end.x && job.crew.actors[0].y == quick->end.y);
     assert(jobLoot(&job, GAME_CASH) == quick->end.loot);
     assert(!!(jobState(&job, 20032) & CREW_OPENED) == (quick->end.landscape >= INSIDE));
@@ -35,6 +37,8 @@ int main(void)
     GameState team;
     KioskPlan session;
     gameNew(&team);
+    Opening history = {.rng = 0x81234567UL};
+    team.opening = &history;
     assert(!kioskPrepare(&session, &team));
     assert(gameAdvance(&team, 77) && gamePub(&team, 0) && gameAccept(&team));
     assert(!kioskPrepare(&session, &team));
@@ -46,6 +50,9 @@ int main(void)
     assert(marketBuy(&shop, &money, GAME_CROWBAR, 0) == MARKET_OK);
     assert(marketBuy(&shop, &money, 9503, 0) == MARKET_OK);
     assert(gameOrganize(&team, money, shop.owned.tools, team.cars, 9840, 53, 168));
+    history.rng = 0;
+    assert(!kioskPrepare(&session, &team));
+    history.rng = 0x81234567UL;
     Plan quick;
     planReset(&quick);
     check(&team, &quick);

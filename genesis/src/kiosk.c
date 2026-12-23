@@ -169,7 +169,7 @@ static void playFrame(GameState *game, u16 hz, bool fast)
         {
             mode = RESULT;
             escaped = atCar(&replay.actor) && replay.actor.loot &&
-                      (practice || gameFinish(game, replay.actor.loot, replay.actor.ticks));
+                      (practice || kioskFinishQuick(game, replay.actor.loot, replay.actor.ticks));
             audioPlay(escaped ? MUSIC_OK : MUSIC_FAILED);
             effectsPlay(escaped ? SFX_CAR : SFX_KNOCK);
             break;

@@ -1,5 +1,6 @@
 #include "market.h"
 #include "market_data.h"
+#include "random_game.h"
 
 const MarketTool *marketTool(uint16_t id)
 {
@@ -64,11 +65,24 @@ static int32_t adjust(int32_t value, int32_t factor, int32_t percent, int32_t lo
     return value < low ? low : value > high ? high : value;
 }
 
-uint16_t marketToolOffer(uint16_t id, uint32_t draw)
+int marketCanSellTool(uint16_t id)
 {
+    return marketTool(id) && id != 9501 && id != 9525; // hand, foot
+}
+
+static uint16_t toolOffer(uint16_t id, uint32_t *rng)
+{
+    if (!marketCanSellTool(id)) return 0;
     const MarketTool *tool = marketTool(id);
-    if (!tool || id == 9501 || id == 9525) return 0;
-    return tool->value ? tool->value - tool->value / (10 + draw % 10) : 1;
+    // tcGetToolTraderOffer: max evaluates a winning first argument twice.
+    uint16_t divisor = 10 + gameDraw(rng, 10);
+    if (tool->value - tool->value / divisor <= 1) return 1;
+    return tool->value - tool->value / (10 + gameDraw(rng, 10));
+}
+
+uint16_t marketToolOffer(uint16_t id, uint32_t rng)
+{
+    return toolOffer(id, &rng);
 }
 
 uint16_t marketCarPrice(uint16_t id, uint8_t state)
@@ -123,9 +137,12 @@ static int sell(MarketShop *shop, uint32_t *money, uint16_t id, uint16_t offer)
     return MARKET_OK;
 }
 
-int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t draw)
+int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t *rng)
 {
-    return sell(shop, money, id, marketToolOffer(id, draw));
+    uint32_t next = *rng;
+    int result = sell(shop, money, id, toolOffer(id, &next));
+    if (result == MARKET_OK) *rng = next;
+    return result;
 }
 
 int marketSellCar(MarketShop *shop, uint32_t *money, uint16_t id, uint8_t state, uint8_t marcKnown)
@@ -215,12 +232,8 @@ MarketQuote marketQuote(const MarketContacts *contacts, uint16_t location, uint8
     return quote;
 }
 
-int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *loot,
-                uint32_t day, uint16_t minute)
+int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *loot, uint32_t *rng)
 {
-    // Same local generator as mission.c. The arrival clock survives V1
-    // passwords; opening the menu again after the visit costs 11 minutes.
-    uint16_t seed = (uint16_t)(day ^ (minute * 257UL) ^ dealer->location);
     visit->location = dealer->location;
     int count = 0;
     for (unsigned type = 0; type < MARKET_TYPES; ++type) {
@@ -231,8 +244,7 @@ int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *
         visit->rates[type] = 0;
         visit->draws[type] = UINT8_MAX;
         if (count == first) continue;
-        seed = (uint16_t)(seed * 25173u + 13849u);
-        visit->draws[type] = (uint32_t)seed * (dealer->base[type] / 4 + 1) >> 16;
+        visit->draws[type] = gameDraw(rng, dealer->base[type] / 4 + 1);
     }
     return count;
 }

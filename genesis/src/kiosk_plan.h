@@ -11,7 +11,6 @@ typedef struct
 {
     JobPlan config;
     CrewTrack tracks[2];
-    uint32_t seed;
 } KioskPlan;
 
 int kioskPrepare(KioskPlan *session, const GameState *game);

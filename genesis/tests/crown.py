@@ -13,7 +13,7 @@ import sys
 
 import cartridge as gx
 from cartridge import check
-from longplay import Finale, JOBS, checkpoint, console, world_offset
+from longplay import Finale, V1_SOUTHAMPTON, checkpoint, console, world_offset
 
 sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
 try:
@@ -130,7 +130,7 @@ def run(core, rom, symbols, hz):
     with console(core, rom, symbols, hz) as (game, title):
         world = world_offset(symbols)
         gx.enter(game, SOUTHAMPTON)
-        checkpoint(game, 9, JOBS[-1])
+        checkpoint(game, 9, V1_SOUTHAMPTON)
         before = gx.campaign(game)
         check(before[800:804] == bytes([0, 0, 1, 0]) and not before[870]
               and not any(before[656:660]), 'expected unsurveyed Tower without Crown')

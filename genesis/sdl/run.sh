@@ -20,7 +20,8 @@ set -- sh -ec '
         $(sdl2-config --cflags) genesis/sdl/*.c "$src"/game.c "$src"/market.c \
         "$src"/london.c "$src"/travel.c "$src"/narrative.c "$src"/organize.c \
         "$src"/information.c "$src"/campaign.c "$src"/aftermath.c "$src"/police.c "$src"/buildings.c \
-        "$src"/plan.c "$src"/starford.c "$src"/crew.c $(sdl2-config --libs) -o "$out/preview"
+        "$src"/plan.c "$src"/starford.c "$src"/crew.c "$src"/kiosk_result.c "$src"/job.c \
+        "$src"/lookout.c $(sdl2-config --libs) -o "$out/preview"
     exec "$out/preview" "$@"
 ' preview "$@"
 if [ -n "${SDL_IMAGE:-}" ]; then

@@ -75,7 +75,7 @@ static int stock(const Campaign *c, uint16_t *ids, int cars, int mode)
     for (int id = first; id < end; ++id)
     {
         if (!marketHas(inventory, id)) continue;
-        if (!cars && mode == SELL && !marketToolOffer(id, 0)) continue; // hand and foot
+        if (!cars && mode == SELL && !marketCanSellTool(id)) continue;
         ids[count++] = id;
     }
     return count;
@@ -98,8 +98,6 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
     for (int i = 0; i < count; ++i) if (ids[i] == current) cursor = i;
     travelScene(cars ? LONDON_PARKING : LONDON_TOOLS);
     uint8_t known = marketContact(&c->contacts, MARKET_MARC)->known;
-    // Keep quotes stable across redraws. The campaign has no saved RNG stream.
-    uint32_t draw = c->day + c->minute;
     for (;;)
     {
         const char *title = mode == CHOOSE ? "FLUCHTWAGEN" : cars ? "MARC / AUTOS" : "MARY / WERKZEUGE";
@@ -118,7 +116,7 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
             {
                 uint16_t price = car ? (mode == BUY ? marketCarPrice(id, car->state) :
                                                        marketCarOffer(id, car->state, known)) :
-                                       (mode == BUY ? tool->value : marketToolOffer(id, draw));
+                                       (mode == BUY ? tool->value : marketToolOffer(id, c->rng));
                 amount(38, 2 + i % PAGE, price, '$', color);
             }
         }
@@ -138,7 +136,7 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
             mode = mode == BUY ? SELL : BUY;
             cursor = 0;
         }
-        else if (inspect && (key & PAD_START)) informationShop(id, draw);
+        else if (inspect && (key & PAD_START)) informationShop(id, c->rng);
         else if (id && (key & CONFIRM))
         {
             if (mode == CHOOSE) return id;
@@ -153,7 +151,7 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
                 campaignAdvance(c, MARKET_CAR_SALE_MINUTES);
                 result = marketSellCar(&c->shop, &c->wallet.money, id, car->state, known);
             }
-            else result = marketSellTool(&c->shop, &c->wallet.money, id, draw);
+            else result = marketSellTool(&c->shop, &c->wallet.money, id, &c->rng);
             if (result == MARKET_OK) message = mode == BUY ? "Gekauft." : "Verkauft.";
             else message = result == MARKET_NO_MONEY ? "Nicht genug Geld." : "Nicht verf" UE "gbar.";
         }
@@ -166,7 +164,7 @@ static uint16_t merchandise(Campaign *c, int cars, int mode, uint16_t current)
 static void dealerVisit(Campaign *c, const MarketDealer *dealer)
 {
     MarketVisit visit;
-    int count = marketVisit(&visit, dealer, c->loot, c->day, c->minute);
+    int count = marketVisit(&visit, dealer, c->loot, &c->rng);
     uint8_t *ids = visit.ids;
     int cursor = 0;
     travelScene(dealer->location);

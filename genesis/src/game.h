@@ -59,6 +59,7 @@ typedef struct
     unsigned char trip;
     GameReplay replay; // zero for gameFinish's quick route
     Opening *opening; // Session scratch, never serialized as a pointer.
+    GameU32 policeRng; // Snapshot for redisplaying Fahndung and resuming London.
 } GameState;
 
 void gameNew(GameState *game);
@@ -70,7 +71,7 @@ int gameAccept(GameState *game); // Requires the campaign meeting with Briggs.
 int gameKioskTools(GameU32 tools); // Crowbar or axe (door) plus hammer (till).
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
                  unsigned short driver, unsigned char share, unsigned short minutes);
-// Only call on successful escape; ticks includes replay's terminal tick.
+// Stage a quick escape for kioskFinishQuick; ticks includes the terminal tick.
 int gameFinish(GameState *game, unsigned short loot, unsigned short ticks);
 // Stage a planner result for police review. Only kioskFinishPlan commits it.
 // loot supplies the cash recorded in replay.cash; replay.cigars is separate.

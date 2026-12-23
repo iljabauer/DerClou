@@ -4,13 +4,14 @@
 #include "london.h"
 #include "market.h"
 #include "panel.h"
+#include "random_game.h"
 #include "travel.h"
 
 typedef struct
 {
     MarketShop shop;
     MarketContacts contacts;
-    uint32_t money;
+    uint32_t money, rng;
     uint16_t driver, car, minutes;
 } Preparation;
 
@@ -118,16 +119,16 @@ static int items(const MarketShop *shop, int cars, int mode, uint16_t *ids)
     for (int id = first; id < end; ++id)
     {
         if (!marketHas(inventory, id)) continue;
-        if (!cars && mode == SELL && !marketToolOffer(id, 0)) continue; // hand, foot
+        if (!cars && mode == SELL && !marketCanSellTool(id)) continue;
         ids[count++] = id;
     }
     return count;
 }
 
-static uint16_t price(uint16_t id, int mode, uint8_t known, uint32_t draw)
+static uint16_t price(uint16_t id, int mode, uint8_t known, uint32_t rng)
 {
     const MarketCar *car = marketCar(id);
-    if (!car) return mode == SELL ? marketToolOffer(id, draw) : marketTool(id)->value;
+    if (!car) return mode == SELL ? marketToolOffer(id, rng) : marketTool(id)->value;
     if (mode == SELL) return marketCarOffer(id, car->state, known);
     return marketCarPrice(id, car->state);
 }
@@ -155,15 +156,13 @@ static void shopMenu(Preparation *job, int cars)
         const char *title = cars ? titles[mode] : mode == BUY ? "MARY / WERKZEUGE" : "MARY / VERKAUF";
         heading(title, job->money);
         if (!count) label(3, 4, mode == SELECT_CAR ? "Kein Wagen. Mit C zum Kauf." : "Keine Angebote.", PAPER);
-        // A quote remains fixed until the transaction. No frame-dependent RNG.
-        uint32_t draw = job->minutes;
         for (int i = first; i < count && i < first + LIST_ROWS; ++i)
         {
             uint16_t id = ids[i];
             int row = i - first + 2;
             unsigned color = option(row, cursor == i, cars ? marketCar(id)->name : marketTool(id)->name);
             if (mode == BUY && marketHas(&job->shop.owned, id)) label(32, row, "gekauft", color);
-            else number(38, row, price(id, mode, known, draw), '$', color);
+            else number(38, row, price(id, mode, known, job->rng), '$', color);
         }
         uint16_t id = count ? ids[cursor] : 0;
         const MarketCar *car = marketCar(id);
@@ -196,7 +195,7 @@ static void shopMenu(Preparation *job, int cars)
         }
         if (inspect && (key & PAD_START))
         {
-            informationShop(id, draw);
+            informationShop(id, job->rng);
             continue;
         }
         if (!(key & (PAD_A | PAD_START)) || !id)
@@ -216,7 +215,7 @@ static void shopMenu(Preparation *job, int cars)
         int result;
         if (mode == BUY) result = marketBuy(&job->shop, &job->money, id, car ? car->state : 0);
         else if (cars) result = marketSellCar(&job->shop, &job->money, id, car->state, known);
-        else result = marketSellTool(&job->shop, &job->money, id, draw);
+        else result = marketSellTool(&job->shop, &job->money, id, &job->rng);
         if (result == MARKET_OK)
         {
             job->minutes += cost;
@@ -252,6 +251,11 @@ static int confirmWithoutTools(const Preparation *job)
     return input("Start Trotzdem planen   B Zur" UE "ck") == PAD_START;
 }
 
+static uint32_t openingRng(const GameState *game)
+{
+    return game->opening && game->opening->rng ? game->opening->rng : CAMPAIGN_INITIAL_RNG;
+}
+
 static void resetTrades(Preparation *job, const GameState *game)
 {
     // pc_story.json: 11:00 -> 13:32 including one visit to Mary. Charge
@@ -261,6 +265,7 @@ static void resetTrades(Preparation *job, const GameState *game)
     job->shop.stock = marketInitial.stock;
     job->shop.owned = (MarketInventory){game->tools, game->cars};
     job->money = game->money;
+    job->rng = openingRng(game);
     job->car = 0;
 }
 
@@ -321,6 +326,7 @@ int organize(GameState *game)
                 Opening *o = game->opening;
                 if (o)
                 {
+                    o->rng = job.rng;
                     o->balance = job.money;
                     o->stockTools = job.shop.stock.tools;
                     o->stockCars = job.shop.stock.cars;
@@ -356,11 +362,11 @@ void settle(GameState *game)
     {
         const MarketDealer *dealer = &marketDealers[cursor];
         travelScene(dealer->location);
-        // Keep a quote stable while comparing dealers. Use the upper SDL
-        // draw for the reference Maloya visit after the police investigation.
+        // Comparing dealers is free here. Commit the selected quote once.
         uint8_t type = marketLoot(GAME_CASH)->type;
-        int reference = (game->events & GAME_CLEARED) && dealer->person == MARKET_MALOYA;
-        MarketQuote quote = marketQuote(&contacts, dealer->location, type, dealer->base[type] / (reference ? 4 : 8));
+        uint32_t rng = openingRng(game);
+        MarketQuote quote = marketQuote(&contacts, dealer->location, type,
+                                        gameDraw(&rng, dealer->base[type] / 4 + 1));
         uint32_t offer = marketLootOffer(cash, quote.rate);
         heading("HEHLER / BEUTE", game->money);
         for (int i = 0; i < MARKET_DEALERS; ++i)
@@ -388,6 +394,7 @@ void settle(GameState *game)
             !gameSettle(game, wallet.money)) return;
         if (game->opening)
         {
+            game->opening->rng = rng;
             game->opening->dealer = quote.location;
             game->opening->rate = quote.rate;
             openingVisit(game->opening, quote.location);

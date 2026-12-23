@@ -7,8 +7,8 @@
 // B from the categories returns without changing the scene or game clock.
 void information(const Campaign *c);
 
-// Inspect a stock item without buying. Mary explains tools first; use
-// the shop's current selling draw for the tool's displayed value.
-void informationShop(uint16_t id, uint32_t draw);
+// Inspect a stock item without buying. Mary explains tools first; show
+// the shop's next offer without consuming its draws.
+void informationShop(uint16_t id, uint32_t rng);
 
 #endif

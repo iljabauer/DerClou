@@ -1,6 +1,7 @@
 #include "chapters.h"
 #include "panel.h"
 #include "password.h"
+#include "random_game.h"
 #include "streets.h"
 #include <assert.h>
 #include <stdio.h>
@@ -85,6 +86,13 @@ static unsigned checkpoint(Campaign *c)
     assert(!memcmp(&original.history, &c->history, sizeof c->history));
     assert(!memcmp(&original.choices, &c->choices, sizeof c->choices));
     assert(c->rng && c->rng == original.rng);
+    uint32_t live = original.rng, loaded = c->rng;
+    static const uint16_t limits[] = {1, 6, 10, 255, 2500, 12750, UINT16_MAX};
+    for (unsigned i = 0; i < sizeof limits / sizeof *limits; ++i)
+    {
+        assert(gameDraw(&live, limits[i]) == gameDraw(&loaded, limits[i]));
+        assert(live && live == loaded);
+    }
     printf("Password %u/%u: %u characters\n", c->burglaries, c->phase, n);
     return n;
 }
@@ -95,7 +103,7 @@ static void decline(void)
     Campaign c = {.day = 1};
     GameState game;
     gameNew(&game);
-    Opening o = {.receptions = 1, .hotel = 1, .name = 2,
+    Opening o = {.rng = CAMPAIGN_INITIAL_RNG, .receptions = 1, .hotel = 1, .name = 2,
                  .visits = {[LONDON_STATION] = 1, [LONDON_HOLLAND] = 2, [LONDON_ROOM] = 1}};
     game.opening = &o;
     assert(!chaptersDecline(&c, &game));
@@ -156,7 +164,7 @@ static GameState importKiosk(Campaign *c)
     GameState g;
     gameNew(&g);
     static Opening o;
-    o = (Opening){.receptions = 1, .hotel = 1, .name = 2, .hired = {9840}, .sailor = 2,
+    o = (Opening){.rng = CAMPAIGN_INITIAL_RNG, .receptions = 1, .hotel = 1, .name = 2, .hired = {9840}, .sailor = 2,
                   .balance = 12, .stockTools = marketInitial.stock.tools, .stockCars = marketInitial.stock.cars,
                   .visits = {[LONDON_STATION] = 1, [LONDON_HOLLAND] = 2, [LONDON_ROOM] = 1,
                              [LONDON_PUB] = 1, [LONDON_TOOLS] = 1, [LONDON_PARKING] = 1}};
@@ -231,6 +239,8 @@ static GameState importKiosk(Campaign *c)
     assert(gameStageReplay(&planner, 190, 215, &replay));
     assert(gameClear(&planner, 62, 262) && gameAdvance(&planner, 8) && gameSettle(&planner, 129));
     assert(chaptersResume(c, &planner));
+    chaptersNext(c, 0);
+    chaptersNext(c, 3);
     assert(passwordEncode(c, again) && !strcmp(again, code));
     // A longer plan must survive the second review during London import.
     planner.ticks += 1200;
@@ -257,6 +267,33 @@ static void legacy(void)
         else assert(c.burglaries == 9 && c.phase == (i == 1 ? CAMPAIGN_TOWER_JOB : CAMPAIGN_LAST_JOB));
         checkpoint(&c);
     }
+}
+
+static void interrupts(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    narrativeRecord(&c.history, londonSceneId(LONDON_ROOM));
+    narrativeRecord(&c.history, 28573696UL); // sixth job enables GeschenkImHotel
+    // Same location and clock. The 36th candidate needs a roll <= 221.
+    c.rng = 1116; // 222: miss, check all 52 candidates
+    assert(chaptersArrive(&c, LONDON_HOTEL) == LONDON_HOTEL);
+    assert(!c.present && c.rng == 0xb5c7be0aUL);
+    c.rng = 273; // 221: select and stop
+    assert(chaptersArrive(&c, LONDON_HOTEL) == LONDON_HOTEL);
+    assert(c.present && c.rng == 0xde0fcc84UL);
+
+    campaignInit(&c);
+    narrativeRecord(&c.history, 28835840UL); // seventh job enables the birthday
+    Campaign guests = c;
+    marketContact(&guests.contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
+    unsigned before = shown;
+    assert(chaptersArrive(&c, LONDON_WALRUS) == LONDON_WALRUS);
+    unsigned pages = shown - before;
+    before = shown;
+    assert(chaptersArrive(&guests, LONDON_WALRUS) == LONDON_WALRUS);
+    assert(narrativeCount(&c.history, 38797312UL) && shown - before > pages);
+    assert(c.rng == guests.rng); // extra greetings are cosmetic
 }
 
 // Edit a payload field and recompute the checksum so malformed inputs
@@ -418,8 +455,9 @@ static void job(Campaign *c, uint32_t id, unsigned number)
     if (number == 2 || number == 3)
     {
         nextButton = PAD_B;
+        uint32_t rng = c->rng;
         assert(chaptersNext(c, at) == LONDON_NONE);
-        assert(campaignPending(c) == pending);
+        assert(campaignPending(c) == pending && c->rng == rng);
         checkpoint(c);
         at = LONDON_ROOM; // career menu retry, including job 3 at Victoria
     }
@@ -459,7 +497,7 @@ static void badge(void)
     Campaign c;
     GameState g;
     gameNew(&g);
-    Opening o = {.receptions = 2, .hotel = 2, .gludo = 4, .danner = 1,
+    Opening o = {.rng = CAMPAIGN_INITIAL_RNG, .receptions = 2, .hotel = 2, .gludo = 4, .danner = 1,
                  .visits = {[LONDON_ROOM] = 1, [LONDON_TAXI] = 3}};
     g.opening = &o;
     unsigned trip = GAME_FREE_RIDE | GAME_BADGE | GAME_DANNER | GAME_PAID_ROOM;
@@ -544,9 +582,12 @@ static void forced(Campaign *c, int romance)
     for (unsigned i = 0; i < 2; ++i)
     {
         uint32_t start = visit.day * 1440 + visit.minute;
+        uint32_t rng = visit.rng;
+        unsigned minutes = 1180 + gameDraw(&rng, 270);
+        minutes += gameDraw(&rng, 270);
         chaptersTowerSurvey(&visit, 0);
         uint32_t elapsed = visit.day * 1440 + visit.minute - start;
-        assert(elapsed >= 1180 && elapsed <= 1718);
+        assert(elapsed == minutes && visit.rng == rng);
         assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->strike == 5 * (i+1));
         assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness == (romance || i ? 255 : 128));
         checkpoint(&visit);
@@ -572,7 +613,9 @@ static void forced(Campaign *c, int romance)
     assert(shown == before);
     assert(campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0));
     unsigned briefings = pictures[168];
+    uint32_t rng = c->rng;
     chaptersNext(c, 66);
+    assert(c->rng == rng); // briefing with no scene selection
     assert(pictures[168] == briefings + 1);
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
     checkpoint(c);
@@ -595,6 +638,7 @@ int main(void)
     Campaign c;
     GameState game = importKiosk(&c);
     legacy();
+    interrupts();
     exactHistory(c);
     passwordLimits(c, game);
     ++game.loot;

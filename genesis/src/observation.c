@@ -1,5 +1,6 @@
 #include "observation.h"
 #include "observation_data.h"
+#include "random_game.h"
 
 enum { DAY = 1440 };
 
@@ -9,7 +10,6 @@ typedef struct {
     int (*show)(void *, uint16_t, const char *);
     uint16_t (*draw)(void *, uint16_t);
     void *context;
-    uint16_t seed;
     uint8_t gain;
 } Watch;
 
@@ -22,14 +22,7 @@ static int report(Watch *w, uint16_t minute, const char *text)
 
 static void checkStrike(Watch *w)
 {
-    uint16_t roll;
-    if (w->draw) roll = w->draw(w->context, 6);
-    else
-    {
-        // Same generator as mission.c, independent of the burglary sequence.
-        w->seed = (uint16_t)(w->seed * 25173u + 13849u);
-        roll = (uint32_t)w->seed * 6 >> 16;
-    }
+    uint16_t roll = w->draw ? w->draw(w->context, 6) : gameDraw(&w->campaign->rng, 6);
     if (roll == 1) campaignInvestigate(w->campaign, w->building, 0, 1);
 }
 
@@ -55,7 +48,6 @@ int observeBuilding(Campaign *c, uint32_t building,
 
     unsigned period = (270 - s->guarding) / 4 + 1;
     Watch watch = {c, building, show, draw, context,
-                   (uint16_t)(c->day ^ (c->minute * 257UL) ^ building),
                    255 / ((DAY - 1) / period + s->count + 1) + 3};
     int stop = 0;
     // The search tests patrols AFTER advancing but prints the old time.

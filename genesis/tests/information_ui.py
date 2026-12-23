@@ -49,6 +49,7 @@ def baker_street(game, saved, title):
     taps(game, 'D2ASADA4D3A', wait=25)
     # Baker Street: ten poses in a 40x35 rectangle. Sampling the live
     # display also catches a stopped VBlank clock or a stale plane.
+    before = gx.campaign(game)
     frames = set()
     outside = None
     for _ in range(45):
@@ -63,6 +64,7 @@ def baker_street(game, saved, title):
         gx.check(rest == outside, 'animation overwrote the street or panel')
         game.frames(9)
     gx.check(len(frames) == 10, f'Baker Street: expected ten poses, got {len(frames)}')
+    gx.same_campaign(before, gx.campaign(game), 'Baker Street animation')
     taps(game, 'BB')
     gx.check(game.screen() == title, 'Baker Street did not return to title')
     print(f'{game.hz} Hz: all ten Baker Street poses confined to the source rectangle', flush=True)
@@ -80,7 +82,7 @@ def waiting(game, saved, title, *, cold_restore=False):
     panel.capture(game, '16 hours at the hotel')
     panel.text(80, 160, 'Wenn ich hier noch weiter herumstehe,', panel.paper, 6)
     panel.text(80, 171, 'wachse ich früher oder später an.', panel.paper, 6)
-    struct.pack_into('>IH', before, 720, 712898, 412)
+    struct.pack_into('>IH', before, 720, 712898, 421)
     gx.check(gx.campaign(game) == before, 'waiting should advance only the clock')
     taps(game, 'AB')
     code = gx.password(game)
@@ -94,7 +96,7 @@ def waiting(game, saved, title, *, cold_restore=False):
     gx.check(gx.campaign(game) == before, 'overnight wait lost on restore')
     taps(game, 'B')
     gx.check(game.screen() == title, 'restored wait did not return to title')
-    print(f'{game.hz} Hz: 16-hour wait, warning and 06:52 restore {code}', flush=True)
+    print(f'{game.hz} Hz: 16-hour wait, warning and 07:01 restore {code}', flush=True)
     return code
 
 
@@ -134,8 +136,9 @@ def shop(game, saved, title):
     taps(game, 'DS')
     panel.capture(game, 'Hammer')
     panel.text(80, 160, 'Hierbei handelt es sich um ein', panel.paper, 6)
+    gx.same_campaign(before, gx.campaign(game), 'hammer preview')
     taps(game, 'BA')
-    gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 127, 'wrong purchase after reading')
+    gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 108, 'wrong purchase after reading')
     taps(game, 'BDA')  # Marc's stock
     before, catalog = gx.campaign(game), menu()
     panel.capture(game, 'parking lot')
@@ -183,6 +186,7 @@ def shop(game, saved, title):
 
 
 def building_record(game, title, knowledge, strike):
+    before = bytearray(gx.campaign(game))
     street = game.screen()[-320*65*game.pixel_size:]  # exclude clock and street animation
     taps(game, 'LU2AA', wait=25)
     panel = Panel(title)
@@ -192,6 +196,9 @@ def building_record(game, title, knowledge, strike):
         text = str(value)
         panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
     taps(game, 'RLB3', wait=25)
+    minute, = struct.unpack_from('>H', before, 724)
+    struct.pack_into('>H', before, 724, minute + 1)
+    gx.same_campaign(before, gx.campaign(game), 'street information one-minute charge')
     gx.check(game.screen().endswith(street), 'building record lost the street selection')
 
 
@@ -203,7 +210,7 @@ def london(game, saved, title):
     panel.capture(game, 'Matt')
     inset(panel, 'FACES1', 0, 67)
     panel.text(52, 157, 'Matt Stuvysunt', panel.gold, 6)
-    for row, value in enumerate(('$129', '$190', '$117', '62%', '1'), 1):
+    for row, value in enumerate(('$110', '$159', '$98', '62%', '1'), 1):
         panel.text(268-6*len(value), 157+9*row, value, panel.gold, 6)
     taps(game, 'BD2AA', wait=25)
     panel.capture(game, 'Briggs without a file')
@@ -228,11 +235,11 @@ def london(game, saved, title):
     inset(panel, 'TOOLS2', 62, 67)
     panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
-    struct.pack_into('>H', before, 724, 893)
+    struct.pack_into('>H', before, 724, 902)
     gx.check(gx.campaign(game) == before, 'information must charge exactly one minute')
     taps(game, 'UASADA4D4AUAB', wait=25)  # first taxi and street survey
     building_record(game, title, 128, 5)
     taps(game, 'BB', wait=25)
-    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1002, 'street information charge')
+    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1011, 'street information charge')
     gx.check(game.screen() == title, 'information route did not return to title')
     print(f'{game.hz} Hz: hotel balance, contact privacy, abilities and street information OK', flush=True)

@@ -5,6 +5,7 @@
 #include "investigate.h"
 #include "panel.h"
 #include "password.h"
+#include "random_game.h"
 #include "streets.h"
 #include "travel.h"
 #include <assert.h>
@@ -184,8 +185,9 @@ static void inside(void)
 static void informationMenu(void)
 {
     Campaign c = justin();
+    uint32_t rng = c.rng;
     play(&c, "RABBB"); // general information and back to the hotel room
-    assert(here == LONDON_ROOM && c.minute == 893);
+    assert(here == LONDON_ROOM && c.minute == 893 && c.rng == rng);
     play(&c, "ADADDDDA" "UAB" "LUUAARBBBB"); // two pages, one minute
     assert(here == 12 && c.minute == 992 && strstr(rows[5], "> Besichtigen"));
 }
@@ -237,11 +239,17 @@ static void taxi(void)
 static void observe(void)
 {
     Campaign c = justin();
+    uint32_t rng = c.rng;
+    // Three uninterrupted arrivals, then 21 search rolls and the Bobby.
+    for (unsigned i = 0; i < 3 * 52; ++i) gameDraw(&rng, 255);
+    unsigned strike = 0;
+    for (unsigned i = 0; i < 22; ++i) strike += gameDraw(&rng, 6) == 1;
     play(&c, "ADADDDDA" "UUA" "BAB");
     // At 15:30 the next scheduled event is the 15:50 Bobby. Acknowledging
     // it with B ends the watch one minute later. No flat hour or map charge.
     const CampaignBuilding *info = campaignBuilding(&c, 509001);
     assert(c.minute == 951 && info->has && info->exactlyness == 10 && !surveys);
+    assert(info->strike == strike && c.rng == rng);
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(&c, code) && passwordDecode(code, &c));
     assert(c.minute == 951 && info->exactlyness == 10 && info->has);
@@ -251,6 +259,28 @@ static void observe(void)
     assert(c.day == 712898 && c.minute == 950 && info->exactlyness == 255 && info->strike);
     assert(passwordEncode(&c, code) && passwordDecode(code, &c));
     printf("Tante Emma after 24 hours: %s\n", code);
+}
+
+static void restoreTrade(void)
+{
+    Campaign c = justin(), restored;
+    play(&c, "ADADDDDA" "UUA" "BAB");
+    campaignRetain(&c, 9602, 190);
+    char code[PASSWORD_MAX+1], after[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code) && passwordDecode(code, &restored));
+    for (int i = 0; i < 2; ++i)
+    {
+        Campaign *run = i ? &restored : &c;
+        // Interrupt selection at Maloya and one cash offer. Extra browsing
+        // after the restore must leave Matt with the same sale and next roll.
+        current = run;
+        held = frames = 0;
+        keys = i ? "DDADUAABB" : "DDAABB";
+        agencyTrade(run);
+        assert(!*keys && !run->loot[2] && run->wallet.money > 129);
+    }
+    assert(passwordEncode(&c, code) && passwordEncode(&restored, after) && !strcmp(code, after));
+    assert(gameDraw(&c.rng, 255) == gameDraw(&restored.rng, 255) && c.rng == restored.rng);
 }
 
 static void shops(void)
@@ -335,6 +365,7 @@ int main(void)
     informationMenu();
     waiting();
     observe();
+    restoreTrade();
     taxi();
     shops();
     restrictions();

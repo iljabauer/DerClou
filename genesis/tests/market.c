@@ -17,16 +17,26 @@ static void shops(void)
     assert(money == 3 && !marketHas(&shop.owned, 9510));
     assert(marketBuy(&shop, &money, 9502, 0) == MARKET_SOLD_OUT);
     assert(marketBuy(&shop, &money, 9602, 0) == MARKET_INVALID);
-    assert(marketSellTool(&shop, &money, 9501, 0) == MARKET_INVALID);
-    assert(marketSellTool(&shop, &money, 9525, 0) == MARKET_INVALID);
+    uint32_t rng = 0x9e3779b9UL;
+    assert(marketSellTool(&shop, &money, 9501, &rng) == MARKET_INVALID);
+    assert(marketSellTool(&shop, &money, 9525, &rng) == MARKET_INVALID);
+    assert(rng == 0x9e3779b9UL);
     money += 15; // Briggs's reward. His Fiat is a gift, the crowbar isn't.
     marketSet(&shop.owned, 15, 1);
     assert(marketBuy(&shop, &money, 9510, 0) == MARKET_OK && money == 12);
     assert(marketHas(&shop.stock, 9510) && marketHas(&shop.owned, 9510));
     assert(marketBuy(&shop, &money, 9510, 0) == MARKET_SOLD_OUT);
-    assert(marketSellTool(&shop, &money, 9510, 0) == MARKET_OK && money == 18);
-    assert(marketSellTool(&shop, &money, 9510, 0) == MARKET_NOT_OWNED);
-    assert(marketToolOffer(9518, 0) == 18 && marketToolOffer(9518, 9) == 19);
+    assert(marketToolOffer(9518, rng) == 19);
+    assert(marketSellTool(&shop, &money, 9510, &rng) == MARKET_OK && money == 18);
+    assert(rng == 0xe02e553eUL && marketToolOffer(9518, rng) == 18);
+    assert(marketSellTool(&shop, &money, 9510, &rng) == MARKET_NOT_OWNED);
+    assert(rng == 0xe02e553eUL);
+    MarketShop battery = shop;
+    marketSet(&battery.owned, 9518, 1);
+    uint32_t paid = 0;
+    uint16_t preview = marketToolOffer(9518, rng);
+    assert(marketSellTool(&battery, &paid, 9518, &rng) == MARKET_OK);
+    assert(paid == preview && rng == 0x0183a8b5UL);
 
     // tcGetCarPrice, tcGetCarTraderOffer with Marc's initial Known = 60.
     const MarketCar *fiat = marketCar(15);
@@ -135,7 +145,8 @@ static void dealerBounds(void)
         assert(marketLoot(MARKET_LOOT + i)->type < MARKET_TYPES);
         loot[i] = 255;
     }
-    assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094) == MARKET_LOOTS);
+    uint32_t rng = 1;
+    assert(marketVisit(&visit, marketDealer(53), loot, &rng) == MARKET_LOOTS);
     assert(!marketVisitQuote(&visit, &contacts, MARKET_LOOTS).rate);
     assert(!marketQuote(&contacts, 53, MARKET_TYPES, 0).rate);
 
@@ -164,16 +175,19 @@ static void visits(void)
     parker->known = 59;
     MarketVisit visit;
     uint32_t loot[MARKET_LOOTS] = {[2] = 128};
-    // Tante Emma checkpoint. Reopening from the same clock repeats the draw;
+    // Tante Emma checkpoint. Reopening from the same state repeats the draw;
     // declining and visiting again advances it. SDL tcDealerOffer with draws
     // 1 and 38 out of 56 offered £104 and £124 for the same £128.
+    uint32_t rng;
     for (unsigned i = 0; i < 2; ++i) {
-        assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094) == 1);
+        rng = 302; // controlled sequence matching the two SDL draws
+        assert(marketVisit(&visit, marketDealer(53), loot, &rng) == 1);
         MarketQuote q = marketVisitQuote(&visit, &contacts, visit.ids[0]);
         assert(q.rate == 208 && marketLootOffer(loot[2], q.rate) == 104);
         assert(marketPayout(104, 62) == 64);
     }
-    assert(marketVisit(&visit, marketDealer(53), loot, 712897, 1094 + MARKET_DEALER_MINUTES) == 1);
+    assert(marketVisit(&visit, marketDealer(53), loot, &rng) == 1);
+    assert(rng == 0xb10d69b9UL);
     MarketQuote q = marketVisitQuote(&visit, &contacts, 2);
     assert(q.rate == 248 && marketLootOffer(loot[2], q.rate) == 124);
     assert(marketPayout(124, 62) == 76 && maloya->known == 31);
@@ -187,7 +201,9 @@ static void visits(void)
     const uint8_t order[] = {2, 3, 34, 4, 11, 7, 8};
     const uint16_t offers[] = {303, 218, 273, 89, 3, 0, 10117};
     MarketWallet wallet = {129, 190, 117};
-    assert(marketVisit(&visit, marketDealer(54), mixed, 712899, 1156) == 7);
+    rng = 2957668; // controlled sequence matching the five SDL draws
+    assert(marketVisit(&visit, marketDealer(54), mixed, &rng) == 7);
+    assert(rng == 0xe9ee8955UL);
     for (unsigned i = 0; i < sizeof(order); ++i) {
         uint8_t index = visit.ids[i];
         assert(index == order[i]);
@@ -204,7 +220,8 @@ static void visits(void)
     assert(marketVisitQuote(&visit, &contacts, 34).rate == 218);
     assert(!marketVisitQuote(&visit, &contacts, 7).rate);
     loot[2] = 0;
-    assert(!marketVisit(&visit, marketDealer(53), loot, 712899, 1167));
+    assert(!marketVisit(&visit, marketDealer(53), loot, &rng));
+    assert(rng == 0xe9ee8955UL);
     assert(!marketVisitQuote(&visit, &contacts, 3).rate);
 }
 

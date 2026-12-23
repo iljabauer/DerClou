@@ -112,7 +112,8 @@ static void checkAdventure(void)
     GameState extra = game;
     assert(marketBuy(&shop, &money, 9503, 0) == MARKET_OK);
     assert(marketBuy(&shop, &money, 9504, 0) == MARKET_OK);
-    assert(marketSellTool(&shop, &money, 9504, 0) == MARKET_OK);
+    uint32_t rng = 1;
+    assert(marketSellTool(&shop, &money, 9504, &rng) == MARKET_OK);
     assert(gameOrganize(&extra, money, shop.owned.tools, cars, PAUL, share, 179));
     assert(gameValid(&extra) && gameRelation(&extra, GAME_HAS, 9503) && extra.money == 10);
 

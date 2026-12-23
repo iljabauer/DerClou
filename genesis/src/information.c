@@ -147,11 +147,11 @@ static void player(const Campaign *c)
 // InitToolPresent: all Profi requirements fit below the three basic fields.
 // Repeat the tool name and time heading on each page of break targets.
 enum { USES_PER_PAGE = PAGE - 2 };
-static void toolDetails(unsigned id, const MarketTool *tool, unsigned page, uint32_t draw)
+static void toolDetails(unsigned id, const MarketTool *tool, unsigned page, uint32_t rng)
 {
     if (!page)
     {
-        field(3, "Wert", marketToolOffer(id, draw), '$');
+        field(3, "Wert", marketToolOffer(id, rng), '$');
         field(4, "Verletzungsgefahr", tool->danger, 0);
         field(5, "Lautst" AE "rke", tool->volume, 0);
         unsigned row = 6;
@@ -297,7 +297,7 @@ static void loot(const Campaign *c, unsigned page)
 }
 
 // A null campaign is shop stock: no ownership or forced crew adjustments.
-static void details(const Campaign *c, unsigned category, unsigned index, uint32_t draw)
+static void details(const Campaign *c, unsigned category, unsigned index, uint32_t rng)
 {
     // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
     int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
@@ -317,7 +317,7 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
         else if (category == GENERAL && !page) player(c);
         else if (category == BUILDINGS) building(c, index, page);
         else if (category == LOOT) loot(c, page);
-        else if (tool) toolDetails(MARKET_TOOL + index, tool, page, draw);
+        else if (tool) toolDetails(MARKET_TOOL + index, tool, page, rng);
         else if (!c) car(index, marketCar(MARKET_CAR + index), page);
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
         unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
@@ -330,15 +330,15 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
     panelInset(0);
 }
 
-void informationShop(uint16_t id, uint32_t draw)
+void informationShop(uint16_t id, uint32_t rng)
 {
     if (marketCar(id))
     {
         panelCar(id);
-        details(0, CARS, id - MARKET_CAR, draw);
+        details(0, CARS, id - MARKET_CAR, rng);
         panelCar(0);
     }
-    else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, draw);
+    else if (explainTool(id) == 0) details(0, TOOLS, id - MARKET_TOOL, rng);
 }
 
 void information(const Campaign *c)
@@ -349,14 +349,13 @@ void information(const Campaign *c)
     {
         category = selectEntry(CATEGORIES, 0, CATEGORIES, category);
         if (category < 0) return;
-        uint32_t draw = c->day + c->minute;
-        if (category == GENERAL || category == LOOT) details(c, category, 0, draw);
+        if (category == GENERAL || category == LOOT) details(c, category, 0, c->rng);
         else
         {
             unsigned count = entries(c, category, items);
             int cursor = 0;
             while ((cursor = selectEntry(category, items, count, cursor)) >= 0)
-                details(c, category, items[cursor], draw);
+                details(c, category, items[cursor], c->rng);
         }
     }
 }

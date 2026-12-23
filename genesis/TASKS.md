@@ -49,7 +49,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   Track actual visits and choices. Round-trip a fresh and a late campaign,
   reject corrupt codes without mutating state and measure lengths. Document
   format compatibility. Extend these tests with each new persistent field.
-- [ ] **B2 — Share gameplay randomness (D30).** Route missions, fatigue,
+- [x] **B2 — Share gameplay randomness (D30).** Route missions, fatigue,
   lookouts, observations and trade through the saved sequence. Compare the
   next draws before and after restore; previews and music must leave them intact.
 - [ ] **B3 — Restore residents and waiting (D13).** Compare a timed arrival,

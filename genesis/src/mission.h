@@ -14,7 +14,6 @@ typedef struct Mission
     MarketCar car;
     CampaignCrew crew;
     uint32_t retained, discarded; // this job only, pounds before selling
-    uint16_t seed;
     uint8_t ready;
 } Mission;
 

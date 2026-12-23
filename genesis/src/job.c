@@ -1,6 +1,7 @@
 // Landscape hooks for the forward-only scheduler. All IDs, including targets
 // on other floors, are original database numbers (never RAM addresses).
 #include "job.h"
+#include "random_game.h"
 
 _Static_assert(sizeof(Job) <= 2560, "active job RAM budget");
 
@@ -674,8 +675,12 @@ int jobInit(Job *j, const JobPlan *plan)
     j->plan = *plan;
     if (!j->plan.burglars) j->plan.burglars = 1;
     if (!plan->tracks && (j->plan.burglars != 1 || plan->guards)) return 0;
-    // Distinct nonzero xorshift state even when the 16-bit mission seed is zero.
-    j->fatigue = (CrewFatigue){.seed = 0x9e3779b9UL ^ plan->lookoutSeed};
+    if (j->plan.rng)
+    {
+        j->plan.context = &j->plan.rng;
+        j->plan.randomBelow = gameDrawBelow;
+    }
+    j->fatigue = (CrewFatigue){0};
     for (unsigned i = 0; i < j->plan.burglars + j->plan.guards; ++i)
     {
         CrewTrack *t = &j->tracks[i];
@@ -708,7 +713,7 @@ int jobInit(Job *j, const JobPlan *plan)
     j->skipped = 0;
     j->selected = 0;
     j->warnings = 0;
-    return lookoutInit(&j->lookout, &j->plan, plan->lookoutSeed) &&
+    return lookoutInit(&j->lookout, &j->plan) &&
            loadFloors(j) && crewInit(&j->crew, &j->scheduler);
 }
 

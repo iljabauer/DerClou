@@ -1,4 +1,5 @@
 #include "police.h"
+#include "random_game.h"
 
 // src/data/datacalc.c: CalcValue, including both signed truncations.
 static int32_t adjust(int32_t value, int32_t limit, int32_t factor, int32_t percent)
@@ -241,7 +242,7 @@ static void searchCar(PoliceReport *r, const PoliceJob *j)
     r->carStrike = capped(r->carStrike + 40);
 }
 
-int policeResolve(PoliceReport *r, const PoliceJob *j)
+int policeEscape(PoliceReport *r, const PoliceJob *j)
 {
     if (!r || !j || !j->building || !j->car || !j->crew || !j->crew->job) return POLICE_INVALID;
     const Crew *c = j->crew;
@@ -256,14 +257,18 @@ int policeResolve(PoliceReport *r, const PoliceJob *j)
     *r = (PoliceReport){.seconds = c->ticks / 3, .flags = c->flags, .carStrike = j->car->strike};
     r->timeLeft = leaveBuilding(r, j);
     r->escape = !r->timeLeft ? POLICE_NOT_ESCAPED : skipChase ? POLICE_ESCAPED : chase(r, j);
-    if (r->escape == POLICE_ESCAPED)
-    {
-        for (int i = 0; i < count; ++i) evidence(r, j, i);
-        review(r, j);
-        investigate(r, j);
-        searchCar(r, j);
-    }
-    else r->caught = 1;
+    r->caught = r->escape != POLICE_ESCAPED;
+    return r->escape;
+}
+
+int policeResolve(PoliceReport *r, const PoliceJob *j)
+{
+    int result = policeEscape(r, j);
+    if (result != POLICE_ESCAPED) return result;
+    for (int i = 0; i < j->crew->job->burglars; ++i) evidence(r, j, i);
+    review(r, j);
+    investigate(r, j);
+    searchCar(r, j);
     return r->escape;
 }
 
@@ -281,7 +286,8 @@ static uint16_t kioskDraw(void *context, uint16_t bound)
     return trace->index < trace->count ? trace->draws[trace->index++] % bound : bound / 2;
 }
 
-static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const GameState *game)
+static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const GameState *game,
+                 uint32_t *rng)
 {
     // Only the quick route has fixed work and no waits or delays.
     enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
@@ -305,7 +311,9 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
                                    1, 6, 1, 4, 0, 6, 0, 6, 5, 168, 74};
     KioskTrace trace = {driver ? team : solo, 0, driver ? sizeof(team) : sizeof(solo)};
     CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = driver}};
-    CrewJob job = {.burglars = driver ? 2 : 1, .tracks = tracks, .randomBelow = kioskDraw, .context = &trace};
+    // Only the standalone SDL comparison fixtures use the recorded draws.
+    CrewJob job = {.burglars = driver ? 2 : 1, .tracks = tracks,
+                   .randomBelow = rng ? gameDrawBelow : kioskDraw, .context = rng ? (void *)rng : &trace};
     // This adapter is only used between missions. Avoid stacking eight actors
     // on top of the evidence review and the story handler on the cartridge.
     static Crew crew;
@@ -354,7 +362,7 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
 
 int policeKiosk(PoliceReport *report, uint16_t ticks)
 {
-    return kiosk(report, ticks, 0, 0);
+    return kiosk(report, ticks, 0, 0, 0);
 }
 
 // plPersonLearns records two crowbar uses against Matt's locks skill. In
@@ -390,15 +398,33 @@ static uint8_t learnedShare(const PoliceReport *report, uint16_t driver)
 int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share)
 {
     if (!driver || !share || !*share || *share >= 100) return POLICE_INVALID;
-    int result = kiosk(report, ticks, driver, 0);
+    int result = kiosk(report, ticks, driver, 0, 0);
     if (result == POLICE_ESCAPED) *share = learnedShare(report, driver);
     return result;
+}
+
+int policeKioskCommit(GameState *game, uint32_t rng)
+{
+    if (!game || !(game->events & GAME_ESCAPED) || game->policeRng || (game->opening && !rng)) return 0;
+    // A staged GameState shares its Opening with the live game. Publish
+    // neither the playback nor the police draws on a rejected attempt.
+    static PoliceReport report;
+    uint32_t next = rng;
+    if (kiosk(&report, game->ticks, game->driver, game->replay.count ? game : 0,
+              game->opening ? &next : 0) != POLICE_ESCAPED || report.caught || report.carFound) return 0;
+    if (game->opening)
+    {
+        game->policeRng = rng;
+        game->opening->rng = next;
+    }
+    return 1;
 }
 
 int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *share)
 {
     if (!game || !(game->events & GAME_ESCAPED) || !share) return POLICE_INVALID;
-    int result = kiosk(report, game->ticks, game->driver, game->replay.count ? game : 0);
+    uint32_t rng = game->policeRng;
+    int result = kiosk(report, game->ticks, game->driver, game->replay.count ? game : 0, rng ? &rng : 0);
     if (result == POLICE_ESCAPED) *share = game->driver ? learnedShare(report, game->driver) : 100;
     return result;
 }

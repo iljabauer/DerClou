@@ -2,6 +2,7 @@
 #include "followup.h"
 #include "observation_ui.h"
 #include "panel.h"
+#include "random_game.h"
 #include "replay_effects.h"
 #include "streets.h"
 #include "travel.h"
@@ -38,6 +39,7 @@ static int arrivalToPub(Campaign *c, const GameState *game)
     unsigned trip = game->trip;
     Arrival a = {c, o};
     campaignInit(c);
+    if (o->rng) c->rng = o->rng;
     c->choices.hotel = o->hotel;
     c->choices.name = o->name;
     c->choices.gludo = o->gludo;
@@ -184,30 +186,27 @@ int chaptersResume(Campaign *c, const GameState *game)
 }
 
 typedef struct {
-    uint16_t seed;
+    uint32_t guests; // Birthday greetings are presentation only.
     int choice;
 } Visit;
 
 static uint16_t draw(void *context, uint16_t limit)
 {
-    Visit *visit = context;
-    visit->seed = (uint16_t)(visit->seed * 25173U + 13849U);
-    return (uint32_t)visit->seed * limit >> 16;
+    return gameDraw(context, limit);
 }
 
-static uint8_t probability(void *context) { return draw(context, 255); }
-static uint8_t guest(void *context) { return draw(context, 10); }
+static uint8_t probability(void *context) { return gameDraw(context, 255); }
+static uint8_t guest(void *context) { return gameDraw(&((Visit *)context)->guests, 10); }
 
 void chaptersTowerSurvey(Campaign *c, int timed)
 {
     // tcDoneSouthhampton charges a journey in each direction. Start the
     // observation clock only once Matt has arrived at the Tower.
     if (!c || !campaignInvestigate(c, CAMPAIGN_TOWER, timed ? 0 : 128, timed ? 0 : 5)) return;
-    Visit visit = {(uint16_t)(c->day ^ c->minute ^ SOUTH), 0};
-    campaignAdvance(c, 560 + draw(&visit, 270));
+    campaignAdvance(c, 560 + gameDraw(&c->rng, 270));
     if (timed) observationVisit(c, CAMPAIGN_TOWER);
     else campaignAdvance(c, 60);
-    campaignEnterSouth(c, draw, &visit);
+    campaignEnterSouth(c, draw, &c->rng);
 }
 
 // Presentation pass only. campaignScene subsequently applies the effects
@@ -259,11 +258,11 @@ static void south(Campaign *c, const FollowupView *view)
     static const NarrativeText menu = {"SouthhamptonMenu", "SOUTHAMPTON",
         "Spazieren gehen\0Schlafen\0Fischen", 0, 3};
     travelScene(SOUTH);
-    if (!c->southStarted) campaignEnterSouth(c, draw, view->context);
+    if (!c->southStarted) campaignEnterSouth(c, draw, &c->rng);
     while (c->phase == CAMPAIGN_SOUTH)
     {
         if (narrativePanel(0, &(NarrativeEvent){NARRATIVE_CHOICE, &menu, 0, 0}) < 0) return;
-        unsigned bits = campaignSouth(c, 180 + draw(view->context, 120));
+        unsigned bits = campaignSouth(c, 180 + gameDraw(&c->rng, 120));
         followupSouth(c, bits, view);
     }
 }
@@ -283,28 +282,38 @@ static uint8_t flightStop(const Campaign *c)
     return campaignTaxi(c, LISSON) ? SABIEN : LONDON_NONE;
 }
 
-static unsigned short interrupt(Campaign *c, unsigned short location, uint32_t scene,
-                                const FollowupView *view)
+static unsigned short interrupt(Campaign *c, unsigned short location, const FollowupView *view,
+                                uint32_t *scene)
 {
+    const NarrativeScene *place = narrativeLocation(location);
+    if (!place) return LONDON_NONE;
+    // Stage the selection until the player accepts the scene. B must
+    // leave a pending interrupt replayable with the same probability.
+    uint32_t rng = c->rng;
+    *scene = narrativeInterrupt(&c->history, place->id, location, probability, &rng);
+    if (!*scene)
+    {
+        c->rng = rng;
+        return location;
+    }
     travelScene(location);
-    streetStoryMusic(scene);
-    int answer = play(c, scene, view);
+    streetStoryMusic(*scene);
+    int answer = play(c, *scene, view);
     if (answer < 0) return LONDON_NONE;
-    return campaignScene(c, scene, location, answer);
+    c->rng = rng;
+    return campaignScene(c, *scene, location, answer);
 }
 
 unsigned short chaptersArrive(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || c->phase != CAMPAIGN_LONDON || campaignPending(c) ||
         location >= LONDON_COUNT) return LONDON_NONE;
-    const NarrativeScene *place = narrativeLocation(location);
-    if (!place) return LONDON_NONE;
-    Visit visit = {(uint16_t)(c->day ^ c->minute ^ location), 0};
+    Visit visit = {c->rng, 0};
     FollowupView view = {display, &visit, guest};
     // PlayStory disables further interrupts until the returned scene finishes.
     // Lisson Grove and Sabien's flat have distinct menus on the walking route.
-    uint32_t scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit);
-    if (scene) location = interrupt(c, location, scene, &view);
+    uint32_t scene;
+    location = interrupt(c, location, &view, &scene);
     if (location == LONDON_ROOM) hotel(c);
     return location;
 }
@@ -312,7 +321,7 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location)
 unsigned short chaptersNext(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || location >= LONDON_COUNT) return LONDON_NONE;
-    Visit visit = {(uint16_t)(c->day ^ c->minute ^ location), 0};
+    Visit visit = {c->rng, 0};
     FollowupView view = {display, &visit, guest};
     if (c->phase == CAMPAIGN_LAST_JOB && location == STARFORD)
     {
@@ -338,16 +347,14 @@ unsigned short chaptersNext(Campaign *c, unsigned short location)
     while (!c->ending && c->phase <= CAMPAIGN_FLIGHT)
     {
         if (c->phase == CAMPAIGN_FLIGHT) location = flightStop(c);
-        const NarrativeScene *place = narrativeLocation(location);
-        if (!place) return LONDON_NONE;
-        uint32_t scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit);
+        uint32_t scene;
+        unsigned next = interrupt(c, location, &view, &scene);
+        if (next == LONDON_NONE) return LONDON_NONE;
         if (!scene)
         {
             if (location == LONDON_ROOM) hotel(c);
             return location;
         }
-        unsigned next = interrupt(c, location, scene, &view);
-        if (next == LONDON_NONE) return LONDON_NONE;
         if (next == location && narrativeScene(scene)->limit == 65535) return next;
         location = next;
     }

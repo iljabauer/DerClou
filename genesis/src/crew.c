@@ -7,18 +7,6 @@
 #define PUNCH_CARD 9528UL
 #define EXHAUST_MAX 240
 
-// xorshift32. Use the high word for the bounded product so even the largest
-// lookout skill * 50 fits without a 64-bit multiply on the 68000.
-uint16_t crewDraw(uint32_t *seed, uint16_t limit)
-{
-    uint32_t x = *seed;
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    *seed = x;
-    return (uint16_t)(((x >> 16) * limit) >> 16);
-}
-
 static uint16_t actionSize(uint8_t type)
 {
     switch (type)
@@ -113,7 +101,7 @@ int crewInit(Crew *c, const CrewJob *j)
 {
     if (!c || !j || !j->tracks || !j->burglars || j->burglars > CREW_BURGLARS ||
         j->guards > CREW_GUARDS || (j->roomCount && !j->rooms) ||
-        (j->clockCount && !j->clocks)) return 0;
+        (j->clockCount && !j->clocks) || (j->fatigue && !j->randomBelow)) return 0;
     for (int i = 0; i < j->clockCount; ++i)
         if (!j->clocks[i].period) return 0;
     for (int i = 0; i < j->burglars + j->guards; ++i)
@@ -215,20 +203,13 @@ static void alert(Crew *c, CrewActor *guard)
     c->flags |= CREW_ALARM | CREW_GUARD;
 }
 
-static uint16_t fatigueDraw(const CrewJob *j, uint16_t limit)
-{
-    CrewFatigue *f = j->fatigue;
-    if (f->randomBelow) return f->randomBelow(j->context, limit);
-    return crewDraw(&f->seed, limit);
-}
-
 // dataappl.c:tcGuyInAction. Only successful steps and USE cost energy.
 static void exert(Crew *c, uint8_t slot)
 {
     CrewFatigue *f = c->job->fatigue;
     if (!f) return;
     f->unable &= (uint8_t)~(1u << slot);
-    if (fatigueDraw(c->job, 15) != 1) return;
+    if (c->job->randomBelow(c->job->context, 15) != 1) return;
     CrewActor *a = c->actors + slot;
     unsigned value = a->exhaustion + (255 - f->condition[slot]) / 90;
     a->exhaustion = value > 255 ? 255 : (uint8_t)value;
@@ -251,7 +232,7 @@ static void waitTick(Crew *c, uint8_t slot)
         f->exhausted |= bit;
     f->unable |= bit;
     // tcGuyIsWaiting applies max(10, state) even when the roll misses.
-    unsigned recovery = fatigueDraw(c->job, 4) == 1 ? f->condition[slot] / 10 : 0;
+    unsigned recovery = c->job->randomBelow(c->job->context, 4) == 1 ? f->condition[slot] / 10 : 0;
     if (recovery < 10) recovery = 10;
     a->exhaustion = a->exhaustion > recovery ? (uint8_t)(a->exhaustion - recovery) : 0;
 }

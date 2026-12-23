@@ -2,6 +2,29 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B2 — Saved gameplay randomness — 2026-12-23
+
+- Missions, lookouts, fatigue, police, travel, observations and trade use
+  the [saved xorshift32 sequence](PASSWORDS.md). A job takes a copy and
+  commits it at settlement. Reopening its report, editing, previewing
+  prices and letting the music play leave the next draw unchanged.
+- `python3 -B genesis/tests/validate.py -j 7` passed (`validation-bwrjjwvt`).
+  Host tests compared subsequent draws across restore. At 50/60 Hz GX
+  checked nine kiosk outcomes and cold restores, warning at tick 2069,
+  forced rest, both endings and alternate routes. The zoom route reached
+  £110 at 15:01 (state `1e5f1329`) and finished Tante Emma at 18:15
+  (`0ca4739e`). BlastEm needed the full undo pause to retain the last step;
+  its passwords now match GX. Job nine took 124 characters.
+- Justin waits five seconds at Old Curiosity on the solo route to avoid
+  a later Starford radio alarm. Sabien's route keeps the earlier plan.
+  Profi SDL matched all nine comparison scenes and the Crown route.
+  Desktop libc draws differ; controlled lookout playback also passed.
+- ROM SHA-256 `89a0f559be50fc8e4c3fe05bb666ccc4036da9bbd07717c8531d4f561804aebf`;
+  2,590,328 bytes linked, 2,621,440 padded, 1,603,976 free before padding.
+  Work RAM: 30,656 static, 19,760 minimum free heap, estimated stack
+  2,232/2,228 bytes at 60/50 Hz. VRAM layout unchanged. Physical hardware
+  remains untested. Next: B3, resident movement and interrupted waiting.
+
 ## B1 — Campaign history and passwords — 2026-12-23
 
 - The London handoff carries visits, replies, actual hires, stock and the

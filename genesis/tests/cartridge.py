@@ -76,7 +76,7 @@ def read_route():
 
 
 def read_symbols(path):
-    names = {'zoomPlan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType'}
+    names = {'zoomPlan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType', 'row'}
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
@@ -368,6 +368,7 @@ def playback(game, route):
     game.expect(PLAY, end, 'last frame before result')
     game.frames(1)
     game.expect(RESULT, result, f'result frame {frames}')
+    game.frames(6)  # allow the one-time police calculation to finish
     return frames
 
 
@@ -600,8 +601,9 @@ def adventure(game, route, title):
         game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>I', data, 512)[0] == 129 and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 892), 'Maloya visit at 14:52')
+    check(struct.unpack_from('>III', data, 512) == (110, 159, 98) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 901), 'Maloya visit at 15:01')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x1e5f1329, 'wrong police and sale draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
     code = password(game)
@@ -630,7 +632,8 @@ def second_job(game, code, title, expected=None):
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1094), 'second job date/time')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1095), 'second job date/time')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x0ca4739e, 'wrong second job draw count')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
@@ -644,6 +647,11 @@ def second_job(game, code, title, expected=None):
 def hotel_cursor(game, title, code):
     enter(game, code)
     restored = campaign(game)
+    # Let the score advance while the player idles at the hotel.
+    row = ram_bytes(game, 'row', 4)
+    game.frames(game.hz * 3)
+    check(row != ram_bytes(game, 'row', 4), 'music stalled at the hotel')
+    same_campaign(restored, campaign(game), 'music and idle time')
     room = game.screen()
     # The hotel backdrop is static. A redundant scene load blanks several
     # frames, which is invisible to a single screenshot after the menu settles.

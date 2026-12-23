@@ -8,6 +8,7 @@
 #include "london.h"
 #include "narrative.h"
 #include "organize.h"
+#include "kiosk_result.h"
 #include "panel.h"
 #include "plan.h"
 #include "starford.h"
@@ -47,12 +48,12 @@ static unsigned short postJob(const char rows[10][41])
         if (key == 'D' || y == 3) check(rows[y][1] == '>', "sailor selection");
     }
     else if (left == 2)
-        check(strstr(rows[0], "HEHLER") && strstr(rows[2], "Maloya") && strstr(rows[6], "$190") &&
-              strstr(rows[7], "62%") && strstr(rows[7], "$117"), "dealer quote");
+        check(strstr(rows[0], "HEHLER") && strstr(rows[2], "Maloya") && strstr(rows[6], "$159") &&
+              strstr(rows[7], "62%") && strstr(rows[7], "$98"), "dealer quote");
     else if (left == 1)
-        check(strstr(rows[0], "ABRECHNUNG") && strstr(rows[4], "$190") && strstr(rows[5], "$73") &&
-              strstr(rows[6], "$117"), "payout");
-    else check(strstr(rows[0], "HOTELZIMMER") && strstr(rows[2], "$129") && strstr(rows[3], "$0"), "hotel");
+        check(strstr(rows[0], "ABRECHNUNG") && strstr(rows[4], "$159") && strstr(rows[5], "$61") &&
+              strstr(rows[6], "$98"), "payout");
+    else check(strstr(rows[0], "HOTELZIMMER") && strstr(rows[2], "$110") && strstr(rows[3], "$0"), "hotel");
     return key == 'S' ? PAD_START : key == 'D' ? PAD_DOWN : PAD_A;
 }
 
@@ -102,7 +103,7 @@ static void kiosk(GameState *game, Plan *plan)
         for (int j = 0; j < steps[i][1]; ++j) check(planRecord(plan, steps[i][0]), "kiosk route");
     replayStart(&replay);
     while (!replayFrame(&replay, plan, 60)) check(replay.actor.ticks <= 215, "replay timeout");
-    check(atCar(&replay.actor) && gameFinish(game, replay.actor.loot, replay.actor.ticks), "escape");
+    check(atCar(&replay.actor) && kioskFinishQuick(game, replay.actor.loot, replay.actor.ticks), "escape");
 }
 
 static int adventure(const char *buttons)
@@ -113,6 +114,8 @@ static int adventure(const char *buttons)
     Plan plan;
     GameState game;
     gameNew(&game);
+    Opening opening;
+    game.opening = &opening;
     if (!travel(&game)) return 0;
     if (test) check(game.minute == 627 && game.location == LONDON_PUB, "pub at 10:27");
     travelScene(LONDON_PUB);
@@ -134,9 +137,9 @@ static int adventure(const char *buttons)
     if (test)
     {
         check(!*post && gameValid(&game) && (game.events & GAME_CLEARED) && (game.events & GAME_SETTLED) &&
-              game.day == 712897 && game.minute == 892 && game.share == 62 && !game.loot && game.money == 129,
-              "settlement at 14:52");
-        printf("Police %s: 10:22 Matt 26, Justin 15, Fiat 90; 14:52 GBP 117 (62%%), balance GBP 129\n", buttons);
+              game.day == 712897 && game.minute == 901 && game.share == 62 && !game.loot && game.money == 110 &&
+              opening.rng == 0x1e5f1329UL, "settlement at 15:01");
+        printf("Police %s: 10:22 Matt 26, Justin 15, Fiat 90; 15:01 GBP 98 (62%%), balance GBP 110\n", buttons);
     }
     post = NULL;
     return 1;

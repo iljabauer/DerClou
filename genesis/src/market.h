@@ -70,15 +70,15 @@ void marketRestock(MarketShop *shop, uint8_t burglary); // tcDone1st..7thBurglar
 // Current car states indexed by id - MARKET_CAR, or null for factory data.
 int marketDeadlock(const MarketShop *shop, const uint8_t *states, uint32_t money, uint32_t unsoldValue);
 
-// Tool purchase price = marketTool(id)->value. Supply the same raw draw for
-// preview and sale. SDL's max macro draws twice for tools worth >= 2; use the
-// second draw. Car state and Marc's Known can change after initialization.
-uint16_t marketToolOffer(uint16_t id, uint32_t draw); // 0 for hand/foot or invalid
+// Tool purchase price = marketTool(id)->value. Preview the next sale on a
+// copy of the sequence; only a successful sale advances the caller's state.
+int marketCanSellTool(uint16_t id);
+uint16_t marketToolOffer(uint16_t id, uint32_t rng); // 0 for hand/foot or invalid
 uint16_t marketCarPrice(uint16_t id, uint8_t state);
 uint16_t marketCarOffer(uint16_t id, uint8_t state, uint8_t marcKnown);
 enum { MARKET_OK, MARKET_INVALID, MARKET_SOLD_OUT, MARKET_NO_MONEY, MARKET_NOT_OWNED };
 int marketBuy(MarketShop *shop, uint32_t *money, uint16_t id, uint8_t carState);
-int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t draw);
+int marketSellTool(MarketShop *shop, uint32_t *money, uint16_t id, uint32_t *rng);
 int marketSellCar(MarketShop *shop, uint32_t *money, uint16_t id, uint8_t state, uint8_t marcKnown);
 
 // JOIN = available for organization, CREW = selected (joined_by). FILE is
@@ -111,7 +111,7 @@ typedef struct {
     uint8_t draws[MARKET_TYPES], rates[MARKET_TYPES]; // UINT8_MAX draw = no pending quote
 } MarketVisit;
 int marketVisit(MarketVisit *visit, const MarketDealer *dealer, const uint32_t *loot,
-                uint32_t day, uint16_t minute); // returns number of listed items
+                uint32_t *rng); // returns number of listed items
 MarketQuote marketVisitQuote(MarketVisit *visit, const MarketContacts *contacts, uint8_t lootIndex);
 MarketQuote marketQuote(const MarketContacts *contacts, uint16_t location, uint8_t type, uint32_t draw);
 uint32_t marketLootOffer(uint32_t value, uint8_t rate);

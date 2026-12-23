@@ -1,4 +1,5 @@
 #include "travel.h"
+#include "campaign.h"
 #include "london.h"
 #include "opening.h"
 #include "panel.h"
@@ -325,7 +326,7 @@ int travel(GameState *game)
     if (!gameValid(game) || (game->events & GAME_ACCEPTED)) return 0;
     static Opening pendingOpening; // Keep the visit counters off the 68000 stack.
     Trip trip = {.clock = *game};
-    pendingOpening = (Opening){0};
+    pendingOpening = (Opening){.rng = CAMPAIGN_INITIAL_RNG};
     trip.clock.opening = &pendingOpening;
     int previous = LONDON_STATION, here = LONDON_STATION;
     while (here != CANCEL)

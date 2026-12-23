@@ -85,6 +85,7 @@ static void signals(void)
 static unsigned effortRolls, restRolls;
 static uint16_t fatigueDraw(void *context, uint16_t limit)
 {
+    if (limit > 15) return limit - 1; // patrol and radio
     assert(!context && (limit == 15 || limit == 4));
     if (limit == 15) ++effortRolls;
     else ++restRolls;
@@ -96,8 +97,9 @@ static void fatigue(void)
     // At exactly 240, GO succeeds. tcGuyInAction adds (255-state)/90
     // on a roll of 1; only the first three actors must sit out tick 2.
     reset(4, 1);
-    CrewFatigue f = {.condition = {75, 76, 165, 166}, .randomBelow = fatigueDraw};
+    CrewFatigue f = {.condition = {75, 76, 165, 166}};
     job.fatigue = &f;
+    job.randomBelow = fatigueDraw;
     for (unsigned i = 0; i < 5; ++i) add(i, CREW_GO, 2, CREW_RIGHT, 0);
     assert(crewInit(&crew, &job));
     CrewActor *a = crew.actors;
@@ -114,6 +116,7 @@ static void fatigue(void)
 
     reset(2, 0);
     job.fatigue = &f;
+    job.randomBelow = fatigueDraw;
     f.condition[0] = 149;
     add(0, CREW_WAIT_SIGNAL, 1, 9802, 0);
     add(1, CREW_SIGNAL, 3, 9801, 0);
@@ -159,11 +162,18 @@ static int work(void *ctx, Crew *c, uint8_t slot)
     return CREW_OK;
 }
 
+static uint16_t miss(void *ctx, uint16_t limit)
+{
+    assert(ctx == &door);
+    return limit - 1;
+}
+
 static void cooperation(void)
 {
     reset(3, 0);
-    CrewFatigue f = {.seed = 1, .condition = {166, 75, 75}};
+    CrewFatigue f = {.condition = {166, 75, 75}};
     job.fatigue = &f;
+    job.randomBelow = miss;
     door = CREW_WIRED;
     job.context = &door;
     job.inspect = inspect;

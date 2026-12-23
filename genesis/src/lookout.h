@@ -14,20 +14,18 @@ typedef struct
     uint8_t mood, fled;          // last sample and latched PLAYER_FLUCHT
     uint8_t quietMask;           // subset of this tick's warnings detecting CREW_QUIET
 
-    // Optional bounded draws for replaying a trace. Leave null for the local
-    // generator. Never point these at JobPlan's patrol/radio/police stream.
+    // Same sequence as the rest of the job. Tests can supply an SDL trace.
     uint16_t (*randomBelow)(void *context, uint16_t exclusive);
     void *context;
-    uint32_t seed, ticks;
+    uint32_t ticks;
     uint32_t waitTicks[CREW_BURGLARS], workTicks[CREW_BURGLARS];
     uint16_t flags;
     uint8_t baseMood, skill[CREW_BURGLARS];
     uint8_t radio, nerves[CREW_BURGLARS], known[CREW_BURGLARS];
 } Lookout;
 
-// After jobInit, pass &world->plan (resolved people), and the same independent
-// seed on every replay of the plan. Returns zero for an incomplete roster.
-int lookoutInit(Lookout *s, const struct JobPlan *plan, uint32_t seed);
+// Pass the active plan with resolved people and draw context.
+int lookoutInit(Lookout *s, const struct JobPlan *plan);
 
 // PLAND.TXT PLAYER_RADIO_1 (team) and PLAYER_RADIO_2 (one burglar).
 // Manual calls count as evidence. They don't send a planned signal, advance

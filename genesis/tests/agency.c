@@ -49,7 +49,7 @@ void panelShow(void)
     if (strstr(rows[0], "Mary / Werkzeuge"))
     {
         assert(strstr(rows[2], "Dietrich"));
-        if (!toolPages) assert(strstr(rows[3], "$16") && strstr(rows[6], "Schl" OE "sser") && strstr(rows[6], "100"));
+        if (!toolPages) assert(strstr(rows[3], "$17") && strstr(rows[6], "Schl" OE "sser") && strstr(rows[6], "100"));
         else assert(strstr(rows[4], "Mauertor") && strstr(rows[4], "00:20"));
         ++toolPages;
     }
@@ -131,9 +131,11 @@ static void commerce(void)
     assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
     trade(&c, "ACABB");
     assert(c.wallet.money == 18 && !marketHas(&c.shop.owned, 9510));
+    assert(c.rng == 0xe02e553eUL); // two rolls from Mary's max macro
     trade(&c, "DA" "CA" "CDDDABB"); // sell 1940 Fiat for 421 and buy 1936 Fiat for 260
     assert(c.wallet.money == 179 && marketHas(&c.shop.owned, 14) && marketHas(&c.shop.stock, 15));
     assert(c.minute == 543 + 18 + 108 + 7 + 9);
+    assert(c.rng == 0xe02e553eUL); // car prices are deterministic
     c.share = 53;
     campaignRetain(&c, 9602, 190);
     Campaign before = c;
@@ -143,19 +145,20 @@ static void commerce(void)
     assert(!memcmp(&c, &before, sizeof c));
     afraid = 0;
     trade(&c, "UAABB"); // Parker refuses cash
-    assert(declined && c.loot[2] == 190);
+    assert(declined && c.loot[2] == 190 && c.rng == 0x7bb98f3aUL);
     trade(&c, "DDAAABB"); // Maloya, one sale even with an extra press
     assert(narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)) == 1);
-    assert(!c.loot[2] && c.wallet.stolen == 178 && c.wallet.myStolen == 94 && result == 1);
-    assert(c.wallet.money == 273 && empty);
+    assert(!c.loot[2] && c.wallet.stolen == 154 && c.wallet.myStolen == 81 && result == 1);
+    assert(c.wallet.money == 260 && empty);
     campaignRetain(&c, 9633, 255);
     campaignRetain(&c, 9603, 255);
     trade(&c, "DDDAAABB"); // Pooly: common and named jewels at one frozen rate
-    assert(c.wallet.stolen == 178 + 2 * 234 && c.wallet.myStolen == 94 + 2 * 124);
+    assert(c.wallet.stolen == 154 + 2 * 255 && c.wallet.myStolen == 81 + 2 * 135);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 40);
     campaignRetain(&c, 9607, 100000);
     trade(&c, "UAABB"); // Parker buys historical art
-    assert(!c.loot[7] && c.wallet.money == 46246 && c.wallet.stolen == 86920 && c.wallet.myStolen == 46067);
+    assert(!c.loot[7] && c.wallet.money == 52906 && c.wallet.stolen == 99487 && c.wallet.myStolen == 52727);
+    assert(c.rng == 0xf989d237UL);
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
     trade(&c, "DDABB");
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
@@ -193,6 +196,7 @@ static void explanations(void)
     agencyVisit(&c, LONDON_PARKING);
     assert(!*script && carPages == 2 && c.minute == before + 9 + 7);
     assert(marketHas(&c.shop.owned, 14) && c.wallet.money == 9983 - 260);
+    assert(c.rng == CAMPAIGN_INITIAL_RNG); // tool and car previews, fixed purchases
 }
 
 static void shops(void)

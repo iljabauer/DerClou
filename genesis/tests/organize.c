@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "campaign.h"
 #include "london.h"
 #include "market.h"
 #include "organize.h"
@@ -54,7 +55,7 @@ void panelShow(void)
     {
         assert(scene == LONDON_TOOLS);
         if (strstr(rows[2], "Batterie"))
-            assert(strstr(rows[3], "$19") && !strstr(rows[1], "/")); // draw 159, not the £20 purchase price
+            assert(strstr(rows[3], "$19") && !strstr(rows[1], "/")); // next offer on a £20 battery
         if (strstr(rows[1], "4/4")) assert(strstr(rows[6], "Holzkiste"));
         ++toolPages;
     }
@@ -116,7 +117,7 @@ static GameState prepareTrip(const char *keys, int commit, unsigned char trip)
 {
     GameState game;
     gameNew(&game);
-    route = (Opening){0};
+    route = (Opening){.rng = CAMPAIGN_INITIAL_RNG};
     game.opening = &route;
     assert(gameAdvance(&game, 77) && gamePub(&game, trip) && gameAccept(&game));
     assert(game.minute == 660 && game.money == gameTripMoney(trip) + 15u);
@@ -127,7 +128,7 @@ static GameState prepareTrip(const char *keys, int commit, unsigned char trip)
     held = PAD_A;
     repeat = 2;
     assert(organize(&game) == commit && !*script && gameValid(&game));
-    if (!commit) assert(!memcmp(&game, &original, sizeof(game)));
+    if (!commit) assert(!memcmp(&game, &original, sizeof(game)) && route.rng == CAMPAIGN_INITIAL_RNG);
     else
     {
         assert(gameKioskTools(game.tools) || warnings);
@@ -149,6 +150,7 @@ int main(void)
     prepare("DDAA" "SSB", 0);
     assert(!warnings);
     prepare("AABSB", 0);
+    prepare("AACABB", 0); // draft sale cancelled with the rest of the organization
     prepare("AABAASB", 0);
     prepare("AABAA" "ACCABB", 0); // sell the car then cancel the whole draft
 
@@ -164,16 +166,24 @@ int main(void)
            route.visits[LONDON_PARKING] == 1 && !route.visits[LONDON_TAXI]);
     settle(&game); // no escape yet
     assert(gameFinish(&game, 190, 215));
+    GameState standalone = game;
+    standalone.opening = NULL;
+    script = "B";
+    settle(&standalone);
+    assert(!*script && standalone.loot == 190);
+    assert(gameClear(&game, 62, 262)); // post-investigation share for Justin
     script = "UAB"; // Parker refuses money, leave the loot intact
     settle(&game);
     assert(refused && !*script && game.money == 12 && game.loot == 190);
     assert(!route.dealer && !route.rate);
-    script = "AA"; // Maloya: 175 gross, 92 for Matt
+    assert(game.opening->rng == CAMPAIGN_INITIAL_RNG);
+    script = "DUAA"; // compare Pooly, return to Maloya: 168 gross, 104 for Matt
     settle(&game);
-    assert(!*script && result == 1 && !game.loot && game.money == 104 && gameValid(&game));
+    assert(!*script && result == 1 && !game.loot && game.money == 116 && gameValid(&game));
+    assert(game.opening->rng == 0x510c4619UL && game.opening->rate == 226);
     settle(&game);
-    assert(result == 1 && game.money == 104);
     assert(route.dealer == LONDON_MALOYA && route.visits[route.dealer] == 1);
+    assert(result == 1 && game.money == 116 && game.opening->rng == 0x510c4619UL);
 
     // Cancel crowbar info, finish axe info with Start, buy the axe. Switch
     // with C, sell with Start, then read the crowbar text to the end with A.
@@ -181,12 +191,14 @@ int main(void)
     assert(crowbarInfo == 2 && axeInfo == 1 && toolPages == 4 && !soldOut);
     assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && !gameRelation(&game, GAME_HAS, 9504));
     assert(game.money == 12 && game.minute == 819 + 18);
+    assert(game.opening->rng == 0xe02e553eUL);
 
     // After buying the crowbar, inspect a battery and an unaffordable Fiat.
     // B returns to stock. Start still selects the gifted car in the owned list.
     game = prepare("AADSABB" "AA" "ACDDDSAB" "CCS" "S", 1);
     assert(toolPages == 5 && carPages == 2 && !broke);
     assert(game.minute == 819 && game.money == 12 && gameRelation(&game, GAME_HAS, GAME_FIAT));
+    assert(game.opening->rng == CAMPAIGN_INITIAL_RNG);
 
     // Duplicate and unaffordable purchases; sell and rebuy the crowbar.
     game = prepare("AAADACACDDDAB" "ADA" "AA" "A", 1);
@@ -196,6 +208,7 @@ int main(void)
     script = "DAA"; // Pooly: 143 gross, 14 for Matt
     settle(&game);
     assert(!*script && result == 2 && game.money == 26 && gameValid(&game));
+    assert(game.opening->rng == 0x7bb98f3aUL && game.opening->rate == 193);
     assert(marketDealer(route.dealer)->person == MARKET_POOLY && route.visits[route.dealer] == 1);
 
     // Replace Justin with Maloya. Both job offers survive organization.
@@ -205,9 +218,10 @@ int main(void)
 
     // Sell the gifted car and purchase the 1936 Fiat. Undo the trades from
     // the job menu, keeping the driver. Buy a pair of gloves as well.
-    game = prepare("AAB" "AUA" "ACCACCDDDACCA" "C" "AAUAB" "AA" "A", 1);
+    game = prepare("AACACDDDAB" "AUA" "ACCACCDDDACCA" "C" "AAUAB" "AA" "A", 1);
     assert(soldCar && boughtCar && game.driver == 9851);
     assert(game.money == 10 && game.minute == 828 && gameRelation(&game, GAME_HAS, 9506));
+    assert(game.opening->rng == CAMPAIGN_INITIAL_RNG); // resetting also undoes the draft tool sale
 
     // With Justin and the Fiat, Start warns about an incomplete tool set.
     // B cancels the warning; a separate B discards the draft.

@@ -8,8 +8,24 @@ import struct
 
 import cartridge as gx
 from cartridge import check
-from crown import SOUTHAMPTON, addresses, ram
+from crown import addresses, ram
 from longplay import Finale, console, taps, world_offset
+
+
+# V2 Southampton, before surveying the Tower. The saved sequence gives Matt
+# one false warning at tick 2069, before the guard spots the crew.
+LOOKOUT = ('FSMCAB5GSAAAJ2JAAAAAUP4SLSUT4W4XC3L3U4L5L6JJCSPSGTFL6Z2QW3BEDCN659999UEQ'
+           'JTEJAGLCJBZCGEYT4A9JUAFEYAWSH9AXAH92ZKG26RUVK5FKCC2TJ7GRHX7B7AUL')
+
+
+def check_rng(plan, live, *, settled=False):
+    # 68000 Job.plan starts at 788; its last longword is the replay RNG.
+    job, = struct.unpack('>I', ram(plan.game, plan.world + 828, 4))
+    saved, = struct.unpack_from('>I', gx.campaign(plan.game), 886)
+    expected = live if settled else 0x000008c2
+    check((job, saved) == (live, expected),
+          f'tick {plan.ticks()}: expected job/campaign RNG {live:08x}/{expected:08x}, '
+          f'got {job:08x}/{saved:08x}')
 
 
 def hud(frame, font, column, row, text):
@@ -24,16 +40,19 @@ def hud(frame, font, column, row, text):
 
 
 def encouragement(game, title, world, glyphs):
-    gx.enter(game, SOUTHAMPTON)
+    gx.enter(game, LOOKOUT)
     plan = Finale(game, world, False)
     plan.wait(90)
+    check_rng(plan, 0)
     # Campaign.contacts.people[4] is Herbert Briggs (9805); Known is
     # the byte after his two-byte capability.
     check(gx.campaign(game)[296] == 120, 'unexpected initial Briggs sympathy')
     taps(game, 'SU')
     paused = plan.ticks()
+    sequence = ram(game, world + 828, 4)
     game.frames(game.hz)
     check(plan.ticks() == paused, 'clock advanced in radio menu')
+    check(ram(game, world + 828, 4) == sequence, 'radio menu consumed gameplay draws')
     hud(game.screen(), glyphs, 1, 1, 'Funken an alle')
     taps(game, 'B', wait=25)
     check(ram(game, plan.clock + 10, 2) == bytes(2), 'cancel sent a radio call')
@@ -50,10 +69,13 @@ def encouragement(game, title, world, glyphs):
     check(gx.campaign(game)[296] == 120, 'committed radio effects before settlement')
     game.frames(300, 'c')
     check(plan.ticks() == 91 and gx.campaign(game)[296] == 96, 'missing Gludo penalty')
+    check_rng(plan, 0xec0bbbde, settled=True)
     taps(game, 'A15')
+    before = gx.campaign(game)
     code = gx.password(game)
     taps(game, 'B')
     gx.enter(game, code)
+    gx.same_campaign(before, gx.campaign(game), 'radio restore')
     check(gx.campaign(game)[864] == 4 and gx.campaign(game)[296] == 96, 'lost radio penalty')
     taps(game, 'B')
     check(game.screen() == title, 'radio route did not return to title')
@@ -67,7 +89,7 @@ def run(core, rom, symbols, hz):
     pending, = addresses(symbols, 'pending')
     with console(core, rom, symbols, hz) as (game, title):
         encouragement(game, title, world_offset(symbols), glyphs)
-        gx.enter(game, SOUTHAMPTON)
+        gx.enter(game, LOOKOUT)
         world = world_offset(symbols)
         plan = Finale(game, world, False)
         plan.wait(180)
@@ -78,6 +100,7 @@ def run(core, rom, symbols, hz):
         plan.wait(2250)
         taps(game, 'CA')
         plan.wait(1620)
+        check_rng(plan, 0)
         game.tap('start', wait=20)
 
         def advance(tick):
@@ -92,6 +115,17 @@ def run(core, rom, symbols, hz):
         before = advance(2050)
         hud(before, glyphs, 11, 0, 'Herbert Briggs')
         hud(before, glyphs, 1, 7, 'Stimmung  158')
+        # A single 32x update can include the following tick as well.
+        for _ in range(hz * 2):
+            if plan.ticks() >= 2069:
+                break
+            game.frames(1, 'c')
+        tick = plan.ticks()
+        check(tick in (2069, 2070), f'missed lookout warning: tick {tick}')
+        check_rng(plan, 0xe4b01bf1 if tick == 2069 else 0xbe2c4af4)
+        # Job.lookout starts with deviation seconds and the warning count.
+        check(struct.unpack('>IH', ram(game, world + 1860, 6)) == (76, 1),
+              f'expected one false warning by tick {tick}')
         warning = advance(2090)
         hud(warning, glyphs, 3, 2, 'Achtung, Leute! Ich glaube,')
         hud(warning, glyphs, 3, 3, 'hier stimmt etwas nicht!')
@@ -122,8 +156,10 @@ def run(core, rom, symbols, hz):
         hud(flight, glyphs, 1, 5, 'hauen wir ab...')
         state = struct.unpack('>IIH7xB', ram(game, plan.clock, 18))
         check(state == (2175, 720, 0x2021, 1), f'unexpected emergency flight: {state}')
+        check_rng(plan, 0x762f7a49)
         check(gx.campaign(game)[864] == 3, 'settled before confirmation')
         game.tap('a', wait=90)
+        check_rng(plan, 0x762f7a49, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
         print(f'{hz} Hz: empty planner on return, Matt warning, mood 158 to 121, '
               'siren, emergency flight at 2175 and Starford OK')

@@ -4,8 +4,7 @@
 
 static uint16_t draw(Lookout *s, uint16_t limit)
 {
-    if (s->randomBelow) return s->randomBelow(s->context, limit);
-    return crewDraw(&s->seed, limit);
+    return s->randomBelow ? s->randomBelow(s->context, limit) : 0;
 }
 
 static void deviation(Lookout *s, uint32_t seconds)
@@ -49,10 +48,10 @@ static uint8_t teamMood(const Lookout *s, uint32_t time)
     return mood > 255 ? 255 : (uint8_t)mood;
 }
 
-int lookoutInit(Lookout *s, const JobPlan *plan, uint32_t seed)
+int lookoutInit(Lookout *s, const JobPlan *plan)
 {
     if (!s || !plan || !plan->burglars || plan->burglars > CREW_BURGLARS) return 0;
-    *s = (Lookout){.seed = seed ? seed : 1};
+    *s = (Lookout){.context = plan->context, .randomBelow = plan->randomBelow};
     s->radio = (plan->tools & (1UL << (9527 - MARKET_TOOL))) != 0;
     unsigned sum = 0;
     for (unsigned i = 0; i < plan->burglars; ++i)

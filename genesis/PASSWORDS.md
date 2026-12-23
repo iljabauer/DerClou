@@ -36,6 +36,15 @@ The dealer index records the actual kiosk sale. The 32-bit gameplay state
 must be nonzero. Table order, compression defaults and field widths are
 part of the format: version changes must retain a decoder for older codes.
 
+The initial state is `0x9e3779b9`. Each gameplay draw advances xorshift32
+once (left 13, right 17, left 5); the high word times the exclusive limit,
+shifted right 16, gives the result. Even a limit of one uses a draw.
+Burglary playback starts from a copy and commits it with the result, including
+the police investigation. Viewing the report again, editing, listening to
+music and comparing shop items leave the saved sequence intact. A dealer
+visit rolls for each offered category, including categories the dealer refuses.
+An older V2 code keeps its stored state; future outcomes follow the new rules.
+
 When adding persistent state, update the size bound, codec, host
 round-trip and invalid-input cases in `tests/chapters.c`, and the 68000
 layout and pad routes in `tests/`. Test both refresh rates. A fresh game

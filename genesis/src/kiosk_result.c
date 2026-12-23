@@ -1,6 +1,16 @@
 #include "kiosk_result.h"
 #include "police.h"
 
+int kioskFinishQuick(GameState *game, uint16_t loot, uint16_t ticks)
+{
+    if (!game) return 0;
+    GameState next = *game;
+    if (!gameFinish(&next, loot, ticks) ||
+        !policeKioskCommit(&next, game->opening ? game->opening->rng : 0)) return 0;
+    *game = next;
+    return 1;
+}
+
 int kioskFinishPlan(GameState *game, const Job *world)
 {
     if (!game || !world || !(game->events & GAME_ORGANIZED) || (game->events & GAME_ESCAPED)) return 0;
@@ -46,11 +56,9 @@ int kioskFinishPlan(GameState *game, const Job *world)
     // A finished track can still lose the car chase or be betrayed during
     // questioning. Losing the only car also deadlocks this opening job.
     // Resolve before consuming access, time or awarding either item.
-    static PoliceReport report;
     GameState next = *game;
-    uint8_t share;
     if (!gameStageReplay(&next, cash, crew->ticks, &replay) ||
-        policeKioskResult(&report, &next, &share) != POLICE_ESCAPED || report.caught || report.carFound) return 0;
+        !policeKioskCommit(&next, plan->rng)) return 0;
     *game = next;
     return 1;
 }

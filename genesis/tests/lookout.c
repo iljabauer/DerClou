@@ -2,6 +2,7 @@
 #include "lookout.h"
 #include "job.h"
 #include "campaign.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -57,7 +58,7 @@ static void start(const Roll *rolls, unsigned count)
 {
     assert(!remaining && !misses);
     assert(crewInit(&crew, &job));
-    assert(lookoutInit(&state, &plan, 42));
+    assert(lookoutInit(&state, &plan));
     script = rolls;
     remaining = count;
     state.randomBelow = scripted;
@@ -349,14 +350,17 @@ static void replay(void)
     add(0, CREW_WAIT, 6000, 0);
     for (unsigned run = 0; run < 2; ++run)
     {
-        assert(crewInit(&crew, &job) && lookoutInit(&state, &plan, 42));
-        assert(!state.randomBelow && !state.warningCount && !state.deriTime && !state.fled);
+        plan.rng = 42;
+        plan.context = &plan.rng;
+        plan.randomBelow = gameDrawBelow;
+        assert(crewInit(&crew, &job) && lookoutInit(&state, &plan));
+        assert(state.randomBelow && !state.warningCount && !state.deriTime && !state.fled);
         until(1129);
         assert(step() == 1 && state.deriTime == 47);
         until(6001);
-        assert(state.warningCount == 1 && state.seed == 548281309 && !crew.flags);
+        assert(state.warningCount == 1 && plan.rng == 548281309 && !crew.flags);
     }
-    assert(lookoutInit(&state, &plan, 0));
+    assert(lookoutInit(&state, &plan));
     state.callValue = 500;
     state.warningCount = 1;
     crew.ticks = 6015;
@@ -364,12 +368,12 @@ static void replay(void)
     state.callValue = -500;
     crew.ticks += 15;
     assert(lookoutClock(&state, &crew) && !state.mood);
-    assert(lookoutInit(&state, &plan, 0));
+    assert(lookoutInit(&state, &plan));
     crew.ticks = UINT32_MAX;
     state.deriTime = 1;
     assert(!lookoutClock(&state, &crew) && state.mood == 158);
     plan.people[0] = NULL;
-    assert(!lookoutInit(&state, &plan, 1));
+    assert(!lookoutInit(&state, &plan));
 }
 
 int main(void)

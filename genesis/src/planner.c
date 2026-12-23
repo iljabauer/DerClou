@@ -84,7 +84,11 @@ static int restart(Planner *p, int replay)
     JobPlan plan = *p->config;
     bind(p);
     plan.tracks = p->job->tracks;
-    if (!replay) plan.randomBelow = 0; // editing must not consume campaign rolls
+    if (!replay)
+    {
+        plan.rng = 0;
+        plan.randomBelow = 0;
+    }
     if (!jobInit(p->job, &plan)) return 0;
     p->job->selected = p->slot;
     if (replay)

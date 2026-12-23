@@ -2,15 +2,6 @@
 
 _Static_assert(sizeof(Mission) <= 640, "mission RAM budget");
 
-// Replay and police share a local sequence. Planning/undo disables draws;
-// cancellation doesn't advance any persistent random state.
-static uint16_t draw(void *context, uint16_t exclusive)
-{
-    Mission *m = context;
-    m->seed = (uint16_t)(m->seed * 25173u + 13849u);
-    return (uint16_t)(((uint32_t)m->seed * exclusive) >> 16);
-}
-
 static int eligible(const Campaign *c, const CampaignCrew *crew)
 {
     const CampaignCrew *forced = campaignForced(c);
@@ -27,7 +18,7 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
 {
     if (!m) return 0;
     m->ready = 0;
-    if (!c || !crew || c->ending) return 0;
+    if (!c || !crew || c->ending || !c->rng) return 0;
     m->crew = *crew;
     if (!m->crew.people[0])
     {
@@ -44,9 +35,8 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
     if (!b || !car || !eligible(c, &m->crew) || m->crew.people[0] != MARKET_MATT) return 0;
     m->car = *car;
     m->retained = m->discarded = 0;
-    m->seed = (uint16_t)(c->day ^ (c->minute * 257UL) ^ crew->building);
-    m->plan = (JobPlan){.tracks = m->slots, .tools = c->shop.owned.tools, .lookoutSeed = m->seed,
-                        .uncertainty = (uint8_t)(255 - b->exactlyness), .context = m, .randomBelow = draw};
+    m->plan = (JobPlan){.tracks = m->slots, .tools = c->shop.owned.tools, .rng = c->rng,
+                        .uncertainty = (uint8_t)(255 - b->exactlyness)};
     unsigned count = 0;
     int driver = 0;
     for (unsigned i = 0; i < CREW_BURGLARS; ++i)
@@ -156,12 +146,13 @@ static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceRepo
         if (m->crew.people[i] == m->crew.driver && p->ability[0]) police.driver = p->ability[0];
     }
     police.teamMood = j->lookout.mood;
-    return policeResolve(r, &police);
+    return campaignForced(c) ? policeEscape(r, &police) : policeResolve(r, &police);
 }
 
 uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
 {
     if (!m || !m->ready || !c || !j || !r || !eligible(c, &m->crew) ||
+        !j->plan.rng || m->plan.rng != c->rng ||
         j->crew.job != &j->scheduler || j->building != buildingFind(m->crew.building) ||
         (j->crew.result != CREW_FINISHED && j->crew.result != CREW_CAUGHT) ||
         j->plan.burglars != m->plan.burglars || j->plan.guards != m->plan.guards) return LONDON_NONE;
@@ -174,6 +165,7 @@ uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
     int escape = resolve(m, c, j, r);
     if (escape == POLICE_INVALID) return LONDON_NONE;
     m->ready = 0;
+    c->rng = j->plan.rng;
     uint32_t id = m->crew.building;
     int document = retain(m, c, j);
     if (campaignForced(c))

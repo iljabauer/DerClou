@@ -1,22 +1,17 @@
 #include "kiosk_plan.h"
-
-static uint16_t draw(void *context, uint16_t limit)
-{
-    KioskPlan *session = context;
-    return crewDraw(&session->seed, limit);
-}
+#include "campaign.h"
 
 int kioskPrepare(KioskPlan *session, const GameState *game)
 {
-    if (!session || !game || !gameValid(game) || !(game->events & GAME_ORGANIZED) ||
+    if (!session || !game || (game->opening && !game->opening->rng) ||
+        !gameValid(game) || !(game->events & GAME_ORGANIZED) ||
         (game->events & GAME_ESCAPED)) return 0;
-    session->seed = game->day ^ (game->minute * 257UL) ^ GAME_KIOSK;
     session->tracks[0] = (CrewTrack){.id = MARKET_MATT};
     session->tracks[1] = (CrewTrack){.id = game->driver};
     session->config = (JobPlan){
         .building = GAME_KIOSK, .tools = game->tools, .tracks = session->tracks,
         .burglars = 2, .uncertainty = 255 - game->exactlyness,
-        .lookoutSeed = (uint16_t)session->seed, .context = session, .randomBelow = draw
+        .rng = game->opening ? game->opening->rng : CAMPAIGN_INITIAL_RNG
     };
     return 1;
 }

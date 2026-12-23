@@ -206,6 +206,13 @@ printed separately and do not by themselves fail the comparison.
 
 ## Measured route
 
+The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
+saved random state. On the solo route Justin waits 15 ticks after walking to
+the car at Old Curiosity. This changes subsequent draws and avoids a radio
+alarm at Starford. SDL seed 1 matched all nine scenes again, including
+Justin's wait, the original terminal ticks and the loot below. The Sabien
+route reaches Starford without that extra wait.
+
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical
 job records at 50 and 60 Hz. All 24 desktop object checks were in reach and

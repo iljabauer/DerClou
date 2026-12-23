@@ -1,6 +1,7 @@
 // cc -std=c11 -Igenesis/src -Ibuild/genesis/buildings-check -Ibuild/genesis/project/inc
 //    genesis/src/{buildings,market,crew,job,lookout}.c genesis/tests/job.c -o build/genesis/check-job
 #include "job.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -223,14 +224,9 @@ static void cooperation(void)
     assert(jobWorkTicks(&job, 1, CREW_DROP, 9701, 9602) == 9);
 }
 
-static uint16_t noPatrol(void *ctx, uint16_t limit)
-{
-    (void)ctx;
-    return limit - 1;
-}
-
 static uint16_t fatigueRoll(void *ctx, uint16_t limit)
 {
+    if (limit > 15) return limit - 1;
     assert(ctx == &job && (limit == 15 || limit == 4));
     return 1;
 }
@@ -266,9 +262,8 @@ static void exhaustion(void)
         track.size += n;
     }
     plan = (JobPlan){.building = 509000, .tracks = &track, .tools = TOOL(9510),
-                     .people = {marketPerson(9804)}, .randomBelow = noPatrol};
+                     .people = {marketPerson(9804)}, .context = &job, .randomBelow = fatigueRoll};
     assert(jobInit(&job, &plan) && job.fatigue.condition[0] == 69);
-    job.fatigue.randomBelow = fatigueRoll;
     job.lookout.randomBelow = warningRoll;
     run(120);
     assert(matt->exhaustion == 240 && matt->workTicks == 92);
@@ -289,31 +284,42 @@ static void exhaustion(void)
 
     // The editor previews the recorded timing without exhaustion or draws.
     plan.randomBelow = 0;
-    assert(jobInit(&job, &plan) && !job.fatigue.randomBelow && !job.fatigue.unable);
-    uint32_t seed = job.fatigue.seed;
+    assert(jobInit(&job, &plan) && !job.scheduler.fatigue && !job.fatigue.unable);
     run(129);
-    assert(matt->y == 162 && !matt->exhaustion && !matt->waitTicks && job.fatigue.seed == seed);
-    plan.randomBelow = noPatrol;
+    assert(matt->y == 162 && !matt->exhaustion && !matt->waitTicks && !job.plan.rng);
+    plan.rng = 42;
     assert(jobInit(&job, &plan));
     run(128);
     uint8_t value = matt->exhaustion;
-    assert(value && job.fatigue.seed != seed && job.lookout.seed == 1);
-    assert(jobInit(&job, &plan) && !matt->exhaustion && job.fatigue.seed == seed);
+    uint32_t expected = plan.rng;
+    // Each walk/work tick and each three-tick patrol check uses a draw.
+    for (unsigned i = 0; i < 128 + 128 / 3; ++i) gameDraw(&expected, 1);
+    assert(value && job.plan.rng == expected && plan.rng == 42);
+    assert(jobInit(&job, &plan) && !matt->exhaustion && job.plan.rng == 42);
     run(128);
-    assert(matt->exhaustion == value);
+    assert(matt->exhaustion == value && job.plan.rng == expected);
 }
 
 static void morale(void)
 {
-    JobPlan plan = {.building = 509000, .lookoutSeed = 42};
+    JobPlan plan = {.building = 509000};
     CrewAction wait = {CREW_WAIT, 30, 0, 0};
     assert(jobInit(&job, &plan) && jobStart(&job, 0, wait));
     run(30);
-    assert(job.lookout.seed == 42 && !job.lookout.ticks && !job.warnings);
-    plan.randomBelow = noPatrol;
+    assert(!job.lookout.randomBelow && !job.lookout.ticks && !job.warnings);
+    plan.rng = 42;
     assert(jobInit(&job, &plan) && jobStart(&job, 0, wait));
     run(14);
-    assert(job.lookout.seed != 42 && job.lookout.ticks == 14);
+    uint32_t expected = plan.rng;
+    for (unsigned tick = 1; tick <= 14; ++tick)
+    {
+        if (!(tick % 3)) gameDraw(&expected, 1); // patrol
+        gameDraw(&expected, 4); // fatigue
+        unsigned skill = job.lookout.skill[0];
+        assert(skill);
+        if (gameDraw(&expected, 255) > skill) assert(gameDraw(&expected, skill * 50) != 1);
+    }
+    assert(job.plan.rng == expected && job.lookout.ticks == 14);
     job.lookout.deriTime = 6;
     assert(jobTick(&job) == CREW_FINISHED && job.crew.flags == CREW_EMERGENCY);
     assert(job.lookout.fled && !job.lookout.mood && matt->ended && matt->waitTicks == 14);

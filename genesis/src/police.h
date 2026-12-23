@@ -48,6 +48,8 @@ typedef struct
 // elapsed investigation time. No game state writes. Without randomBelow,
 // uses the midpoint of each draw. Caller supplies any manual EMERGENCY flag.
 int policeResolve(PoliceReport *report, const PoliceJob *job);
+// Tower and Starford story handlers stop before the investigation.
+int policeEscape(PoliceReport *report, const PoliceJob *job);
 
 // After atCar + cash on the quiet solo kiosk route, pass replay.actor.ticks
 // including the terminal tick. Uses the Phase 2 loadout and SDL random trace.
@@ -58,8 +60,10 @@ int policeKiosk(PoliceReport *report, uint16_t ticks);
 // with his post-learning percentage. minutes excludes the 47-minute scene.
 int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share);
 
-// Reproduce the investigation for a validated GAME_ESCAPED state. Uses the
-// recorded crew trails when available, otherwise the quick route above.
+// Validate a staged escape, saving the police draw position on success.
+// The opening advances once, from the end of playback through investigation.
+int policeKioskCommit(GameState *game, uint32_t rng);
+// Reproduce the investigation without changing the gameplay sequence.
 int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *share);
 
 #endif

@@ -16,8 +16,10 @@ typedef struct JobPlan
     uint8_t burglars, guards, uncertainty; // 255 - building Exactlyness
     const MarketPerson *people[CREW_BURGLARS]; // optional current stats instead of ROM
     void *context;
-    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // null: planning, no random checks
-    uint16_t lookoutSeed; // initializes separate lookout and fatigue streams
+    uint16_t (*randomBelow)(void *context, uint16_t exclusive); // optional controlled draws
+    // Nonzero: jobInit binds the callback to its own copy of this sequence
+    // until settlement. Zero with no callback: editing, no random checks.
+    uint32_t rng;
 } JobPlan;
 
 enum { JOB_OBJECTS = 768, JOB_LINKS = 144, JOB_ROOMS = 16, JOB_CLOCKS = 2,

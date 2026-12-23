@@ -12,7 +12,7 @@ import sys
 
 import cartridge as gx
 from cartridge import check
-from longplay import JOBS, checkpoint, console
+from longplay import V1_SOUTHAMPTON, checkpoint, console
 
 sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
 try:
@@ -65,7 +65,7 @@ def fixture(game, title, name):
         check(clock == (712878, 543) and wallet == (3, 0, 0) and not loot and
               data[861:866] == bytes([100, 0, 0, 0, 0]), 'fresh campaign clock, money or flags')
     elif name == 'late':
-        checkpoint(game, 9, JOBS[-1])
+        checkpoint(game, 9, V1_SOUTHAMPTON)
         visits = {1, 57, 58, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 76, 77,
                   78, 79, 83, 84, 101, 102, 105, 109, 113}
         expected = [int(i in visits) for i in range(131)]

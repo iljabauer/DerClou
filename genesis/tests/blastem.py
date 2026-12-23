@@ -38,8 +38,8 @@ from cartridge import check
 WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
 # V2 Justin/Maloya checkpoints captured in Genesis Plus GX.
-KIOSK_PASSWORD = 'EJAGRDQ8P3FAKAANSDNBECE2E2W43HBJFJKLPQEAKY9BAK8AEBKF2ALUAFRCAFW'
-SAFE_PASSWORD = 'EJAGRDQ8P3FAKAANSDNBECE2E2W43HBJFJKLPQEAKY9BQPAENCYZ2ASFEZAEWGJLUAFRCA89'
+KIOSK_PASSWORD = 'EJAERF8E3KFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRCA9K'
+SAFE_PASSWORD = 'EJAE8PF8ZQFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBUCWSBM2SA2X'
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -129,6 +129,10 @@ class BlastEm(cart.Console):
             # Shorten just the runs of walking commands in Tante Emma's
             # editor. Tool actions and undo need their full preview time.
             wait = 5
+        if self.fast_steps and wait == 100:
+            # Undo recomputes 171 ticks. A shorter gap drops the replacement
+            # step and silently changes the police draws even with full loot.
+            return super().tap(*buttons, wait=wait)
         if self.compact:
             # Keep the full kiosk route below the PAL core's frame limit.
             # No change to button holds, replay timing or HUD checks.
@@ -184,15 +188,15 @@ def campaign(game, title):
         game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=45)
     data = cart.campaign(game)
-    check(struct.unpack_from('>I', data, 512)[0] == 129 and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 892), 'Maloya visit at 14:52')
+    check(struct.unpack_from('>III', data, 512) == (110, 159, 98) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 901), 'Maloya visit at 15:01')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     cart.kiosk_history(data)
     code = cart.password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: undo, retry at tick 150, x32 £190 escape at tick 215, '
-          'Justin, Maloya £129 at 14:52 and title OK', flush=True)
+          'Justin, Maloya £110 at 15:01 and title OK', flush=True)
     return code
 
 
