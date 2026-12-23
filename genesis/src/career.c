@@ -312,9 +312,9 @@ static void careerResume(void)
     streetStop();
 }
 
-int careerPassword(void)
+int careerPassword(TitleUnlock *unlock)
 {
-    if (!passwordEnter(&campaign)) return 0;
+    if (!passwordEnter(&campaign, unlock)) return 0;
     careerResume();
     return 1;
 }

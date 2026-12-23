@@ -22,7 +22,7 @@ enum
 enum { EDIT, PLAY, RESULT };
 _Static_assert((HUD + HUD_TILES + FONT_LEN) * 32 <= 0xC000, "VRAM full");
 
-static Plan plan;
+static Plan zoomPlan;
 static Replay replay;
 static u16 mode;
 static u16 cachedRows[32];
@@ -35,18 +35,18 @@ static bool toPolice(const GameState *game)
 
 static u16 editAction(void)
 {
-    return plan.count == sizeof(plan.actions) ? NO_ACTION : planContext(&plan.end);
+    return zoomPlan.count == sizeof(zoomPlan.actions) ? NO_ACTION : planContext(&zoomPlan.end);
 }
 
 static const char *editHint(u16 action)
 {
-    if (plan.count == sizeof(plan.actions)) return "Plan voll. Mit B Platz schaffen.";
+    if (zoomPlan.count == sizeof(zoomPlan.actions)) return "Plan voll. Mit B Platz schaffen.";
     if (action == OPEN_DOOR) return "T" UE "r mit dem Brecheisen aufbrechen";
     if (action == OPEN_TILL) return "Kasse mit dem Brecheisen aufbrechen";
     if (action == TAKE_CASH) return "Geld aus der Kasse nehmen";
-    if (plan.end.loot) return atCar(&plan.end) ? "Der Fluchtweg zum Fiat steht!" : "Mit der Beute zur" UE "ck zum Fiat!";
-    if (plan.end.landscape == LOCKED) return "Geh vor die T" UE "r und schau nach oben.";
-    return plan.end.landscape == INSIDE ? "Kasse rechts. C: auch zum Tresor." : "Zur" UE "ck zur offenen Kasse!";
+    if (zoomPlan.end.loot) return atCar(&zoomPlan.end) ? "Der Fluchtweg zum Fiat steht!" : "Mit der Beute zur" UE "ck zum Fiat!";
+    if (zoomPlan.end.landscape == LOCKED) return "Geh vor die T" UE "r und schau nach oben.";
+    return zoomPlan.end.landscape == INSIDE ? "Kasse rechts. C: auch zum Tresor." : "Zur" UE "ck zur offenen Kasse!";
 }
 
 static void showPlayback(bool fast)
@@ -55,7 +55,7 @@ static void showPlayback(bool fast)
         "Matt geht nach oben.", "Matt geht nach unten.", "Matt geht nach rechts.", "Matt geht nach links.",
         "Matt bricht die T" UE "r auf.", "Matt bricht die Kasse auf.", "Matt nimmt das Geld.", "Plan beendet."
     };
-    u16 action = replay.cursor < plan.count ? plan.actions[replay.cursor] : NO_ACTION;
+    u16 action = replay.cursor < zoomPlan.count ? zoomPlan.actions[replay.cursor] : NO_ACTION;
     label(2, 2, steps[action], PAPER);
     if (action >= OPEN_DOOR && action != NO_ACTION)
     {
@@ -95,10 +95,10 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
         u16 action = editAction();
         if (action == NO_ACTION) label(2, 2, editHint(action), PAPER);
         else hudHint(2, 2, "A", editHint(action));
-        if (plan.count < sizeof(plan.actions)) hudHint(2, 4, "*", "Gehen");
-        hudHint(21, 4, "B", plan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
+        if (zoomPlan.count < sizeof(zoomPlan.actions)) hudHint(2, 4, "*", "Gehen");
+        hudHint(21, 4, "B", zoomPlan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
         if (!practice) hudHint(2, 5, "C", "Erweiterter Plan");
-        if (plan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
+        if (zoomPlan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
     }
     else
     {
@@ -115,7 +115,7 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
 
 static void drawKiosk(const GameState *game, bool fast)
 {
-    const Burglar *actor = mode == EDIT ? &plan.end : &replay.actor;
+    const Burglar *actor = mode == EDIT ? &zoomPlan.end : &replay.actor;
     // The 40-row map scrolls through a 32-row plane. Only replace rows
     // entering the viewport or changed by the door/register.
     s16 scroll = 2 * (s16)actor->y - 64 + 14 - VIEW_ROWS * 4;
@@ -165,7 +165,7 @@ static void playFrame(GameState *game, u16 hz, bool fast)
     {
         u16 before = replay.actor.ticks;
         u16 cursor = replay.cursor;
-        if (replayFrame(&replay, &plan, hz))
+        if (replayFrame(&replay, &zoomPlan, hz))
         {
             mode = RESULT;
             escaped = atCar(&replay.actor) && replay.actor.loot &&
@@ -175,18 +175,18 @@ static void playFrame(GameState *game, u16 hz, bool fast)
             break;
         }
         if (before == replay.actor.ticks) continue;
-        u16 action = plan.actions[cursor];
+        u16 action = zoomPlan.actions[cursor];
         if (replay.elapsed == 1 && (action == OPEN_DOOR || action == OPEN_TILL))
             effectsPlay(SFX_TOOL);
         if (replay.cursor != cursor && action >= OPEN_DOOR)
             effectsPlay(action == OPEN_DOOR ? SFX_DOOR : action == OPEN_TILL ? SFX_TILL : SFX_LOOT);
-        if (before == plan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
+        if (before == zoomPlan.end.ticks / 5) audioPlay(MUSIC_BRUCH2);
     }
 }
 
 static int copySteps(Editor *editor)
 {
-    return kioskImport(editor, &plan);
+    return kioskImport(editor, &zoomPlan);
 }
 
 // B on an empty track abandons this copy. The zoom editor still owns its
@@ -217,7 +217,7 @@ static int expandedPlan(GameState *game, Job *world, u16 hz)
         uintToStr(success ? value : 0, number, 1);
         label(23, 4, number, GOLD);
         if (success && game->cigars) label(2, 5, "Davon Zigarren im Wert von $100", PAPER);
-        hudHint(2, 6, "A", success ? (toPolice(game) ? "Weiter" : "Zum Titel") : "Neu planen");
+        hudHint(2, 6, "A", success ? "Weiter" : "Neu planen");
         panelShow();
         u16 held = padRead();
         for (;;)
@@ -235,7 +235,7 @@ static void editKiosk(GameState *game, Job *world)
 {
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     u16 held = padRead(), repeat = 0;
-    planReset(&plan);
+    planReset(&zoomPlan);
     audioPlay(MUSIC_HOTEL);
     // The quick actions are specifically timed and drawn for the crowbar.
     // Alternative equipment goes directly to the shared tool-aware planner.
@@ -262,7 +262,7 @@ static void editKiosk(GameState *game, Job *world)
                 effectsStop();
                 audioPlay(MUSIC_HOTEL);
             }
-            else if (plan.count) planUndo(&plan);
+            else if (zoomPlan.count) planUndo(&zoomPlan);
             else break;
             audioClick(TRUE, FALSE);
         }
@@ -272,7 +272,7 @@ static void editKiosk(GameState *game, Job *world)
             playFrame(game, hz, fast);
             if (before == replay.actor.ticks && !speedChanged) continue;
         }
-        else if ((pressed & BUTTON_START) && plan.count)
+        else if ((pressed & BUTTON_START) && zoomPlan.count)
         {
             practice = (game->events & GAME_ESCAPED) != 0;
             replayStart(&replay);
@@ -299,7 +299,7 @@ static void editKiosk(GameState *game, Job *world)
         else if (pressed & BUTTON_A)
         {
             if (editAction() == NO_ACTION) continue;
-            audioClick(!planRecord(&plan, editAction()), FALSE);
+            audioClick(!planRecord(&zoomPlan, editAction()), FALSE);
         }
         else if (buttons & BUTTON_DIR)
         {
@@ -307,7 +307,7 @@ static void editKiosk(GameState *game, Job *world)
             repeat = (pressed & BUTTON_DIR) ? 10 : 3;
             u16 dir = buttons & BUTTON_UP ? GO_UP : buttons & BUTTON_DOWN ? GO_DOWN :
                       buttons & BUTTON_RIGHT ? GO_RIGHT : GO_LEFT;
-            if (!planRecord(&plan, dir)) continue;
+            if (!planRecord(&zoomPlan, dir)) continue;
         }
         else continue;
         drawKiosk(game, fast);

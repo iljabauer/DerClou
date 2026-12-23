@@ -61,7 +61,7 @@ In the zoomed kiosk, A performs the action and C copies your steps to the
 full planner. There, C opens commands, C+A selects tools or loot, B undoes
 and Start replays. Use the crowbar on the safe at X 90, Y 86 facing up.
 The first dealer buys cash. Take the cigars to a dealer in London.
-Hire a driver in the campaign to edit a second track. The pub shortcut is solo.
+Accept Briggs's offer and hire a driver to plan the kiosk job with two tracks.
 After the kiosk, choose London besuchen at the hotel. Start opens street
 and taxi travel. A makes a short visit instead. B returns to the hotel.
 Where the street menu allows waiting, tap C for one hour or hold for up

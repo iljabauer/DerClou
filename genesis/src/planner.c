@@ -772,8 +772,8 @@ int playPlanFrom(const JobPlan *configuration, unsigned short hz, Job *world, in
                     if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;
                     int atCar = jobAtCar(world);
                     // The original kiosk advances to Fahndung even after
-                    // a one-second wait at the car. Keep solo practice
-                    // editable and don't spend the job on two blank tracks.
+                    // a one-second wait at the car. Don't spend the job
+                    // on two blank tracks.
                     if (atCar && (missionHasLoot(world) ||
                         (world->building->id == GAME_KIOSK && editor.burglars == 2 &&
                          (world->tracks[0].size || world->tracks[1].size)))) return 1;

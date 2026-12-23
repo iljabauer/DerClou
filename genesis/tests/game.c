@@ -6,7 +6,7 @@
 
 static void checkStory(void)
 {
-    GameState game, shortcut, saved;
+    GameState game;
     gameNew(&game);
     assert(gameValid(&game));
     assert(game.day == 712878 && game.minute == 550 && game.location == 58);
@@ -17,47 +17,34 @@ static void checkStory(void)
     assert(gameRelation(&game, GAME_TAXI, 95) && gameRelation(&game, GAME_TAXI, 152));
     assert(!gameRelation(&game, GAME_KNOWS, GAME_BRIGGS));
     assert(!gameFinish(&game, 190, 215));
-    shortcut = game;
+    GameState before = game;
+    assert(!gameAccept(&game) && !memcmp(&game, &before, sizeof game));
+    assert(gameAdvance(&game, 77) && !gameAccept(&game));
+    assert(gamePub(&game, 0));
+    game.events &= ~GAME_ADVENTURE;
+    assert(!gameValid(&game) && !gameAccept(&game));
+}
 
-    assert(gameMeet(&game) && gameValid(&game));
-    assert(game.location == 4 && game.minute == 570 && game.money == 3);
-    assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS));
-    assert(!gameRelation(&game, GAME_HAS, GAME_FIAT));
-    assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK));
-    assert(!gameRelation(&game, GAME_HAS, GAME_CROWBAR));
-    assert(!gameMeet(&game) && !gameFinish(&game, 190, 215));
-
-    assert(gameAccept(&game) && gameValid(&game));
-    assert(game.relations == 0x7ffffU && !game.tools && !game.cars && !game.driver && !game.share);
-    assert(gameAccept(&shortcut) && !memcmp(&game, &shortcut, sizeof(game)));
-    assert(game.money == 18 && game.minute == 603 && game.carState == 80);
-    assert(game.exactlyness == 255 && game.strike == 5);
-    assert(gameRelation(&game, GAME_HAS, GAME_KIOSK));
-    assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
-    assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR));
-    assert(gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 159));
-    assert(!gameRelation(&game, GAME_HAS, GAME_CASH));
-    assert(!gameRelation(&game, GAME_HAS, GAME_CIGARS));
+static void checkQuick(GameState game)
+{
+    GameState before = game;
     assert(!gameAccept(&game) && !gameFinish(&game, 0, 215));
     assert(!gameFinish(&game, 90, 215) && !gameFinish(&game, 280, 215));
     assert(!gameFinish(&game, 190, 150)); // SDL incomplete escape, still at register
     assert(!gameFinish(&game, 191, 215) && !gameFinish(&game, 190, 0));
-    assert(!gameFinish(&game, 190, 1107) && !memcmp(&game, &shortcut, sizeof(game)));
+    assert(!gameFinish(&game, 190, 1107) && !memcmp(&game, &before, sizeof(game)));
 
-    // SCRATCHPAD.md: SDL plPlayer's successful solo trace, including end tick.
     assert(gameFinish(&game, 190, 215) && gameValid(&game));
-    assert(game.relations == 0xfe7ffU && !game.tools && !game.cars && !game.driver && !game.share);
-    assert(game.money == 18 && game.loot == 190 && game.ticks == 215 && game.burglaries == 1);
-    assert(game.location == 59 && game.day == 712897 && game.minute == 396);
+    assert(game.ticks == 215 && game.burglaries == 1);
     assert(gameRelation(&game, GAME_HAS, GAME_CASH) == 190);
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
     assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK));
     assert(!gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 106));
-    saved = game;
-    assert(!gameFinish(&game, 190, 216) && !gameMeet(&game) && !gameAccept(&game));
+    GameState saved = game;
+    assert(!gameFinish(&game, 190, 216) && !gamePub(&game, 0) && !gameAccept(&game));
     assert(!memcmp(&game, &saved, sizeof(game)));
 
-    game.relations = shortcut.relations;
+    game.relations = before.relations;
     assert(!gameValid(&game));
     game = saved;
     game.events &= ~GAME_ESCAPED;
@@ -68,7 +55,7 @@ static void checkStory(void)
     game = saved;
     game.cigars = game.replay.cigars = 100;
     assert(!gameValid(&game)); // the quick route has no safe
-    game = shortcut;
+    game = before;
     game.relations |= 0x80000000U;
     assert(!gameValid(&game) && !gameFinish(&game, 190, 215));
 }
@@ -86,8 +73,13 @@ static void checkAdventure(void)
     assert(gameRelation(&game, GAME_TAXI, 96) && gameRelation(&game, GAME_TAXI, 97));
     assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS) && !gamePub(&game, 0));
     assert(game.tools == marketInitial.owned.tools && !game.cars);
+    assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK) && !gameFinish(&game, 190, 215));
     assert(gameAccept(&game) && gameValid(&game) && !gameAccept(&game));
     assert(game.minute == 660 && game.money == 18 && game.carState == 80);
+    assert(game.exactlyness == 255 && game.strike == 5);
+    assert(gameRelation(&game, GAME_HAS, GAME_KIOSK));
+    assert(gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 159));
+    assert(!gameRelation(&game, GAME_HAS, GAME_CASH) && !gameRelation(&game, GAME_HAS, GAME_CIGARS));
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT) && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
     assert(!gameFinish(&game, 190, 215));
 
@@ -128,6 +120,7 @@ static void checkAdventure(void)
     assert(game.location == 3 && game.minute == 812 && game.driver == PAUL && game.share == 30);
     assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && gameRelation(&game, GAME_JOINED_BY, PAUL));
     assert(!gameOrganize(&game, 12, tools, cars, PAUL, share, 152) && !gameSettle(&game, 64));
+    checkQuick(game);
     assert(gameFinish(&game, 190, 215) && gameValid(&game));
     assert(game.day == 712897 && game.minute == 615 && game.location == 59);
     assert(game.burglaries == 1 && game.money == 12 && game.loot == 190);
@@ -210,7 +203,8 @@ static void checkClock(void)
     game.minute = 1440;
     assert(!gameValid(&game));
     game.day = 0xffffffffU;
-    game.minute = 1400;
+    game.minute = 1410;
+    assert(gamePub(&game, 0));
     GameState before = game;
     assert(gameValid(&game) && !gameAccept(&game) && !gameAdvance(&game, 40));
     assert(!memcmp(&game, &before, sizeof(game)));
@@ -222,5 +216,5 @@ int main(void)
     checkAdventure();
     checkReplay();
     checkClock();
-    printf("GameState: %zu bytes; shortcut, adventure, market, settlement and clock passed\n", sizeof(GameState));
+    printf("GameState: %zu bytes; adventure, market, settlement and clock passed\n", sizeof(GameState));
 }

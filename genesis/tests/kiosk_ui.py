@@ -34,7 +34,7 @@ def zoom(game, steps):
     # kiosk.c's SDL action ends. Always use A for quick interactions: C
     # should open the full editor even while facing a usable target.
     for button, end in steps:
-        count = end.count - game.actor('plan').count
+        count = end.count - game.actor('zoomPlan').count
         game.tap(*([button] * count), wait=3)
         game.expect(gx.EDIT, end, f'zoom at tick {end.ticks}')
 
@@ -51,7 +51,7 @@ class Kiosk(Finale):
         self.starford = False  # team commands begin with Switch
         end = gx.START
         if not direct:
-            end = game.actor('plan')
+            end = game.actor('zoomPlan')
             game.tap('c', wait=55)
         self.expect(end.ticks)  # import seeks at most 16 ticks per update
         self.text(1, 0, 'PLANUNG')
@@ -96,16 +96,15 @@ class Kiosk(Finale):
         self.text(2, 2, 'Mit der Beute entkommen!' if loot else 'Ohne Beute entkommen.')
         self.text(23, 3, str(tick // 3))
         self.text(23, 4, str(loot))
-        self.text(4, 6, 'Zum Titel' if len(positions) == 1 else 'Weiter')
+        self.text(4, 6, 'Weiter')
 
 
-def shortcut(game, title, world, glyphs, route):
-    taps(game, 'DA13')  # directly to the pub, accept Briggs's offer
-    game.expect(gx.EDIT, gx.START, 'pub shortcut')
+def bag_recovery(game, title, world, glyphs, route):
+    gx.open_kiosk(game)
     zoom(game, route[:2])
     plan = Kiosk(game, world, glyphs)
     plan.text(4, 3, 'Brecheisen einsetzen')
-    taps(game, 'C')
+    taps(game, 'CD')  # the two-person menu starts at Switch
     plan.text(3, 2, 'Warten')
     plan.text(20, 2, '1 Sek.')
     plan.route('A', 31)
@@ -120,7 +119,7 @@ def shortcut(game, title, world, glyphs, route):
     game.tap('c+a', wait=55)
     plan.route('A', 76)
     plan.action(5, 45, 20032, 9510)  # USE crowbar
-    plan.route('CD3A', 85)
+    plan.route('CU3A', 85)
     plan.action(9, 9, 20032)  # CLOSE
     plan.route('U', 85)
     plan.text(3, 2, 'Weg versperrt')
@@ -131,7 +130,7 @@ def shortcut(game, title, world, glyphs, route):
     plan.action(5, 30, 20039, 9510)
     plan.route('A', 170)
     plan.text(8, 1, '190')
-    plan.route('CU3A', 179)
+    plan.route('CU2A', 179)
     plan.action(7, 9, 9701, 9602)  # DROP into the first bag
     plan.text(8, 1, '0  ')
     plan.text(4, 3, 'Keine Aktion in Reichweite')
@@ -142,11 +141,16 @@ def shortcut(game, title, world, glyphs, route):
     plan.text(8, 1, '190')
     plan.route('D33L23', 255)
     plan.text(30, 1, 'Am Auto')
-    plan.escape(256, [(44, 174)])
+    plan.escape(256, [(44, 174), (64, 174)])
     plan.totals(0, 132, 3, 120)
+    plan.totals(1, 0, 0, 0)
     taps(game, 'A')
-    check(game.screen() == title, 'shortcut result did not return to title')
-    print(f'{game.hz} Hz: solo wait, crowbar, close/reopen, drop/recover, escape at 256 OK', flush=True)
+    panel = Panel(title)
+    panel.capture(game, 'bag recovery police report')
+    panel.text(58, 178, 'Justin White', panel.paper, 6)
+    taps(game, 'B')
+    check(game.screen() == title, 'bag recovery police report did not return to title')
+    print(f'{game.hz} Hz: wait, crowbar, close/reopen, drop/recover, idle Justin, escape at 256 OK', flush=True)
 
 
 def organize(game, purchases='A', *, preview=None):
@@ -284,7 +288,7 @@ def adventure(game, title, world, glyphs, route):
     partial = route[6][1]
     before = game.screen()
     # Plan.end, count and every recorded action, including the two crowbar uses.
-    saved = gx.ram_bytes(game, 'plan', 12 + partial.count)
+    saved = gx.ram_bytes(game, 'zoomPlan', 12 + partial.count)
     plan = Kiosk(game, world, glyphs)
     plan.action(6, 9, 20039, 9602)
     plan.route('B', 140)  # undo only in the full editor
@@ -297,7 +301,7 @@ def adventure(game, title, world, glyphs, route):
     plan.text(11, 0, 'Justin White')
     taps(game, 'B')  # leave on Justin's empty track
     game.expect(gx.EDIT, partial, 'cancel full editor')
-    check(gx.ram_bytes(game, 'plan', len(saved)) == saved and game.screen() == before,
+    check(gx.ram_bytes(game, 'zoomPlan', len(saved)) == saved and game.screen() == before,
           'cancelling changed the zoom commands or display')
 
     zoom(game, route[7:])
@@ -524,7 +528,7 @@ def run(core, rom, symbols, hz):
     glyphs = hud_font(rom, symbols)
     route = gx.read_route()
     with console(core, rom, symbols, hz) as (game, title):
-        shortcut(game, title, world, glyphs, route)
+        bag_recovery(game, title, world, glyphs, route)
         tools(game, title, world, glyphs)
         saves = {
             'standard': adventure(game, title, world, glyphs, route),

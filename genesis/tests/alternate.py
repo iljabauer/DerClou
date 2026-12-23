@@ -58,7 +58,7 @@ def badge(game, title):
             game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
             route = gx.read_route()
             for button, end in route:
-                game.tap(*([button] * (end.count - game.actor('plan').count)), wait=3)
+                game.tap(*([button] * (end.count - game.actor('zoomPlan').count)), wait=3)
                 game.expect(gx.EDIT, end, 'kiosk with badge')
             gx.fast_playback(game, route)
             taps(game, 'ASA2S')  # police shortcut, sell to Maloya and enter London

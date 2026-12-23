@@ -39,7 +39,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   Remove voice data, playback and build dependencies. Replace voice checks
   with text coverage in validation. Rebuild, record linked size and RAM,
   and verify music, bells and effects still play without a sound menu.
-- [ ] **A5 — Revise the title screen (D4, D5, D6).** Remove solo practice.
+- [x] **A5 — Revise the title screen (D4, D5, D6).** Remove solo practice.
   Test all locked paths, wrong and partial sequences, the full 18 presses,
   ordinary C password entry, return to title and relocking on cold boot.
 

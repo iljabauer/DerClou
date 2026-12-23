@@ -19,7 +19,8 @@ PALETTE = [0, 0x220, 0xCEE, 0x6CE, 0x28C, 0x248, 0x226, 0x22A,
 SKYLINE = bytes([BLACK] * 231 + [8, 8, 9, 10, 11, 12, 9, 8, 13, 14, 14,
                                 BRASS, GOLD, GOLD, PAPER] + [BLACK] * 10)
 
-TITLE_KEYS = '↑↓ Wahl  A OK  C Passwort  ← Pläne  → Extras'
+TITLE_KEYS = '↑↓ Wahl  A OK  C Passwort'
+EXTRA_KEYS = TITLE_KEYS + '  ← Pläne  → Extras'
 CHOICE_KEYS = '↑↓ Wahl  A/START OK  B Zurück'
 NOTICES = ('basierend auf der Originalversion von neo Software',
            'Details darüber finden Sie unter www.neo.at')
@@ -152,14 +153,17 @@ def draw(font, heading, lines, footer, selected=None, *, cinema=False):
             x = 160 - 7 * len(line) // 2
             if x < 94:  # Leave four clear pixels beyond the pointer tip.
                 raise ValueError(f'Title option too wide: {line}')
-            y = 4 + 12 * i
+            y = 4 + 18 * i
             if i == selected:
                 ribbon(78, y, 164)
             label(x, y, line, GOLD if i == selected else PAPER, bold=True)
         bar(0, 39, 320, BRASS)
         for y in range(40, 54):
             bar(0, y, 320, INK)
-        controls(11, 43, 9)
+        if footer == TITLE_KEYS:
+            controls(72, 43, 17)
+        else:
+            controls(11, 43, 9)
         bar(0, 54, 320, BRONZE)
         for i, line in enumerate(NOTICES):
             label(160 - 3 * len(line), 56 + 10 * i, line, PAPER)
@@ -252,9 +256,12 @@ def generate(header):
             action = final if i + 4 >= len(lines) else 'Weiter'
             page(speaker, heading, lines[i:i+4], f'A/START {action}  B Zurück')
 
-    menu = ['Neues Spiel starten', 'Direkt zum Pub', 'Intro ansehen']
-    for option in range(len(menu)):
-        page('NONE', '', menu, TITLE_KEYS, option)
+    menu = ['Neues Spiel starten', 'Intro ansehen']
+    for footer in (TITLE_KEYS, EXTRA_KEYS):
+        for option in range(len(menu)):
+            page('NONE', '', menu, footer, option)
+    title_count = len(entries)
+    header.write(f'#define UNLOCKED_MENU {len(menu)}\n')
     header.write(f'#define ARRIVAL {len(entries)}\n')
     speech('ST_30_OLD')
     header.write(f'#define STATION {len(entries)}\n')
@@ -293,8 +300,8 @@ def generate(header):
                                          for tile in patterns for i in range(0, 64, 16)])
     write_array(header, 'panel_pairs', [(a << 12) | (b << 8) | (c << 4) | d for pair in pairs
                                         for a, b, c, d in zip(*[iter(pair)] * 4)])
-    header.write(f'#define MENU_TILES {max(size for _, size in entries[:len(menu)])}\n')
-    largest = max(size for _, size in entries[len(menu):])
+    header.write(f'#define MENU_TILES {max(size for _, size in entries[:title_count])}\n')
+    largest = max(size for _, size in entries[title_count:])
     header.write(f'#define PANEL_TILES {largest}\n')
     header.write('static const Page pages[] = {\n')
     header.writelines(entry for entry, _ in entries)

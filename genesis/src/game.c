@@ -83,35 +83,26 @@ static int validTrip(unsigned char trip)
     return !(trip & GAME_LOAN) || (trip & GAME_PAID_ROOM);
 }
 
-// The shortcut charges for leaving Victoria. Adventure has already paid for
-// travel and completed tcDoneHotelReception before the first Briggs meeting.
-static int meet(GameState *game, int adventure, unsigned char trip)
+// Travel has already charged the journey and completed tcDoneHotelReception.
+static int meet(GameState *game, unsigned char trip)
 {
-    if (adventure)
-    {
-        if (!validTrip(trip)) return 0;
-        game->trip = trip;
-        game->money = gameTripMoney(trip);
-        game->events |= GAME_ADVENTURE;
-        game->relations |= HOTEL_EDGES;
-        game->tools = marketInitial.owned.tools;
-        game->cars = marketInitial.owned.cars;
-    }
-    else if (!advance(game, STATION_TIME)) return 0;
+    if (!validTrip(trip)) return 0;
+    game->trip = trip;
+    game->money = gameTripMoney(trip);
+    game->tools = marketInitial.owned.tools;
+    game->cars = marketInitial.owned.cars;
     game->location = PUB;
-    game->relations |= MEET_EDGES;
-    game->events |= GAME_MET_BRIGGS;
+    game->relations |= HOTEL_EDGES | MEET_EDGES;
+    game->events |= GAME_ADVENTURE | GAME_MET_BRIGGS;
     return 1;
 }
 
 static int acceptOffer(GameState *game)
 {
     if (!advance(game, BRIGGS_TIME)) return 0;
-    // tcDoneMeetBriggs gives the Fiat but no tools. Only the shortcut loans
-    // the Phase 2 test crowbar.
+    // tcDoneMeetBriggs gives the Fiat but no tools.
     game->relations |= KIOSK_EDGES | OFFER_EDGES;
-    if (game->events & GAME_ADVENTURE) game->cars |= (GameU32)1 << (GAME_FIAT - MARKET_CAR);
-    else game->relations |= CROWBAR_EDGE;
+    game->cars |= (GameU32)1 << (GAME_FIAT - MARKET_CAR);
     game->money += 15;
     game->exactlyness = 255;
     game->strike = KIOSK_STRIKE > 250 ? 255 : KIOSK_STRIKE + 5;
@@ -187,8 +178,8 @@ static int escape(GameState *game, GameU32 ticks, unsigned short cash, unsigned 
     // StdHandle(PLAN) charges 27153 minutes on committing the organization.
     // Defer it to success here so editing/replaying is free. tcBurglary drops
     // building and taxi access; plPlayer transfers loot, dealer.c pays later.
-    // PlayStory also charges the departing hotel room scene in adventure.
-    if (!advance(game, 27153 + ((game->events & GAME_ADVENTURE) ? ROOM_TIME : 0))) return 0;
+    // PlayStory also charges the departing hotel room scene.
+    if (!advance(game, 27153 + ROOM_TIME)) return 0;
     game->relations &= ~(GameU32)KIOSK_EDGES;
     if (cash) game->relations |= LOOT_EDGE;
     game->loot = cash;
@@ -218,13 +209,13 @@ static int validTicks(GameU32 ticks)
     return ticks >= FIXED + MIN_MOVES && ticks <= FIXED + 1024 - 3;
 }
 
-static int validReplay(const GameReplay *r, GameU32 ticks, unsigned short driver, GameU32 cash)
+static int validReplay(const GameReplay *r, GameU32 ticks, GameU32 cash)
 {
     if (!r->count)
     {
         if (r->flags || r->calls || r->alarmSecond || r->mood || cash || r->cigars) return 0;
     }
-    else if (!ticks || r->count != (driver ? 2 : 1) || r->alarmSecond > ticks / 3 ||
+    else if (!ticks || r->count != 2 || r->alarmSecond > ticks / 3 ||
              (cash && cash != SAFE_CASH && cash != REGISTER_CASH && cash != SAFE_CASH + REGISTER_CASH) ||
              (r->cigars && r->cigars != SAFE_CIGARS) ||
              (r->alarmSecond && !(r->flags & (CREW_ALARM | CREW_QUIET))) ||
@@ -258,12 +249,11 @@ int gameValid(const GameState *game)
 {
     // Reconstruct the reachable inventory and earliest time for this story
     // prefix. Reject inconsistent states before they can reopen a spent job.
-    if (!validReplay(&game->replay, game->ticks, game->driver, game->replay.cash) ||
+    if (!validReplay(&game->replay, game->ticks, game->replay.cash) ||
         (game->replay.count && !(game->events & GAME_ESCAPED))) return 0;
     GameState expected;
     gameNew(&expected);
-    if ((game->events & GAME_MET_BRIGGS) &&
-        !meet(&expected, game->events & GAME_ADVENTURE, game->trip)) return 0;
+    if ((game->events & GAME_MET_BRIGGS) && !meet(&expected, game->trip)) return 0;
     if (game->trip != expected.trip) return 0;
     if (game->events & GAME_ACCEPTED)
     {
@@ -272,23 +262,20 @@ int gameValid(const GameState *game)
     }
     if (game->events & GAME_ORGANIZED)
     {
-        if (!(expected.events & GAME_ADVENTURE) || !(expected.events & GAME_ACCEPTED) ||
-            !validOrganization(game)) return 0;
+        if (!(expected.events & GAME_ACCEPTED) || !validOrganization(game)) return 0;
         organize(&expected, game->money, game->tools, game->cars, game->driver, game->share);
     }
     if (game->events & GAME_ESCAPED)
     {
-        if (!(expected.events & GAME_ACCEPTED) || (!game->replay.count &&
+        if (!(expected.events & GAME_ORGANIZED) || (!game->replay.count &&
             (!(expected.relations & CROWBAR_EDGE) || !validTicks(game->ticks)))) return 0;
-        if ((expected.events & GAME_ADVENTURE) && !(expected.events & GAME_ORGANIZED)) return 0;
         escape(&expected, game->ticks, escapedCash(game), game->replay.cigars);
-        if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_CLEARED))
+        if (game->events & GAME_CLEARED)
         {
             expected.events |= GAME_CLEARED;
             expected.location = ROOM;
         }
-        if ((expected.events & GAME_ORGANIZED) && (game->events & GAME_SETTLED))
-            settle(&expected, game->money);
+        if (game->events & GAME_SETTLED) settle(&expected, game->money);
     }
     return game->events == expected.events && game->location == expected.location &&
            game->minute < 1440 && (game->day > expected.day ||
@@ -306,24 +293,15 @@ int gameAdvance(GameState *game, unsigned short minutes)
     return gameValid(game) && advance(game, minutes);
 }
 
-int gameMeet(GameState *game)
-{
-    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 0, 0);
-}
-
 int gamePub(GameState *game, unsigned char trip)
 {
-    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, 1, trip);
+    return !(game->events & GAME_MET_BRIGGS) && gameValid(game) && meet(game, trip);
 }
 
 int gameAccept(GameState *game)
 {
-    if ((game->events & GAME_ACCEPTED) || !gameValid(game)) return 0;
-    GameState next = *game;
-    if (!(next.events & GAME_MET_BRIGGS) && !meet(&next, 0, 0)) return 0;
-    if (!acceptOffer(&next)) return 0;
-    *game = next;
-    return 1;
+    return (game->events & GAME_MET_BRIGGS) && !(game->events & GAME_ACCEPTED) &&
+           gameValid(game) && acceptOffer(game);
 }
 
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
@@ -340,8 +318,7 @@ int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
 
 static int finish(GameState *game, GameU32 ticks, unsigned short cash, unsigned short cigars)
 {
-    if (!(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED)) return 0;
-    if ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED)) return 0;
+    if (!(game->events & GAME_ORGANIZED) || (game->events & GAME_ESCAPED)) return 0;
     return gameValid(game) && escape(game, ticks, cash, cigars);
 }
 
@@ -354,7 +331,7 @@ int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
 int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay)
 {
     if (!replay->count || (replay->cash && replay->cash != loot) ||
-        !validReplay(replay, ticks, game->driver, loot) || !finish(game, ticks, loot, replay->cigars)) return 0;
+        !validReplay(replay, ticks, loot) || !finish(game, ticks, loot, replay->cigars)) return 0;
     game->replay = *replay;
     game->replay.cash = loot;
     return 1;

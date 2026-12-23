@@ -2,6 +2,27 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## A5 — Title and extras — 2026-12-23
+
+- The title offers a new game and intro replay. Removed solo practice;
+  the kiosk requires the campaign and a driver. The atlas and all three
+  extras unlock for this session after `C → A ← A ↑` three times. C opens
+  password entry immediately. Matching presses 7 and 13 keep it open;
+  the final Up returns to the unlocked title. Cold boot locks it again.
+- Host tests tried every alternative 12-bit input at each position. GX
+  tested locked paths, wrong and partial sequences, normal password edits,
+  unlock, backtracking and cold boot. GX and BlastEm played both Briggs
+  branches and reached the kiosk via Victoria at 50/60 Hz. A partial title
+  appeared for one 60 Hz frame after the intro; waiting for vertical
+  interrupt before enabling the display fixed it.
+- `python3 -B genesis/tests/validate.py -j 6` passed, including SDL and
+  both regional subtitle checks. ROM SHA-256
+  `64879c7834c54a8471599799e6b514a0d1eb9b46a0ba43ce76e7e6bb59b66dd5`,
+  2,586,548 bytes linked, 2,621,440 padded, 1,607,756 free before padding.
+  Work RAM: 29,664 static, 20,752 minimum free heap, estimated stack
+  2,204/2,200 bytes at 60/50 Hz. No additional VRAM allocation.
+  Hardware checks remain open. Next: B1, campaign history and passwords.
+
 ## A4 — Text, score and effects — 2026-12-23
 
 - Removed the voice converter, speech data, scheduling and music ducking.

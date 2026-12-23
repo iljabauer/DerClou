@@ -8,18 +8,14 @@ enum { JUSTIN = 9840 };
 static Job world;
 static uint8_t bytes[2][128];
 
-static GameState prepare(int driver)
+static GameState prepare(void)
 {
     GameState game;
     gameNew(&game);
-    if (driver) assert(gameAdvance(&game, 77) && gamePub(&game, 0));
-    assert(gameAccept(&game));
-    if (driver)
-    {
-        MarketInventory items = {game.tools, game.cars};
-        marketSet(&items, GAME_CROWBAR, 1);
-        assert(gameOrganize(&game, 12, items.tools, items.cars, driver, 53, 159));
-    }
+    assert(gameAdvance(&game, 77) && gamePub(&game, 0) && gameAccept(&game));
+    MarketInventory items = {game.tools, game.cars};
+    marketSet(&items, GAME_CROWBAR, 1);
+    assert(gameOrganize(&game, 12, items.tools, items.cars, JUSTIN, 53, 159));
     return game;
 }
 
@@ -32,8 +28,7 @@ static void add(CrewTrack *t, unsigned slot, CrewAction a)
 
 static void init(const GameState *game, CrewTrack tracks[2])
 {
-    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = game->driver ? 2 : 1,
-                    .tools = game->driver ? game->tools : 1UL << (GAME_CROWBAR - MARKET_TOOL)};
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = 2, .tools = game->tools};
     assert(jobInit(&world, &plan));
 }
 
@@ -85,7 +80,7 @@ enum { SAFE = 1, CIGARS = 2, TILL = 4, DROP = 8, HANDOFF = 16 };
 
 static void haul(unsigned route, unsigned ticks, unsigned cash, unsigned cigars)
 {
-    GameState game = prepare(JUSTIN);
+    GameState game = prepare();
     CrewTrack tracks[2] = {{.id = MARKET_MATT, .data = bytes[0]}, {.id = JUSTIN, .data = bytes[1]}};
     unsigned thief = route == (SAFE | CIGARS);
     unsigned across = thief ? 13 : 23;
@@ -157,7 +152,7 @@ static void haul(unsigned route, unsigned ticks, unsigned cash, unsigned cigars)
 
 static void adventure(void)
 {
-    GameState game = prepare(JUSTIN);
+    GameState game = prepare();
     start(&game, 0, 0, 214);
     finish();
     assert(kioskFinishPlan(&game, &world) && gameValid(&game));
@@ -172,14 +167,14 @@ static void adventure(void)
     assert(gameClear(&game, share, 251 + report.minutes) && gameAdvance(&game, 8));
     assert(gameSettle(&game, 129) && gameValid(&game) && game.minute == 892);
 
-    game = prepare(JUSTIN);
+    game = prepare();
     start(&game, 0, 0, 0);
     finish();
     assert(kioskFinishPlan(&game, &world) && gameValid(&game));
     assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
     assert(!report.people[1].knownToPolice && report.minutes == 14);
 
-    game = prepare(JUSTIN);
+    game = prepare();
     start(&game, 1, 1200, 0);
     finish();
     assert(kioskFinishPlan(&game, &world) && gameValid(&game));
@@ -220,7 +215,7 @@ static void alternative(void)
 
 static void retry(void)
 {
-    GameState game = prepare(JUSTIN);
+    GameState game = prepare();
     start(&game, 0, 0, 0);
     assert(!kioskFinishPlan(NULL, &world) && !kioskFinishPlan(&game, NULL));
     reject(&game);
@@ -268,16 +263,16 @@ static void retry(void)
            !report.people[1].trail[POLICE_WAIT]);
 }
 
-static void solo(void)
+static void longWait(void)
 {
-    GameState game = prepare(0);
+    GameState game = prepare();
     start(&game, 0, UINT16_MAX, 0);
     finish();
-    GameState adventure = prepare(JUSTIN);
-    reject(&adventure);
+    world.plan.burglars = 1;
+    reject(&game);
+    world.plan.burglars = 2;
     assert(kioskFinishPlan(&game, &world) && gameValid(&game));
-    assert(game.ticks == UINT16_MAX + 215UL && game.loot == 190 && !game.share && game.minute == 396);
-    assert(!gameClear(&game, 62, 1) && !gameSettle(&game, 129));
+    assert(game.ticks == UINT16_MAX + 215UL && game.loot == 190 && game.minute == 622);
     reject(&game);
 }
 
@@ -295,6 +290,6 @@ int main(void)
     haul(SAFE | CIGARS | TILL | DROP | HANDOFF, 298, 280, 100);
     haul(0, 4, 0, 0);
     retry();
-    solo();
-    puts("Kiosk settlement: safe, till, handoff, empty escape, long waits, flight, failed chase, retry and solo passed");
+    longWait();
+    puts("Kiosk settlement: safe, till, handoff, empty escape, long waits, flight, failed chase and retry passed");
 }

@@ -2,6 +2,7 @@
 #define CLOU_PASSWORD_H
 
 #include "campaign.h"
+#include "unlock.h"
 
 // Each character holds five bits. Allow even a full inventory of unsold
 // goods, without allocating a second copy of the encoded data on the stack.
@@ -13,6 +14,6 @@ extern const char passwordAlphabet[33];
 unsigned passwordEncode(const Campaign *campaign, char code[PASSWORD_MAX + 1]);
 int passwordDecode(const char *code, Campaign *campaign);
 void passwordShow(const Campaign *campaign);
-int passwordEnter(Campaign *campaign);
+int passwordEnter(Campaign *campaign, TitleUnlock *unlock);
 
 #endif

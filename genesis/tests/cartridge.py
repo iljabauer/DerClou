@@ -70,14 +70,16 @@ def read_route():
 
 
 def read_symbols(path):
-    names = {'plan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType'}
+    names = {'zoomPlan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType'}
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
         if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in names:
             address = int(fields[0], 16)
             check(address & 0xff0000 == 0xff0000, f'not in work RAM: {line}')
-            offsets[fields[2].partition('.lto_priv.')[0]] = address & 0xffff
+            name = fields[2].partition('.lto_priv.')[0]
+            check(name not in offsets, f'ambiguous RAM symbol: {name}')
+            offsets[name] = address & 0xffff
     check(names == offsets.keys(), f'missing symbols {names - offsets.keys()} in {path}')
     return offsets
 
@@ -183,7 +185,7 @@ class Console:
         return State(x, y, ticks, loot, facing_state & 255, count)
 
     def expect(self, mode, expected, label):
-        actual = self.actor('plan' if mode == EDIT else 'replay')
+        actual = self.actor('zoomPlan' if mode == EDIT else 'replay')
         check(self.mode() == mode and actual == expected,
               f'{label}: expected mode {mode} {expected}, got mode {self.mode()} {actual}')
 
@@ -191,6 +193,7 @@ class Console:
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
 # Full campaign: arrival, Goldberg, Briggs's offer and Matt's closing narration.
 TO_ORGANIZATION = ['a'] * 7 + HOTEL + ['a'] * 13
+UNLOCK = ('c', 'right', 'a', 'left', 'a', 'up') * 3
 
 
 def colors(frame, left, top, right, bottom):
@@ -266,11 +269,6 @@ def portrait(game, frame):
 
 
 def pub(game, title, style):
-    game.tap('down', 'a')
-    briggs = game.screen()
-    check(briggs != title, 'pub shortcut did not leave title')
-    game.tap('b', 'up')
-    check(game.screen() == title, 'back from pub shortcut')
     game.tap(*(['a'] * 7))  # Victoria Station, enter London
     london = game.screen()
     check(london != title, 'London did not open')
@@ -290,14 +288,20 @@ def pub(game, title, style):
                 style.selection(frame, 'hotel dialogue', 80)
     check(faces[1] == faces[4] == faces[11] and faces[2] == faces[5] and faces[9] == faces[13]
           and len(set(faces.values())) == 3, 'wrong speaker at reception or during the call home')
-    check(game.screen() == briggs, 'station did not lead to pub')
+    briggs = game.screen()
+    check(briggs != title and briggs != london, 'station did not lead to pub')
     game.tap('b', 'a', *HOTEL, wait=25)
     check(game.screen() == briggs, 'station backtracking')
     game.tap(*(['a'] * 9))
     choice = game.screen()
+    style.selection(choice, 'Briggs choice', 80)
     game.tap('down', 'a')
     refusal = game.screen()
     check(refusal != choice, 'decline did not change page')
+    game.tap('b', 'up')
+    check(game.screen() == choice, 'back from decline')
+    game.tap('down', 'a')
+    check(game.screen() == refusal, 'could not repeat decline')
     game.tap('a', wait=40)
     check(game.screen() != title, 'monastery branch skipped')
     game.tap(*(['a'] * 5), wait=25)
@@ -312,12 +316,20 @@ def pub(game, title, style):
     game.tap('b', wait=45)
     check(game.screen() == title, 'ring branch did not return from hotel')
 
-    game.tap('down', 'a', *(['a'] * 9), 'down', 'a')
-    check(game.screen() == refusal, 'decline via shortcut')
-    game.tap('b', 'up')
-    check(game.screen() == choice, 'back from decline')
-    game.tap('a', 'a', 'a')
-    game.expect(EDIT, START, 'accept job')
+
+def open_kiosk(game, *, backtrack=False):
+    if backtrack:
+        game.tap(*TO_ORGANIZATION[:-2], wait=25)
+        last = game.screen()
+        game.tap('a', wait=35)
+        check(game.screen() != last, 'missing Matt narration after accepting')
+        game.tap('b', wait=35)
+        check(game.screen() == last, 'back from Matt did not restore Briggs')
+        game.tap(*TO_ORGANIZATION[-2:], wait=25)
+    else:
+        game.tap(*TO_ORGANIZATION, wait=25)
+    game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
+    game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
 
 
 def start_playback(game, fast=False):
@@ -518,9 +530,7 @@ def enter(game, code, typo=False):
 
 
 def adventure(game, route, title):
-    game.tap(*TO_ORGANIZATION, wait=25)
-    game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
-    game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
+    open_kiosk(game)
     record(game, route)
     playback(game, route)
     fast_playback(game, route)  # repeating a win must not pay or advance time twice
@@ -586,6 +596,108 @@ def hotel_cursor(game, title, code):
     check(game.screen() == title, 'hotel cursor test did not return to title')
 
 
+def locked_paths(game, title):
+    # Test both title selections, including a fresh boot after unlocking.
+    for row in ('New Game', 'Intro'):
+        selected = game.screen()
+        check((selected == title) == (row == 'New Game'), f'missing title selection: {row}')
+        for key in ('left', 'right'):
+            game.tap(key, wait=40)
+            check(game.screen() == selected, f'{key} bypassed lock at {row}')
+        game.tap('down')
+    check(game.screen() == title, 'expected only New Game and Intro')
+
+
+def password_attempts(game, title):
+    before = campaign(game)
+    game.tap('c', wait=35)
+    grid = game.screen()
+    check(grid != title, 'C did not open password entry immediately')
+    game.tap('a', wait=30)
+    one = game.screen()
+    check(one != grid, 'ordinary password character ignored')
+    game.tap('start', wait=30)
+    check(game.screen() != one, 'invalid password did not show an error')
+    game.tap('b', wait=30)
+    check(game.screen() == grid, 'B did not delete the invalid character')
+    game.tap('c', wait=40)
+    check(game.screen() == title, 'C did not cancel password entry')
+
+    # Each matching A must still type a character. C at positions 7 and
+    # 13 continues the attempt; one more C must cancel it immediately.
+    for count, text in ((6, b'BA'), (12, b'BA32'), (17, b'BA32TS')):
+        game.tap(*UNLOCK[:count], wait=25)
+        partial = game.screen()
+        check(partial != title and ram_bytes(game, 'passwordText', len(text)) == text,
+              f'password edits lost after {count} presses')
+        if count in (6, 12):
+            game.tap('c', wait=30)
+            check(game.screen() == partial, f'press {count + 1} cancelled the sequence')
+        game.tap('c', wait=40)
+        check(game.screen() == title, f'partial sequence of {count} did not cancel')
+
+    # A wrong final key must move the cursor normally. Correcting it with
+    # Up must not complete the sequence, nor may a chord substitute for Up.
+    for wrong in ('down', 'up+x'):
+        game.tap(*UNLOCK[:-1], wait=25)
+        partial = game.screen()
+        game.tap(wrong, wait=35)
+        check(game.screen() != partial, f'{wrong} ignored in password entry')
+        game.tap('up' if wrong == 'down' else 'down', wait=35)
+        check(game.screen() == partial, f'{wrong} bypassed the sequence or lost the edits')
+        game.tap('c', wait=40)
+        check(game.screen() == title, f'{wrong} did not leave the title locked')
+    check(campaign(game) == before, 'failed unlock or password changed campaign')
+    locked_paths(game, title)
+
+
+def unlock(game, title):
+    """Enter the title sequence and return the new title with its unlocked key strip."""
+    before = campaign(game)
+    game.tap(*UNLOCK[:-1], wait=25)
+    check(ram_bytes(game, 'passwordText', 6) == b'BA32TS', 'unlock lost password input')
+    game.tap(UNLOCK[-1], wait=45)
+    updated = game.screen()
+    start, end = 184 * 320 * game.pixel_size, 199 * 320 * game.pixel_size
+    check(updated[:start] == title[:start] and updated[end:] == title[end:] and
+          updated[start:end] != title[start:end], 'press 18 did not restore New Game with extras')
+    check(campaign(game) == before, 'unlock changed campaign')
+    return updated
+
+
+def extras(game, title, style):
+    game.tap('left', wait=40)
+    atlas = game.screen()
+    check(atlas != title, 'building atlas did not open')
+    style.footer(atlas, 'survey HUD')
+    game.tap('a', wait=40)
+    check(game.screen() != atlas, 'next survey target did not move')
+    game.frames(15, 'left+a')
+    game.frames(25)
+    check(game.screen() == atlas, 'held Left+A did not restore the previous target')
+    game.tap('start', 'c', 'b', wait=40)
+    check(game.screen() == title, 'building atlas did not return to title')
+    game.tap('right', wait=40)
+    menu = game.screen()
+    check(menu != title, 'extras did not open')
+    game.tap('down', 'down', 'down', wait=25)
+    check(game.screen() == menu, 'expected exactly three extras')
+    game.tap('down', 'a', wait=40)
+    check(game.screen() != title, 'ending did not open')
+    game.tap('start', wait=45)
+    style.footer(game.screen(), 'credits')
+    # 37 credit lines and 14 empty lines, 16 pixels each. Hold A for
+    # 100 pixels/s, long enough to reach the fully faded-in end card.
+    game.frames(9 * game.hz, 'a')
+    style.notices(game.screen(), end_card=True)
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'credits did not return to title')
+    game.tap('right', 'a')
+    check(game.screen() != title, 'Starford radio exercise did not open')
+    game.tap('down', 'a', 'c', 'start', 'b', wait=25)
+    check(game.screen() == title, 'Starford did not return to title')
+
+
 def exercise(game, saved):
     game.ram = game.memory(SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
@@ -596,45 +708,41 @@ def exercise(game, saved):
     style = PanelStyle(title)
     style.footer(intro, 'intro')
     style.notices(title)
-    route = read_route()
+    locked_paths(game, title)
     if saved is not None:
         hotel_cursor(game, title, saved)
+        locked_paths(game, title)
+        print(f'{game.hz} Hz: cold boot and password restore kept extras locked', flush=True)
         return second_job(game, saved, title)
-    if saved is None:
-        game.tap('c', 'a', 'start', 'b', 'c', wait=30)
-        check(game.screen() == title, 'invalid password / cancel')
-        game.tap('left', wait=40)
-        atlas = game.screen()
-        check(atlas != title, 'building atlas did not open')
-        style.footer(atlas, 'survey HUD')
-        game.tap('a', wait=40)
-        check(game.screen() != atlas, 'next survey target did not move')
-        game.frames(15, 'left+a')
-        game.frames(25)
-        check(game.screen() == atlas, 'held Left+A did not restore the previous target')
-        game.tap('start', 'c', 'b', wait=40)
-        check(game.screen() == title, 'building atlas did not return to title')
-        game.tap('right', 'down', 'a', wait=40)
-        check(game.screen() != title, 'ending did not open')
-        game.tap('start', wait=45)
-        style.footer(game.screen(), 'credits')
-        # 37 credit lines and 14 empty lines, 16 pixels each. Hold A for
-        # 100 pixels/s, long enough to reach the fully faded-in end card.
-        game.frames(9 * game.hz, 'a')
-        style.notices(game.screen(), end_card=True)
-        game.tap('b', wait=45)
-        check(game.screen() == title, 'credits did not return to title')
-        game.tap('right', 'a')
-        check(game.screen() != title, 'Starford radio exercise did not open')
-        game.tap('down', 'a', 'c', 'start', 'b', wait=25)
-        check(game.screen() == title, 'Starford did not return to title')
-        pub(game, title, style)
-        record(game, route)
-        release_and_cancel(game, route)
+    password_attempts(game, title)
+    game.tap('down')  # start on Intro; the last Up must select New Game
+    title = unlock(game, title)
+    game.tap('c', 'b', wait=40)
+    check(game.screen() == title, 'password cancellation lost the unlocked title')
+    # Down+A used to enter solo practice. Replay the intro instead and
+    # verify the unlock survives skipping back to the title.
+    game.tap('down', 'a', wait=45)
+    style.footer(game.screen(), 'replayed intro')
+    game.tap('start', wait=45)
+    check(game.screen() == title, 'intro replay lost the unlocked title')
+    extras(game, title, style)
+    print(f'{game.hz} Hz: locked paths, password edits, partial and wrong sequences, '
+          '18 presses, intro, atlas and extras OK', flush=True)
+    pub(game, title, style)
+    route = read_route()
+    open_kiosk(game, backtrack=True)
+    record(game, route)
+    release_and_cancel(game, route)
     fast_playback(game, route)
     frames = playback(game, route)
     game.tap('a', wait=45)
-    check(game.screen() == title, 'escape did not return to title')
+    check(game.screen() != title, 'escape skipped the police report')
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'police did not return to the unlocked title')
+    game.tap('right', wait=40)
+    check(game.screen() != title, 'campaign relocked extras')
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'extras cancel did not return to title')
     print(f'{game.hz} Hz: both pub branches, recorded plan; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)
     return adventure(game, route, title)

@@ -147,9 +147,7 @@ def fast_result(game, expected):
 
 
 def campaign(game, title):
-    game.tap(*cart.TO_ORGANIZATION, wait=25)
-    game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
-    game.expect(cart.EDIT, cart.START, 'buy crowbar, recruit driver, select Fiat')
+    cart.open_kiosk(game)
     route = cart.read_route()
     previous = cart.START
     for button, end in route:
@@ -224,12 +222,15 @@ def exercise(game, phase, saved, safe):
         return information_ui.baker_street(game, saved, title)
     if phase == 'record':
         return campaign(game, title)
+    if phase == 'cancel':
+        cart.open_kiosk(game, backtrack=True)
+        game.tap('b', wait=40)
+        check(game.screen() == title, 'leaving empty kiosk plan did not return to title')
+        return
     game.tap('c', 'a', 'start', 'b', 'c', wait=30)
     check(game.screen() == title, 'invalid password / cancel')
     cart.pub(game, title, style)
-    game.tap('b', wait=40)
-    check(game.screen() == title, 'leaving empty kiosk plan did not return to title')
-    print(f'{game.hz} Hz: title notices, invalid password, cancel, both pub and monastery choices, '
+    print(f'{game.hz} Hz: title notices, invalid password, cancel, monastery and ring branches, '
           'backtracking and title OK', flush=True)
 
 
@@ -272,9 +273,9 @@ def main():
         print(f'{path.name} SHA-256 {sha256(path.read_bytes()).hexdigest()}', flush=True)
     symbols = cart.read_symbols(args.symbols)
     saved = None
-    # A combined shortcut + adventure run on arm64 can deliver thousands of
+    # A combined pub + kiosk run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('pad3', 'pad6', 'shortcut', 'safe', 'record', 'restore', 'streets', 'observe',
+    for phase in ('pad3', 'pad6', 'pub', 'cancel', 'safe', 'record', 'restore', 'streets', 'observe',
                   'day', 'inside', 'info', 'shop', 'wait', 'baker'):
         safe = None
         if phase == 'safe':
@@ -287,7 +288,7 @@ def main():
                     codes.append(job.result())
                 except (RuntimeError, ValueError, OSError) as exc:
                     cli.error(f'{hz} Hz {phase}: {exc}')
-        if phase in ('pad3', 'pad6', 'shortcut'):
+        if phase in ('pad3', 'pad6', 'pub', 'cancel'):
             continue
         check(codes[0] == codes[1], f'{phase}: PAL and NTSC passwords differ: {codes}')
         if phase == 'record':

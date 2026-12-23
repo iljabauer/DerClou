@@ -11,10 +11,9 @@ static void check(const GameState *game, const Plan *quick)
     KioskPlan session;
     assert(kioskPrepare(&session, game));
     JobPlan *config = &session.config;
-    assert(config->burglars == (game->driver ? 2 : 1));
+    assert(config->burglars == 2);
     assert(config->tracks[1].id == game->driver);
-    assert(config->tools == (game->driver ? game->tools :
-           marketInitial.owned.tools | (1UL << (GAME_CROWBAR - MARKET_TOOL))));
+    assert(config->tools == game->tools);
     assert(editorInit(&editor, GAME_KIOSK, config->tracks, config->burglars));
     assert(kioskImport(&editor, quick));
     assert(editor.actors[0].ticks == quick->end.ticks);
@@ -26,24 +25,22 @@ static void check(const GameState *game, const Plan *quick)
     assert(jobLoot(&job, GAME_CASH) == quick->end.loot);
     assert(!!(jobState(&job, 20032) & CREW_OPENED) == (quick->end.landscape >= INSIDE));
     assert(!!(jobState(&job, 20039) & CREW_OPENED) == (quick->end.landscape == REGISTER_OPEN));
-    if (game->driver)
-    {
-        assert(!session.tracks[1].size && editorEditable(&editor, 1));
-        assert(editorAppend(&editor, 1, (CrewAction){CREW_WAIT, 90, 0, 0}));
-    }
+    assert(!session.tracks[1].size && editorEditable(&editor, 1));
+    assert(editorAppend(&editor, 1, (CrewAction){CREW_WAIT, 90, 0, 0}));
     if (quick->count) assert(editorUndo(&editor, 0));
 }
 
 int main(void)
 {
-    GameState solo, team;
+    GameState team;
     KioskPlan session;
-    gameNew(&solo);
-    team = solo;
-    assert(!kioskPrepare(&session, &solo));
-    assert(gameAccept(&solo));
+    gameNew(&team);
+    assert(!kioskPrepare(&session, &team));
     assert(gameAdvance(&team, 77) && gamePub(&team, 0) && gameAccept(&team));
     assert(!kioskPrepare(&session, &team));
+    GameState unarmed = team;
+    assert(gameOrganize(&unarmed, team.money, team.tools, team.cars, 9840, 53, 150));
+    assert(kioskPrepare(&session, &unarmed) && session.config.tools == marketInitial.owned.tools);
     MarketShop shop = marketInitial;
     uint32_t money = team.money;
     assert(marketBuy(&shop, &money, GAME_CROWBAR, 0) == MARKET_OK);
@@ -51,7 +48,6 @@ int main(void)
     assert(gameOrganize(&team, money, shop.owned.tools, team.cars, 9840, 53, 168));
     Plan quick;
     planReset(&quick);
-    check(&solo, &quick);
     check(&team, &quick);
     static const unsigned route[][2] = {
         {GO_RIGHT,23}, {GO_UP,5}, {OPEN_DOOR,1}, {GO_UP,32}, {GO_RIGHT,5},
@@ -61,15 +57,15 @@ int main(void)
         for (unsigned n = 0; n < route[i][1]; ++n)
         {
             assert(planRecord(&quick, route[i][0]));
-            check(&solo, &quick);
             check(&team, &quick);
         }
     assert(quick.end.ticks == 214 && jobAtCar(&job) && job.crew.ticks == 215);
-    assert(gameFinish(&team, 190, 215) && !kioskPrepare(&session, &team));
     planReset(&quick);
     for (unsigned i = 0; i < sizeof quick.actions; ++i)
         assert(planRecord(&quick, i & 1 ? GO_LEFT : GO_RIGHT));
-    assert(editorInit(&editor, GAME_KIOSK, (CrewTrack[]){{.id = MARKET_MATT}}, 1));
+    assert(kioskPrepare(&session, &team));
+    assert(editorInit(&editor, GAME_KIOSK, session.tracks, session.config.burglars));
     assert(kioskImport(&editor, &quick) && editor.used == 4096);
-    puts("Kiosk: every prefix of the solo and adventure plans imported; full track fits");
+    assert(gameFinish(&team, 190, 215) && !kioskPrepare(&session, &team));
+    puts("Kiosk: every prefix of the campaign zoom plan imported; full track fits");
 }

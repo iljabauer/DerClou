@@ -60,7 +60,7 @@ void passwordShow(const Campaign *campaign)
     }
 }
 
-int passwordEnter(Campaign *campaign)
+int passwordEnter(Campaign *campaign, TitleUnlock *unlock)
 {
     unsigned held = padRead(), x = 0, y = 0, n = 0;
     int invalid = 0;
@@ -87,6 +87,9 @@ int passwordEnter(Campaign *campaign)
         hudHint(17, 9, "S", " Weiter");
         panelShow();
         unsigned key = press(&held);
+        UnlockResult result = unlockPress(unlock, key, held);
+        if (result == UNLOCK_DONE) return 0;
+        if (result == UNLOCK_CONSUME) continue;
         if (key & PAD_C) return 0;
         if (key & PAD_START)
         {

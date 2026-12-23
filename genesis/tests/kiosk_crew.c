@@ -1,4 +1,4 @@
-// Both kiosk routes use the live pad editor.
+// Exercise the campaign kiosk with the live pad editor.
 #include "kiosk_plan.h"
 #include "mission.h"
 #include "panel.h"
@@ -68,8 +68,7 @@ static void hold(unsigned short key, unsigned frames)
 static void tap(unsigned short key) { hold(key, 1); hold(0, 1); }
 static void walk(unsigned short key, unsigned steps) { hold(key, steps * (rate / 10)); hold(0, 1); }
 
-// C starts on Switch for two editable tracks, Wait for Matt alone. Give
-// the preview enough frames to seek through a three-minute wait.
+// C starts on Switch. Give the preview enough frames to seek through a three-minute wait.
 static void command(int rows, int clicks)
 {
     tap(PAD_C);
@@ -129,25 +128,22 @@ static void finish(const JobPlan *plan, unsigned ticks, int fast, unsigned cash,
     }
 }
 
-static void standard(unsigned hz, int team, int edit)
+static void standard(unsigned hz, int edit)
 {
     begin(hz);
-    if (team) adventure(0);
-    else
+    adventure(0);
+    if (!edit)
     {
-        GameState game;
-        gameNew(&game);
-        assert(gameAccept(&game) && kioskPrepare(&session, &game));
         tap(PAD_C | PAD_A);
         check(0, 0, 0, "Kein Werkzeug einsetzbar");
-        command(0, 1); // solo wait: five seconds
+        command(1, 1); // wait five seconds
         check(0, 15, 0, "Am Auto");
-        tap(PAD_START); hold(PAD_C, 16); hold(0, 2);
-        check(0, 15, 0, "Keine Beute!");
         tap(PAD_B); // undo the entire wait
         check(0, 0, 0, "Am Auto");
+        tap(PAD_START); hold(PAD_C, 16); hold(0, 2);
+        check(0, 0, 0, "Keine Beute!");
     }
-    if (edit)
+    else
     {
         command(0, 0);
         check(1, 0, 0, "Justin White");
@@ -189,13 +185,10 @@ static void standard(unsigned hz, int team, int edit)
     finish(&session.config, 215, edit, 190, 0);
     const CrewActor *matt = &world.crew.actors[0];
     assert(matt->walkTicks == 130 && matt->workTicks == 84 && !matt->waitTicks);
-    assert(world.plan.burglars == (team ? 2 : 1));
-    if (team)
-    {
-        const CrewActor *driver = &world.crew.actors[1];
-        assert(!driver->walkTicks && !driver->workTicks && driver->waitTicks == (edit ? 214u : 0u));
-        assert(world.tracks[1].size == (edit ? 12 : 0));
-    }
+    assert(world.plan.burglars == 2);
+    const CrewActor *driver = &world.crew.actors[1];
+    assert(!driver->walkTicks && !driver->workTicks && driver->waitTicks == (edit ? 214u : 0u));
+    assert(world.tracks[1].size == (edit ? 12 : 0));
 }
 
 static void driverJob(unsigned hz)
@@ -288,11 +281,10 @@ int main(void)
 {
     for (unsigned hz = 50; hz <= 60; hz += 10)
     {
-        standard(hz, 0, 0);
-        standard(hz, 1, 0);
-        standard(hz, 1, 1);
+        standard(hz, 0);
+        standard(hz, 1);
         driverJob(hz);
         handoff(hz);
     }
-    puts("Kiosk: solo and crew escape at 215, tools, waits and £280 handoff escape at 298 passed at 50/60 Hz");
+    puts("Kiosk: crew escape at 215, tools, waits and £280 handoff escape at 298 passed at 50/60 Hz");
 }

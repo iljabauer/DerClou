@@ -51,7 +51,6 @@ typedef struct
     unsigned short minute, loot;
     unsigned char location, events, exactlyness, strike, carState, burglaries;
     unsigned short cigars; // Unsold Loot_Zigarren for London.
-    // Adventure only. Zero for shortcut states.
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
     unsigned char share; // Matt's percentage
@@ -62,10 +61,9 @@ typedef struct
 void gameNew(GameState *game);
 int gameValid(const GameState *game);
 int gameAdvance(GameState *game, unsigned short minutes);
-int gameMeet(GameState *game);
 unsigned short gameTripMoney(unsigned char trip);
 int gamePub(GameState *game, unsigned char trip); // Travel has already advanced the clock.
-int gameAccept(GameState *game); // Includes gameMeet for the pub shortcut.
+int gameAccept(GameState *game); // Requires the campaign meeting with Briggs.
 int gameKioskTools(GameU32 tools); // Crowbar or axe (door) plus hammer (till).
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
                  unsigned short driver, unsigned char share, unsigned short minutes);

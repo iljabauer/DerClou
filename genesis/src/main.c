@@ -33,8 +33,11 @@ enum
     MATT_TILE = PORTRAIT + 8 * 9,
     PANEL_TILE = MATT_TILE + 8 * 9,
     PAGE_COUNT = sizeof(pages) / sizeof(pages[0]),
-    NEW_GAME = 0, SKIP_TO_PUB, WATCH_INTRO, REPLAY_INTRO = PAGE_COUNT, KIOSK_JOB
+    NEW_GAME = 0, WATCH_INTRO, REPLAY_INTRO = PAGE_COUNT, KIOSK_JOB
 };
+
+static TitleUnlock unlock;
+_Static_assert(UNLOCKED_MENU == WATCH_INTRO + 1 && ARRIVAL == 2 * UNLOCKED_MENU, "Title layout");
 
 // SGDK's default 64x32 planes leave the first 0xC000 bytes for patterns.
 _Static_assert((PANEL_TILE + 2 * PANEL_TILES + FONT_LEN) * 32 <= 0xC000, "VRAM full");
@@ -140,8 +143,10 @@ void panelStill(u16 index, u16 firstTile)
     drawPage(&stills[index], firstTile, index == END_CARD ? 10 : 2, TRUE);
 }
 
-static void showPage(const Page *page)
+static void showPage(u16 index)
 {
+    if (index < ARRIVAL && unlockEnabled(&unlock)) index += UNLOCKED_MENU;
+    const Page *page = &pages[index];
     // Stream into the hidden bank, then swap the map and portrait together.
     static bool second;
     u16 bank = page->speaker == NONE ? PORTRAIT + second * MENU_TILES : PANEL_TILE + second * PANEL_TILES;
@@ -151,7 +156,7 @@ static void showPage(const Page *page)
     second = !second;
 }
 
-static u16 navigate(u16 page, u16 pressed, bool shortcut)
+static u16 navigate(u16 page, u16 pressed)
 {
     bool confirm = pressed & (BUTTON_A | BUTTON_START);
     bool move = pressed & (BUTTON_UP | BUTTON_DOWN);
@@ -159,14 +164,14 @@ static u16 navigate(u16 page, u16 pressed, bool shortcut)
     {
         if (pressed & BUTTON_UP) return page ? page - 1 : WATCH_INTRO;
         if (pressed & BUTTON_DOWN) return page == WATCH_INTRO ? NEW_GAME : page + 1;
-        if (confirm) return page == NEW_GAME ? ARRIVAL : page == SKIP_TO_PUB ? PUB : REPLAY_INTRO;
+        if (confirm) return page == NEW_GAME ? ARRIVAL : REPLAY_INTRO;
         return page;
     }
     bool choosing = page == CHOICE || page == CHOICE + 1;
     if (pressed & BUTTON_B)
     {
         if (page == ARRIVAL) return NEW_GAME;
-        if (page == PUB) return shortcut ? SKIP_TO_PUB : STATION;
+        if (page == PUB) return STATION;
         if (page == STATION + 1) return STATION - 1;
         if (page == ACCEPT) return CHOICE;
         if (page == DECLINE) return CHOICE + 1;
@@ -233,25 +238,26 @@ int main(bool hardReset)
 {
     static GameState game;
     u16 page = NEW_GAME;
-    bool shortcut = FALSE;
     playIntro();
     initScene(TITLE_SCREEN);
-    showPage(&pages[page]);
+    showPage(page);
     VDP_setEnable(TRUE);
     u16 held = padRead();
     while (TRUE)
     {
         u16 buttons = nextFrame();
         u16 pressed = buttons & ~held;
-        if (page < ARRIVAL && (pressed & (BUTTON_C | BUTTON_LEFT | BUTTON_RIGHT)))
+        bool unlocked = unlockEnabled(&unlock);
+        if (page < ARRIVAL && ((pressed & BUTTON_C) ||
+            (unlocked && (pressed & (BUTTON_LEFT | BUTTON_RIGHT)))))
         {
             VDP_setEnable(FALSE);
-            if (pressed & BUTTON_LEFT)
+            if (unlocked && (pressed & BUTTON_LEFT))
             {
                 investigate(0);
                 audioPlay(MUSIC_TITLE);
             }
-            else if (pressed & BUTTON_RIGHT)
+            else if (unlocked && (pressed & BUTTON_RIGHT))
             {
                 hudInit(PORTRAIT, 10);
                 extras();
@@ -260,19 +266,21 @@ int main(bool hardReset)
             {
                 hudInit(PORTRAIT, 10);
                 VDP_setEnable(TRUE);
-                if (careerPassword())
+                unlockBegin(&unlock, pressed, buttons);
+                if (careerPassword(&unlock))
                 {
                     audioPlay(MUSIC_TITLE);
                     page = NEW_GAME;
                 }
+                else if (!unlocked && unlockEnabled(&unlock)) page = NEW_GAME;
             }
             initScene(TITLE_SCREEN);
-            showPage(&pages[page]);
+            showPage(page);
             VDP_setEnable(TRUE);
             held = padRead();
             continue;
         }
-        u16 next = navigate(page, pressed, shortcut);
+        u16 next = navigate(page, pressed);
         held = buttons;
         if (next != page)
         {
@@ -291,9 +299,9 @@ int main(bool hardReset)
                     if (!travel(&game)) next = STATION;
                     streetStop();
                 }
-                if (!shortcut && page + 1 == PAGE_COUNT && next == NEW_GAME)
+                if (page + 1 == PAGE_COUNT && next == NEW_GAME)
                     careerDecline(&game);
-                if (!shortcut && next == KIOSK_JOB)
+                if (next == KIOSK_JOB)
                 {
                     // Finish tcDoneMeetBriggs before committing the job.
                     // B returns to Briggs's last page with the trip intact.
@@ -303,7 +311,7 @@ int main(bool hardReset)
                 }
                 if (next == KIOSK_JOB)
                 {
-                    if (gameAccept(&game) && (shortcut || organize(&game)))
+                    if (gameAccept(&game) && organize(&game))
                     {
                         streetStop();
                         careerStart(&game);
@@ -314,14 +322,16 @@ int main(bool hardReset)
                 Location scene = location(next);
                 if (scene != location(page) || next == page)
                 {
-                    if (scene == FAT_MANS) shortcut = page == SKIP_TO_PUB;
                     initScene(scene);
                     audioPlay(scene == BAHNHOF ? MUSIC_STATION : scene == FAT_MANS ? MUSIC_PUB : MUSIC_TITLE);
                 }
                 audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
             }
-            showPage(&pages[next]);
+            showPage(next);
             page = next;
+            // A title reload can finish midway through the active lines.
+            // Reveal the whole menu on the next vertical interrupt.
+            if (next == NEW_GAME && !VDP_isEnable()) VDP_waitVInt();
             VDP_setEnable(TRUE);
             held = padRead();
         }

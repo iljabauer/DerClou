@@ -27,18 +27,22 @@ and release Mode before switching on. Use that pad for all steps below.
    Listen for six bells, then music. Read the captions in the last three
    reels, including the short reactions and the three-part handkerchief
    exchange. Replay and skip with Start. Check title music and overscan.
-2. Use Down and A for the pub shortcut.
-   Check both answers, then enter the kiosk. Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
+2. Verify Left and Right do nothing on either title option. Down and A
+   should replay the intro. Start a game, take the Goldberg route in
+   step 4 and try the refusal branch. Start again, accept, buy the
+   crowbar, recruit Justin, select the Fiat and press Start.
+   Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
-   Press C and wait for the full plan to show £190 at 01:11. Press C, Up
-   twice, A to clear Matt's track, then B. Check the original zoomed route
+   Press C and wait for the full plan to show £190 at 01:11. Press C, Up,
+   A to clear Matt's track, then B. Check the original zoomed route
    still shows £190 at 01:11.
 3. Replay with Start. Time normal playback from the start of the replay to
    the result: about 72 seconds in either region (215 ticks). Expect £190,
    01:11 and a successful escape. Listen for tool, door, till, loot and car sounds.
    Repeat with Start+C. Release C while opening the door to check the progress
    bar, countdown and return to normal speed. B should return to the editor
-   with all steps intact. Power off, then repeat the shortcut. Expect an empty plan.
+   with all steps intact. Power off and play through to the kiosk again.
+   Expect an empty plan.
 4. Take the [Goldberg route](SCRATCHPAD.md#current-build--2026-12-22).
    At Victoria, read all five pages, wait on a page and backtrack.
    Check for music gaps during page turns and text clipping on the TV.
@@ -53,14 +57,18 @@ and release Mode before switching on. Use that pad for all steps below.
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
    the password is `CJAE 8BG5 6EBH 2ASF EZAA KT`.
-5. From the title press Left to browse buildings. Pan, change floor and cycle
+5. From the title press **C → A ← A ↑** three times, releasing each
+   button. The first C opens password entry. Only the last Up should
+   unlock the two additional title controls. Try incomplete and wrong
+   codes first; C again cancels. Press Left to browse buildings. Pan, change floor and cycle
    targets with A and Left+A. Check wraparound in both directions, stale tiles
    and sprite flicker. Right from the title
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
    restart and B exit. From the title press Right, Down, A for **Abspann
    ansehen**. Check the automatic page turn and music without speech. Check ending
-   fades, credits, both notices and return to title.
+   fades, credits, both notices and return to title. Power off and
+   check that Left and Right are locked again.
 6. Enter the [Southampton password](tests/crown.py) at the title:
    `DSMC AB5G VYBZ JCSP SGTF L23B EDCN 6599 99UE QJTE JAGL CJBZ CGEY T4A9 JUAF EYAW JB96 34ZS EM`.
    Choose the Tower plan and use C → Warten to give Matt four 3-minute waits

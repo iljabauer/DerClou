@@ -237,9 +237,8 @@ class Profiler(cart.Console):
         self.finish('intro')
         title = self.screen()
         cart.PanelStyle(title).notices(title)
-        self.tap('down', 'a', *(['a'] * 12))
-        self.expect(cart.EDIT, cart.START, 'Briggs shortcut')
-        self.finish('Briggs -> edit')
+        cart.open_kiosk(self)
+        self.finish('Victoria -> edit')
 
         previous = cart.START
         for button, end in route:
@@ -252,7 +251,7 @@ class Profiler(cart.Console):
         editor = self.screen()
         self.tap('c', wait=100)
         check(self.hud_text(1, 8, 3) == '190', 'import lost the register cash')
-        longplay.taps(self, 'CU2AB', wait=25)
+        longplay.taps(self, 'CUAB', wait=25)  # Switch → Clear Matt's track, then cancel
         self.expect(cart.EDIT, previous, 'cancel full kiosk plan')
         check(self.screen() == editor, 'editing the crew changed the zoomed kiosk plan')
         self.finish('record')
@@ -263,12 +262,16 @@ class Profiler(cart.Console):
         self.finish('enter PLAY', keep=elapsed)
         self.finish('replay')
         self.tap('a', wait=45)
-        check(self.screen() == title, 'result did not return to title')
+        check(self.screen() != title, 'kiosk result skipped the police report')
+        self.tap('b', wait=45)
+        check(self.screen() == title, 'police did not return to title')
         self.finish('return')
         # Include the full editor, both tracks and police settlement in the
         # stack and DMA samples before exercising the larger missions.
         kiosk_code, _ = kiosk_ui.both_job(self, title, world, glyphs)
         self.finish('Kiosk safe')
+        title = cart.unlock(self, title)
+        self.finish('unlock extras')
         # Profile a four-burglar, three-guard track, then every floor atlas.
         self.tap('right', 'a', wait=25)
         self.frames(self.hz * 4, 'c')

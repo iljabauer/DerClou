@@ -3,20 +3,17 @@
 
 int kioskFinishPlan(GameState *game, const Job *world)
 {
-    if (!game || !world || !(game->events & GAME_ACCEPTED) || (game->events & GAME_ESCAPED) ||
-        ((game->events & GAME_ADVENTURE) && !(game->events & GAME_ORGANIZED))) return 0;
+    if (!game || !world || !(game->events & GAME_ORGANIZED) || (game->events & GAME_ESCAPED)) return 0;
 
     const Crew *crew = &world->crew;
     const JobPlan *plan = &world->plan;
-    unsigned count = game->driver ? 2 : 1;
-    GameU32 tools = (game->events & GAME_ADVENTURE) ? game->tools :
-                    marketInitial.owned.tools | (1UL << (GAME_CROWBAR - MARKET_TOOL));
+    const unsigned count = 2;
     if (crew->result != CREW_FINISHED || crew->job != &world->scheduler ||
         plan->building != GAME_KIOSK || world->building != buildingFind(GAME_KIOSK) ||
         world->start != buildingFloor(world->building, 0) || plan->burglars != count ||
-        plan->guards || plan->tracks != world->tracks || (plan->tools & ~tools) ||
+        plan->guards || plan->tracks != world->tracks || (plan->tools & ~game->tools) ||
         crew->job->burglars != count || crew->job->tracks != world->tracks ||
-        world->tracks[0].id != MARKET_MATT || (game->driver && world->tracks[1].id != game->driver) ||
+        world->tracks[0].id != MARKET_MATT || world->tracks[1].id != game->driver ||
         (!(crew->flags & CREW_EMERGENCY) && !jobAtCar(world))) return 0;
 
     // Both containers total £190. Count carried links by ID, even after

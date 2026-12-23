@@ -154,6 +154,7 @@ def ending(game, title, style, solo, footer):
 
 def run(core, rom, symbols, hz):
     with longplay.console(core, rom, symbols, hz) as (game, title):
+        title = gx.unlock(game, title)
         style = gx.PanelStyle(title)
         solo, footer = solo_preview(game, title, style)
         london(game, title)

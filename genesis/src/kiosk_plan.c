@@ -8,19 +8,14 @@ static uint16_t draw(void *context, uint16_t limit)
 
 int kioskPrepare(KioskPlan *session, const GameState *game)
 {
-    if (!session || !game || !gameValid(game) || !(game->events & GAME_ACCEPTED) ||
+    if (!session || !game || !gameValid(game) || !(game->events & GAME_ORGANIZED) ||
         (game->events & GAME_ESCAPED)) return 0;
-    int adventure = game->events & GAME_ADVENTURE;
-    if (adventure && !(game->events & GAME_ORGANIZED)) return 0;
-    // The pub shortcut supplies the crowbar in addition to hand and foot.
-    uint32_t tools = adventure ? game->tools :
-        marketInitial.owned.tools | (1UL << (GAME_CROWBAR - MARKET_TOOL));
     session->seed = game->day ^ (game->minute * 257UL) ^ GAME_KIOSK;
     session->tracks[0] = (CrewTrack){.id = MARKET_MATT};
     session->tracks[1] = (CrewTrack){.id = game->driver};
     session->config = (JobPlan){
-        .building = GAME_KIOSK, .tools = tools, .tracks = session->tracks,
-        .burglars = adventure ? 2 : 1, .uncertainty = 255 - game->exactlyness,
+        .building = GAME_KIOSK, .tools = game->tools, .tracks = session->tracks,
+        .burglars = 2, .uncertainty = 255 - game->exactlyness,
         .lookoutSeed = (uint16_t)session->seed, .context = session, .randomBelow = draw
     };
     return 1;

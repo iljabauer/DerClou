@@ -26,9 +26,21 @@ bundled ROM and test keyboard, video, audio samples and password entry without
 opening a window. Both modes require the pinned Genesis Plus GX core; the
 launcher tries Libretro's nightly download if the local copy is missing.
 
-Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
-practice the kiosk. Press **C** at the hotel to see your password and at
-the title to enter it. Leaving a mission discards its plan.
+Choose **Neues Spiel starten** for the campaign or **Intro ansehen** to
+replay the intro. Reach the kiosk by accepting Briggs's offer. Press **C**
+at the hotel to see your password and at the title to enter it. Leaving a
+mission discards its plan.
+
+<details>
+<summary>Optional previews (spoilers)</summary>
+
+Starting at the title, press **C → A ← A ↑** three times. Release each
+button before pressing the next. The first C opens the password screen;
+finish the sequence there. The title returns with **← Pläne** and
+**→ Extras** available until power-off. The extras include a radio
+exercise, an example plan and an ending preview.
+
+</details>
 
 The German Profi cartridge uses subtitles and dialogue panels for speech.
 Music and effects play on the console. **A**, **B** or **Start** skips

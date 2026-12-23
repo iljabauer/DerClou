@@ -72,7 +72,7 @@ def generate(path):
     values['ARRIVAL_EDGES'] = edge(16, locations[0]) | edge(16, locations[values['STATION']])
     values['MEET_EDGES'] = edge(5, 9805)
     values['KIOSK_EDGES'] = edge(4, 509000) | edge(16, locations[outside])
-    # Keep the original v1 positions for the Fiat, shortcut crowbar and taxis.
+    # Keep the original v1 positions for the Fiat, crowbar and taxis.
     fiat = edge(4, 15)
     values['CROWBAR_EDGE'] = edge(4, 9510)
     values['OFFER_EDGES'] = fiat | sum(edge(16, locations[n]) for n in (18, 20, 12, 68))
