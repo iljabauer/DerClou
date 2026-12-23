@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## German recording conversion — 2026-12-23
+
+- The first integrated SGDK build `0e6eaed7` fits 145 clips in the unbanked
+  image. `convert_voice.py` reports 1,541.757 seconds after trimming quiet
+  edges on dialogue, with 1,546,524 bytes budgeted including the index.
+  `MATT_STAYS_HOLY`, `POLI_MATT_3` and `POLI_MATT_4` have no desktop
+  story calls. Intro WAVs retain their original durations.
+- The converter low-pass filters to 1,750 Hz and encodes four 2-bit adaptive
+  DPCM samples per byte. The 68000 interpolates 4 kHz to 6 kHz in groups of
+  six DAC samples. The result has much less bandwidth than the CD. GX reached
+  the end of the Victoria narration at both refresh rates. Next: calibrate
+  the Z80 clock against the mixed output and check all decoder boundaries.
+
 ## Speech budget — 2026-12-23
 
 - Python `wave` found 148 mono, 16-bit, 22,050 Hz recordings in `gamedata/AUDIO/`
