@@ -43,25 +43,25 @@ class Job(NamedTuple):
 JOBS = (
     # Pink Villa
     Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712898, 54, 62, 121, 9608, 20),
+        7, 712898, 86, 62, 116, 9608, 20),
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712899, 374, 62, 121, 9602, 439),
+        7, 712899, 415, 62, 116, 9602, 439),
     # 221 B Baker Street
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712900, 565, 62, 121, 9611, 10),
+        5, 712900, 565, 62, 116, 9611, 10),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712900, 845, 63, 121, 9602, 440),
+        1, 712900, 846, 63, 116, 9602, 440),
     # Downing Street 10
     Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 712900, 1130, 63, 121, 9600, 50),
+        1, 712900, 1130, 63, 116, 9600, 50),
     # Victoria & Albert Museum
     Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 712900, 1420, 63, 15121, 9607, 1000),
+        5, 712900, 1408, 63, 15116, 9607, 1000),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        38, 713529, 827, 25, 4771, 9606, 150),
+        37, 713527, 855, 25, 4766, 9606, 150),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -232,8 +232,10 @@ def finish_job(game, number, job):
     checkpoint(game, number, job)
 
 
-def continuing_jobs(game, codes, title):
+def continuing_jobs(game, codes, title, expected=None):
     gx.enter(game, codes[-1])
+    if expected is not None:
+        gx.same_campaign(expected, gx.campaign(game), 'Tante Emma cold restore')
     for number, job in enumerate(JOBS, 3):
         start_job(game, number, job)
         finish_job(game, number, job)
@@ -442,13 +444,20 @@ def console(core, rom, symbols, hz):
             lib.retro_deinit()
 
 
-def run(core, rom, symbols, hz):
+def first_two_jobs(core, rom, symbols, hz):
+    """Keep only the passwords and comparison data across cold boots."""
     with console(core, rom, symbols, hz) as (game, title):
         codes = [gx.adventure(game, gx.read_route(), title)]
         before = gx.campaign(game)
     with console(core, rom, symbols, hz) as (game, title):
         codes.append(gx.second_job(game, codes[-1], title, expected=before))
-        continuing_jobs(game, codes, title)
+        return codes, gx.campaign(game)
+
+
+def run(core, rom, symbols, hz):
+    codes, before = first_two_jobs(core, rom, symbols, hz)
+    with console(core, rom, symbols, hz) as (game, title):
+        continuing_jobs(game, codes, title, expected=before)
         final_jobs(game, codes, title, world_offset(symbols))
 
 

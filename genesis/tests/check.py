@@ -67,7 +67,10 @@ if __name__ == '__main__':
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
     run('garage', 'garage', 'campaign', 'market', 'narrative')
-    run('organize', 'organize', 'information', 'game', 'market', 'narrative', 'campaign', 'london', 'buildings')
+    run('organize', 'organize', 'agency', 'information', 'game', 'market', 'narrative', 'campaign',
+        'london', 'buildings', 'kiosk_plan', 'editor', 'plan', 'job', 'crew', 'kiosk_result', 'police',
+        'password', 'chapters', 'followup', 'opening_events', 'walk', 'garage_ui', 'garage',
+        'conversation', *observation)
     run('buildings')
     run('investigate', 'buildings')
     run('crew')

@@ -129,6 +129,13 @@ unsigned short openingArrive(Campaign *c, unsigned short location)
 int openingPlan(const Campaign *c)
 {
     if (!c || c->ending || c->phase != CAMPAIGN_LONDON) return 0;
+    // A pre-credits import cannot skip Pooly's visit and the credits.
+    if (!c->burglaries && c->choices.briggs == 1 &&
+        (!narrativeCount(&c->history, 31457280UL) || !narrativeCount(&c->history, 46399488UL)))
+    {
+        narrativeRead("NO_PLAN");
+        return 0;
+    }
     for (unsigned i = 0; i < sizeof c->buildings / sizeof *c->buildings; ++i)
         if (c->buildings[i].has)
         {

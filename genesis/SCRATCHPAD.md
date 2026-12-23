@@ -2,6 +2,35 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C1 — Regular kiosk organization and first password — 2026-12-23
+
+- Accept Briggs's offer and return to the hotel for Pooly's call and the
+  credits. C at the hotel saves the live campaign. Restore without another
+  arrival scan. Recruit on the street or by phone, shop at Mary's and
+  trade the Fiat at Marc's. Selecting the kiosk uses ordinary organization.
+  A sole owned car is selected automatically. A confirmed driver is saved
+  through crew membership. Offers alone never select a driver.
+- [German Profi SDL](tests/desktop/README.md#kiosk-organization-and-the-first-checkpoint)
+  reproduced 5,281 rows across 25 cases. GX at 50/60 Hz matched six
+  organization checkpoints, including Frank, refusal, sale and replacement.
+  The replacement Fiat cost £260 and retained condition 40. Cold restores
+  preserved visits, recruits, vehicles, purchases, cash, clock and RNG.
+  The 105-character Justin/crowbar checkpoint has £12 at 14:23. The quick
+  register route ends with £116 at 15:37 after Maloya's £169 bid. Both
+  endings and all nine subsequent job captures passed in GX; seven clocks
+  changed from B8. The SDL panel diagnostic checks the London handoff.
+- BlastEm at 50/60 Hz confirmed cancellation, preparation, the £380 safe
+  and register plan, the £190 register plan and cold restores. Split the
+  route at hotel passwords to stay below the core's 4,000-frame limit.
+  ROM `c6166686fa68acd80e93c9281d8fbdc2a8739e22a2f90cc6d0b159bc116cbaee`:
+  2,637,024 linked, 2,752,512 padded, 1,557,280 free before padding.
+  Work RAM 31,576 static. GX 60 Hz measured 18,840 minimum free heap
+  and an estimated stack peak of 2,318/2,560 bytes. No new VRAM allocations.
+- Next: C2. The kiosk adapter still has only two tracks. Replace the zoom
+  editor and imports with the full planner. Organization charges, failed
+  attempts, work-based shares and unsold cash remain for C5/C6. No physical
+  console or native Mac checks here.
+
 ## B8 — From Victoria to Briggs on foot or by taxi — 2026-12-23
 
 - Start a real campaign at Victoria. The [Goldberg walk](tests/desktop/README.md#victoria-station-and-briggs)

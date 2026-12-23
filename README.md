@@ -58,7 +58,16 @@ confirms it for the rest of the game.
 
 If you accept, read both records and Matt's comment. Walk back through
 Holland Street and reception to your room. After the letter and credits,
-press **B** for the hotel menu and choose **Objekt planen**.
+press **B** for the hotel menu. **C** shows a password here, even before
+the first burglary. Briggs gives you a Fiat and the kiosk plans.
+
+To prepare, choose **London erkunden**. Go back to Fat Man's, press **Y**
+and offer Justin White a **Job** for two. Accept the share. Take a taxi
+from Holland Street to Watling Street and buy a £6 **Brecheisen** from
+Mary. Return to your room via Holland Street. Press **B**, select
+**Objekt planen** and choose the kiosk. Under **Fahrer** choose Justin,
+then press **Start**. You can hire another qualified driver or trade the
+Fiat. If you own several cars, select one under **Fluchtwagen**.
 
 On a purchase list, **Start** previews the selected item. Finish Mary's
 explanation with **A** to see a tool's requirements and base times. Marc
@@ -80,7 +89,7 @@ burglars, wait, close an object, drop loot or clear a track. Press **C+A**
 to choose a tool or loot, **Left/Right** to browse, **A** to confirm and
 **Start** to replay. **B** undoes a step. On an empty track it exits,
 preserving the original zoom plan if you came from there.
-Hire a driver in the campaign to edit both tracks.
+Leaving an empty plan returns to the hotel with your purchases intact.
 
 The **safe** is straight ahead past the door, facing up at X 90, Y 86.
 Use a crowbar in the full planner to take £90 and a £100 box of cigars.

@@ -476,9 +476,30 @@ static int selectCrew(Campaign *c, const CampaignCrew *draft, CampaignCrew *out)
 
 int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
 {
-    if (!c || !crew || campaignCheck(c, building, 0, 0) != CAMPAIGN_NO_DRIVER) return 0;
+    if (!c || !crew || !c->shop.owned.cars ||
+        campaignCheck(c, building, 0, 0) != CAMPAIGN_NO_DRIVER) return 0;
     static const char *const roles[] = {"Fluchtwagen", "Fahrer", "Helfer 1", "Helfer 2", "Plan starten"};
     CampaignCrew draft = {.building = building, .people = {MARKET_MATT}};
+    // The first kiosk playback still has two tracks. The only possible
+    // second member is the driver. Restore that selection (never a mere
+    // offer) and default to the sole owned car, including after a trade.
+    int pair = building == GAME_KIOSK && !c->burglaries && c->choices.briggs == 1;
+    int start = pair ? 2 : CREW_BURGLARS;
+    if (pair)
+    {
+        for (int i = 1; i < MARKET_PEOPLE; ++i)
+        {
+            if (!(c->contacts.people[i].flags & MARKET_CREW)) continue;
+            if (draft.people[1] || !eligible(c, MARKET_MATT + i, 1)) { draft.people[1] = 0; break; }
+            draft.people[1] = MARKET_MATT + i;
+        }
+        for (int id = MARKET_CAR; id < MARKET_CAR + MARKET_CARS; ++id)
+        {
+            if (!marketHas(&c->shop.owned, id)) continue;
+            if (draft.car) { draft.car = 0; break; }
+            draft.car = id;
+        }
+    }
     int cursor = 0;
     travelScene(LONDON_ROOM);
     for (;;)
@@ -492,12 +513,12 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
         else if (check == CAMPAIGN_NO_FIAT) reason = "Fiat 634 N erforderlich.";
         else if (check != CAMPAIGN_READY) reason = "Fluchtwagen fehlt.";
         else if (size > car->seats) reason = "Zu wenige Sitzpl" AE "tze.";
-        heading(c, "ORGANISATION", cursor, PAGE);
+        heading(c, "ORGANISATION", cursor, start + 1);
         unsigned total = 0;
-        for (int i = 0; i < PAGE; ++i)
+        for (int i = 0; i <= start; ++i)
         {
-            unsigned color = entry(i, cursor, roles[i]);
-            if (i > 0 && i < CREW_BURGLARS && draft.people[i])
+            unsigned color = entry(i, cursor, roles[i == start ? CREW_BURGLARS : i]);
+            if (i > 0 && i < start && draft.people[i])
             {
                 uint16_t id = draft.people[i];
                 uint8_t share = marketShare(&c->contacts, id, size);
@@ -517,13 +538,13 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
         if (reason) label(3, 8, reason, PAPER);
         unsigned key = readKey("A W" AE "hlen   Start Plan   B Zur" UE "ck");
         if (key & PAD_B) return 0;
-        if ((key & PAD_START) || ((key & PAD_A) && cursor == CREW_BURGLARS))
+        if ((key & PAD_START) || ((key & PAD_A) && cursor == start))
         {
             if (!reason) return selectCrew(c, &draft, crew);
             cursor = check == CAMPAIGN_NO_DRIVER ? 1 : 0;
             continue;
         }
-        if (!(key & PAD_A)) { cursor = navigate(cursor, PAGE, key); continue; }
+        if (!(key & PAD_A)) { cursor = navigate(cursor, start + 1, key); continue; }
         if (!cursor)
         {
             travelScene(LONDON_PARKING);

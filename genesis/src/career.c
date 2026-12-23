@@ -5,7 +5,6 @@
 #include "information.h"
 #include "mission.h"
 #include "opening_events.h"
-#include "organize.h"
 #include "planner.h"
 #include "replay_effects.h"
 #include "password.h"
@@ -139,10 +138,28 @@ static const BuildingDef *target(int from, int delta)
     return 0;
 }
 
-static void buildings(void)
+// Use the same target and organization menus for every London job. Until
+// the kiosk editor is retired, only its first-job playback needs this bridge.
+static int kiosk(const CampaignCrew *crew)
+{
+    static Opening opening;
+    static GameState game;
+    if (!gameFromLondon(&game, &opening, &campaign, crew->car, crew->driver))
+    {
+        notice("Plan nicht verf" UE "gbar.");
+        return 1;
+    }
+    streetStop();
+    if (playKiosk(&game, &world)) return chaptersResume(&campaign, &game);
+    // B on an empty plan returns to the pending room menu. After escape
+    // the existing result screens still offer an explicit return to title.
+    return !(game.events & GAME_ESCAPED);
+}
+
+static int buildings(void)
 {
     const BuildingDef *b = target(-1, 1);
-    if (!b) { notice("Keine weiteren Objekte bekannt."); return; }
+    if (!b) { notice("Keine weiteren Objekte bekannt."); return 1; }
     for (;;)
     {
         unsigned index = 0;
@@ -165,7 +182,7 @@ static void buildings(void)
         digits(26, 5, b->policeSeconds);
         label(2, 7, "Beobachten vor Ort in London", GOLD);
         u16 pressed = choose("A Planen  <> Objekt  B Hotel", 0xffff);
-        if (pressed & PAD_B) return;
+        if (pressed & PAD_B) return 1;
         if (pressed & (PAD_LEFT | PAD_RIGHT))
         {
             const BuildingDef *next = target(index, pressed & PAD_LEFT ? -1 : 1);
@@ -178,8 +195,11 @@ static void buildings(void)
             else
             {
                 CampaignCrew crew = {0};
-                if (agencyCrew(&campaign, b->id, &crew)) runMission(&crew);
-                return;
+                if (!agencyCrew(&campaign, b->id, &crew)) return 1;
+                if (!campaign.burglaries && b->id == GAME_KIOSK && campaign.choices.briggs == 1)
+                    return kiosk(&crew);
+                runMission(&crew);
+                return 1;
             }
         }
     }
@@ -201,16 +221,6 @@ static void showCrew(const CampaignCrew *crew)
     label(2, 7, "Kenntnis / 255", GOLD);
     digits(24, 7, campaignBuilding(&campaign, crew->building)->exactlyness);
     choose("A Zur" UE "ck", PAD_A | PAD_B | PAD_START);
-}
-
-// The kiosk still has a separate two-person editor until C1/C2.
-static int kiosk(void)
-{
-    static Opening opening;
-    static GameState game;
-    if (!gameFromLondon(&game, &opening, &campaign) || !organize(&game)) return 0;
-    streetStop();
-    return playKiosk(&game, &world) && chaptersResume(&campaign, &game);
 }
 
 static void careerResume(void)
@@ -279,11 +289,7 @@ static void careerResume(void)
             else if (!row)
             {
                 if (!campaign.burglaries && !openingPlan(&campaign)) continue;
-                if (!campaign.burglaries && campaign.choices.briggs == 1)
-                {
-                    if (!kiosk()) break;
-                }
-                else buildings();
+                if (!buildings()) break;
             }
             else walkLondon(&campaign, LONDON_ROOM);
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play the police badge detour and Dart, family and Starford prison endings in GX.
+"""Play the badge detour, kiosk and ring sales, Dart, family and Starford prison endings in GX.
 
 Run python3 -B genesis/tests/alternate.py --hz 60 and repeat with --hz 50.
 """
@@ -53,6 +53,53 @@ def finish(game, title, pages, state, clock, label):
     print(f'{game.hz} Hz: {label}, ending {state[-1]}, {pages} pages and title OK', flush=True)
 
 
+def badge_kiosk(game, title):
+    taps(game, 'A7')  # accept and finish the conversation at the pub
+    gx.arrival(game, 840, 0x5cd2f9e8, money=28)
+    taps(game, 'AYA6B')  # Holland Street → hire Frank Maloya
+    gx.arrival(game, 862, 0x6f851ca8, money=28)
+    taps(game, 'DAD3AD2ADAD3A2')  # taxi to Watling Street, buy Mary's £6 crowbar
+    gx.arrival(game, 898, 0xb0c141fb, money=22)
+    taps(game, 'BUADAD2A9B')  # taxi home, Pooly and Ben's letter
+    data = gx.arrival(game, 989, 0x2e9c74c0, money=22)
+    frank = 281 + 4*(9814 - 9801)  # MarketContact.flags
+    tools = sum(1 << (tool - 9501) for tool in (9501, 9510, 9525))  # hand, crowbar, foot
+    check(struct.unpack_from('>II', data, 270) == (tools, 1 << (15 - 1)),
+          'missing crowbar or Briggs Fiat')
+    check(data[860] == 1 and data[frank] == 14 and data[510] == 1,
+          'expected badge and Frank recruited but not selected')
+    restore(game, title)
+    taps(game, 'A2DAAS')  # kiosk → driver → Frank → start with the only owned car
+    game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
+    check(gx.campaign(game)[frank] == 30, 'Frank was not selected as driver')
+    route = gx.read_route()
+    for button, end in route:
+        game.tap(*([button] * (end.count - game.actor('zoomPlan').count)), wait=3)
+        game.expect(gx.EDIT, end, 'kiosk with badge')
+    gx.fast_playback(game, route)
+    taps(game, 'ASDA4S')  # deny Gludo, sell to Maloya and enter London
+    after = gx.arrival(game, 1068, 0x3eb7a8bd, day=712897, money=39)
+    check(after[270:278] == data[270:278] and after[frank] == 7 and after[861] == 10,
+          'wrong inventory, driver release or share after the kiosk')
+    check(not any(after[524:720]), 'sold cash remained in inventory')
+    scenes(game, 4, 49, 64, 65, 66)  # tools, Maloya and first-job events
+
+
+def sell_ring(game, title):
+    before = gx.campaign(game)
+    taps(game, 'DAAD3ADADA2')  # Holland Street → Maloya → Handel → read the offer
+    offer = gx.arrival(game, 644, 0x51f091a9, day=712880, money=13)
+    check(offer[512:720] == before[512:720], 'Maloya bought the ring before confirmation')
+    taps(game, 'ABUAAAB')  # accept, leave Maloya and return to the hotel
+    restore(game, title)
+    data = gx.arrival(game, 680, 0xd8c91ecd, day=712880, money=128)
+    check(struct.unpack_from('>III', data, 512) == (128, 115, 115) and not any(data[524:720]),
+          'expected £115 for the ring and no remaining loot')
+    check(data[860] == 1 and not data[730] and data[873:885] == before[873:885],
+          'ring sale changed the badge, kiosk or opening answers')
+    scenes(game, 49, 83, 113)  # Maloya, Pooly and the letter
+
+
 def badge(game, title):
     for accept in (False, True):
         taps(game, 'A9DA4DA4')  # refused at reception, Dan's free ticket
@@ -70,19 +117,7 @@ def badge(game, title):
         check((counts[6], counts[53], counts[58]) == (3, 4, 2),
               'wrong taxi, Holland or reception count before answering Briggs')
         if accept:
-            taps(game, 'A7')  # accept and finish the conversation at the pub
-            gx.arrival(game, 840, 0x5cd2f9e8, money=28)
-            taps(game, 'A9B')  # Holland → lobby → room, letter, checkpoint
-            gx.arrival(game, 902, 0x9a9e2e30, money=28)
-            taps(game, 'A3BA4S')
-            game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
-            route = gx.read_route()
-            for button, end in route:
-                game.tap(*([button] * (end.count - game.actor('zoomPlan').count)), wait=3)
-                game.expect(gx.EDIT, end, 'kiosk with badge')
-            gx.fast_playback(game, route)
-            taps(game, 'ASDA4S')  # deny Gludo, sell to Maloya and enter London
-            gx.arrival(game, 1073, 0xd2a9d2e1, day=712897, money=128)
+            badge_kiosk(game, title)
         else:
             taps(game, 'DA5DA5')  # refuse, take the ring, resume on Holland Street
             data = gx.arrival(game, 558, 0x544f4a13, day=712880, money=13)
@@ -100,11 +135,12 @@ def badge(game, title):
         data = gx.campaign(game)
         check(data[860] == 1, 'lost police badge')
         counts = struct.unpack_from('>131H', data)
-        check((counts[6], counts[50], counts[53], counts[58]) == (3, 1, 5, 2),
+        visits = (5, 1, 6, 2) if accept else (3, 1, 5, 2)
+        check((counts[6], counts[50], counts[53], counts[58]) == visits,
               'wrong taxi, lobby, Holland or reception count after detour')
         expected = [2, 0, 4, 1, 2, 1, 0, 0, 0, 0, 0, 1] if accept else [2, 0, 4, 1, 0, 2, 2, 3, 0, 0, 0, 0]
         check(data[873:885] == bytes(expected), 'lost badge route answers or dealer')
-        check(struct.unpack_from('>III', data, 512) == ((128, 172, 106) if accept else (13, 0, 0)),
+        check(struct.unpack_from('>III', data, 512) == ((39, 178, 17) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
         # A second walk through Holland and reception cannot repeat the call or letter.
@@ -114,11 +150,15 @@ def badge(game, title):
         scenes(game, 83, 113)
         check(after[860] == 1 and after[873:885] == data[873:885], 'lost badge detour on return')
         check(after[512:720] == data[512:720], 'hotel return changed money or loot')
-        check(struct.unpack_from('>H', after, 724)[0] == (1094 if accept else 626),
-              'wrong time after the second hotel visit')
+        if accept:
+            gx.arrival(game, 1089, 0x92a447de, day=712897, money=39)
+        else:
+            gx.arrival(game, 626, 0x8b83c5c0, day=712880, money=13)
+            sell_ring(game, title)
         taps(game, 'B')
         check(game.screen() == title, 'badge route did not return to title')
-        print(f'{game.hz} Hz: badge, Danner and {"kiosk" if accept else "ring"} restored: {code}', flush=True)
+        route = 'Frank and kiosk' if accept else 'ring and £115 sale'
+        print(f'{game.hz} Hz: badge, Danner, {route} restored; before second visit: {code}', flush=True)
 
 
 def dealers(game, title):

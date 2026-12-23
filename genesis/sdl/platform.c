@@ -6,6 +6,7 @@
 #include "preview.h"
 #include "london.h"
 #include "travel.h"
+#include "streets.h"
 #include "panel.h"
 #include "panel_font.h"
 #include "portrait.h"
@@ -111,6 +112,14 @@ void travelScene(unsigned short location)
         const LondonLocation *outside = londonLocation(londonExit(location, 0));
         if (outside) picture = outside->picture;
     }
+    streetIllustration(picture);
+}
+
+void streetStoryMusic(unsigned long scene) { (void)scene; }
+void streetObserve(int active) { (void)active; }
+
+void streetIllustration(unsigned short picture)
+{
     for (unsigned i = 0; i < SDL_arraysize(streets); ++i)
     {
         const Street *s = &streets[i];
@@ -210,10 +219,12 @@ unsigned short nextFrame(void)
 {
     // Both tables follow the low-to-high bits in panel.h.
     static const SDL_Scancode keys[] = {SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,
-        SDL_SCANCODE_RIGHT, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_SPACE, SDL_SCANCODE_RETURN};
+        SDL_SCANCODE_RIGHT, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_SPACE, SDL_SCANCODE_RETURN,
+        SDL_SCANCODE_Z, SDL_SCANCODE_Y, SDL_SCANCODE_X};
     static const SDL_GameControllerButton buttons[] = {SDL_CONTROLLER_BUTTON_DPAD_UP,
         SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
-        SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_START};
+        SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_START,
+        SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_Y, SDL_CONTROLLER_BUTTON_LEFTSHOULDER};
     static Uint64 deadline;
     if (script)
     {

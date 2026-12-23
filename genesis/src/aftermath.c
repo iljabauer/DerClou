@@ -58,7 +58,7 @@ static int inquiry(GameState *game)
     label(4, 4, marketPerson(game->driver)->name, PAPER);
     value(31, 3, report.people[0].knownToPolice);
     value(31, 4, report.people[1].knownToPolice);
-    label(2, 5, "Auff" AE "lligkeit des Fiat", PAPER);
+    label(2, 5, "Auff" AE "lligkeit des Wagens", PAPER);
     value(31, 5, report.carStrike);
     if (report.caught)
     {

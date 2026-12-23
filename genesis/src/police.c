@@ -1,4 +1,5 @@
 #include "police.h"
+#include "campaign.h"
 #include "random_game.h"
 
 // src/data/datacalc.c: CalcValue, including both signed truncations.
@@ -291,14 +292,18 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
 {
     // Only the quick route has fixed work and no waits or delays.
     enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
-    if (!game && (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3)) return POLICE_INVALID;
+    int full = game && game->replay.count;
+    if (!full && (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3)) return POLICE_INVALID;
     const BuildingDef *building = buildingFind(GAME_KIOSK);
     const BuildingFloor *floor = buildingFloor(building, 0);
-    const MarketCar *fiat = marketCar(GAME_FIAT);
+    const Campaign *live = game && game->opening ? game->opening->live : 0;
+    uint8_t carId = live ? game->car : GAME_FIAT;
+    MarketCar car;
     const MarketPerson *matt = marketPerson(MARKET_MATT), *partner = marketPerson(driver);
-    if (!floor || !fiat || !matt) return POLICE_INVALID;
+    if (!floor || !campaignCar(live, carId, &car) || !matt) return POLICE_INVALID;
     if (driver && (!partner || driver == MARKET_MATT || !partner->ability[0] ||
-                   !(partner->talkBits & MARKET_JOB))) return POLICE_INVALID;
+                   (!live && !(partner->talkBits & MARKET_JOB)))) return POLICE_INVALID;
+    if (live && (!driver || !marketHas(&live->shop.owned, carId))) return POLICE_INVALID;
 
     static const uint8_t solo[] = {1, 0, 53, 0, 0, 1, 0, 5, 0, 5, 0, 6, 3,
                                    0, 4, 0, 2, 0, 0, 2, 0, 6, 5, 96, 179};
@@ -320,11 +325,27 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
     crew = (Crew){0};
     crew.job = &job;
     crew.ticks = ticks;
-    PoliceJob j = {.crew = &crew, .building = building, .car = fiat, .people = {matt, partner},
+    uint32_t year = live ? live->day / 365 : 1953;
+    uint32_t age = year > car.year ? year - car.year : 1;
+    PoliceJob j = {.crew = &crew, .building = building, .car = &car, .people = {matt, partner},
                    .startArea = floor->id, .driver = driver ? partner->ability[0] : -1,
-                   .carId = GAME_FIAT, .carAge = 1953 - fiat->year, .buildingStrike = 5,
-                   .jobOffers = driver != 0, .profidisk = 1};
-    if (game)
+                   .carId = carId, .carAge = capped(age), .buildingStrike = game ? game->strike : 5,
+                   .jobOffers = live ? live->contacts.jobOffers : driver != 0, .profidisk = 1};
+    static MarketPerson people[2];
+    if (live || full)
+    {
+        MarketInventory owned = {game->tools, game->cars};
+        j.gloves = marketHas(&owned, 9506);
+        j.mask = marketHas(&owned, 9508);
+        for (unsigned i = 0; i < job.burglars; ++i)
+        {
+            people[i] = *j.people[i];
+            if (live) people[i].known = live->contacts.people[tracks[i].id - MARKET_MATT].known;
+            j.people[i] = &people[i];
+        }
+        if (live) people[0].popularity = live->contacts.popularity;
+    }
+    if (full)
     {
         const GameReplay *r = &game->replay;
         if (r->count != job.burglars) return POLICE_INVALID;
@@ -332,19 +353,12 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
         crew.alarmSecond = r->alarmSecond;
         crew.calls = r->calls;
         j.teamMood = r->mood;
-        j.buildingStrike = game->strike;
-        MarketInventory owned = {game->tools, game->cars};
-        j.gloves = marketHas(&owned, 9506);
-        j.mask = marketHas(&owned, 9508);
-        static MarketPerson people[2];
         for (unsigned i = 0; i < r->count; ++i)
         {
             const GameTrail *a = &r->people[i];
             crew.actors[i] = (CrewActor){.area = floor->id, .x = a->x, .y = a->y,
                                         .walkTicks = a->walk, .waitTicks = a->wait, .workTicks = a->work};
-            people[i] = *j.people[i];
             people[i].known = r->known[i];
-            j.people[i] = &people[i];
         }
     }
     else
@@ -410,7 +424,7 @@ int policeKioskCommit(GameState *game, uint32_t rng)
     // neither the playback nor the police draws on a rejected attempt.
     static PoliceReport report;
     uint32_t next = rng;
-    if (kiosk(&report, game->ticks, game->driver, game->replay.count ? game : 0,
+    if (kiosk(&report, game->ticks, game->driver, game,
               game->opening ? &next : 0) != POLICE_ESCAPED || report.caught || report.carFound) return 0;
     if (game->opening)
     {
@@ -424,7 +438,7 @@ int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *shar
 {
     if (!game || !(game->events & GAME_ESCAPED) || !share) return POLICE_INVALID;
     uint32_t rng = game->policeRng;
-    int result = kiosk(report, game->ticks, game->driver, game->replay.count ? game : 0, rng ? &rng : 0);
+    int result = kiosk(report, game->ticks, game->driver, game, rng ? &rng : 0);
     if (result == POLICE_ESCAPED) *share = game->driver ? learnedShare(report, game->driver) : 100;
     return result;
 }

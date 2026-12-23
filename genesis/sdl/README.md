@@ -22,12 +22,13 @@ Run that executable directly from the repo root to skip rebuilding (inside the
 same environment that compiled it). `--check` saves SDL's first rendered frame
 as `build/genesis/sdl/station.bmp` and exits nonzero on route failure.
 
-Use the arrows, Space (A), B, C and Return (Start), or an SDL controller's
-D-pad, A, B, X and Start. Escape quits. For the checked route, go to Holland
-Street, claim the hotel reservation as Mark Goldberg, call home, then visit Fat
-Man's Pub. Accept Briggs's offer. Buy the crowbar, back out of the shop, hire
-Justin White, choose the Fiat and press Start. The driver plays the kiosk
-fixture and enters `aftermath` directly with the resulting game and plan.
+Use the arrows, Space (A), B, C, X, Y, Z and Return (Start). On an SDL pad
+use the D-pad, A, B, X, left shoulder, Y, right shoulder and Start respectively.
+Escape quits. Follow the [Goldberg route](../HARDWARE.md#six-button-route)
+from Victoria to Briggs. Accept and read the letter in the hotel room. Return
+to Fat Man's, hire Justin with Y and take a taxi to Watling Street. Buy a
+crowbar from Mary. Go home to the hotel room and press B. This preview
+opens kiosk organization directly. Choose Justin as driver and press Start.
 
 `--check` plays from Victoria twice. From the police report (on cartridge,
 press A at the result first), release between taps:
@@ -35,13 +36,14 @@ press A at the result first), release between taps:
 - **A ×9, Down, A ×5**: first job, Briggs's call, sailor response 1
   ("Ich weiss nicht, wovon Sie sprechen."), narration, Maloya sale, receipt,
   hotel, exit. The last A exits the hotel.
-- **Start, A ×3**: skip dialogue, sell, dismiss receipt and exit hotel.
+- **Start, Down, A ×5**: skip to the sailor decision, make the same choice
+  and complete the sale.
 
-Justin's initial quote leaves Matt 53% at 13:39 with £12. On day 712897
-at 10:22, the police report shows Matt 26, Justin 15, Fiat 90 and Matt's
-revised share of 62%. Both routes finish at 14:52 with £190 sold (£73 to
-Justin, £117 to Matt), £129 cash and no loot. The clock comes from game
-state; the diagnostic checks evidence and payouts against the text plane.
+Justin's initial quote leaves Matt 53% at 14:23 with £12. On day 712897
+at 11:06, the police report shows Matt 26, Justin 15, Fiat 90 and Matt's
+revised share of 62%. Both routes finish at 15:37. Maloya offers £169 for
+the £190 cash. Justin gets £65 and Matt £104, leaving £116 and no loot.
+The diagnostic checks the displayed evidence, payout and London handoff.
 
 In Starford hold C for ×32 and call Ken once and Herbert twice **when prompted**
 with A. B exits.
@@ -50,6 +52,6 @@ This is a 60 Hz panel diagnostic with static street art. It skips the intro,
 investigation view, audio and campaign passwords. The kiosk uses the fixed 215-tick plan
 through `plan.c` without displaying the editor or replay. A loadout without
 a crowbar ends the preview at organization. Use the cartridge to play the
-axe and hammer route, open the safe or edit Justin's track. Canceling the trip,
-declining the offer or leaving organization ends the preview. Starford runs
+axe and hammer route, open the safe or edit Justin's track. Returning to the
+hotel without the job or leaving organization ends the preview. Starford runs
 separately and exercises synchronization only.

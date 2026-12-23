@@ -25,6 +25,35 @@ Two routes with identical balances may produce different codes.
 For example, the Goldberg trip on foot leaves the free taxi ride available.
 A V1 kiosk checkpoint may already have counted it.
 
+## Before the first job
+
+Kiosk organization uses the ordinary London campaign with zero burglaries
+and no pending milestone. The current room visit is still open. Restore the
+menu without repeating the arrival scan, charging time, issuing Briggs's
+gifts again or applying the completed kiosk's Justin/Maloya defaults.
+The code preserves recruits and their crew flags. It has no separate
+fields for a driver, a highlighted car or an editor draft.
+
+The fixed codes in `tests/passwords.c` start at the room menu after Pooly's
+call and the credits. The German Profi routes use day 712878 and the shared
+gameplay sequence; the garage variation uses the portable repair functions.
+
+| Route | Time | Cash | RNG | Symbols |
+|---|---:|---:|---|---:|
+| Goldberg on foot, no driver, free ride unused | 12:02 | £18 | `a2b5c4aa` | 76 |
+| Observe Postzug from Victoria before its taxi unlock | 13:22 | £18 | `d1a06405` | 85 |
+| Hire Frank, take a taxi, buy crowbar, hammer, axe and gloves | 13:39 | £3 | `25154169` | 97 |
+| Take Gludo's badge and Danner's £20, pay for the key, buy the same tools | 16:22 | £13 | `fcd385a3` | 112 |
+| Hire Frank, sell the Fiat, no replacement yet | 15:18 | £439 | `93d21a1e` | 90 |
+| Hire Frank, repair a tyre, repaint and trade the Fiat for car 14 (V4) | 18:20 | £169 | `d9b7b6a6` | 103 |
+
+With zero jobs and a recorded Briggs reply, both directions check that
+Matt has the key, Mami and Briggs have each occurred once, and neither
+the investigation, first milestone, sailor reply nor kiosk sale has
+occurred. Acceptance requires the kiosk, full knowledge, strike at least
+five and taxi stop 10. Only the refusal route can have monastery and
+ring dialogue. A sale can remove the gift car before organization.
+
 ## Format and tests
 
 `src/password.c` shares one field order for encoding and decoding. The
@@ -82,5 +111,5 @@ synthetic campaign (1,652 characters in V3; 1,879 with all 27 cars changed).
 When adding persistent state, update the size bound, codec, host
 round-trip and invalid-input cases in `tests/chapters.c`, and the 68000
 layout and pad routes in `tests/`. Test both refresh rates. A fresh game
-and a pre-organization save are codec tests; the game menus determine
+and a save before the credits remain codec tests; the game menus determine
 when the player can save.

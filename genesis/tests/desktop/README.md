@@ -182,6 +182,40 @@ store membership. Cancelling returns to the pickup after the normal
 interrupt replaces the location; the location gets no normal departure
 charge or visit until Matt actually leaves it.
 
+### Kiosk organization and the first checkpoint
+
+`python3 -B genesis/tests/desktop/c1.py` replays 25 German Profi games
+and compares 5,281 rows with [the reference](c1.tsv). The [probe](c1.c)
+runs the original story, organization, planner, disk and player code.
+It scripts the menus, uses a clean preferences directory for each game
+and shares the cartridge sequence for story and resident draws. Other
+draws have a separate seed. Use `--case trade` for just the Fiat exchange.
+The short summary is `build/genesis/desktop/c1/checkpoints.tsv`.
+
+`python3 -B genesis/tests/organization_ui.py --hz 60` and `--hz 50` play
+six approaches in GX. At the first kiosk request, compare visits, clock,
+cash, offers, sympathy, membership, tools, car ownership and condition,
+taxi stops and random state. Reload each password on a fresh console.
+
+| Route | Time | Cash | Result at organization |
+|---|---:|---:|---|
+| `early` | 12:02 | £18 | Fiat, no recruit |
+| `refuse` | 12:09 | £18 | Declined Richard's offer |
+| `shop` | 13:39 | £3 | Frank, four tools, 1940 Fiat |
+| `paid` | 16:22 | £13 | Badge and four tools, no recruit |
+| `sold` | 15:18 | £439 | Sold the Fiat, planning blocked |
+| `trade` | 15:34 | £179 | Frank, 1936 Fiat in condition 40 |
+
+Confirming Frank in `shop` or `trade` gives Matt 10%. The test compares
+the editor's driver, equipment, car and share with the desktop selection.
+Back out and cold-restore again to reopen with the same crew. A cancelled
+selection leaves the original offers and all purchases intact.
+
+The desktop charges 443 minutes on leaving organization or 27,153 on
+commitment, before the file picker. The probe includes interrupted plans,
+flight and a later job for C5. The C1 cartridge still uses its two-track
+kiosk adapter and charges for a successful escape.
+
 ## Residents and waiting
 
 `python3 -B genesis/tests/desktop/residents.py` runs 29 German Profi SDL
@@ -360,14 +394,15 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. Both B8 routes call Justin before every ordinary job
-after the kiosk. One busy line before Tante Emma brings both routes to
-nine attempts. Matt surveys each target twice on site and returns to the hotel
+saved random state. Both C1 routes call Justin before every ordinary job
+after the kiosk. Justin answers immediately before Tante Emma. The solo
+route takes 11 calls in total and Sabien's takes nine.
+Matt surveys each target twice on site and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches the quiet Tower on day 713529 at 13:47 after 38 A
+The solo route reaches the quiet Tower on day 713527 at 14:15 after 37 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route reaches the Tower on day 713528 at 10:22. At both
-50 and 60 Hz only the nine job clocks changed from the earlier fixture.
+choices. Sabien's route reaches the Tower on day 713529 at 04:31. At both
+50 and 60 Hz seven job clocks changed from B8. Actions and loot stayed the same.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical

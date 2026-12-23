@@ -621,7 +621,7 @@ static void liveKiosk(void)
     GameState game;
     Opening route;
     campaignInit(&c);
-    assert(!gameFromLondon(&game, &route, &c));
+    assert(!gameFromLondon(&game, &route, &c, GAME_FIAT, 9840));
     assert(campaignCheckpoint(&c, 0, 0, CAMPAIGN_LONDON, 0, 1));
     c.choices = (CampaignChoices){.briggs = 1, .hotel = 1, .name = 2};
     c.minute = 722;
@@ -632,14 +632,12 @@ static void liveKiosk(void)
     assert(marketRecruit(&c.contacts, 9840, 1));
     narrativeRecord(&c.history, londonSceneId(LONDON_PUB));
     for (unsigned i = 0; i < 3; ++i) narrativeRecord(&c.history, londonSceneId(LONDON_HOLLAND));
-    assert(gameFromLondon(&game, &route, &c) && gameValid(&game));
+    assert(!gameFromLondon(&game, &route, &c, GAME_FIAT, 9840));
+    marketContact(&c.contacts, 9840)->flags |= MARKET_CREW;
+    assert(gameFromLondon(&game, &route, &c, GAME_FIAT, 9840) && gameValid(&game));
     assert(game.money == 12 && game.minute == 722 && game.tools == c.shop.owned.tools);
-    route.hired[0] = 9840;
     route.sailor = 2;
-    route.balance = game.money;
-    route.stockTools = c.shop.stock.tools;
-    route.stockCars = c.shop.stock.cars;
-    assert(gameOrganize(&game, 12, game.tools, game.cars, 9840, 53, 97));
+    assert(game.driver == 9840 && game.share == 53);
     assert(gameFinish(&game, 190, 215) && gameClear(&game, 62, 262));
     assert(chaptersResume(&c, &game));
     assert(c.contacts.jobOffers == 1 && c.loot[2] == 190);

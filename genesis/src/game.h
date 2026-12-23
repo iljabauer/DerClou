@@ -51,7 +51,7 @@ typedef struct
     GameU32 day, money, relations;
     GameU32 ticks;
     unsigned short minute, loot;
-    unsigned char location, events, exactlyness, strike, carState, burglaries;
+    unsigned char location, events, exactlyness, strike, carState, burglaries, car;
     unsigned short cigars; // Unsold Loot_Zigarren for London.
     GameU32 tools, cars; // MarketInventory bit sets
     unsigned short driver;
@@ -63,7 +63,9 @@ typedef struct
 } GameState;
 
 void gameNew(GameState *game);
-int gameFromLondon(GameState *game, Opening *opening, const struct Campaign *campaign);
+// Adapt a confirmed two-person agency selection without moving the clock.
+int gameFromLondon(GameState *game, Opening *opening, const struct Campaign *campaign,
+                   unsigned short car, unsigned short driver);
 int gameValid(const GameState *game);
 int gameAdvance(GameState *game, unsigned short minutes);
 unsigned short gameTripMoney(unsigned char trip);

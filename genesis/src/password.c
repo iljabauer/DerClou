@@ -336,6 +336,25 @@ static int cars(Bits *b, const Campaign *src, unsigned i)
     }
 }
 
+// A confirmed opening answer must agree with the restored history. V1
+// imports can have no recorded answer. Keep the pre-credits codec case:
+// only the menu decides when the player may request a password.
+static int openingValid(void)
+{
+    const CampaignChoices *q = &stage.choices;
+    if (stage.burglaries || !q->briggs) return 1;
+    const NarrativeHistory *h = &stage.history;
+    if (stage.room != 2 || narrativeCount(h, NARRATIVE_MAMI) != 1 ||
+        narrativeCount(h, NARRATIVE_BRIGGS) != 1 || narrativeCount(h, NARRATIVE_SEARCH) ||
+        narrativeCount(h, NARRATIVE_FIRST_JOB) || q->sailor || q->kioskDealer) return 0;
+    if (q->briggs == 2) return q->monastery == 2; // only the ring branch continues
+    // The Fiat can be sold, and the first ride is optional. The kiosk
+    // stays available at full knowledge until a burglary actually runs.
+    const CampaignBuilding *kiosk = &stage.buildings[0];
+    return !q->monastery && !q->pooly && kiosk->has && kiosk->exactlyness == 255 &&
+           kiosk->strike >= 5 && campaignTaxi(&stage, LONDON_KIOSK);
+}
+
 static int transfer(Bits *b, const Campaign *src)
 {
     unsigned first = 0;
@@ -449,7 +468,7 @@ static int transfer(Bits *b, const Campaign *src)
     if (b->error || (version >= 3 && !placements(b, src)) || !residentsValid(&stage)) return 0;
     if (version >= 4 && !cars(b, src, first)) return 0;
     const CampaignCrew *forced = campaignForced(&stage);
-    return stage.day >= FIRST_DAY && stage.minute < 1440 &&
+    return stage.day >= FIRST_DAY && stage.minute < 1440 && openingValid() &&
            (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&
            stage.wallet.myStolen <= stage.wallet.stolen &&
            (stage.contacts.people[0].flags & MARKET_CREW) &&

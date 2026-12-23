@@ -24,18 +24,18 @@ from password_ui import Panel
 CASH, CIGARS = 9602, 9610
 DOOR, SAFE, TILL, BAG = 20032, 20036, 20039, 9701
 SHARE = 62  # Matt's post-learning share with Justin
-# Live Goldberg route from Victoria through Briggs and back to room 3.
-OPENING_DRAWS = 539
+# From Victoria through Briggs and Justin, then straight home or via Mary.
+PUB_DRAWS, SHOP_DRAWS = 811, 1140
 # chaptersResume: burglary/search, then first job/Briggs call/sailor.
 # The call also advances 130 individual minutes, two resident draws each.
 RESIDENT_DRAWS = 2 * (2 + 3 + 130)
 STANDARD_PASSWORD = (
-    'GJAEKAC37KFAKAANSDNBKATGBGFGKGY32LBLCLVMTACPZLHMFLDKRSBALKQA'
-    'CWSBM2SMRDTEVFUFQ8V85LYKCJ65MUEXK2GGYURPCRXKGNDWUQD2RZ'
+    'GJAHVC6ABWFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQ7CAV6APAS'
+    'LKQACZTAY77VKZLAWFRLPWWGEVUKXPC3NUB35D3DBFKL7TWTKE6HSJ8'
 )
 SAFE_PASSWORD = (
-    'GJAEUW83RJFAKAANSDNBKATGBGFGKGY32LBLCLVMTACPZ4MKJBCAXB8AEBKF2'
-    'BFBUCWSBM2SMP2385AVJC86QVFUFPMETEQPX3CLW244K7WFKGNDWUQD26H'
+    'GJAGPWBWVRFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQXC4LAJSFJRS'
+    'BWCBKF2BFBUCZTAY6CUFWU3VX7VKZLAWFRLPBTE6UPML3EDT7KL7TWTKE6HSZQ'
 )
 
 
@@ -47,10 +47,11 @@ class Outcome(NamedTuple):
     gross: int
     minute: int
     kiosk_draws: int  # from organization through police and any accepted quote
+    opening_draws: int = SHOP_DRAWS
 
     @property
     def draws(self):
-        return OPENING_DRAWS + self.kiosk_draws + RESIDENT_DRAWS
+        return self.opening_draws + self.kiosk_draws + RESIDENT_DRAWS
 
     @property
     def payout(self):
@@ -59,15 +60,15 @@ class Outcome(NamedTuple):
 
 # Keep the desktop/kiosk.c takes separate from the seeded cartridge outcomes.
 OUTCOMES = {
-    'standard': Outcome(190,   0, 26, 15, 170, 885, 534),
-    'driver':   Outcome(190,   0,  0, 21, 165, 904, 376),
-    'register': Outcome(190,   0, 26,  0, 187, 894, 319),
-    'safe':     Outcome( 90, 100, 11, 20,  74, 898, 802),
-    'both':     Outcome(280, 100, 27, 10, 272, 893, 556),
-    'handoff':  Outcome(280, 100, 28, 17, 280, 908, 668),
-    'axe':      Outcome(190,   0,  7, 21, 175, 899, 894),
-    'cigars':   Outcome(  0, 100, 26, 13,   0, 893, 496),
-    'empty':    Outcome(  0,   0,  6,  0,   0, 882,  51),
+    'standard': Outcome(190,   0, 26, 15, 190, 954, 533),
+    'driver':   Outcome(190,   0,  0, 21, 155, 935, 377),
+    'register': Outcome(190,   0, 26,  0, 175, 933, 318),
+    'safe':     Outcome( 90, 100, 11, 20,  85, 941, 807),
+    'both':     Outcome(280, 100, 27, 10, 272, 938, 557),
+    'handoff':  Outcome(280, 100, 28, 17, 252, 947, 668),
+    'axe':      Outcome(190,   0,  7, 21, 163, 941, 898),
+    'cigars':   Outcome(  0, 100, 26, 13,   0, 939, 497),
+    'empty':    Outcome(  0,   0,  6,  0,   0, 843,  49, PUB_DRAWS),
 }
 
 
@@ -217,42 +218,57 @@ def bag_recovery(game, title, world, glyphs, route):
     print(f'{game.hz} Hz: wait, crowbar, close/reopen, drop/recover, idle Justin, escape at 256 OK', flush=True)
 
 
-def organize(game, purchases='A', *, preview=None):
-    game.tap(*gx.TO_ORGANIZATION, wait=25)
-    rng, = struct.unpack_from('>I', gx.campaign(game), 886)
-    check(rng == rng_after(OPENING_DRAWS), f'expected {OPENING_DRAWS} draws at organization, got RNG {rng:#x}')
-    if purchases:
-        taps(game, 'A')
-        if preview:
-            shop = game.screen()[-320*80*game.pixel_size:]
-            taps(game, 'S')
-            preview.capture(game, 'Mary before the kiosk')
-            preview.text(80, 160, 'Darüber gibt es nicht viel zu sagen.', preview.paper, 6)
-            taps(game, 'B')
-            check(game.screen().endswith(shop), 'crowbar explanation changed the purchase list')
-            taps(game, 'SAA')
-            preview.capture(game, 'crowbar before purchase')
-            preview.text(52, 188, 'Holztür', preview.paper, 6)
-            preview.text(238, 188, '00:15', preview.gold, 6)
-            taps(game, 'B')
-            check(game.screen().endswith(shop), 'crowbar inspection changed the purchase list')
-        taps(game, purchases + 'BA3')  # finish shopping, hire Justin, pick a car
-        if preview:
-            taps(game, 'CS')
-            preview.capture(game, 'Marc before the kiosk')
-            preview.text(52, 157, 'Jeep 1940', preview.gold, 6)
-            taps(game, 'BCC')  # back through the sale list to the Fiat
-        taps(game, 'AS')  # select Fiat and start planning
-    else:
-        taps(game, 'DA2D2A2S2')  # Justin, Fiat, confirm missing tools
+def hire_justin(game):
+    game.tap(*gx.TO_ROOM, wait=25)
+    taps(game, 'AU2AYD2A2DA4B', wait=25)  # back to Fat Man's; speak to Justin and accept
 
 
-def justin_tools(game, world, glyphs, *, crowbar, reopen=False, preview=None):
-    # Mary's list stays in ID order after purchase. From the crowbar go up
-    # past the gloves to the axe (£5), then up again to the hammer (£2).
-    organize(game, ('A' if crowbar else '') + 'U2AUA', preview=preview)
+def preview_crowbar(game, panel):
+    before = gx.campaign(game)
+    shop = game.screen()[-320*80*game.pixel_size:]
+    taps(game, 'S')
+    panel.capture(game, 'Mary before the kiosk')
+    panel.text(80, 160, 'Darüber gibt es nicht viel zu sagen.', panel.paper, 6)
+    taps(game, 'B')
+    check(game.screen().endswith(shop), 'crowbar explanation changed the purchase list')
+    taps(game, 'SAA')
+    panel.capture(game, 'crowbar before purchase')
+    panel.text(52, 188, 'Holztür', panel.paper, 6)
+    panel.text(238, 188, '00:15', panel.gold, 6)
+    taps(game, 'B')
+    check(game.screen().endswith(shop), 'crowbar inspection changed the purchase list')
+    gx.same_campaign(before, gx.campaign(game), 'crowbar preview')
+
+
+def preview_jeep(game, panel):
+    taps(game, 'DAUAUAUAA', wait=25)  # taxi to Cars & Vans, parking lot, buy
+    before = gx.campaign(game)
+    stock = game.screen()[-320*80*game.pixel_size:]
+    taps(game, 'S')
+    panel.capture(game, 'Marc before the kiosk')
+    panel.text(52, 157, 'Jeep 1940', panel.gold, 6)
+    panel.text(238, 166, '$1010', panel.gold, 6)
+    taps(game, 'B')
+    check(game.screen().endswith(stock), 'Jeep inspection changed the purchase list')
+    gx.same_campaign(before, gx.campaign(game), 'Jeep preview')
+    taps(game, 'BDADAD3A3B', wait=25)  # keep the Fiat, taxi home
+
+
+def justin_tools(game, world, glyphs, *, reopen=False, preview=None):
+    hire_justin(game)
+    taps(game, 'ADA4RAD2ADA', wait=25)  # free taxi to Watling Street, Mary's purchase list
+    crowbar = preview is not None
     if crowbar:
-        game.expect(gx.EDIT, gx.START, 'organization with all three tools')
+        taps(game, 'D3')
+        preview_crowbar(game, preview)
+        taps(game, 'A2U2A2UA2BUA')  # buy crowbar, axe and hammer, leave the shop
+        preview_jeep(game, preview)
+        gx.arrival(game, 915, 0x333bf6e3, money=5)
+        gx.select_kiosk(game)
+    else:
+        taps(game, 'DA2UA2BUADAD2A3B', wait=25)  # axe and hammer only, taxi home
+        gx.arrival(game, 863, rng_after(SHOP_DRAWS), money=11)
+        taps(game, 'A2DAAS')  # select Justin; no crowbar opens the full planner
     plan = Kiosk(game, world, glyphs, direct=not crowbar)
     if reopen:  # desktop AXE: Matt waits a minute while Justin does the job
         plan.wait(180)
@@ -277,13 +293,17 @@ def justin_tools(game, world, glyphs, *, crowbar, reopen=False, preview=None):
 
 
 def tools(game, title, world, glyphs):
-    plan = justin_tools(game, world, glyphs, crowbar=True, preview=Panel(title))
+    plan = justin_tools(game, world, glyphs, preview=Panel(title))
     plan.route('CA', 0)  # Matt's track is still empty
     taps(game, 'B')
     game.expect(gx.EDIT, gx.START, 'cancel Justin tool route')
     taps(game, 'B')
-    check(game.screen() == title, 'empty zoom plan did not return to title')
-    print(f'{game.hz} Hz: Justin selected axe and hammer, cancelled to empty zoom plan OK', flush=True)
+    data = gx.arrival(game, 915, 0x333bf6e3, money=5)
+    check(struct.unpack_from('>2I', data, 270) == (0x100020d, 1 << 14), 'lost tools or Fiat on cancel')
+    gx.password(game)
+    taps(game, 'B')
+    check(game.screen() == title, 'hotel did not return to title after cancelling')
+    print(f'{game.hz} Hz: Mary and Marc previews, Justin used axe and hammer, cancelled to hotel OK', flush=True)
 
 
 def checkpoint(game, case):
@@ -291,10 +311,11 @@ def checkpoint(game, case):
     crowbar = case not in ('driver', 'axe', 'empty')
     outcome = OUTCOMES[case]
     # Campaign.shop.owned follows 131 two-byte history entries and stock.
-    tools, = struct.unpack_from('>I', data, 262 + 8)
+    tools, cars = struct.unpack_from('>2I', data, 262 + 8)
     bought = () if case == 'empty' else (9510,) if crowbar else (9504, 9503)
     expected = sum(1 << (tool - 9501) for tool in (9501, 9525, *bought))  # hand, foot, purchases
     check(tools == expected, f'expected tools {expected:#x}, got {tools:#x}')
+    check(cars == 1 << 14, f'{case}: expected Briggs’s Fiat, got car mask {cars:#x}')
     check(data[730:732] == bytes([0, 1]) and data[862:866] == bytes([1, 1, 0, 0]),
           'expected completed kiosk and first London milestone')
     money, gross, payout = struct.unpack_from('>III', data, 512)
@@ -312,13 +333,16 @@ def checkpoint(game, case):
     if outcome.cash:
         gx.kiosk_history(data)
     else:
+        counts = struct.unpack_from('>131H', data)
+        expected = (5, 0, 0) if case == 'empty' else (6, 2, 1)
+        check((counts[53], counts[6], counts[55]) == expected, f'{case}: Holland, taxi or free ride history')
         check(data[873:885] == bytes([1, 2, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0]),
               f'{case}: unexpected choices or dealer without a cash sale')
     return data
 
 
 def driver_job(game, title, world, glyphs):
-    plan = justin_tools(game, world, glyphs, crowbar=False)
+    plan = justin_tools(game, world, glyphs)
     plan.route('A', 202)
     plan.action(6, 9, 20039, 9602, slot=1)
     plan.text(8, 1, '190')
@@ -331,8 +355,7 @@ def driver_job(game, title, world, glyphs):
 
 
 def adventure(game, title, world, glyphs, route):
-    organize(game)
-    game.expect(gx.EDIT, gx.START, 'organization with crowbar')
+    gx.open_kiosk(game)
     zoom(game, route[:7])
     partial = route[6][1]
     before = game.screen()
@@ -371,8 +394,9 @@ def adventure(game, title, world, glyphs, route):
     return code, state
 
 
-def open_door(game, world, glyphs, *, justin=False):
-    organize(game)
+def open_door(game, world, glyphs, *, justin=False, prepared=False):
+    if not prepared:
+        gx.open_kiosk(game)
     game.expect(gx.EDIT, gx.START, 'crowbar job organization')
     plan = Kiosk(game, world, glyphs)
     if justin:
@@ -386,8 +410,8 @@ def open_door(game, world, glyphs, *, justin=False):
     return plan
 
 
-def open_safe(game, world, glyphs, *, justin=False):
-    plan = open_door(game, world, glyphs, justin=justin)
+def open_safe(game, world, glyphs, *, justin=False, prepared=False):
+    plan = open_door(game, world, glyphs, justin=justin, prepared=prepared)
     plan.route('U39A', 126 if justin else 136)
     plan.action(5, 24, SAFE, 9510, slot=int(justin))
     # TOBAETA0.REL lists the cigar box before cash at safe 20036.
@@ -464,7 +488,7 @@ def safe_only_job(game, title, world, glyphs):
 
 
 def axe_job(game, title, world, glyphs):
-    plan = justin_tools(game, world, glyphs, crowbar=False, reopen=True)
+    plan = justin_tools(game, world, glyphs, reopen=True)
     plan.take(238, TILL, CASH, 190, slot=1)
     plan.route('L5D37L13', 293)
     plan.escape(294, [(44, 174), (64, 174)])
@@ -473,9 +497,9 @@ def axe_job(game, title, world, glyphs):
     return london(game, title, 'axe')
 
 
-def both_containers(game, world, glyphs, *, handoff=False):
+def both_containers(game, world, glyphs, *, handoff=False, prepared=False):
     # BOTH and HANDOFF take the safe cash first, then the cigars and till.
-    plan = open_safe(game, world, glyphs)
+    plan = open_safe(game, world, glyphs, prepared=prepared)
     game.tap('c+a', wait=55)
     plan.text(3, 2, 'Nehmen')
     plan.text(12, 2, 'Eine Zigarren')
@@ -492,8 +516,9 @@ def both_containers(game, world, glyphs, *, handoff=False):
     return plan
 
 
-def both_job(game, title, world, glyphs):
-    plan = both_containers(game, world, glyphs)
+def both_job(game, title, world, glyphs, *, prepared=False):
+    # BlastEm resumes the pre-job password and calls select_kiosk before entry.
+    plan = both_containers(game, world, glyphs, prepared=prepared)
     plan.route('L5D37L23', 270)
     plan.route('CA', 0)
     plan.wait(180)
@@ -551,7 +576,10 @@ def cigars_job(game, title, world, glyphs):
 
 def empty_job(game, title, world, glyphs):
     # Desktop EMPTY: no tools, one second for Matt, no actions for Justin.
-    organize(game, '')
+    hire_justin(game)
+    taps(game, 'A3B')  # walk home without visiting Mary
+    gx.arrival(game, 773, rng_after(PUB_DRAWS), money=18)
+    taps(game, 'A2DAAS')
     plan = Kiosk(game, world, glyphs, direct=True)
     plan.wait(3)
     plan.action(2, 3, 0)

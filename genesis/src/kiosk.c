@@ -44,7 +44,7 @@ static const char *editHint(u16 action)
     if (action == OPEN_DOOR) return "T" UE "r mit dem Brecheisen aufbrechen";
     if (action == OPEN_TILL) return "Kasse mit dem Brecheisen aufbrechen";
     if (action == TAKE_CASH) return "Geld aus der Kasse nehmen";
-    if (zoomPlan.end.loot) return atCar(&zoomPlan.end) ? "Der Fluchtweg zum Fiat steht!" : "Mit der Beute zur" UE "ck zum Fiat!";
+    if (zoomPlan.end.loot) return atCar(&zoomPlan.end) ? "Der Fluchtweg zum Wagen steht!" : "Mit der Beute zur" UE "ck zum Wagen!";
     if (zoomPlan.end.landscape == LOCKED) return "Geh vor die T" UE "r und schau nach oben.";
     return zoomPlan.end.landscape == INSIDE ? "Kasse rechts. C: auch zum Tresor." : "Zur" UE "ck zur offenen Kasse!";
 }
@@ -96,7 +96,7 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
         if (action == NO_ACTION) label(2, 2, editHint(action), PAPER);
         else hudHint(2, 2, "A", editHint(action));
         if (zoomPlan.count < sizeof(zoomPlan.actions)) hudHint(2, 4, "*", "Gehen");
-        hudHint(21, 4, "B", zoomPlan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Titel");
+        hudHint(21, 4, "B", zoomPlan.count ? "Schritt zur" UE "ck" : onward ? "Weiter" : "Zum Hotel");
         if (!practice) hudHint(2, 5, "C", "Erweiterter Plan");
         if (zoomPlan.count) hudHint(21, 5, "S", practice ? "Probelauf" : "Einbruch");
     }
@@ -104,9 +104,9 @@ static void showPanel(const Burglar *actor, bool fast, bool onward)
     {
         const char *hint = escaped ? "Mit der Beute entkommen!" :
                            !actor->loot ? "Keine Beute! Erst zur Kasse." :
-                           !atCar(actor) ? "Zu weit vom Fiat. Beute verloren!" : "Auftrag nicht abgeschlossen.";
+                           !atCar(actor) ? "Zu weit vom Wagen. Beute verloren!" : "Auftrag nicht abgeschlossen.";
         label(2, 2, hint, GOLD);
-        hudHint(2, 4, "A", onward ? "Weiter" : "Zum Titel");
+        hudHint(2, 4, "A", onward ? "Weiter" : "Zum Hotel");
         hudHint(21, 4, "B", "Zum Plan");
         hudHint(21, 5, "S", "Wiederholen");
     }

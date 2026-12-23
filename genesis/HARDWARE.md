@@ -33,8 +33,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    exchange. Replay and skip with Start. Check title music and overscan.
 2. Verify Left and Right do nothing on either title option. Down and A
    should replay the intro. Start a game, take the Goldberg route in
-   step 4 and try the refusal branch. Start again, accept, buy the
-   crowbar, recruit Justin, select the Fiat and press Start.
+   step 4 and try the refusal branch. Start again and follow step 4 through
+   hiring Justin, buying the crowbar and starting the plan.
    Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
    Press C and wait for the full plan to show £190 at 01:11. Press C, Up,
@@ -55,23 +55,28 @@ use this earlier B6 checkpoint (£110 at 15:01):
    At Briggs's question, highlight refusal, press B and read the last
    line again. Accept. Press B and verify the answer stands. Read both
    records and Matt's comment. Walk back through Holland and reception
-   to your room. After the letter and credits check 12:02. Press B, A.
-   Buy the crowbar, recruit Justin, select the Fiat and play the reference route
-   in the zoom editor.
+   to your room. After the letter and credits check 12:02. From the room
+   press `A U2A YD2A2DA4B` to hire Justin at Fat Man's. Take the taxi,
+   buy a crowbar from Mary and go home (`ADA4R AD2A DA D3A2B UA DA D2A3B`).
+   Press C at the hotel and copy the code. Expect £12 at 14:23 and
+   `GAGT GDHE SFAB AAES DNBK ATA4 KUUP RAAD KYUP 4QCW 46JA APRS GGJA PASL KQAC WTBM 2SYE JN86 CUCQ SU5L L4L3 ELKM USUC 8GEV DVVT KV2A K`.
+   Power off, restore at the title with C, then use `A2 DAAB` to select
+   Justin and cancel. Check the same code. `A2 DAAS` confirms Justin
+   with the sole Fiat. Play the reference route in the zoom editor.
    At the police report, press Start and verify the sailor still asks
    what Matt has with him. Choose the second reply and sell to Maloya.
    Press Start to enter London, then C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
-   expect an error. B deletes it. Correct it and press Start. Verify £121,
+   expect an error. B deletes it. Correct it and press Start. Verify £116,
    one burglary, the crowbar, Fiat and the same password. Hire Justin
    again by telephone, redialling if busy.
    Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
    the V3 password is
-   `GJAG KXCU 5YFA KAAN SDNB KATG BGFG KGY3 2LBL CLVM TACP 2EHV FSDP RSBA LKQA CWSB M2SM Q4N6 X63L BY47 EPLN P2WQ R4EM LB54 4N9C PLCY VGHW UQD2 WT`.
+   `GJAE Q3QA DQFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QWT4 KLJ4 D6AP ASLK QACZ TAY8 GQL4 KBRL JH8S E4X4 SPEX JKM7 KNQN FW5A V3XC XKKE 6HSM J`.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
    same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
@@ -133,7 +138,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
     A, Start, Down, A ×4, Start answers the sailor, sells the cash and enters
-    London. Restore `GJAE UW83 RJFA KAAN SDNB KATG BGFG KGY3 2LBL CLVM TACP Z4MK JBCA XB8A EBKF 2BFB UCWS BM2S MP23 85AV JC86 QVFU FPME TEQP X3CL W244 K7WF KGND WUQD 26H`
+    London. Restore `GJAG PWBW VRFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QXC4 LAJS FJRS BWCB KF2B FBUC ZTAY 6CUF WU3V X7VK ZLAW FRLP BTE6 UPML 3EDT 7KL7 TWTK E6HS ZQ`
     and check **Information → Beute → Einzelposten** for the £100 cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.

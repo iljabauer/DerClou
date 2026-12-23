@@ -61,7 +61,22 @@ typedef struct Campaign {
 void campaignInit(Campaign *c);
 // Copy the car with its current condition and paint. NULL campaign previews
 // the factory record. Invalid IDs and a missing output return zero.
-int campaignCar(const Campaign *c, uint16_t id, MarketCar *out);
+static inline int campaignCar(const Campaign *c, uint16_t id, MarketCar *out)
+{
+    const MarketCar *base = marketCar(id);
+    if (!base || !out) return 0;
+    *out = *base;
+    if (c)
+    {
+        const CampaignCar *car = &c->cars[id - MARKET_CAR];
+        out->state = car->state;
+        out->motor = car->motor;
+        out->body = car->body;
+        out->tyres = car->tyres;
+        out->color = car->color;
+    }
+    return 1;
+}
 // Recreate the hotel checkpoint's scripted unlocks. The password codec
 // applies the player's inventory, clock and optional events afterwards.
 int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,

@@ -40,9 +40,9 @@ def restore(game, title):
     return code
 
 
-def london(game, title):
-    first = gx.adventure(game, gx.read_route(), title)
-    gx.enter(game, gx.second_job(game, first, title))
+def london(game, title, code, before):
+    gx.enter(game, code)
+    gx.same_campaign(before, gx.campaign(game), 'Tante Emma cold restore')
     for number, job in enumerate(longplay.JOBS, 3):
         longplay.start_job(game, number, job)
 
@@ -50,9 +50,9 @@ def london(game, title):
         if number == 6:
             job = job._replace(pages=7, day=712902, minute=275)  # dinner and tombola
         elif number == 7:
-            job = job._replace(pages=3, day=712903, minute=892)  # Sabien calls
+            job = job._replace(pages=3, day=712903, minute=905)  # Sabien calls
         elif number == 8:
-            job = job._replace(day=712904, minute=194)
+            job = job._replace(day=712904, minute=197)
         elif number == 9:
             taps(game, 'A20')  # police report through to ST_18_MATT_0
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
@@ -62,7 +62,7 @@ def london(game, title):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=29, day=713528, minute=622)  # first answer, Southampton
+            job = job._replace(pages=29, day=713529, minute=271)  # first answer, Southampton
         longplay.finish_job(game, number, job)
 
         if number == 5:
@@ -162,11 +162,12 @@ def ending(game, title, style, solo, footer):
 
 
 def run(core, rom, symbols, hz):
+    codes, before = longplay.first_two_jobs(core, rom, symbols, hz)
     with longplay.console(core, rom, symbols, hz) as (game, title):
         title = gx.unlock(game, title)
         style = gx.PanelStyle(title)
         solo, footer = solo_preview(game, title, style)
-        london(game, title)
+        london(game, title, codes[-1], before)
         world = longplay.world_offset(symbols)
         longplay.tower(game, world)
         taps(game, 'A15')

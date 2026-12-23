@@ -11,6 +11,7 @@ typedef struct
 {
     JobPlan config;
     CrewTrack tracks[2];
+    MarketPerson people[2];
 } KioskPlan;
 
 int kioskPrepare(KioskPlan *session, const GameState *game);

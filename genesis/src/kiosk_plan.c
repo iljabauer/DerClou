@@ -13,6 +13,18 @@ int kioskPrepare(KioskPlan *session, const GameState *game)
         .burglars = 2, .uncertainty = 255 - game->exactlyness,
         .rng = game->opening ? game->opening->rng : CAMPAIGN_INITIAL_RNG
     };
+    const Campaign *live = game->opening ? game->opening->live : 0;
+    if (live)
+    {
+        for (unsigned i = 0; i < 2; ++i)
+        {
+            uint16_t id = session->tracks[i].id;
+            session->people[i] = *marketPerson(id);
+            session->people[i].known = live->contacts.people[id - MARKET_MATT].known;
+            session->config.people[i] = &session->people[i];
+        }
+        session->people[0].popularity = live->contacts.popularity;
+    }
     return 1;
 }
 

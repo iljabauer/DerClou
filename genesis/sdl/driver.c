@@ -7,7 +7,10 @@
 #include "investigate.h"
 #include "london.h"
 #include "narrative.h"
-#include "organize.h"
+#include "agency.h"
+#include "chapters.h"
+#include "opening_events.h"
+#include "walk.h"
 #include "kiosk_result.h"
 #include "panel.h"
 #include "plan.h"
@@ -48,12 +51,12 @@ static unsigned short postJob(const char rows[10][41])
         if (key == 'D' || y == 3) check(rows[y][1] == '>', "sailor selection");
     }
     else if (left == 2)
-        check(strstr(rows[0], "HEHLER") && strstr(rows[2], "Maloya") && strstr(rows[6], "$159") &&
-              strstr(rows[7], "62%") && strstr(rows[7], "$98"), "dealer quote");
+        check(strstr(rows[0], "HEHLER") && strstr(rows[2], "Maloya") && strstr(rows[6], "$169") &&
+              strstr(rows[7], "62%") && strstr(rows[7], "$104"), "dealer quote");
     else if (left == 1)
-        check(strstr(rows[0], "ABRECHNUNG") && strstr(rows[4], "$159") && strstr(rows[5], "$61") &&
-              strstr(rows[6], "$98"), "payout");
-    else check(strstr(rows[0], "HOTELZIMMER") && strstr(rows[2], "$110") && strstr(rows[3], "$0"), "hotel");
+        check(strstr(rows[0], "ABRECHNUNG") && strstr(rows[4], "$169") && strstr(rows[5], "$65") &&
+              strstr(rows[6], "$104"), "payout");
+    else check(strstr(rows[0], "HOTELZIMMER") && strstr(rows[2], "$116") && strstr(rows[3], "$0"), "hotel");
     return key == 'S' ? PAD_START : key == 'D' ? PAD_DOWN : PAD_A;
 }
 
@@ -71,12 +74,13 @@ static unsigned short controller(const char rows[10][41])
     }
     if (padRead()) return 0; // release between taps, including across screens
     if (post) return postJob(rows);
-    if (strstr(rows[9], "A Weiter")) return PAD_A;
     check(*route != 0, rows[0]);
     switch (*route++)
     {
         case 'U': return PAD_UP;
         case 'D': return PAD_DOWN;
+        case 'R': return PAD_RIGHT;
+        case 'Y': return PAD_Y;
         case 'A': return PAD_A;
         case 'B': return PAD_B;
         default: return PAD_START;
@@ -89,6 +93,12 @@ void investigate(unsigned long buildingId)
 {
     (void)buildingId;
     puts("Investigation requires the cartridge.");
+}
+
+void investigateInterior(unsigned long buildingId, unsigned char knowledge)
+{
+    (void)knowledge;
+    investigate(buildingId);
 }
 
 static void kiosk(GameState *game, Plan *plan)
@@ -109,37 +119,40 @@ static void kiosk(GameState *game, Plan *plan)
 static int adventure(const char *buttons)
 {
     int test = buttons != NULL;
-    route = "AAADA" "AUUA" /* Goldberg, then pub */
-            "A" /* accept */ "AAB" "AA" "AA" "S"; /* Mary, Justin, Fiat */
+    route = "AAAAD" "AAAAAAAAAA" "UU" "AAAAAAA" "AAAAAAAA" "AAAAAAAA" // Goldberg, Briggs, room
+            "AUUAYDDAADAAAAB" // hire Justin at Fat Man's
+            "ADAAAARADDADADDDAAB" "UADADDAAAB" // Mary and home
+            "DAAS"; // choose driver, start
     Plan plan;
     GameState game;
-    gameNew(&game);
+    Campaign campaign;
+    CampaignCrew crew;
     Opening opening;
-    game.opening = &opening;
-    if (!travel(&game)) return 0;
-    if (test) check(game.minute == 627 && game.location == LONDON_PUB, "pub at 10:27");
-    travelScene(LONDON_PUB);
-    if (narrativePlay(NARRATIVE_BRIGGS, NULL, NULL, NULL) != londonSceneId(LONDON_PUB)) return 0;
-    check(gameAccept(&game), "accept offer");
-    if (!organize(&game)) return 0;
+    campaignInit(&campaign);
+    walkLondon(&campaign, openingArrive(&campaign, LONDON_STATION));
+    if (campaign.choices.briggs != 1 || !openingPlan(&campaign) ||
+        !agencyCrew(&campaign, GAME_KIOSK, &crew) ||
+        !gameFromLondon(&game, &opening, &campaign, crew.car, crew.driver)) return 0;
     if (!gameRelation(&game, GAME_HAS, GAME_CROWBAR))
     {
         puts("The SDL preview uses the crowbar route. Use the cartridge for other kiosk plans.");
         return 0;
     }
-    if (test) check(game.driver == 9840 && game.share == 53 && game.money == 12 && game.minute == 819,
-                    "Justin White, 53%, GBP 12 at 13:39");
+    if (test) check(game.driver == 9840 && game.share == 53 && game.money == 12 && game.minute == 863 &&
+                    campaign.rng == 0xa2619c90UL, "Justin White, 53%, GBP 12 at 14:23");
     kiosk(&game, &plan);
     if (test) check(!*route && game.ticks == 215 && game.loot == 190 && game.day == 712897 &&
-                    game.minute == 622, "kiosk replay at 10:22");
+                    game.minute == 666, "kiosk replay at 11:06");
     post = buttons;
     aftermath(&game);
     if (test)
     {
         check(!*post && gameValid(&game) && (game.events & GAME_CLEARED) && (game.events & GAME_SETTLED) &&
-              game.day == 712897 && game.minute == 901 && game.share == 62 && !game.loot && game.money == 110 &&
-              opening.rng == 0x1e5f1329UL, "settlement at 15:01");
-        printf("Police %s: 10:22 Matt 26, Justin 15, Fiat 90; 15:01 GBP 98 (62%%), balance GBP 110\n", buttons);
+              game.day == 712897 && game.minute == 937 && game.share == 62 && !game.loot && game.money == 116,
+              "settlement at 15:37");
+        check(chaptersResume(&campaign, &game) && campaign.rng == 0x1d97006eUL &&
+              campaign.burglaries == 1 && campaign.wallet.money == 116, "London handoff");
+        printf("Police %s: 11:06 Matt 26, Justin 15, Fiat 90; 15:37 GBP 104 (62%%), balance GBP 116\n", buttons);
     }
     post = NULL;
     return 1;

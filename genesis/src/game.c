@@ -107,6 +107,7 @@ static int acceptOffer(GameState *game)
     game->money += 15;
     game->exactlyness = 255;
     game->strike = KIOSK_STRIKE > 250 ? 255 : KIOSK_STRIKE + 5;
+    game->car = GAME_FIAT;
     game->carState = FIAT_STATE;
     game->events |= GAME_ACCEPTED;
     return 1;
@@ -114,8 +115,9 @@ static int acceptOffer(GameState *game)
 
 // Only the two-person kiosk editor still uses GameState. Keep the actual
 // London history and trades in the Campaign, including detours before Briggs.
-static void fromLondon(GameState *game, const Campaign *c)
+static int fromLondon(GameState *game, const Campaign *c, unsigned short car)
 {
+    if (!marketCar(car) || !marketHas(&c->shop.owned, car) || marketCar(car)->seats < 2) return 0;
     gameNew(game);
     meet(game, 0);
     acceptOffer(game);
@@ -124,19 +126,23 @@ static void fromLondon(GameState *game, const Campaign *c)
     game->money = c->wallet.money;
     game->tools = c->shop.owned.tools;
     game->cars = c->shop.owned.cars;
-    game->carState = c->cars[GAME_FIAT - MARKET_CAR].state;
+    game->car = car;
+    game->carState = c->cars[car - MARKET_CAR].state;
     game->exactlyness = c->buildings[0].exactlyness;
     game->strike = c->buildings[0].strike;
+    return 1;
 }
 
-int gameFromLondon(GameState *game, Opening *opening, const Campaign *c)
+int gameFromLondon(GameState *game, Opening *opening, const Campaign *c,
+                   unsigned short car, unsigned short driver)
 {
     if (!game || !opening || !c || !c->rng || c->choices.briggs != 1 || c->ending ||
-        c->burglaries || !c->buildings[0].has || c->buildings[0].exactlyness <= 127) return 0;
-    fromLondon(game, c);
+        c->phase != CAMPAIGN_LONDON || c->burglaries || c->milestone ||
+        !c->buildings[0].has || c->buildings[0].completed || c->buildings[0].exactlyness <= 127 ||
+        !fromLondon(game, c, car)) return 0;
     *opening = (Opening){.live = c, .rng = c->rng};
     game->opening = opening;
-    return 1;
+    return gameOrganize(game, game->money, game->tools, game->cars, driver, marketMattShare(&c->contacts), 0);
 }
 
 int gameKioskTools(GameU32 tools)
@@ -153,22 +159,31 @@ static unsigned short escapedCash(const GameState *game)
 static int validOrganization(const GameState *game)
 {
     const MarketPerson *driver = marketPerson(game->driver);
-    if (!driver || game->driver == MARKET_MATT || !driver->ability[0] || !(driver->talkBits & MARKET_JOB))
-        return 0;
-    // The shop computes the actual percentage from the recruited contact's
+    if (!driver || game->driver == MARKET_MATT || !driver->ability[0]) return 0;
+    // The agency computes the actual percentage from the recruited contact's
     // current Known value. A two-person crew cannot leave Matt the full take.
     if (!game->share || game->share >= 100) return 0;
 
     MarketInventory owned = {game->tools, game->cars};
     // tcCheckOrganisation permits going without equipment. The editor
     // checks the actual tools for each lock, and the quick plan needs a bar.
-    if (!marketHas(&owned, GAME_FIAT)) return 0;
+    if (!marketHas(&owned, game->car)) return 0;
     if (game->opening && game->opening->live)
     {
-        const MarketShop *shop = &game->opening->live->shop;
-        return !(game->tools & ~(shop->stock.tools | shop->owned.tools)) &&
-               !(game->cars & ~(shop->stock.cars | shop->owned.cars));
+        const Campaign *c = game->opening->live;
+        if (game->tools != c->shop.owned.tools || game->cars != c->shop.owned.cars ||
+            (!(game->events & GAME_SETTLED) && game->money != c->wallet.money) ||
+            (!(game->events & GAME_CLEARED) && game->share != marketMattShare(&c->contacts))) return 0;
+        for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+        {
+            unsigned flags = c->contacts.people[i].flags;
+            int member = !i || MARKET_MATT + i == game->driver;
+            if (!!(flags & MARKET_CREW) != member || (member && !(flags & MARKET_JOIN))) return 0;
+        }
+        return 1;
     }
+    // Standalone legacy fixtures have no London contacts or car selection.
+    if (!(driver->talkBits & MARKET_JOB)) return 0;
     if ((game->tools & marketInitial.owned.tools) != marketInitial.owned.tools) return 0;
     if (game->tools & ~(marketInitial.owned.tools | marketInitial.stock.tools)) return 0;
     if (game->cars & ~(marketInitial.stock.cars | ((GameU32)1 << (GAME_FIAT - MARKET_CAR)))) return 0;
@@ -237,7 +252,7 @@ static int validTicks(GameU32 ticks)
 {
     // plan.c: three mandatory actions, up to 1021 moves and one terminal tick.
     // At 2 px/step, reaching till 20039 requires x >= 96, y <= 120 from
-    // (44,174), then at least 19 steps to reach either Fiat band. This is a
+    // (44,174), then at least 19 steps to reach either car band. This is a
     // lower bound only; the caller checks the actual route with atCar().
     enum { FIXED = 45 + 30 + 9 + 1, MIN_MOVES = 26 + 27 + 19 };
     return ticks >= FIXED + MIN_MOVES && ticks <= FIXED + 1024 - 3;
@@ -288,7 +303,9 @@ int gameValid(const GameState *game)
     GameState expected;
     // travel() accepts uninitialized output storage before meeting Briggs.
     if ((game->events & GAME_ACCEPTED) && game->opening && game->opening->live)
-        fromLondon(&expected, game->opening->live);
+    {
+        if (!fromLondon(&expected, game->opening->live, game->car)) return 0;
+    }
     else
     {
         gameNew(&expected);
@@ -325,7 +342,8 @@ int gameValid(const GameState *game)
            game->driver == expected.driver && game->share == expected.share &&
            game->loot == expected.loot && game->cigars == expected.cigars && game->ticks == expected.ticks &&
            game->exactlyness == expected.exactlyness && game->strike == expected.strike &&
-           game->carState == expected.carState && game->burglaries == expected.burglaries;
+           game->car == expected.car && game->carState == expected.carState &&
+           game->burglaries == expected.burglaries;
 }
 
 int gameAdvance(GameState *game, unsigned short minutes)

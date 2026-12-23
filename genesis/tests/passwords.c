@@ -39,6 +39,113 @@ static void factoryCars(const Campaign *c)
     }
 }
 
+// Fixed codes from portable play through the German Profi opening. Decode
+// the first one before any encode. The second room visit is still in progress.
+static void kiosk(Campaign *c, const char *code, unsigned minute, unsigned money,
+                  uint32_t rng, const uint8_t *extra)
+{
+    static const uint8_t walk[] = {85,82,77,86,91,8,77,92,9,77,71,120,177};
+    NarrativeHistory visits = {0};
+    for (unsigned i = 0; i < sizeof walk; ++i) narrativeRecord(&visits, (uint32_t)walk[i] << 18);
+    for (; extra && *extra; ++extra) narrativeRecord(&visits, (uint32_t)*extra << 18);
+    memset(c, 0xff, sizeof *c);
+    assert(passwordDecode(code, c) && residentsValid(c));
+    assert(c->day == 712878 && c->minute == minute && c->rng == rng && c->room == 2);
+    assert(c->wallet.money == money && !c->wallet.stolen && !c->wallet.myStolen && c->share == 100);
+    assert(!c->burglaries && !c->milestone && !campaignPending(c) && !c->ending && !c->phase);
+    assert(!memcmp(&c->history, &visits, sizeof visits));
+    assert(c->choices.briggs == 1 && !c->choices.pooly && !c->choices.sailor && !c->choices.kioskDealer);
+    assert(marketContact(&c->contacts, MARKET_POOLY)->flags & MARKET_KNOWS);
+    assert(c->buildings[0].has && !c->buildings[0].completed &&
+           c->buildings[0].exactlyness == 255 && c->buildings[0].strike == 5);
+    assert(campaignTaxi(c, LONDON_KIOSK) && !campaignTaxi(c, LONDON_TRAIN));
+    assert(narrativeEligible(&c->history, NARRATIVE_FREE_RIDE, LONDON_TAXI) ==
+           !narrativeCount(&visits, NARRATIVE_FREE_RIDE));
+    char again[PASSWORD_MAX+1];
+    assert(passwordEncode(c, again) == strlen(code) && !strcmp(again, code));
+}
+
+static void organization(void)
+{
+    static const char walk[] =
+        "GAGTMMTFLFABAAESEVEVMN6FKX2SAAYUAUNSAAAZABNJSLEX3BJJUWU8GEVFLMF3WQXW6K7KV2E4";
+    static const uint8_t places[MARKET_PEOPLE-1] =
+        {43,144,161,18,164,188,98,76,170,89,115,71,86,156,79,83,60};
+    Campaign c, restored;
+    kiosk(&c, walk, 722, 18, 0xa2b5c4aa, NULL);
+    assert(!memcmp(c.placements, places, sizeof places));
+    assert(c.choices.hotel == 1 && c.choices.name == 2 && !c.identityCard && !c.contacts.jobOffers);
+    assert(marketHas(&c.shop.owned, 15) && c.shop.owned.tools == marketInitial.owned.tools);
+    assert(campaignCheck(&c, 509000, 15, 0) == CAMPAIGN_NO_DRIVER);
+    // CRC-correct edits with an empty completed mask. The 12:02 code
+    // carries the meeting in its defaults, so clearing bit 12 loses it.
+    reject(&c, walk, 12, 1, 0);
+    reject(&c, walk, 56, 2, 2); // sailor before first job
+    reject(&c, walk, 58, 2, 2); // refusal without monastery
+    reject(&c, walk, 60, 2, 2); // ring despite acceptance
+    reject(&c, walk, 62, 2, 1); // reply to silent Pooly call
+    reject(&c, walk, 70, 2, 1); // kiosk payout before first job
+    reject(&c, walk, 72, 2, 1); // no key
+    reject(&c, walk, 118, 8, 63); // replace Pooly with Fahndung
+    reject(&c, walk, 118, 8, 64); // or the first milestone
+    char code[PASSWORD_MAX+1];
+    assert(campaignScene(&c, NARRATIVE_FREE_RIDE, LONDON_TAXI, 0) == LONDON_TAXI && c.minute == 732);
+    assert(marketContact(&c.contacts, 9821)->flags & MARKET_KNOWS);
+    roundTrip(&c, &restored);
+    assert(campaignScene(&restored, NARRATIVE_FREE_RIDE, LONDON_TAXI, 0) == LONDON_NONE);
+    c.buildings[0].has = 0;
+    assert(!passwordEncode(&c, code));
+    campaignInit(&c);
+    c.choices.briggs = 1;
+    assert(!passwordEncode(&c, code));
+
+    // First scheduled Postzug report, reached on foot from Victoria.
+    static const char watch[] =
+        "GAHJ4A3AFFABAAESEVEVMN6KLPQFRSAAGJSEVEAAAF2A6JSBFNJSLKJFGVCJWEYXRKFL24JBFA76MF332RAGS";
+    kiosk(&c, watch, 802, 18, 0xd1a06405, (const uint8_t[]){194,82,0});
+    const CampaignBuilding *train = campaignBuilding(&c, 509105);
+    assert(train->has && train->exactlyness == 16 && train->strike == 9 && !train->completed);
+    reject(&c, watch, 221, 5, 0); // override kiosk knowledge with the train's 16
+
+    // Talk to Frank before the hotel, then buy four tools at Mary's.
+    kiosk(&c, "GAEUTLSMKFABAAESESJSPE3E47G4KZK2LVMTAABVGAG3ABWCECDFKF2A"
+              "KY6FKCCZTBNJSK7TXRJKLLTJE2T7ESQXFU666HSPL",
+          819, 3, 0x25154169, (const uint8_t[]){77,81,14,80,12,80,14,0});
+    assert(c.contacts.jobOffers == 1 && c.contacts.popularity == 65);
+    MarketContact *frank = marketContact(&c.contacts, MARKET_MALOYA);
+    assert(frank->flags == (MARKET_JOIN | MARKET_FILE | MARKET_KNOWS));
+    assert(marketHas(&c.shop.owned, 9510) && marketHas(&c.shop.owned, 9503) &&
+           marketHas(&c.shop.owned, 9504) && marketHas(&c.shop.owned, 9506));
+    assert(campaignCheck(&c, 509000, 15, MARKET_MALOYA) == CAMPAIGN_READY);
+    frank->flags |= MARKET_CREW;
+    assert(roundTrip(&c, &restored) == 97 && marketMattShare(&restored.contacts) == 10);
+    campaignAdvance(&restored, 443);
+    assert(restored.minute == 1262 && restored.rng == 0x93d21a1e &&
+           !memcmp(&restored.history, &c.history, sizeof c.history));
+
+    // Same basket after Gludo's badge and Danner's £20, with a paid key.
+    kiosk(&c, "GAH8PHBPDJJTAAESASESJSP2AAYNUPRAADKY4P4QCQXVYV2XGZCAAD42"
+              "BXUAAUBBUWU6AFBDCWTBL2SX6JMCECQZXGLCMLYWUXD4YMVJ8QE8W25L",
+          982, 13, 0xfcd385a3, (const uint8_t[]){86,77,81,14,80,88,80,14,87,4,14,77,77,14,80,12,80,14,0});
+    assert(c.identityCard && c.choices.hotel == 2 && !c.choices.name &&
+           c.choices.gludo == 4 && c.choices.danner == 1 && !campaignResident(&c, 9817));
+    assert(!c.contacts.jobOffers && c.shop.owned.tools == restored.shop.owned.tools);
+
+    // The gift can be sold without a replacement. A garage detour before
+    // trading it for the 1936 Topolino retains the sold car's V4 changes.
+    kiosk(&c, "GAGK7EGS8FABAAESBEBEDKGBGKGZKZK2LVMTAAB3NSDP5EAGSJAC6BG5"
+              "SXEJMCECQLCSU4XUNJ8UFHA7LMF332RAXH",
+          918, 439, 0x93d21a1e, (const uint8_t[]){77,81,14,4,65,4,14,0});
+    assert(!c.shop.owned.cars && marketHas(&c.shop.stock, 15));
+    kiosk(&c, "JAHN5RPXGFABAAESBEBEDKF7GBGKGZKZK2LVMTAACE2LU3ABWCAFWZAK"
+              "Y6FKCC2TAWC4X8SXAMNSXPGERKCVSP3XPHB6ZFAWCGMQAQ6",
+          1100, 169, 0xd9b7b6a6, (const uint8_t[]){77,81,14,4,64,65,4,14,0});
+    assert(marketHas(&c.shop.stock, 15) && !marketHas(&c.shop.owned, 15) && !marketHas(&c.shop.stock, 14));
+    assert(c.cars[14].tyres == 91 && c.cars[14].color == 8);
+    assert(campaignCheck(&c, 509000, 14, MARKET_MALOYA) == CAMPAIGN_READY);
+    puts("Kiosk: walk, train, hiring, purchases, paid key, sale and garage restore");
+}
+
 // Each old version in a row must lead to the same V3, even when V1 did
 // not record the Briggs answer used to choose its compression defaults.
 static void migrations(void)
@@ -251,6 +358,7 @@ static void dense(void)
 
 int main(void)
 {
+    organization();
     migrations();
     malformed();
     ordered();

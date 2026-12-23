@@ -168,26 +168,29 @@ int chaptersResume(Campaign *c, const GameState *game)
         for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
             if (!narrativePlay(story[i], 0, opening, &a)) return 0;
         c->choices.briggs = 1;
+        // Standalone legacy imports only. In London the live inventory,
+        // accepted offers and agency selection already belong to c.
+        c->shop.owned = (MarketInventory){game->tools, game->cars};
+        c->shop.stock = (MarketInventory){o->stockTools, o->stockCars};
+        c->wallet.money = o->balance;
+        if (o->visits[LONDON_TOOLS]) marketContact(&c->contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
+        for (unsigned i = 0; i < sizeof(o->hired) / sizeof(*o->hired); ++i)
+        {
+            if (!o->hired[i]) continue;
+            MarketContact *hire = marketContact(&c->contacts, o->hired[i]);
+            if (!hire || (!(hire->flags & MARKET_JOIN) && !marketRecruit(&c->contacts, o->hired[i], 1))) return 0;
+        }
+        if (!(marketContact(&c->contacts, game->driver)->flags & MARKET_JOIN)) return 0;
+        marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     }
-
-    c->shop.owned = (MarketInventory){game->tools, game->cars};
-    c->shop.stock = (MarketInventory){o->stockTools, o->stockCars};
-    c->wallet.money = o->balance;
-    if (o->visits[LONDON_TOOLS]) marketContact(&c->contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
-    for (unsigned i = 0; i < sizeof(o->hired) / sizeof(*o->hired); ++i)
-    {
-        if (!o->hired[i]) continue;
-        MarketContact *hire = marketContact(&c->contacts, o->hired[i]);
-        if (!hire || (!(hire->flags & MARKET_JOIN) && !marketRecruit(&c->contacts, o->hired[i], 1))) return 0;
-    }
-    if (!(marketContact(&c->contacts, game->driver)->flags & MARKET_JOIN)) return 0;
-    marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     learned(c, MARKET_MATT);
     learned(c, game->driver);
     uint16_t cash = game->replay.count ? game->replay.cash : 190;
     if (cash) campaignRetain(c, GAME_CASH, cash);
     if (game->cigars) campaignRetain(c, GAME_CIGARS, game->cigars);
-    if (campaignFinish(c, GAME_KIOSK, GAME_FIAT, game->driver, &report, 0) != LONDON_ROOM ||
+    uint8_t states[MARKET_CARS];
+    for (unsigned i = 0; i < MARKET_CARS; ++i) states[i] = c->cars[i].state;
+    if (campaignFinish(c, GAME_KIOSK, game->car, game->driver, &report, states) != LONDON_ROOM ||
         campaignScene(c, NARRATIVE_FIRST_JOB, LONDON_ROOM, 0) != LONDON_ROOM ||
         campaignScene(c, 25427968UL, LONDON_ROOM, 0) != LONDON_ROOM) return 0;
     narrativeRecord(&c->history, londonSceneId(LONDON_ROOM));
