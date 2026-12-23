@@ -72,8 +72,12 @@ use this earlier B6 checkpoint (£110 at 15:01):
    expect an error. B deletes it. Correct it and press Start. Verify £120,
    one burglary, the crowbar, Fiat and the same password. Hire Justin
    again by telephone, redialling if busy.
-   Survey Tante Emma, edit a plan,
-   leave and re-enter the planner. Check that the new plan is empty. Repeat
+   Survey Tante Emma and choose the Fiat and Justin. Enter `R3 CACDA CX`.
+   Check that the hotel password excludes the draft. Reopen the plan
+   with the recalled car and crew. Justin should have a one-second wait
+   and Matt three steps right. Cancel discard with `CYB`, then leave
+   with X. Reopen and confirm discard with `CYA`. Select the car and
+   driver again and verify both tracks are empty. Repeat
    password entry on the other region's console. For the reference route
    the V3 password is
    `GJAG 5FMH 5MFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QUT6 KM25 D6AP ASLK QACZ TAY6 2ZXL FAUC YSVG YG5B LQLJ 6N4J VKQZ 4ASP WJXP LZKE 6HSP 9`.

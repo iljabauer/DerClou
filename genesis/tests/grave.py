@@ -450,7 +450,7 @@ def heist(game, symbols, panel):
     panel.text(250, 193, '52%', panel.gold, 6)  # Matt's preview; settlement pays 53%.
     taps(game, 'S')
     data = clock(game, 1118, 0x28d3a30e)
-    check(data[400:402] == bytes([60, 30]) and data[510:512] == bytes([2, 75]), 'crew')
+    check(data[400:402] == bytes([60, 14]) and data[510:512] == bytes([2, 75]), 'preview changed crew')
     check(struct.unpack_from('>I', gx.ram_bytes(game, 'mission', 4))[0] == 509006, 'mission')
     plan(game)
     check(not inventory(gx.campaign(game)), 'preview paid out')

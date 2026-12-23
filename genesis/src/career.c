@@ -134,7 +134,7 @@ static int runMission(const CampaignCrew *crew)
             notice("Plan nicht verf" UE "gbar.");
             return 1;
         }
-        int result = playPlan(&mission.plan, IS_PAL_SYSTEM ? 50 : 60, &world);
+        int result = playDraft(&mission.plan, &mission.crew, IS_PAL_SYSTEM ? 50 : 60, &world);
         nextFrame();
         int success = first && result > 0 && kioskFinishPlan(&game, &world);
         if (first && result) kioskResult(success, game.cigars);
@@ -227,7 +227,7 @@ static int buildings(void)
             else
             {
                 CampaignCrew crew = {0};
-                if (!agencyCrew(&campaign, b->id, &crew)) return 1;
+                if (!agencyCrewFrom(&campaign, b->id, &crew, plannerCrew())) return 1;
                 return runMission(&crew);
             }
         }

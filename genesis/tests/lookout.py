@@ -101,8 +101,11 @@ def run(core, rom, symbols, hz):
         plan.wait(180)
         taps(game, 'CAB')  # leave on an empty partner track
         plan = Finale(game, world, False)
-        # A new session must discard Matt's old plan. Briggs waits too,
-        # changing the order of the lookout draws on this seed.
+        hud(game.screen(), glyphs, 11, 0, 'Herbert Briggs')
+        plan.route('CLA', 180)  # Matt's wait survived the exit on Briggs
+        hud(game.screen(), glyphs, 11, 0, 'Matt Stuvysunt')
+        plan.route('CUAA', 0)  # confirm clearing Matt's track
+        # Briggs waits too, changing the order of the lookout draws on this seed.
         plan.wait(2250)
         taps(game, 'CA')
         plan.wait(1620)
@@ -167,7 +170,7 @@ def run(core, rom, symbols, hz):
         game.tap('a', wait=90)
         check_rng(plan, 0x762f7a49, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
-        print(f'{hz} Hz: empty planner on return, Matt warning, mood 158 to 121, '
+        print(f'{hz} Hz: Tower draft resumed and cleared, Matt warning, mood 158 to 121, '
               'siren, emergency flight at 2175 and Starford OK')
 
 

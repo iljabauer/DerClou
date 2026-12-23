@@ -153,6 +153,7 @@ static CampaignCrew choose(Campaign *c, uint32_t building, const char *keys, int
     Campaign before = *c;
     script = keys;
     assert(agencyCrew(c, building, &crew) == ok && !*script);
+    assert(!memcmp(c, &before, sizeof before));
     if (!ok) assert(crew.building == 42 && !memcmp(c, &before, sizeof(before)));
     else
     {
@@ -162,6 +163,11 @@ static CampaignCrew choose(Campaign *c, uint32_t building, const char *keys, int
         assert(c->contacts.jobOffers == before.contacts.jobOffers);
         assert(c->contacts.popularity == before.contacts.popularity);
         assert(c->share == before.share);
+        // The tests below call campaignFinish/marketForgetCrew directly.
+        // Assign membership here as missionFinish would at settlement.
+        for (int i = 0; i < MARKET_PEOPLE; ++i) c->contacts.people[i].flags &= ~MARKET_CREW;
+        for (int i = 0; i < 4 && crew.people[i]; ++i)
+            marketContact(&c->contacts, crew.people[i])->flags |= MARKET_CREW;
         int n = 0, driving = 0;
         for (int i = 0; i < MARKET_PEOPLE; ++i)
         {
@@ -459,6 +465,26 @@ static void teams(void)
     CampaignCrew crew = choose(&c, id, "AA" "ADA" "DAA" "DAA" "S", 1);
     assert(crew.driver == 9840 && crew.people[1] == MARKET_MALOYA && crew.people[3]);
     assert(c.contacts.jobOffers == 4 && crew.car == 1);
+    Campaign saved = c;
+    CampaignCrew again;
+    script = "S";
+    assert(agencyCrewFrom(&saved, id, &again, &crew) && !*script);
+    assert(!memcmp(crew.people, again.people, sizeof crew.people) &&
+           again.driver == 9840 && again.car == 1 && !memcmp(&saved, &c, sizeof c));
+    marketSet(&saved.shop.owned, 1, 0);
+    script = "SB";
+    assert(!agencyCrewFrom(&saved, id, &again, &crew) && !*script && strstr(rows[8], "Fluchtwagen fehlt"));
+    saved = c;
+    marketContact(&saved.contacts, 9840)->flags &= ~MARKET_JOIN;
+    script = "SB";
+    assert(!agencyCrewFrom(&saved, id, &again, &crew) && !*script && strstr(rows[8], "Fahrer fehlt"));
+    assert(strstr(rows[4], marketPerson(MARKET_MALOYA)->name));
+    saved = c;
+    marketContact(&saved.contacts, MARKET_MALOYA)->flags &= ~MARKET_JOIN;
+    script = "S";
+    assert(agencyCrewFrom(&saved, id, &again, &crew) && !*script);
+    assert(again.car == 1 && again.driver == 9840 && again.people[1] == 9840 &&
+           again.people[2] == crew.people[3] && !again.people[3]);
     crew = choose(&c, id, "AAADA" "DAA" "AC" "S", 1);
     assert(crew.driver == 9840 && !crew.people[2] && c.contacts.jobOffers == 4);
     marketForgetCrew(&c.contacts);

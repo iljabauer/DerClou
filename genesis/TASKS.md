@@ -78,7 +78,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **C2 — Use the full planner only (D7, D24, D40).** Remove zoom entry
   and imports. Check X/Y target cycling, A/Z actions, B undo, C crew and
   colored pins. Replay the seven desktop kiosk cases with controlled draws.
-- [ ] **C3 — Retain one session draft (D2, D18).** Resume with compatible
+- [x] **C3 — Retain one session draft (D2, D18).** Resume with compatible
   car and crew, confirm replacement or discard, and verify no draft survives
   a power cycle or enters a password. Measure the largest supported track.
 - [ ] **C4 — Add timeline review and precise waits (D26, D27).** Start opens

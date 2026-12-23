@@ -7,9 +7,11 @@
 int agencyCanVisit(unsigned short location);
 void agencyVisit(Campaign *c, unsigned short location);
 
-// Normal jobs only. On 1, crew and MARKET_CREW are in matching ID order,
-// unused slots are zero, and all selected people already agreed to join.
-// On 0 both arguments are unchanged. campaignFinish sets the loot percentage.
+// On 1, crew is in ID order with zero padding. Only the opening checkpoint
+// writes MARKET_CREW here; missionFinish assigns later jobs at settlement.
+// On 0 both arguments are unchanged.
 int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew);
+// Restore still-eligible selections from a session draft for this building.
+int agencyCrewFrom(Campaign *c, uint32_t building, CampaignCrew *crew, const CampaignCrew *saved);
 
 #endif

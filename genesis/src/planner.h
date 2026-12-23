@@ -2,6 +2,7 @@
 #define CLOU_PLANNER_H
 
 #include "job.h"
+#include "campaign.h"
 
 // Caller provides the building renderer and an eight-row panel, with display on.
 extern void plannerDraw(const Job *job, unsigned short selected);
@@ -16,5 +17,12 @@ extern void plannerDraw(const Job *job, unsigned short selected);
 // 1 for settlement (including confirmed flight), -1 if caught, 0 on exit or bad
 // configuration. Replay tracks in world live until the next call (one editor).
 int playPlan(const JobPlan *configuration, unsigned short hz, Job *world);
+
+// Campaign entry: supply fresh mission data every visit. C then X keeps all
+// tracks, C then Y asks to discard. A nonzero result consumes the draft
+// without invalidating the world's tracks for settlement.
+int playDraft(const JobPlan *configuration, const CampaignCrew *crew, unsigned short hz, Job *world);
+// Borrowed until the next planner call. Includes selections for a blank plan.
+const CampaignCrew *plannerCrew(void);
 
 #endif

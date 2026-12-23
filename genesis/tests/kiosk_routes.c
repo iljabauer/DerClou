@@ -1,4 +1,4 @@
-// C2: record ordinary Mission tracks with the pad. The SDL plan is only
+// Record ordinary Mission tracks with the pad. The SDL plan is only
 // read by the comparison script, never by this executable.
 #include "mission.h"
 #include "panel.h"
@@ -183,13 +183,23 @@ int main(int argc, char **argv)
     assert(m.plan.burglars == 2 && !m.plan.guards && !m.plan.uncertainty);
     assert(m.slots[0].id == MARKET_MATT && m.slots[1].id == JUSTIN);
     assert(!m.slots[0].size && !m.slots[1].size && m.plan.rng == c.rng);
+    // Leave before playback on every route, including the handoff and
+    // driver-only tracks. Only the session editor carries actions across.
+    record(route);
+    tap(PAD_C);
+    hold(PAD_X, 1);
+    assert(!playDraft(&m.plan, &m.crew, hz, &world) && plannerCrew() && frame == length);
+    memset(&world, 0x5a, sizeof world);
+    memset(&m, 0xa5, sizeof m);
+    assert(missionPrepare(&m, &c, &crew));
     JobPlan controlled = m.plan;
     controlled.rng = 0; // jobInit selects the explicit callback only for a zero seed
     controlled.context = &world;
     controlled.randomBelow = draw;
-    record(route);
+    frame = length = 0;
+    hold(0, 60); // let the active track seek before Start
     hold(PAD_START, 1);
-    assert(playPlan(&controlled, hz, &world) == 1);
+    assert(playDraft(&controlled, &m.crew, hz, &world) == 1 && !plannerCrew());
     snapshot(&world); // terminal tick returns before draw
     assert(frame - length == (world.crew.ticks * hz + 2) / 3);
     assert(world.crew.result == CREW_FINISHED && !world.crew.flags && !world.crew.calls);

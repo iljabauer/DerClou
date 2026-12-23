@@ -2,6 +2,32 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C3 — Resume one session draft — 2026-12-23
+
+- **C, X** keeps a plan. Reopen with the same building, crew, driver and
+  car. Keep all previously owned tools; additional purchases and repairs
+  are allowed. The planner rebuilds from current mission data. **C, Y**
+  asks to discard. Replacing recorded tracks and clearing one populated
+  track also require confirmation. Title and password entry preserve the
+  in-memory draft. Power-off loses it. See [passwords](PASSWORDS.md).
+- Host tests and GX at 50/60 Hz verified cancellation, replacement, cold
+  boot, four-person driver recall, the Tower and fixed Starford partners.
+  Justin's empty track preserved Matt's work at tick 140. Tante Emma resumed
+  at 68 and 128, yielding the same £128 and password as uninterrupted play.
+  All 14 controlled kiosk traces matched C2 byte for byte after resume,
+  including the ASan/UBSan run. Both rates passed the kiosk, organization,
+  phone, grave, lookout and cartridge checks. The C1 integrated validation
+  and hashes also passed (`validation-r7qmpc0s`).
+- ROM `d7580cb616891e457a852f7a7bdf8752b4ef2c8aedaae965ddfc3b435441c1a4`:
+  2,609,432 linked, 2,621,440 padded, 1,584,872 free before padding.
+  Work RAM 30,568 static; editor 8,144 plus 22 bytes for recall. GX filled
+  and restored the 8,064 action bytes with 2,016 alternating moves; host
+  tests used 2,688 waits. Both refused overflow. GX draft tests sampled
+  19,848 minimum free heap and at most 2,116/2,560 stack bytes. No extra VRAM.
+- Next: C4, timeline review and fine waits. Start still goes straight to
+  playback. C5 will apply charges and consume the draft on commitment.
+  No physical console or Mac launcher tests here.
+
 ## C2 — One planner for all burglaries — 2026-12-23
 
 - The kiosk opens the ordinary crew planner directly. Removed the zoom
@@ -27,7 +53,8 @@
   nine jobs and the separate Crown capture.
 - ROM `7a3cfb0c2a80e29a04b9bbf5aee2bd7285f8470e493db08f65ac1f134cd29fc3`:
   2,610,664 linked, 2,621,440 padded, 1,583,640 free before padding.
-  Work RAM 30,552 static. Floor rendering reuses existing VRAM.
+  Work RAM 30,552 static. Floor rendering reuses 43,680 bytes of pattern
+  VRAM for the atlas, markers and HUD (font at tile 1,253 in both regions).
 - Next: C3, keep one session draft. Start still replays immediately.
   C4/C5 cover review, commitment, charges and failed attempts. C6 replaces
   the temporary first-job settlement. No physical hardware checks here.

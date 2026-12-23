@@ -458,23 +458,48 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
     }
 }
 
-static int selectCrew(Campaign *c, const CampaignCrew *draft, CampaignCrew *out)
+static int selectCrew(Campaign *c, const CampaignCrew *draft, CampaignCrew *out, int first)
 {
-    // Offers were resolved in conversation. Confirm only the joined_by
-    // selection; retain the other recruits for a later job.
     for (int i = 1; i < CREW_BURGLARS; ++i)
         if (draft->people[i] && !eligible(c, draft->people[i], i)) return 0;
-    for (int i = 0; i < MARKET_PEOPLE; ++i) c->contacts.people[i].flags &= ~MARKET_CREW;
-    for (int i = 0; i < CREW_BURGLARS; ++i)
-        if (draft->people[i]) marketContact(&c->contacts, draft->people[i])->flags |= MARKET_CREW;
     *out = (CampaignCrew){.building = draft->building, .driver = draft->people[1], .car = draft->car};
     int slot = 0;
-    for (int i = 0; i < MARKET_PEOPLE; ++i)
-        if (c->contacts.people[i].flags & MARKET_CREW) out->people[slot++] = MARKET_MATT + i;
+    for (unsigned id = MARKET_MATT; id < MARKET_MATT + MARKET_PEOPLE; ++id)
+        for (int i = 0; i < CREW_BURGLARS; ++i)
+            if (draft->people[i] == id) out->people[slot++] = id;
+    if (first)
+    {
+        // gameFromLondon still checks the opening checkpoint's membership.
+        for (int i = 0; i < MARKET_PEOPLE; ++i) c->contacts.people[i].flags &= ~MARKET_CREW;
+        for (int i = 0; i < slot; ++i) marketContact(&c->contacts, out->people[i])->flags |= MARKET_CREW;
+    }
     return 1;
 }
 
 int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
+{
+    return agencyCrewFrom(c, building, crew, 0);
+}
+
+// Track order is sorted by ID. Rebuild roles from the explicit driver,
+// independently dropping unavailable people and a sold or unsuitable car.
+static void recall(const Campaign *c, CampaignCrew *draft, const CampaignCrew *saved)
+{
+    if (campaignCheck(c, draft->building, saved->car, saved->driver) == CAMPAIGN_READY)
+        draft->car = saved->car;
+    int helper = 2;
+    for (int i = 1; i < CREW_BURGLARS; ++i)
+    {
+        uint16_t id = saved->people[i];
+        if (id <= MARKET_MATT || id >= MARKET_MATT + MARKET_PEOPLE || id <= saved->people[i-1]) continue;
+        int slot = id == saved->driver ? 1 : helper;
+        if (slot >= CREW_BURGLARS || !eligible(c, id, slot)) continue;
+        draft->people[slot] = id;
+        if (slot != 1) ++helper;
+    }
+}
+
+int agencyCrewFrom(Campaign *c, uint32_t building, CampaignCrew *crew, const CampaignCrew *saved)
 {
     if (!c || !crew || !c->shop.owned.cars ||
         campaignCheck(c, building, 0, 0) != CAMPAIGN_NO_DRIVER) return 0;
@@ -482,7 +507,9 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
     CampaignCrew draft = {.building = building, .people = {MARKET_MATT}};
     // The opening checkpoint records membership, not roles. Infer a driver
     // only when unambiguous. The sole owned car remains selected after a trade.
-    if (building == GAME_KIOSK && !c->burglaries && c->choices.briggs == 1)
+    int first = building == GAME_KIOSK && !c->burglaries && c->choices.briggs == 1;
+    int resume = saved && saved->building == building && !saved->mandatoryPlan;
+    if (first && !resume)
     {
         for (int i = 1; i < MARKET_PEOPLE; ++i)
         {
@@ -496,6 +523,9 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
                 if ((c->contacts.people[i].flags & MARKET_CREW) && MARKET_MATT + i != draft.people[1] &&
                     eligible(c, MARKET_MATT + i, slot))
                     draft.people[slot++] = MARKET_MATT + i;
+    }
+    if (first)
+    {
         for (int id = MARKET_CAR; id < MARKET_CAR + MARKET_CARS; ++id)
         {
             if (!marketHas(&c->shop.owned, id)) continue;
@@ -503,6 +533,7 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
             draft.car = id;
         }
     }
+    if (resume) recall(c, &draft, saved);
     int cursor = 0;
     travelScene(LONDON_ROOM);
     for (;;)
@@ -539,11 +570,12 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
         label(21, 6, "Matt", PAPER);
         amount(38, 6, total >= 100 ? 1 : 100 - total, '%', GOLD);
         if (reason) label(3, 8, reason, PAPER);
+        else if (resume) label(3, 8, "Entwurf im Arbeitsspeicher", PAPER);
         unsigned key = readKey("A W" AE "hlen   Start Plan   B Zur" UE "ck");
         if (key & PAD_B) return 0;
         if ((key & PAD_START) || ((key & PAD_A) && cursor == CREW_BURGLARS))
         {
-            if (!reason) return selectCrew(c, &draft, crew);
+            if (!reason) return selectCrew(c, &draft, crew, first);
             cursor = check == CAMPAIGN_NO_DRIVER ? 1 : 0;
             continue;
         }

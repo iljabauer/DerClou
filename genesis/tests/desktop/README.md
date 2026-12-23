@@ -106,8 +106,9 @@ After building the ROM, run:
 python3 -B genesis/tests/desktop/kiosk.py --compare-host
 ```
 
-This checks the seven original saved plans against the
-full planner with controlled draws at 50 and 60 Hz. Each rate covers
+This checks the seven original saved plans against the full planner
+with controlled draws at 50 and 60 Hz. The pad route leaves with **C**,
+**X**, rebuilds the mission and resumes the draft before replay. Each rate covers
 84 actions, 1,504 paired actor snapshots and 14 tool uses. In `handoff`,
 Justin's three-second wait is entered as three one-second waits.
 The comparator checks all 3,552 shared draws. SDL also rolls twice per
@@ -125,6 +126,12 @@ The four-person check uses a synthetic password from `tests/organize.c`.
 It supplies a four-seat Morris and recruits Justin alongside Frank and
 Richard. Justin drives. Only Richard waits. Check the names on all four
 tracks and on the police report after the four-tick escape.
+
+For the [session draft](../../PASSWORDS.md), run `draft_ui.py` at each
+refresh rate. The GX test alternates 2,016 left and right steps to fill
+all 8,064 bytes, checks overflow and resumes the complete track. It also
+switches campaigns at the title to check replacement and cold restore.
+The portable test in `draft.c` fills the same space with 2,688 waits.
 
 ## Mary's tool explanations
 

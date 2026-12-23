@@ -6,6 +6,16 @@ D-pad and **A**, erase with **B**, and press **Start** to load. Enter the
 letters and digits in order, ignoring the spaces between groups. There is
 no battery save. Editor tracks and the title unlock are session-only.
 
+In the campaign planner, press **C**, then **X** to leave with a draft.
+Select the same building again. Organization recalls the car and crew if
+still available. Start planning with that same driver, car and crew and
+all the equipment you had when you left. New equipment is fine. Press
+**C**, then **Y** to discard; **A** confirms and **B** cancels. Starting
+an incompatible plan also asks before replacing recorded tracks. Returning
+to the title or entering a password leaves the in-memory draft alone.
+Powering off loses it. The draft uses up to 8,064 bytes of actions shared
+among editable tracks. Fixed Starford partners stay on the cartridge.
+
 ## Compatibility
 
 | Input | Restore behavior |

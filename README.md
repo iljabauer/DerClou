@@ -89,7 +89,13 @@ tools and loot for the selected target. Browse with the D-pad, confirm
 with **A** or cancel with **B**. **C** opens commands to switch burglars,
 wait, close an object, drop loot or clear a track. **Start** plays the
 plan. **B** undoes one step or action. On an empty track it leaves the
-planner and returns to the hotel with your purchases intact.
+planner and keeps the other tracks.
+
+Press **C**, then **X** to leave with a draft. Return to the same building
+with the same car, driver, crew and equipment to continue. **C**, then
+**Y** asks to discard the draft. Confirm with **A** or cancel with **B**.
+There is room for one draft. It survives a trip to the title screen.
+Powering off erases it, even if you wrote down the campaign password.
 
 The **safe** is straight ahead past the door, facing up at X 90, Y 86.
 Use a crowbar in the full planner to take £90 and a £100 box of cigars.

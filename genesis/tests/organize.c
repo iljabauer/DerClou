@@ -315,6 +315,15 @@ static void fullCrew(void)
     assert(agencyCrew(&c, GAME_KIOSK, &crew) && !*script);
     assert(crew.car == 17 && crew.driver == 9840 && crew.people[1] == MARKET_MALOYA &&
            crew.people[2] == crew.driver && crew.people[3] == 9845);
+    // Two members can drive. The checkpoint alone cannot resolve the role.
+    CampaignCrew recalled = {0};
+    Campaign selected = c;
+    script = "SB";
+    assert(!agencyCrew(&c, GAME_KIOSK, &recalled) && !*script);
+    script = "S";
+    assert(agencyCrewFrom(&c, GAME_KIOSK, &recalled, &crew) && !*script);
+    assert(recalled.driver == 9840 && recalled.car == 17 &&
+           !memcmp(recalled.people, crew.people, sizeof crew.people) && !memcmp(&selected, &c, sizeof c));
     assert(missionPrepare(&plan, &c, &crew) && plan.plan.burglars == CREW_BURGLARS);
     assert(gameFromLondon(&game, &route, &c, crew.car, crew.driver) && gameValid(&game));
     assert(!memcmp(game.people, crew.people, sizeof game.people));

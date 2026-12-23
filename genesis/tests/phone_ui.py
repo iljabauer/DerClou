@@ -127,8 +127,9 @@ def calls(hz):
                  'hotel after Tante Emma at 18:41')
         taps(game, 'ASA4S')  # plan with the Fiat and the only available driver
         after = gx.campaign(game)
-        gx.check([9801+i for i in range(58) if after[281+4*i] & 16] == [9801, 9840],
-                 'restored crew must be Matt and Justin')
+        from draft_ui import editor
+        gx.check(editor(game)[0] == (9801, 9840), 'restored crew must be Matt and Justin')
+        home.verify(game, 'preview must not set campaign crew flags')
         gx.check(after[510:512] == bytes([3, 90]), 'organization repeated the offer')
     print(f'{hz} Hz: busy, answered, refused, accepted, absent, 15:17 cold restore, '
           'street surveys, 18:41 hotel and crew OK')

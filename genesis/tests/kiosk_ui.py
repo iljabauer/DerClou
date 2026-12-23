@@ -83,7 +83,7 @@ def rng_after(draws):
 
 
 class Kiosk(Finale):
-    """Every loadout starts with two empty tracks at the car."""
+    """Check a fresh two-person plan at the car."""
 
     def __init__(self, game, world, glyphs):
         self.game = game
@@ -300,6 +300,12 @@ def tools(game, title, world, glyphs):
     data = gx.arrival(game, 915, 0x333bf6e3, money=5)
     check(struct.unpack_from('>2I', data, 270) == (0x100020d, 1 << 14), 'lost tools or Fiat on cancel')
     gx.password(game)
+    taps(game, 'A2S')
+    plan.expect(0)
+    plan.route('CA', 193)  # Justin's work survived B on Matt's empty track
+    plan.action(5, 45, TILL, 9503, slot=1)
+    taps(game, 'CYA')  # explicitly discard before the next campaign
+    gx.same_campaign(data, gx.campaign(game), 'discard after tool preview')
     taps(game, 'B')
     check(game.screen() == title, 'hotel did not return to title after cancelling')
     print(f'{game.hz} Hz: Mary and Marc previews, Justin used axe and hammer, cancelled to hotel OK', flush=True)
@@ -378,8 +384,11 @@ def adventure(game, title, world, glyphs):
     gx.same_campaign(before, gx.campaign(game), 'cancel kiosk plan')
     gx.password(game)
     taps(game, 'A2S')  # the hotel remembers Justin and the only car
-    plan = Kiosk(game, world, glyphs)
-    plan.route('R23U5AU32R5A2L5D37L23', 214)
+    plan.expect(0)
+    plan.text(11, 0, 'Justin White')
+    plan.route('CA', 140)
+    plan.action(5, 30, TILL, 9510)
+    plan.route('AL5D37L23', 214)
     plan.route('CA', 0)
     plan.text(11, 0, 'Justin White')
     plan.wait(214)  # reproduce reference/driver.json: 180 + 30 + 3 + 1
@@ -585,7 +594,7 @@ def cigars_job(game, title, world, glyphs):
     plan.action(6, 9, BAG + 1, CASH)
     plan.route('B', 176)
     plan.text(4, 3, 'Eine Zigarren')
-    plan.route('CUA', 0)
+    plan.route('CUAA', 0)
     gx.same_campaign(before, gx.campaign(game), 'cycle targets, undo and clear')
     plan.route('R23U5AU39A', 136)
     plan.take(145, SAFE, CIGARS, 100)

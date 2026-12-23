@@ -77,7 +77,10 @@ shows known objects. Choose Information at the hotel or press Left/Right
 on a single-page street menu to check records, contacts and possessions.
 During crew playback with a radio, Up pauses. Left/Right selects who to
 call, Up/Down selects a message, A sends and B cancels.
-Burglary plans last only for the current mission. No battery is required.
+In a campaign mission, C then X keeps one plan until power-off. Return
+with the same building, crew, driver, car and equipment to continue.
+C then Y asks to discard. A confirms replacement or discard; B cancels.
+Passwords exclude the draft. No battery is required.
 No emulator is supplied.
 
 Developer ZIP: extract separately into an empty directory. To rebuild, use
