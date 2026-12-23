@@ -318,7 +318,7 @@ def profile(path, rom, symbols, hz, world, glyphs):
             info = cart.GameInfo(os.fsencode(rom), None, 0, None)
             loaded = core.retro_load_game(C.byref(info))
             check(loaded, f'could not load {rom}')
-            core.retro_set_controller_port_device(0, cart.PAD_3_BUTTON)
+            core.retro_set_controller_port_device(0, cart.PAD_6_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             return game.run(world, glyphs)
         finally:

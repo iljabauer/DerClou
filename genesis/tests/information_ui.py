@@ -1,4 +1,4 @@
-"""Verify campaign information on the three-button controller in GX and BlastEm."""
+"""Verify campaign information on the six-button controller in GX and BlastEm."""
 
 import struct
 import sys

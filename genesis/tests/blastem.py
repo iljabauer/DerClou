@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the three-button pub, campaign and password routes in BlastEm.
+"""Check both pad types, then run the six-button pub, campaign and password routes in BlastEm.
 
 After building the ROM, from the repository root (tested on Linux arm64):
 
@@ -38,8 +38,8 @@ WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
 # V1 Justin/Maloya checkpoint from the Genesis Plus GX run in SCRATCHPAD.md.
 KIOSK_PASSWORD = 'CJAE8BG56EBH2ASFEZAAKT'
-# libblastem.c: RetroPad B/A/R drive Mega Drive A/B/C.
-BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11)
+# libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
+BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
 
 class SystemInfo(C.Structure):
@@ -50,7 +50,7 @@ class SystemInfo(C.Structure):
 class BlastEm(cart.Console):
     compact = False
 
-    def __init__(self, path, hz, symbols, directory):
+    def __init__(self, path, hz, symbols, directory, *, three_button=False):
         self.core = core = C.CDLL(str(path))
         self.hz, self.symbols = hz, symbols
         self.mask = self.presented = 0
@@ -68,7 +68,8 @@ class BlastEm(cart.Console):
         # retro_set_controller_port_device is a no-op in BlastEm. Select the
         # device through the core options and require the core to query them.
         options = {b'blastem_region': b'E' if hz == 50 else b'U',
-                   b'blastem_force_region': b'on', b'blastem_io_1': b'gamepad3.1',
+                   b'blastem_force_region': b'on',
+                   b'blastem_io_1': b'gamepad3.1' if three_button else b'gamepad6.1',
                    b'blastem_io_2': b'none'}
         self.pending = set(options)
         directory = os.fsencode(directory)
@@ -234,7 +235,7 @@ def exercise(game, phase, saved, safe):
 
 def boot(path, rom, symbols, hz, phase, saved, safe=None):
     with TemporaryDirectory(dir=WORK) as directory:
-        game = BlastEm(path, hz, symbols, directory)
+        game = BlastEm(path, hz, symbols, directory, three_button=phase == 'pad3')
         core = game.core
         core.retro_init()
         info = cart.GameInfo(os.fsencode(rom), None, 0, None)
@@ -246,6 +247,8 @@ def boot(path, rom, symbols, hz, phase, saved, safe=None):
             check(game.pixel_size == 4, 'expected BlastEm XRGB8888 output')
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             check(core.retro_get_memory_size(0) == 0, 'unexpected cartridge save RAM')
+            if phase in ('pad3', 'pad6'):
+                return cart.controller(game, phase == 'pad6')
             code = exercise(game, phase, saved, safe)
             checkpoint = f', password {code}' if code else ''
             print(f'{hz} Hz {phase}: {game.presented} frames{checkpoint}', flush=True)
@@ -271,8 +274,8 @@ def main():
     saved = None
     # A combined shortcut + adventure run on arm64 can deliver thousands of
     # video callbacks in one retro_run. Keep each route in a fresh process.
-    for phase in ('shortcut', 'safe', 'record', 'restore', 'streets', 'observe', 'day', 'inside',
-                  'info', 'shop', 'wait', 'baker'):
+    for phase in ('pad3', 'pad6', 'shortcut', 'safe', 'record', 'restore', 'streets', 'observe',
+                  'day', 'inside', 'info', 'shop', 'wait', 'baker'):
         safe = None
         if phase == 'safe':
             safe = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
@@ -284,7 +287,7 @@ def main():
                     codes.append(job.result())
                 except (RuntimeError, ValueError, OSError) as exc:
                     cli.error(f'{hz} Hz {phase}: {exc}')
-        if phase == 'shortcut':
+        if phase in ('pad3', 'pad6', 'shortcut'):
             continue
         check(codes[0] == codes[1], f'{phase}: PAL and NTSC passwords differ: {codes}')
         if phase == 'record':

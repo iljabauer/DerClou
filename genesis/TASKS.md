@@ -22,7 +22,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 
 ## A. Controls and cartridge budget
 
-- [ ] **A1 — Exercise six-button input in emulators and the launcher (D25).**
+- [x] **A1 — Exercise six-button input in emulators and the launcher (D25).**
   Configure Genesis Plus GX, BlastEm and the Mac launcher for six buttons.
   Map X/Y/Z and test individual taps, holds, releases and simultaneous buttons
   alongside A/B/C/Start. Verify the ROM receives each input at 50 and 60 Hz.

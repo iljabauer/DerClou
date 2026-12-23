@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play the zoom and full kiosk planners with a three-button pad in Genesis Plus GX.
+"""Play the zoom and full kiosk planners with a six-button pad in Genesis Plus GX.
 
 Run python3 -B genesis/tests/kiosk_ui.py --hz 60 and repeat with --hz 50.
 Requires the local core, ROM and matching SGDK symbols used by cartridge.py.

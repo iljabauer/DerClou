@@ -2,7 +2,7 @@
 """Play Victoria Station through the Tower, Starford and ending in Genesis Plus GX.
 
 Run python3 -B genesis/tests/longplay.py after building the ROM. Uses the same
-local three-button libretro setup as cartridge.py. Only pad input drives play;
+local six-button libretro setup as cartridge.py. Only pad input drives play;
 checkpoints read the live campaign, generated passwords and final missions' crew.
 """
 
@@ -62,10 +62,11 @@ JOBS = (
 
 
 def taps(game, route, wait=55):
-    keys = dict(U='up', D='down', L='left', R='right', A='a', B='b', C='c', S='start')
-    if not re.fullmatch(r'([UDLRABCS](?:[1-9][0-9]*)?)+', route):
+    keys = dict(U='up', D='down', L='left', R='right', A='a', B='b', C='c',
+                X='x', Y='y', Z='z', S='start')
+    if not re.fullmatch(r'([UDLRABCXYZS](?:[1-9][0-9]*)?)+', route):
         raise ValueError(f'bad route: {route}')
-    for key, count in re.findall(r'([UDLRABCS])([0-9]*)', route):
+    for key, count in re.findall(r'([UDLRABCXYZS])([0-9]*)', route):
         # A crowbar action can take several preview slices on the 68000.
         game.tap(*([keys[key]] * int(count or 1)), wait=55 if key in 'AC' else wait)
 
@@ -337,7 +338,7 @@ def console(core, rom, symbols, hz):
         try:
             loaded = lib.retro_load_game(C.byref(info))
             gx.check(loaded, f'could not load {rom}')
-            lib.retro_set_controller_port_device(0, gx.PAD_3_BUTTON)
+            lib.retro_set_controller_port_device(0, gx.PAD_6_BUTTON)
             gx.check(lib.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             game.ram = game.memory(gx.SYSTEM_RAM)
             game.frames(120)

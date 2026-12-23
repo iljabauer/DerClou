@@ -2,6 +2,23 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## A1 — Six-button emulator input — 2026-12-23
+
+- Rebuilt the working tree's 23-clip baseline with `./build-genesis.sh`:
+  `a900a88ba9c41131be2ee5863d36b3e210668477e4c1d8872dccca51b9dc51d6`.
+  Genesis Plus GX uses device 513; BlastEm uses `gamepad6.1`. Both
+  harnesses keep separate three-button boots (257 and `gamepad3.1`).
+- `cartridge.py` and `blastem.py` at 50/60 Hz read SGDK `joyType` and
+  `joyState` in work RAM. Direction, A/B/C, Start and X/Y/Z taps, holds,
+  chords, partial and full releases passed. X/Y/Z were absent on the
+  three-button device. Both Briggs answers, backtracking, return to title,
+  kiosk and password restore passed. `profile_rom.py` passed through
+  Starford with matching regional passwords.
+- [Launcher keys](../tools/genesis/macos/README.md): the extracted input
+  routines passed against Linux GX in both regions. Native Cocoa events,
+  signed `--check` and physical keyboard checks remain for F2.
+  Next: A2, reject the three-button device on port 1.
+
 ## Six-button revision handoff — 2026-12-23
 
 - **Next: [A1 — six-button input](TASKS.md#a-controls-and-cartridge-budget)**

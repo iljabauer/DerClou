@@ -26,9 +26,10 @@ CORE = BUILD / f'test/genesis_plus_gx_libretro.{SUFFIX}'
 ROM = BUILD / 'DerClou.bin'
 SYMBOLS = BUILD / 'project/out/symbol.txt'
 
-# Genesis Plus GX maps A/B/C to RetroPad Y/B/A.
-BUTTONS = dict(a=1, b=0, c=8, start=3, up=4, down=5, left=6, right=7)
+# Genesis Plus GX maps A/B/C to RetroPad Y/B/A and X/Y/Z to L/X/R.
+BUTTONS = dict(a=1, b=0, c=8, x=10, y=9, z=11, start=3, up=4, down=5, left=6, right=7)
 PAD_3_BUTTON = 257
+PAD_6_BUTTON = 513
 SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 PASSWORD_MAX = 1040
@@ -69,15 +70,15 @@ def read_route():
 
 
 def read_symbols(path):
+    names = {'plan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType'}
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
-        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in (
-                'plan', 'mode', 'replay', 'campaign', 'passwordText'):
+        if len(fields) == 3 and fields[2].partition('.lto_priv.')[0] in names:
             address = int(fields[0], 16)
             check(address & 0xff0000 == 0xff0000, f'not in work RAM: {line}')
             offsets[fields[2].partition('.lto_priv.')[0]] = address & 0xffff
-    check(len(offsets) == 5, f'missing kiosk or campaign symbols in {path}')
+    check(names == offsets.keys(), f'missing symbols {names - offsets.keys()} in {path}')
     return offsets
 
 
@@ -419,6 +420,43 @@ def ram_bytes(game, name, size):
     return bytes(game.ram[(base+i) ^ (sys.byteorder == 'little')] for i in range(size))
 
 
+def controller(game, six):
+    """Read the actual SGDK port 1 result, independent of the core's RetroPad mapping."""
+    game.ram = game.memory(SYSTEM_RAM)
+    game.frames(120)
+    # SGDK 2.11 joy.h bit order, low to high.
+    bits = {key: 1 << i for i, key in enumerate(
+        'up down left right b c a start z y x'.split())}
+    pad = 6 if six else 3
+
+    def expect(keys, frames):
+        mask = sum(bits[key] for key in keys.split('+')) if keys else 0
+        if not six:
+            mask &= 0xff
+        # A core can present before the 68000 has polled; leaving the intro
+        # also initializes the sound driver before the next VBlank process.
+        game.frames(8 if keys is None else 1, keys)
+        for i in range(frames):
+            game.frames(1, keys)
+            kind = ram_bytes(game, 'joyType', 1)[0]
+            state = int.from_bytes(ram_bytes(game, 'joyState', 2), 'big')
+            check(kind == int(six) and state == mask,
+                  f'{pad}-button {keys} frame {i+1}: expected {mask:#05x}, '
+                  f'got {state:#05x} type {kind}')
+
+    expect(None, 1)
+    for key in bits:
+        expect(key, 1)
+        expect(None, 20)
+        expect(key, 12)
+        expect(None, 20)
+    expect('a+b+c+start+x+y+z', 10)
+    expect('b+y', 4)
+    expect('right+z', 4)
+    expect(None, 4)
+    print(f'{game.hz} Hz: port 1 {pad}-button taps, holds, chords and releases OK', flush=True)
+
+
 def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
     # taxi/residents and flags. No host padding or pointer fields.
@@ -576,7 +614,7 @@ def exercise(game, saved):
     return adventure(game, route, title)
 
 
-def boot(path, rom, symbols, hz, saved):
+def boot(path, rom, symbols, hz, saved, phase):
     with TemporaryDirectory() as directory:
         game = Console(path, hz, symbols, directory)
         core = game.core
@@ -586,8 +624,11 @@ def boot(path, rom, symbols, hz, saved):
         try:
             loaded = core.retro_load_game(C.byref(info))
             check(loaded, f'could not load {rom}')
-            core.retro_set_controller_port_device(0, PAD_3_BUTTON)
+            six = phase != 'pad3'
+            core.retro_set_controller_port_device(0, PAD_6_BUTTON if six else PAD_3_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
+            if phase in ('pad3', 'pad6'):
+                return controller(game, six)
             return exercise(game, saved)
         finally:
             if loaded:
@@ -610,10 +651,10 @@ def main():
         cli.error(str(exc))
     for hz in (60, 50):
         saved = None
-        for phase in ('record', 'restore'):
+        for phase in ('pad3', 'pad6', 'record', 'restore'):
             # Only the human-readable password crosses the power cycle.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved)
+                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved, phase)
                 try:
                     saved = job.result()
                 except (RuntimeError, ValueError, OSError) as exc:

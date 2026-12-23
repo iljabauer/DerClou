@@ -2,7 +2,7 @@
 """Play Victoria Station through Sabien's Starford epilogue in Genesis Plus GX.
 
 Run python3 -B genesis/tests/sabien.py --hz 60 and repeat with --hz 50.
-Only the three-button pad drives play, including all password round trips.
+Only the six-button pad drives play, including all password round trips.
 """
 
 import argparse

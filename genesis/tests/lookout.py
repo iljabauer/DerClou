@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trigger a false warning, guard alarm and forced flight on a three-button GX pad."""
+"""Trigger a false warning, guard alarm and forced flight on a six-button GX pad."""
 
 import argparse
 import ctypes as C

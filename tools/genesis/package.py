@@ -34,7 +34,8 @@ MXR_NOTICE = b"""** Copyright (c) 2017 by Oliver Gantert.
 ** Permission is given by the author to use this version of MXR freely,
 ** provided that the message "Copyright (c) 2017 by Oliver Gantert" in this
 ** and associated files is not changed or removed."""
-LAUNCHER = ('Play Genesis.command', 'tools/genesis/macos/player.m', 'tools/genesis/macos/Info.plist')
+LAUNCHER = ('Play Genesis.command', 'tools/genesis/macos/player.m', 'tools/genesis/macos/Info.plist',
+            'tools/genesis/macos/README.md')
 SOURCES = (*NOTICES, *LAUNCHER, 'README.md', 'build-genesis.sh', 'genesis/', 'tools/genesis/*.py',
            'gamedata/', 'src/', 'CMakeLists.txt', 'build-pc.sh', 'build-web.sh',
            'conanfile.txt', 'conan-*.profile')
