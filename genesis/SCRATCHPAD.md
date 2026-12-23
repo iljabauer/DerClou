@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Concurrent speech, effects and score — 2026-12-23
+
+- `music.py` passed the 31 HSC comparisons, including a fade during
+  speech and restoration of the current tracker level. `pcm_driver.c`
+  checked the queue with a synthetic voice and the actual blast sample at
+  both rates. The 68000 decodes outside BUSREQ and lowers FM by 12 dB.
+  Stopping speech lets up to 224 queued samples (about 37 ms) drain.
+- In GX the original 573-cycle player fell 820 ms behind the WAV in 30 s
+  at 50 Hz. A timing-only copy of `0e6eaed7` with the Z80 loop shortened by
+  13 cycles reduced drift to +60 ms PAL / −180 ms NTSC. The mixed audio
+  comparison rejected the previous unvoiced cartridge. Next: repeat with
+  the rebuilt ROM and all cue triggers.
+
 ## German recording conversion — 2026-12-23
 
 - The first integrated SGDK build `0e6eaed7` fits 145 clips in the unbanked

@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "effects.h"
+#include "voice.h"
 
 typedef struct
 {
@@ -12,7 +13,7 @@ _Static_assert(sizeof(samples) / sizeof(samples[0]) == SFX_COUNT, "Missing PCM c
 
 // Z80 reads a 256-byte local ring, never the main bus (ROM, SRAM or DMA).
 // The 68000 owns the YM address latch and leaves it at $2a after FM writes.
-// 573 T-states/sample before BUSREQ pauses, approximately 6 kHz in both regions.
+// 560 T-states/sample before BUSREQ pauses, approximately 6 kHz in both regions.
 enum { WRITE_POS = 0x100, READ_POS = 0x101, RING = 0x200 };
 static const u8 player[] = {
     0xf3,                       //      di
@@ -25,7 +26,7 @@ static const u8 player[] = {
     0x2c,                       //      inc l
     0x7d,                       //      ld a,l
     0x32, 0x01, READ_POS >> 8,  //      ld ($0101),a
-    0x06, 38,                   //      ld b,38
+    0x06, 37,                   //      ld b,37
     0x10, 0xfe,                 // wait:djnz wait
     0x18, 0xeb                  //      jr next
 };
@@ -33,6 +34,7 @@ static const u8 player[] = {
 static Sample pending;
 static u8 writePos;
 static bool active;
+static u8 mix[176];
 
 void effectsInit(void)
 {
@@ -51,6 +53,7 @@ void effectsInit(void)
     SYS_enableInts();
     pending.length = writePos = 0;
     active = FALSE;
+    voiceStop();
 }
 
 void effectsPlay(Effect cue)
@@ -60,24 +63,59 @@ void effectsPlay(Effect cue)
 
 void effectsStop(void)
 {
-    pending.length = 0; // let the Z80 drain at most 176 samples (~30 ms)
+    pending.length = 0; // let the Z80 drain the short queue
+}
+
+// The Jaguar explosion can overlap the narrator. Leave the effect at
+// half volume under speech and resume it at full volume after the last byte.
+static u16 render(u16 capacity)
+{
+    u16 speech = voiceRender(mix, capacity);
+    u16 length = min(capacity, pending.length);
+    for (u16 i = 0; i < length; ++i)
+    {
+        u8 sample = *pending.data++;
+        if (i < speech)
+        {
+            s16 value = mix[i] + (sample >> 1) - 64;
+            mix[i] = value < 0 ? 0 : value > 255 ? 255 : value;
+        }
+        else mix[i] = sample;
+    }
+    pending.length -= length;
+    return max(speech, length);
 }
 
 void effectsTick(void)
 {
-    if (!active && !pending.length) return;
+    bool speaking = voiceActive();
+    if (!active && !pending.length && !speaking) return;
     bool taken = Z80_getAndRequestBus(TRUE);
     u8 queued = writePos - Z80_read(READ_POS);
-    if (pending.length)
+    if (speaking || pending.length)
     {
-        // More than one PAL frame, less than two NTSC frames. Publish the
-        // write position only once all bytes (including a wrap) are valid.
-        u16 count = min(pending.length, 176 - queued);
+        // Let the Z80 keep playing during decode. It can only free more
+        // space before we reacquire the bus. Leave extra headroom for the
+        // next frame's decode and tile uploads during speech.
+        u16 count;
+        const u8 *src;
+        if (speaking)
+        {
+            if (!taken) Z80_releaseBus();
+            count = render(min(sizeof(mix), 224U - queued));
+            if (!taken) Z80_requestBus(TRUE);
+            src = mix;
+        }
+        else
+        {
+            count = queued < 176 ? min(pending.length, 176 - queued) : 0;
+            src = pending.data;
+            pending.length -= count;
+            pending.data += count;
+        }
+        // Publish only once all bytes (including a wrap) are valid.
         u16 first = min(count, 256 - writePos);
         vu8 *dst = (vu8 *)(Z80_RAM + RING + writePos);
-        const u8 *src = pending.data;
-        pending.length -= count;
-        pending.data += count;
         writePos += count;
         count -= first;
         while (first--) *dst++ = *src++;

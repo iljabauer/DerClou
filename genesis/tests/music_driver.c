@@ -18,12 +18,18 @@ static bool pal, tracing;
 #define PSG_setTone(channel, tone)
 #define YM2612_reset()
 #define YM2612_write(port, value)
+#define VOICE_TEST
+static bool speaking;
+int voiceActive(void) { return speaking; }
+void voiceStop(void) { speaking = false; }
 void effectsInit(void) {}
 void effectsStop(void) {}
 void effectsTick(void) {}
 
+static u8 carriers[2][3];
 static void YM2612_writeReg(u16 port, u16 reg, u16 value)
 {
+    if (reg >= 0x48 && reg <= 0x4a) carriers[port][reg - 0x48] = value;
     if (tracing) printf(" %u %u %u", port, reg, value);
 }
 
@@ -37,6 +43,16 @@ int main(int argc, char **argv)
     pal = atoi(argv[2]) == 50;
     audioInit();
     if (clockRate != (pal ? 500 : 600)) return 1;
+    // Cover a tracker fade during speech and recovery without a key-on.
+    audioPlay(MUSIC_END);
+    speaking = true;
+    audioTick();
+    if (carriers[1][0] != 17 + 63 + 16) return 1;
+    for (unsigned frame = 1; frame < (pal ? 50 : 60); ++frame) audioTick();
+    if (carriers[1][0] != 17 + 52 + 16) return 1;
+    speaking = false;
+    audioTick();
+    if (carriers[1][0] != 17 + 52) return 1;
     audioPlay(testTracks[index].track);
     const u8 *end = song + testTracks[index].size - 1;
     tracing = true;

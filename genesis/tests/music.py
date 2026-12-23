@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / 'build/genesis/music_compare'
 sys.path.insert(0, str(ROOT / 'tools/genesis'))
 import convert_music as music
+import convert_effects
 
 # Preserve the distinctive parts, particularly the burglary bass on OPL 6.
 # The remaining cues use the converter's existing choice of six voices.
@@ -38,6 +39,12 @@ def build():
                     Path(__file__).resolve().with_suffix('.c'), src / 'sound/fmopl.c',
                     '-lm', '-o', 'desktop'], cwd=BUILD, check=True)
     (BUILD / 'genesis.h').write_text('/* SGDK stubs in music_driver.c */\n')
+    with (BUILD / 'effects_data.h').open('w', encoding='ascii') as out:
+        convert_effects.generate(out)
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', BUILD,
+                    Path(__file__).resolve().with_name('pcm_driver.c'), '-o', 'pcm'],
+                   cwd=BUILD, check=True)
+    subprocess.run([BUILD / 'pcm'], cwd=BUILD, check=True)
     with (BUILD / 'music.h').open('w', encoding='ascii') as out:
         music.generate(out)
         out.write('static const struct { Music track; unsigned size; } testTracks[] = {\n')

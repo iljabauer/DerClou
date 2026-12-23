@@ -1,11 +1,13 @@
 #include "audio.h"
 #include "effects.h"
+#include "voice.h"
 #include "music.h"
 
 static const u8 *song, *row;
 static const u16 *notes;
 static u16 clockRate, untilRow;
 static u8 click, hat, kick;
+static u8 levels[6], attenuation;
 
 // Algorithm 4: use the first modulator/carrier pair and leave the other
 // pair keyed off. The register order is operator 1, 3, 2, 4.
@@ -27,6 +29,7 @@ void audioInit(void)
     PSG_reset();
     PSG_setNoise(PSG_NOISE_TYPE_WHITE, PSG_NOISE_FREQ_CLOCK2);
     YM2612_reset();
+    attenuation = 0;
     clockRate = IS_PAL_SYSTEM ? 500 : 600;
     bool taken = Z80_getAndRequestBus(TRUE);
     for (u16 i = 0; i < 6; i++)
@@ -36,19 +39,31 @@ void audioInit(void)
     audioPlay(MUSIC_TITLE);
 }
 
+// Keep tracker fades independent of speech. One YM level step is 0.75 dB.
+static void setLevel(u16 i)
+{
+    YM2612_writeReg(i / 3, 0x48 + (key[i] & 3), levels[i] + attenuation);
+}
+
 static void resetVoices(void)
 {
     for (u16 i = 0; i < 6; i++)
     {
         YM2612_writeReg(0, 0x28, key[i]);
-        YM2612_writeReg(i / 3, 0x48 + (key[i] & 3), patches[patchForVoice[i]][3]);
+        levels[i] = patches[patchForVoice[i]][3];
+        setLevel(i);
     }
     row = song;
 }
 
 void audioPlay(Music track)
 {
-    if (track == MUSIC_TITLE) effectsStop();
+    if (track == MUSIC_TITLE)
+    {
+        effectsStop();
+        voiceStop();
+        attenuation = 0;
+    }
     song = tracks[track];
     notes = (IS_PAL_SYSTEM ? palNotes : ntscNotes) + noteOffsets[track];
     bool taken = Z80_getAndRequestBus(TRUE);
@@ -75,7 +90,8 @@ static void playRow(void)
         u16 port = i / 3, channel = key[i] & 3;
         if (note & 0x80)
         {
-            YM2612_writeReg(port, 0x48 + channel, patches[patchForVoice[i]][3] + *row++);
+            levels[i] = patches[patchForVoice[i]][3] + *row++;
+            setLevel(i);
             note &= 0x7f;
         }
         if (!note) continue;
@@ -107,15 +123,24 @@ void audioClick(bool back, bool moving)
 
 void audioTick(void)
 {
+    u8 target = voiceActive() ? 16 : 0;
+    if (target != attenuation)
+    {
+        attenuation = target;
+        bool taken = Z80_getAndRequestBus(TRUE);
+        for (u16 i = 0; i < 6; ++i) setLevel(i);
+        YM2612_write(0, 0x2a);
+        if (!taken) Z80_releaseBus();
+    }
     // HSC ticks at 18.2 Hz, including frames spent uploading dialogue tiles.
     if (untilRow <= 182) playRow();
     untilRow -= 182;
     effectsTick();
     if (click) PSG_setEnvelope(0, 15 - 2 * --click);
-    if (hat) PSG_setEnvelope(3, 15 - 2 * --hat);
+    if (hat) PSG_setEnvelope(3, 15 - (attenuation ? 1 : 2) * --hat);
     if (kick)
     {
         PSG_setTone(2, 1020 - (kick - 1) * 112);
-        PSG_setEnvelope(2, 15 - 2 * --kick);
+        PSG_setEnvelope(2, 15 - (attenuation ? 1 : 2) * --kick);
     }
 }
