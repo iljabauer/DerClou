@@ -1,8 +1,10 @@
 # Working on Der Clou!
 
 For the Genesis port, read [the plan](genesis/PLAN.md) and
-[the scratchpad](genesis/SCRATCHPAD.md) first. Keep milestones and exit criteria
-in the plan; record test evidence, limitations and the next step in the scratchpad.
+[the latest scratchpad handoff](genesis/SCRATCHPAD.md) first. Select work from
+[the checklist](genesis/TASKS.md) and read the cited [port decisions](genesis/PORT-DECISIONS.md).
+Keep milestones and exit criteria in the plan; record test evidence, limitations
+and the next step in the scratchpad. Check off verified tasks in the checklist.
 
 ## Source layout
 
@@ -29,8 +31,9 @@ in the plan; record test evidence, limitations and the next step in the scratchp
 
 ## Verification
 
-- Play the final ROM in Genesis Plus GX. The three-button regression route is
-  in the scratchpad. Check both choices, backtracking and return to title.
+- Play the final ROM in Genesis Plus GX. The new target requires a six-button
+  pad. The three-button route in the scratchpad documents the baseline.
+  Check both choices, backtracking and return to title.
   The local headless harness is ignored by Git; fresh checkouts need an emulator.
 - For fidelity questions, run the matching PC scene and compare outputs. Report
   whether evidence came from source inspection, SDL playback, DOS, an emulator

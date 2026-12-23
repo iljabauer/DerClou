@@ -1,6 +1,70 @@
 # Genesis port scratchpad
 
-[Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-23)
+[Three-button baseline and validation results](#cartridge-validation--2026-12-23)
+
+## Six-button revision handoff — 2026-12-23
+
+- **Next: [A1 — six-button input](TASKS.md#a-controls-and-cartridge-budget)**
+  for [decision 25](PORT-DECISIONS.md#controls-and-planning). Start with
+  `genesis/tests/cartridge.py`, `longplay.py` and `profile_rom.py` in the
+  same directory. Check `genesis/tests/blastem.py` separately: that core
+  ignores `retro_set_controller_port_device`. The Mac launcher selects
+  the three-button device in `tools/genesis/macos/player.m`.
+- Exercise X/Y/Z in both regions before requiring the controller in A2.
+  Keep the three-button setup for the rejection test. If Apple Silicon is
+  unavailable, record the untested native mapping for F2.
+- Planning and source inspection only. The comparison used a local build
+  (`a900a88b`, 23 clips). The branch at `fd95d0f` used 145 clips. Check
+  the actual build before budgeting speech removal in A3/A4.
+  The earlier “next” notes are historical. The
+  spotlight comparison below belongs to task D-4.
+
+## Desktop differences review — 2026-12-23
+
+- [Current comparison](DIFFERENCES.md) for `a900a88b`. GX `cartridge.py`
+  passed at 50/60 Hz. Fresh `desktop/capture.py --hz 60` runs with and
+  without `--crown` passed. `desktop/compare.py --gx` on those captures
+  matched all nine main scenes (glibc seed 1) and the Crown route (seed 3).
+  SDL still logged the extra Tower warning at 1718. `music.py` and
+  `voice_codec.py` passed (31 scores, 23 clips).
+- Additional local probe: after `longplay.JOBS[1].matt` at the Seniorenheim,
+  append `CDL2A` (540 ticks of waiting) before Start. GX 60 Hz settled
+  at 924, escape `0x80`. Replayed the exported tracks with `compare.run`
+  and seed 1: Profi SDL forced flight at 600 (`PLAYER_ACTION_1`, `0x20`),
+  with the same £311. Local output: `build/genesis/desktop/seniorenheim-delay/`.
+  This variation is separate from the passing 384-tick regression.
+- The spotlight gap is from source and data inspection. Next comparison:
+  trace `Search.SpotTouchCount` on a dark SDL floor through the inquiry
+  and compare the same route's evidence on cartridge. No DOS or console run.
+
+## Intro and Victoria Station PCM — 2026-12-23
+
+- `a900a88b` keeps `INTRO_02`–`INTRO_23` and `ST_30_OLD` (98.386 seconds).
+  The remaining dialogue and endings retain text, controls and music. The
+  cartridge has 1,446,279 unsigned 8-bit voice samples at 14,700 Hz. Each
+  clip starts on a 256-byte boundary and ends in DAC silence. The Z80
+  reads 32 KiB ROM windows directly during speech, with separate PAL and
+  NTSC delays. Keep SGDK's DMA and controller bus protection enabled.
+  The existing 6 kHz effect ring is used outside the spoken scenes.
+- `voice_codec.py` checked the linked data, keys, levels, alignment and
+  padding against all 23 WAVs. Mean waveform correlation with the linear
+  reference was 0.981. In GX at both rates `voice.py` checked the intro,
+  skips, Victoria page turns, backtracking and text-only hotel, pub and
+  epilogue. `cues.py` observed only `ST_30_OLD` after skipping the intro.
+- `voice_output.py` compared the mixed GX arrival at 1, 16 and 31 seconds
+  with the source in 20 ms windows. The 3.5–6.3 kHz envelope correlations
+  were 0.981/0.930/0.947 PAL and 0.989/0.974/0.908 NTSC, up from 0.020–0.119
+  on `d2ae6419`. Drift across the three passages was +20/+40 ms respectively.
+  A local diagnostic replacing the arrival with a 1 kHz tone in separate
+  ROM copies gave strongest peaks of 1002.5/1002.1 Hz in GX, previously
+  1051.3/1069.0 Hz. Some sidebands remain from bus pauses. These measurements
+  do not establish listening quality on a console.
+- Next: listen on hardware during intro animation and page transfers.
+  The 145-clip results below describe the superseded build.
+- Additional local checks: the BlastEm arrival mix at 50/60 Hz had
+  3.5–6.3 kHz correlations of 0.911–0.954 after resampling to 22,050 Hz.
+  GX survived 130 consecutive starts and cancellations in each region,
+  including the wrap of the one-byte command counter.
 
 ## Speech in Genesis Plus GX — 2026-12-23
 
@@ -670,6 +734,23 @@
   emergency flight paths passed.
 
 ## Cartridge validation — 2026-12-23
+
+Current `build/genesis/DerClou.bin` SHA-256
+`a900a88ba9c41131be2ee5863d36b3e210668477e4c1d8872dccca51b9dc51d6`,
+checksum `DA33`, 4,068,040 bytes linked, 126,264 free in the 4 MiB image.
+GX `profile_rom.py` at 50/60 Hz reached the solo credits and title with
+identical campaign passwords. Static work RAM: 29,682 bytes, minimum free
+heap 20,734 bytes, estimated peak stack 2,224 of 2,560 bytes. The kiosk
+replay reached tick 215 in 3,584/4,300 frames. See
+[speech checks](#intro-and-victoria-station-pcm--2026-12-23)
+for the revised audio scope. Run `python3 -B genesis/tests/validate.py --local-release -j 6`
+with the intended inputs indexed. Hardware and Mac listening checks remain open.
+For the local Linux desktop probes, point `C_INCLUDE_PATH` at
+`build/genesis/desktop/local/usr/include/SDL2` and `LIBRARY_PATH` and
+`LD_LIBRARY_PATH` at `build/genesis/desktop/local/usr/lib/aarch64-linux-gnu`
+using absolute paths if using the cached SDL_image installation.
+
+### Previous cartridge — 145 recordings
 
 `build/genesis/DerClou.bin` SHA-256
 `d2ae6419af9c06a0c456867208f5d48b3715cb95ddee0a9a3c2862641cf1874c`,

@@ -1,11 +1,39 @@
 # Der Clou! – Sega Mega Drive Edition
 
-Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
+Goal: a native, six-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** The `d2ae6419` cartridge includes 22 intro recordings
-and 123 German dialogue and narration clips. Three-button campaigns from Victoria
+## Active milestones
+
+Start each session with this section and the latest [scratchpad handoff](SCRATCHPAD.md).
+Choose work from the [implementation checklist](TASKS.md). The
+[51 agreed decisions](PORT-DECISIONS.md) define the target. Use the
+[comparison](DIFFERENCES.md) for baseline behavior and source links.
+
+| Checklist | Milestone exit criteria |
+|---|---|
+| A. Controls and space | Six-button input verified at 50/60 Hz, three-button pad rejected, secret extras gated, speech fully readable without recordings, new ROM budget measured. |
+| B. London | Reach Briggs through ordinary streets and taxis. Demonstrate residents, calls, recruitment, trading and repairs. Restore campaign state and gameplay randomness by password. |
+| C. First burglary | Cold-restore at kiosk organization, edit and resume a full crew plan, review and commit once, and carry the real consequences into London. |
+| D. Simulation | Verify observation, maps, work risks, lights, timed events and police outcomes against Profi SDL. Check skill and suspicion changes across two jobs and a restore. |
+| E. Presentation and endings | Verify original travel and story branches, picture coverage, timed stills, music and effects within the measured budget. |
+| F. Release checks | Complete both endings and alternate routes in Genesis Plus GX at 50/60 Hz, repeat BlastEm coverage, verify packages, then complete physical console, Mac and rights checks. |
+
+Build with `./build-genesis.sh` and test the patched ROM. Update validation
+as each behavior changes. For F1, run `python3 -B genesis/tests/validate.py --local-release`
+with the [local prerequisites](DISTRIBUTION.md#prepare-and-verify-offline)
+and intended inputs indexed. Record the ROM digest, separate ROM, work RAM
+and VRAM measurements, and regional results. Bring any 4 MiB conflict back
+for a decision before dropping content or changing hardware.
+
+## Three-button baseline
+
+Everything below documents the earlier cartridge and its verification.
+Use the active milestones above when choosing new work.
+
+**Baseline status:** The `a900a88b` cartridge includes 22 intro recordings
+and Matt's Victoria Station narration. Three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
@@ -22,8 +50,9 @@ records, 26 shop explanations and 27 vehicle overlays. Both emulator
 cores exercise the purchase previews and overnight waiting.
 The local developer archive rebuilds the cartridge byte for byte.
 Release still requires [hardware tests](HARDWARE.md) and
-[distribution review](DISTRIBUTION.md). See the [work log](SCRATCHPAD.md)
-for the tested scope and gameplay differences.
+[distribution review](DISTRIBUTION.md). See [differences from the German
+Profi desktop game](DIFFERENCES.md) and the [work log](SCRATCHPAD.md)
+for comparison results and coverage.
 
 ## Milestones
 
@@ -67,16 +96,17 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 
 ## German voice port — emulator checks passed
 
-1. Convert the supplied German recordings offline. Keep the unbanked 4 MiB
-   limit. Check decoded samples, duration, cancellation and memory use,
-   including a line longer than 65,535 bytes.
-2. Stream speech through the existing Z80 DAC alongside music and effects.
-   Verify audible output, music attenuation and recovery, and both refresh rates.
+1. Keep the 22 German intro recordings and `ST_30_OLD` as uncompressed
+   8-bit PCM in the unbanked 4 MiB image. Check sample levels, duration,
+   alignment, ROM window crossings and cancellation.
+2. Stream speech from ROM through the Z80 and YM2612 DAC alongside music.
+   Check upper speech frequencies, drift, music attenuation and recovery
+   at both refresh rates. Keep the effect ring available for later scenes.
 3. Match the desktop intro's WAV triggers, including the single continuous
    `INTRO_11`. Stop speech on skip and return to title.
-4. Play the matching recording once per displayed speech across the opening,
-   London trip, story and both epilogues. Retain all subtitles, controls
-   and text-only lines. Check backtracking, early exits and both campaigns.
+4. Continue Matt's narration across Victoria Station pages. Retain all
+   subtitles and controls. Verify backtracking, early exits and text-only
+   dialogue through both endings.
 5. Run the integrated emulator and local release checks below. Record the
    image digest, coverage, playback compromises and outstanding listening tests.
 
@@ -149,10 +179,9 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   parameters). Compare timing and outcomes against the desktop game.
 - The demo converts HSC/BK scores offline and plays rows directly on the YM2612
   and PSG. Check cue selection, opening patterns, tempo and loop points against
-   a running PC scene. The cartridge retains subtitles and streams the
-   German recordings from ROM. The 68000 decodes 2-bit adaptive DPCM at
-   4 kHz and interpolates to the roughly 6 kHz Z80 DAC rate. Speech shares
-   the DAC with effects. Check intelligibility on both console regions.
+   a running PC scene. The Z80 streams unsigned mono 14.7 kHz PCM from
+   256-byte aligned ROM pages for the intro and Victoria Station. Later
+   scenes use the same DAC for 6 kHz effects. Check both console regions.
 
 ## Release checks
 
