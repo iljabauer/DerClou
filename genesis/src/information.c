@@ -330,6 +330,11 @@ static void details(const Campaign *c, unsigned category, unsigned index, uint32
     panelInset(0);
 }
 
+void informationPerson(const Campaign *c, uint16_t person)
+{
+    if (marketPerson(person)) details(c, PEOPLE, person - MARKET_MATT, c->rng);
+}
+
 void informationShop(uint16_t id, uint32_t rng)
 {
     if (marketCar(id))

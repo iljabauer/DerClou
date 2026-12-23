@@ -1,6 +1,7 @@
 #include "walk.h"
 #include "agency.h"
 #include "chapters.h"
+#include "conversation.h"
 #include "information.h"
 #include "investigate.h"
 #include "observation_ui.h"
@@ -147,10 +148,15 @@ static unsigned waitKey(unsigned hours, unsigned notices)
 }
 
 static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
-                     unsigned count, unsigned cursor, unsigned hours, unsigned notices)
+                     unsigned count, unsigned cursor, unsigned hours, unsigned notices,
+                     unsigned actions)
 {
     const LondonLocation *loc = londonLocation(here);
+    // Reserve a row for the six-button actions. Keep the original exit
+    // order and the full six-item taxi pages.
     unsigned first = cursor / PAGE * PAGE;
+    unsigned visible = actions ? PAGE - 1 : PAGE;
+    if (cursor >= first + visible) ++first;
     const char *address = "";
     panelClear();
     place(here, 0, GOLD);
@@ -163,7 +169,9 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         page[4] += (count - 1) / PAGE;
         label(1, 1, page, PAPER);
     }
-    for (unsigned i = first; i < count && i < first + PAGE; ++i)
+    if (actions & LONDON_LOOK) label(3, 7, "X Umsehen", GOLD);
+    if (actions & LONDON_TALK) label(18, 7, "Y Reden", GOLD);
+    for (unsigned i = first; i < count && i < first + visible; ++i)
     {
         unsigned row = 2 + i - first, color = i == cursor ? GOLD : PAPER;
         if (i == cursor) label(1, row, ">", GOLD);
@@ -226,13 +234,19 @@ void walkLondon(Campaign *c)
         unsigned cursor = here == LONDON_TAXI && taxiCursor < count - 1 ? taxiCursor : 0;
         ResidentWait wait = {0};
         unsigned notices = 0;
+        // StdDone enables Talk when someone is present and keeps it until
+        // scene exit. The special shop, taxi and interior menus override it.
+        int standard = here != LONDON_TAXI && here != LONDON_GARAGE &&
+                       !agencyCanVisit(here) && !interior(here);
+        unsigned actions = here == LONDON_TAXI || interior(here) ? 0 : loc->actions & LONDON_LOOK;
+        if (standard) actions |= loc->actions & LONDON_TALK;
         residentsShop(c, here, 1);
         for (;;)
         {
             // StdDone refreshes the hosts only outside tcWait.
-            if (!wait.hours) residentsMenu(c, here);
+            if (!wait.hours && residentsMenu(c, here) && standard) actions |= LONDON_TALK;
             travelScene(here);
-            unsigned key = menu(c, here, items, count, cursor, wait.hours, notices);
+            unsigned key = menu(c, here, items, count, cursor, wait.hours, notices, actions);
             if (key & PAD_B)
             {
                 residentsShop(c, here, 0);
@@ -247,6 +261,8 @@ void walkLondon(Campaign *c)
             }
             else if (key & PAD_LEFT) cursor = cursor >= PAGE ? cursor - PAGE : 0;
             else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
+            else if ((key & PAD_X) && (actions & LONDON_LOOK)) conversationLook(c, here);
+            else if ((key & PAD_Y) && (actions & LONDON_TALK)) conversationTalk(c, here);
             else if ((key & PAD_C) && (loc->actions & LONDON_WAIT))
             {
                 notices = residentsWait(c, here, &wait);

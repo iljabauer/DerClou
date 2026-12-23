@@ -138,6 +138,34 @@ One route continues past his noon arrival until he leaves for the Walrus.
 The other stops when he arrives at 00:30. Both check the rendered notice,
 the complete ordered list and the next random state after a V3 cold boot.
 
+## Looking around, talking and selling Marx's bones
+
+`python3 -B genesis/tests/desktop/b4.py` compares the original German Profi
+handlers against [three recorded traces](b4.json). It runs with dummy SDL
+drivers, automates menu choices and controls resident and question draws.
+The first two cases start after the kiosk, recruit Justin, observe Highgate,
+load a plan and steal the bones. Matt meets Luthmilla before or after the
+theft. Both runs pay £2,000 once in the hotel room (£1,240 at 62%). The
+third checks Marc's office greeting, movement boundaries and cancellation.
+The harness supplies the car, tool and organization selection; it skips
+unrelated story interruptions. See `build/genesis/desktop/conversation/`
+for the logs and plan files.
+
+After building the cartridge, `python3 -B genesis/tests/check.py` compares
+the compiled dialogue with the German text files and drives the street
+menus at both rates. The pub test uses the same sympathy and offer choices
+as SDL. It checks that knowing someone and having their file are separate.
+Thomas Groul's ten choices test paging. The cartridge uses a copy of the
+random state for the wording of questions.
+
+`python3 -B genesis/tests/grave.py` plays GX at both rates using only the
+pad. Matt lacks combat skill here, so Lucas Grull handles the guard and
+the crowbar. The route takes 1,119 ticks versus 1,125 with Matt in SDL.
+It checks the German text on screen, keeps the bones if Talk is cancelled,
+then verifies that even a greeting suffices for the sale. **Polen → Bierut**
+reveals the price but adds no acceptance flag. Matt gets £1,060 at 53%.
+The test restores passwords before and after the sale and revisits the room.
+
 ## London animation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/animations.py`.

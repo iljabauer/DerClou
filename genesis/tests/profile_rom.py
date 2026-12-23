@@ -20,6 +20,7 @@ import kiosk_ui
 import longplay
 import observation_ui
 import information_ui
+import residents_ui
 from cartridge import check
 
 
@@ -221,6 +222,32 @@ class Profiler(cart.Console):
               'wrong clock or exit after full watch')
         print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, street at 17:10', flush=True)
 
+    def pub(self, title):
+        # Stop on the overnight arrival, decline Justin's first offer and
+        # take the second. Exercise both profile pages on the street stack.
+        residents_ui.type_code(self, residents_ui.Panel(title), residents_ui.NIGHT)
+        self.tap('start', wait=85)
+        longplay.taps(self, 'D2ASAU2A')
+        self.frames(self.hz * 4, 'c')
+        self.frames(30)
+        longplay.taps(self, 'BYDA5DAAB')
+        data = cart.campaign(self)
+        check(data[436:438] == bytes([20, 7]) and data[510:512] == bytes([2, 75]),
+              'Justin: expected reduced sympathy, no join, two offers')
+        longplay.taps(self, 'YDA6BXDADARBBBB')
+        data = cart.campaign(self)
+        check(data[436:438] == bytes([20, 14]) and data[510:512] == bytes([3, 90]),
+              'Justin: expected a file, join and no more job question')
+        check(struct.unpack_from('>IH', data, 720) == (712898, 45), 'Talk twice and Look: 15 minutes')
+        code = cart.password(self)
+        self.tap('b', wait=55)
+        check(self.screen() == title, 'pub did not return to title')
+        cart.enter(self, code)
+        cart.same_campaign(data, cart.campaign(self), 'Justin after offers')
+        self.tap('b', wait=55)
+        check(self.screen() == title, 'pub restore did not return to title')
+        return code
+
     def run(self, world, glyphs):
         self.ram = self.memory(cart.SYSTEM_RAM)
         check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
@@ -290,6 +317,8 @@ class Profiler(cart.Console):
         information_ui.baker_street(self, codes[-1], title)
         information_ui.waiting(self, codes[-1], title)
         self.finish('London streets')
+        pub_code = self.pub(title)
+        self.finish('Look and Talk')
         visits = [observation_ui.london(self, codes[-1], title),
                   observation_ui.full_day(self, codes[-1], title)]
         observation_ui.interior(self, codes[-1], title)
@@ -308,7 +337,7 @@ class Profiler(cart.Console):
         self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits + [kiosk_code]
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits + [kiosk_code, pub_code]
 
 
 def profile(path, rom, symbols, hz, world, glyphs):

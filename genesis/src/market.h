@@ -94,6 +94,7 @@ typedef struct {
 } MarketContacts;
 void marketInitContacts(MarketContacts *contacts);
 MarketContact *marketContact(MarketContacts *contacts, uint16_t id);
+void marketMeet(MarketContacts *contacts, uint16_t id); // one DynamicTalk greeting
 // Group size includes Matt (2..4). Preview does not require JOB (story crews).
 uint8_t marketShare(const MarketContacts *contacts, uint16_t id, uint8_t groupSize);
 int marketRecruit(MarketContacts *contacts, uint16_t id, int accept); // 1 if offer processed

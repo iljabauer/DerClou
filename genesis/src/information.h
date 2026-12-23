@@ -6,6 +6,7 @@
 // Browse the current campaign on the caller's ten-row menu panel.
 // B from the categories returns without changing the scene or game clock.
 void information(const Campaign *c);
+void informationPerson(const Campaign *c, uint16_t person);
 
 // Inspect a stock item without buying. Mary explains tools first; show
 // the shop's next offer without consuming its draws.

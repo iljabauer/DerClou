@@ -54,7 +54,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   next draws before and after restore; previews and music must leave them intact.
 - [x] **B3 — Restore residents and waiting (D13).** Compare a timed arrival,
   departure, interrupted wait and overnight change of location against SDL.
-- [ ] **B4 — Restore Look and Talk (D12).** Inspect a scene and someone
+- [x] **B4 — Restore Look and Talk (D12).** Inspect a scene and someone
   present, ask questions and meet Luthmilla through play. Demonstrate the
   £2,000 sale of Marx's bones without injecting the acquaintance flag.
 - [ ] **B5 — Restore calls and individual recruitment (D14, D15).** Test

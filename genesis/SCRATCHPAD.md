@@ -2,6 +2,27 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B4 — Look, Talk and Highgate — 2026-12-23
+
+- X opens Umsehen (one minute), Y opens Reden (seven minutes).
+  Paged questions use a local copy of the RNG for phrasing. A greeting
+  establishes acquaintance; the detailed file is a separate permission.
+  The converter checks 69 locations, 57 people, 251 speeches and 179 links.
+- `validate.py -j 7` passed (`validation-h0np6hno`), including both rates
+  in Genesis Plus GX and BlastEm, and 486 rows from the German Profi SDL
+  handlers. The separate `grave.py` run at 50/60 Hz is now in validation.
+  GX took 1,119 ticks with Lucas and Matt (SDL: 1,125 with Matt and Justin).
+  Both GX runs earned the bones, inspected the pub and Luthmilla and
+  followed Polen → Bierut. Cancelling preserved the bones. A greeting
+  sufficed to collect £2,000 gross, £1,060 net at 53%. Cold restores
+  matched before and after the sale; no second payment on return.
+- ROM SHA-256 `ba914c77397908e5a1aa79a8de6c2bbcad7a1055e3453be258a97cec4d1c4249`;
+  2,675,852 linked, 2,752,512 padded, 1,518,452 free before padding.
+  A shared menu buffer fixed a stack overflow found in the pub. Work RAM:
+  31,194 static, 19,222 minimum free heap, estimated peak stack 2,324/2,312
+  bytes at 60/50 Hz. VRAM layout unchanged. No physical hardware test.
+  Next: B5, room calls and requiring accepted offers in organization.
+
 ## B3 — London residents and waiting — 2026-12-23
 
 - Converted TCMAIN residence, current locations and preferences. Each

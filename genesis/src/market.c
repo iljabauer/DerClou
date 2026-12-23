@@ -170,6 +170,14 @@ void marketInitContacts(MarketContacts *contacts)
     contacts->people[0].flags = MARKET_JOIN | MARKET_CREW;
 }
 
+void marketMeet(MarketContacts *contacts, uint16_t id)
+{
+    MarketContact *p = marketContact(contacts, id);
+    if (!p || id == MARKET_MATT) return;
+    p->flags |= MARKET_KNOWS;
+    contacts->popularity = contacts->popularity > 250 ? 255 : contacts->popularity + 5;
+}
+
 uint8_t marketShare(const MarketContacts *contacts, uint16_t id, uint8_t groupSize)
 {
     const MarketPerson *p = marketPerson(id);

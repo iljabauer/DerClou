@@ -145,6 +145,16 @@ and release Mode before switching on. Use that pad for all steps below.
     from 21:30. Check that the arrival message at 00:30 stays up while
     holding C. Release C and press B once. Expect the pub menu at 00:30.
     Press B and C to copy the V3 password. Restore it after power off.
+16. Use the [Highgate checkpoint](tests/grave.py) from a successful burglary:
+    `GSBS FDKQ WREF AKAA NSDN BECE 2E2W 43HB JFJK LPQE AK22 A5WV 6NKX AJBK F2BK ECTJ JB96 XEAL 8EF7 HWSF YYW4 LT3G 5VUS X3GB GTCJ 26X3 DHXL NQ85 GX6D JBW4 KHB6 TC`.
+    At 18:40, press Down twice, A, Start, A, Down four times, A. At Fat Man's
+    use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**. Leave
+    **Umsehen** at 18:59. Press Y, choose Luthmilla, ask about Poland
+    (**Polen**) and Bierut, and read both pages of the offer. Check B on
+    page two goes back one page. Leave with **Bis bald.** at 19:06.
+    Take the first exit three times to reach the room at 19:32. Check
+    the sale dialogue, £1,170 balance and empty inventory. Copy the
+    password, reboot, return to the room and check for duplicate payment.
 
 ## Run record
 
@@ -171,5 +181,7 @@ Controller:
 12. Bag markers, handoff and axe/hammer route:
 13. Mary and Marc, pictures, page changes, price and lot restoration:
 14. Overnight wait, cold restore and Baker Street animation:
+15. Arrival notice, stop at 00:30 and restore:
+16. Look, Talk, offer pages and one sale:
 Issues and evidence:
 ```

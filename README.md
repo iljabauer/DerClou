@@ -76,7 +76,11 @@ After the kiosk, choose **London besuchen** at the hotel. Press **Start**
 to explore on foot or by taxi, or **A** for a short visit. Where the
 street menu offers waiting, tap **C** for an hour or hold it for up to
 16 hours. Release it to stop. If someone arrives, release **C** and press
-it again to keep waiting, or press **B** to stop. Outside a target,
+it again to keep waiting, or press **B** to stop. Where shown, press
+**X** to look around or inspect people and **Y** to talk to someone
+present. Use **Left/Right** to change pages, **A** to ask a question
+and **B** to leave. Looking costs one minute; talking costs seven.
+Outside a target,
 choose **Beobachten** to follow patrols and events. **A** advances, **B**
 stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
 **Umsehen** shows what Matt has learned. **Information** at the hotel

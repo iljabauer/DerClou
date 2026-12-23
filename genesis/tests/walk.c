@@ -2,6 +2,7 @@
 // password code. Only the VDP, controller and floor browser are stubbed.
 #include "walk.h"
 #include "agency.h"
+#include "conversation.h"
 #include "investigate.h"
 #include "panel.h"
 #include "password.h"
@@ -29,6 +30,14 @@ static uint32_t observed;
 static int inspected;
 static const Campaign *current;
 static int music;
+static unsigned talkPages;
+
+typedef struct {
+    const char *text, *buttons;
+    unsigned minute, luthmilla, justin, popularity, offers;
+} PubStep;
+static const PubStep *pub;
+static void pubStep(void);
 
 void streetObserve(int active)
 {
@@ -61,6 +70,12 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
+    if (strstr(rows[0], "Thomas Groul"))
+    {
+        if (strstr(rows[1], "< 1/2 >")) talkPages |= 1;
+        if (strstr(rows[1], "< 2/2 >")) talkPages |= 2;
+        if (strstr(rows[1], "Ich habe gute Erfahrungen")) talkPages |= 4;
+    }
     if (strstr(rows[1], "Wenn ich hier noch weiter herumstehe,"))
     {
         assert(waited == 16 && strstr(rows[0], "Matt Stuvysunt"));
@@ -131,6 +146,7 @@ unsigned short nextFrame(void)
         return held = PAD_C | PAD_B;
     }
     if (held) return held = 0;
+    if (!*keys && pub) pubStep();
     switch (*keys++)
     {
         case 'U': return held = PAD_UP;
@@ -141,6 +157,8 @@ unsigned short nextFrame(void)
         case 'B': return held = PAD_B;
         case 'C': return held = PAD_C;
         case 'S': return held = PAD_START;
+        case 'X': return held = PAD_X;
+        case 'Y': return held = PAD_Y;
         default: fprintf(stderr, "Unexpected prompt: %s\n", rows[0]); assert(0); return 0;
     }
 }
@@ -324,6 +342,155 @@ static void visitors(void)
     printf("Residents %u Hz: stop, continue, departure, host return and overnight limit passed\n", HZ);
 }
 
+static void pubPassword(void)
+{
+    Campaign restored;
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(current, code) && passwordDecode(code, &restored));
+    assert(current->day == restored.day && current->minute == restored.minute);
+    assert(current->rng == restored.rng);
+    assert(!memcmp(&current->contacts, &restored.contacts, sizeof restored.contacts));
+    assert(!memcmp(current->placements, restored.placements, sizeof restored.placements));
+}
+
+// Check the visible panel and campaign before the next button edge. Keeping
+// one walk open avoids a hotel return and two extra journeys between talks.
+static void pubStep(void)
+{
+    const PubStep *s = pub++;
+    unsigned row = 0;
+    while (row < 10 && !strstr(rows[row], s->text)) ++row;
+    if (row == 10)
+    {
+        fprintf(stderr, "Expected '%s' at minute %u, saw:\n", s->text, current->minute);
+        for (unsigned y = 0; y < 10; ++y) fprintf(stderr, "%s\n", rows[y]);
+        assert(0);
+    }
+    assert(here == LONDON_PUB && current->minute == s->minute);
+    const MarketContacts *m = &current->contacts;
+    const MarketContact *l = &m->people[9842 - MARKET_MATT];
+    const MarketContact *j = &m->people[9840 - MARKET_MATT];
+    assert(m->popularity == s->popularity && m->jobOffers == s->offers);
+    assert(l->known == s->luthmilla && j->known == s->justin);
+    // On this route the first greetings are the steps at 55 and 65.
+    // Only the second offer gives Matt a file and removes the Job option.
+    assert(l->flags == (s->popularity >= 55 ? MARKET_KNOWS : 0));
+    unsigned flags = s->offers == 2 ? MARKET_FILE | MARKET_JOIN : MARKET_JOB;
+    if (s->popularity >= 65) flags |= MARKET_KNOWS;
+    assert(j->flags == flags);
+    if (!strncmp(s->text, "17:", 3)) // street clock
+    {
+        uint16_t ids[3];
+        assert(row == 0 && strstr(rows[9], "B Hotel"));
+        assert(residentsHere(current, here, ids, 3) == 3);
+        assert(ids[0] == 9845 && ids[1] == 9840 && ids[2] == 9842);
+        assert(strstr(rows[7], "X Umsehen") && strstr(rows[7], "Y Reden"));
+        pubPassword();
+    }
+    else if (!strcmp(s->text, "> Richard Doil"))
+    {
+        assert(row == 2);
+        assert(strstr(rows[row+1], "Justin White") && strstr(rows[row+2], "Luthmilla Nervesaw"));
+        assert(strstr(rows[row+3], s->minute == 1020 ? "Genug gesehen." : "...doch nicht!"));
+    }
+    else if (!strcmp(s->text, "Sympathie") || !strcmp(s->text, "Autos"))
+    {
+        assert(strstr(rows[2], "Justin White"));
+        assert(strstr(rows[row], !strcmp(s->text, "Sympathie") ? " 24 " : " 110 "));
+    }
+    keys = s->buttons;
+    if (!pub->text) pub = NULL;
+}
+
+static void pubConversations(void)
+{
+    // German Profi desktop "before": the sympathy scores are independent
+    // of acquaintance and file ownership.
+    static const PubStep steps[] = {
+        // Text, next buttons, minute, Luthmilla, Justin, Matt's popularity, offers.
+        {"17:00",                     "XA",      1020,  50, 20, 50, 0},
+        {"Scheint mir ein sehr",      "ADA",     1020,  50, 20, 50, 0},
+        {"> Richard Doil",            "DDA",     1020,  50, 20, 50, 0},
+        {"Die Tatsache, dass",        "AUA",     1020,  50, 20, 50, 0},
+        {"Justin scheint",            "ADDA",    1020,  50, 20, 50, 0},
+        {"> Umgebung",                "DDA",     1020,  50, 20, 50, 0},
+        {"17:01",                     "Y",       1021,  50, 20, 50, 0},
+        {"> Richard Doil",            "DDD",     1021,  50, 20, 50, 0},
+        {"> ...doch nicht!",          "A",       1021,  50, 20, 50, 0},
+
+        // Police, England, Polen, Bierut, Bye. The second Polen cannot
+        // lower sympathy, and acquaintance alone still shows the prose.
+        {"17:08",                     "YDDA",    1028,  50, 20, 50, 0},
+        {"Meine Name ist Nervesaw",   "ADDA",    1028,  50, 20, 55, 0},
+        {"Nein. Ich bin unbescholten.", "AA",    1028,  50, 20, 55, 0},
+        {"Ein furchtbares Land",      "AA",      1028,  50, 20, 55, 0},
+        {"Zugegeben: In Polen",       "AA",      1028, 100, 20, 55, 0},
+        {"Bierut ist einer",          "A",       1028, 200, 20, 55, 0},
+        {"biete Ihnen 2000 Pfund",    "ADA",     1028, 200, 20, 55, 0},
+        {"17:15",                     "YDDA",    1035, 200, 20, 55, 0},
+        {"Guten Tag Mr. Stuvyvsandd", "ADA",     1035, 200, 20, 60, 0},
+        {"Zugegeben: In Polen",       "AB",      1035, 200, 20, 60, 0},
+        {"17:22",                     "XDADDA",  1042, 200, 20, 60, 0},
+        {"Die Tatsache, dass",        "ABB",     1042, 200, 20, 60, 0},
+
+        // Blues, Jack Motart, occupation, police, experience, then decline
+        // for three. On the next visit accept for two and inspect the file.
+        {"17:23",                     "YDA",     1043, 200, 20, 60, 0},
+        {"Free your mind",            "AA",      1043, 200, 20, 65, 0},
+        {"aber Jack Motart",          "AA",      1043, 200, 30, 65, 0},
+        {"Ein sehr netter Kerl",      "ADA",     1043, 200, 30, 65, 0},
+        {"Ich bin Hausfrau.",         "ADDA",    1043, 200, 30, 65, 0},
+        {"Nein. Ich bin unbescholten.", "ADDDA", 1043, 200, 30, 65, 0},
+        {"Ich kenne mich mit Autos",  "AA",      1043, 200, 30, 65, 0},
+        {"Wir sind zu viert.",        "DA",      1043, 200, 30, 65, 0},
+        {"29 Prozent",                "AD",      1043, 200, 30, 65, 0},
+        {"> Das ist eindeutig zuviel.", "A",     1043, 200, 30, 65, 0},
+        {"Das war mein Angebot.",     "A",       1043, 200, 24, 75, 1},
+        {"> Ich h" AE "tte da einen Job", "DDDDA", 1043, 200, 24, 75, 1},
+        {"17:30",                     "YDA",     1050, 200, 24, 75, 1},
+        {"Mr. Stuvysunt! Freut mich", "AA",      1050, 200, 24, 80, 1},
+        {"> Wir sind zu zweit.",      "A",       1050, 200, 24, 80, 1},
+        {"47 Prozent",                "A",       1050, 200, 24, 80, 1},
+        {"> Ok, ich melde mich",      "A",       1050, 200, 24, 80, 1},
+        {"> Beruf?",                  "DDDA",    1050, 200, 24, 90, 2},
+        {"17:37",                     "XDADA",   1057, 200, 24, 90, 2},
+        {"Sympathie",                 "R",       1057, 200, 24, 90, 2},
+        {"Autos",                     "BBB",     1057, 200, 24, 90, 2},
+        {"17:38",                     "B",       1058, 200, 24, 90, 2},
+        {0}
+    };
+    Campaign c;
+    assert(campaignCheckpoint(&c, 1, 0, CAMPAIGN_LONDON, 0, 1));
+    narrativeRecord(&c.history, 25165824UL); // sailor interruption already seen
+    assert(campaignResident(&c, 9842) && campaignResident(&c, 9840));
+    c.day = 712890;
+    c.minute = 882;
+    c.rng = 731; // second hour at the pub draws Luthmilla, then Justin
+    holdC = HZ;
+    pub = steps;
+    play(&c, "AUUA" "CB");
+    assert(!pub && arrivalHour == 2 && arrivalMinute == 1020 && visitor == 9840);
+    assert(c.day == 712890 && c.minute == 1058);
+    printf("Pub %u Hz: Look, Luthmilla, Justin, offers, profile and passwords passed\n", HZ);
+}
+
+static void pagedQuestions(void)
+{
+    Campaign c;
+    campaignInit(&c);
+    current = &c;
+    here = LONDON_WALRUS;
+    assert(residentsPlace(&c, 9819, here));
+    // Five topics, four standard questions (one wraps) and Bye. Change
+    // pages both ways, wrap to Bye, back up to experience, then leave.
+    held = frames = talkPages = 0;
+    keys = "AARLUUAAB";
+    conversationTalk(&c, here);
+    assert(!*keys && talkPages == 7 && c.minute == 550);
+    assert(c.contacts.popularity == 55 && !c.contacts.jobOffers);
+    assert(marketContact(&c.contacts, 9819)->flags == (MARKET_JOB | MARKET_KNOWS));
+}
+
 static void taxi(void)
 {
     Campaign c = justin();
@@ -495,6 +662,8 @@ int main(void)
     informationMenu();
     waiting();
     visitors();
+    pubConversations();
+    pagedQuestions();
     observe();
     restoreTrade();
     taxi();

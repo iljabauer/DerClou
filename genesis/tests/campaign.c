@@ -136,7 +136,7 @@ static void firstFive(Campaign *c)
     c->loot[CAMPAIGN_BONES - MARKET_LOOT] = 1300;
     job(c, 509006UL, 2, 15);
     assert(!campaignTaxi(c, 22) && campaignTaxi(c, 72) && !campaignHotel(c));
-    c->contacts.people[9842 - MARKET_MATT].flags |= MARKET_KNOWS;
+    marketMeet(&c->contacts, 9842);
     c->share = 72;
     assert(campaignHotel(c) == CAMPAIGN_SOLD_BONES && !campaignHotel(c));
     assert(c->wallet.stolen == 2000 && c->wallet.myStolen == 1440 && !campaignResident(c, 9842));

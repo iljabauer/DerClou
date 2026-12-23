@@ -33,6 +33,8 @@ if __name__ == '__main__':
     run('kiosk_result', 'game', 'kiosk_result', 'job', 'market', 'police', 'buildings', 'crew')
     run('game', 'game', 'market')
     run('london')
+    run('talk_text')
+    subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/talk_sources.py'], cwd=ROOT, check=True)
     resident_inc = BUILD / 'check-residents-inc'
     subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/desktop/residents.py',
                     '--header', resident_inc / 'b3_cases.h'], cwd=ROOT, check=True)
@@ -49,7 +51,7 @@ if __name__ == '__main__':
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
         'police', 'buildings', 'password', *observation)
     for pal in (0, 1):
-        run('walk', 'walk', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
+        run('walk', 'walk', 'conversation', 'talk_text', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
             'campaign', 'followup', 'police', 'buildings', 'password', *observation,
             flags=[f'-DIS_PAL_SYSTEM={pal}'])
     run('travel', 'game', 'market', 'london', 'travel')
