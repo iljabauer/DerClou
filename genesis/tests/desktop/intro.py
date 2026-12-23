@@ -76,6 +76,7 @@ void voicePlay(const char *key) { check(key); }
 void voiceStop(void) { ++stopped; }
 void audioInit(void) {}
 void audioTick(void) {}
+void requirePad(int music) {}
 void panelStill(u16 index, u16 tile) {}
 #define IS_PAL_SYSTEM (refresh == 50)
 #define PAL_setColors(...) (++currentReel, blanks = 0)

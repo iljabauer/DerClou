@@ -12,7 +12,7 @@ const ROMHeader rom_header = {
     "DER CLOU! - MEGA DRIVE EDITION                  ",
     "DER CLOU! - GENESIS EDITION                     ",
     "GM 00000000-00", 0,
-    "J               ",
+    "6               ",
     0, 0, // Set ROM end after padding in build-genesis.sh.
     0x00FF0000, 0x00FFFFFF,
     "  ", 0, 0, 0, // ROM only; no backup RAM or mapper.

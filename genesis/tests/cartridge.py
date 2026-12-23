@@ -420,10 +420,34 @@ def ram_bytes(game, name, size):
     return bytes(game.ram[(base+i) ^ (sys.byteorder == 'little')] for i in range(size))
 
 
+def pad_notice(game):
+    """Compare every visible cell of the rejection message with the HUD font."""
+    sys.path.insert(0, str(TESTS.parents[1] / 'tools/genesis'))
+    try:
+        from convert_kiosk import font_tiles
+        font = font_tiles()
+    finally:
+        sys.path.pop(0)
+    frame = game.screen()
+    pixels = memoryview(frame).cast('H' if game.pixel_size == 2 else 'I')
+    for row, line in enumerate(('Bitte ein 6-Tasten-Pad an', 'Anschluss 1 anschliessen.'), 2):
+        for i, char in enumerate(line):
+            for dy in range(8):
+                offset = (ord(char) - 32) * 16 + dy * 2
+                bits = (font[offset] << 16) | font[offset+1]
+                start = (8 * row + dy) * 320 + (7 + i) * 8
+                check([p != pixels[0] for p in pixels[start:start+8]] ==
+                      [(bits >> n) & 15 == 2 for n in range(28, -1, -4)],
+                      f'missing six-button prompt at row {row}, column {i+7}')
+    return frame
+
+
 def controller(game, six):
     """Read the actual SGDK port 1 result, independent of the core's RetroPad mapping."""
     game.ram = game.memory(SYSTEM_RAM)
     game.frames(120)
+    if not six:
+        blocked = pad_notice(game)
     # SGDK 2.11 joy.h bit order, low to high.
     bits = {key: 1 << i for i, key in enumerate(
         'up down left right b c a start z y x'.split())}
@@ -454,6 +478,8 @@ def controller(game, six):
     expect('b+y', 4)
     expect('right+z', 4)
     expect(None, 4)
+    if not six:
+        check(game.screen() == blocked, 'three-button input bypassed the controller prompt')
     print(f'{game.hz} Hz: port 1 {pad}-button taps, holds, chords and releases OK', flush=True)
 
 
@@ -628,7 +654,22 @@ def boot(path, rom, symbols, hz, saved, phase):
             core.retro_set_controller_port_device(0, PAD_6_BUTTON if six else PAD_3_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
             if phase in ('pad3', 'pad6'):
-                return controller(game, six)
+                controller(game, six)
+                if not six:
+                    # Switch GX devices without resetting the running cartridge.
+                    core.retro_set_controller_port_device(0, PAD_6_BUTTON)
+                    game.frames(120)
+                    game.tap('start', wait=45)
+                    title = game.screen()
+                    PanelStyle(title).notices(title)
+                    core.retro_set_controller_port_device(0, PAD_3_BUTTON)
+                    game.frames(30)
+                    pad_notice(game)
+                    core.retro_set_controller_port_device(0, PAD_6_BUTTON)
+                    game.frames(15, 'a')
+                    game.frames(15)
+                    check(game.screen() == title, 'controller change lost title or accepted held A')
+                return
             return exercise(game, saved)
         finally:
             if loaded:

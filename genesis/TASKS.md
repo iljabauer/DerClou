@@ -27,7 +27,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   Map X/Y/Z and test individual taps, holds, releases and simultaneous buttons
   alongside A/B/C/Start. Verify the ROM receives each input at 50 and 60 Hz.
   Retain a three-button test configuration for A2.
-- [ ] **A2 — Require six buttons in the game (D25, D43, D51).** Detect the
+- [x] **A2 — Require six buttons in the game (D25, D43, D51).** Detect the
   controller on port 1, explain the requirement in German and update prompts
   and the controller guide. Test a rejected three-button pad and a successful
   six-button start through the intro, title and first conversation.

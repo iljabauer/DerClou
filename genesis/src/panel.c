@@ -15,7 +15,8 @@ typedef struct {
 _Static_assert(sizeof(hud_tiles) == PANEL_FONT_COUNT * 32, "Wrong font size");
 _Static_assert(PAD_UP == BUTTON_UP && PAD_DOWN == BUTTON_DOWN && PAD_LEFT == BUTTON_LEFT &&
                PAD_RIGHT == BUTTON_RIGHT && PAD_B == BUTTON_B && PAD_C == BUTTON_C &&
-               PAD_A == BUTTON_A && PAD_START == BUTTON_START, "Joypad mapping changed");
+               PAD_A == BUTTON_A && PAD_START == BUTTON_START &&
+               PAD_X == BUTTON_X && PAD_Y == BUTTON_Y && PAD_Z == BUTTON_Z, "Joypad mapping changed");
 
 static u16 panel[10 * 40];
 static u16 font, rows;
@@ -575,8 +576,37 @@ void panelShow(void)
     VDP_setTileMapDataRect(BG_A, panel, 0, 28 - rows, 40, rows, 40, DMA_QUEUE);
 }
 
+// The window and SGDK font reservation are unused by game scenes. Use them
+// to pause even mid-plan without overwriting the scene or its panel buffer.
+void requirePad(int music)
+{
+    if (JOY_getJoypadType(JOY_1) == JOY_TYPE_PAD6) return;
+    bool enabled = VDP_getEnable();
+    u16 saved[2];
+    VDP_setEnable(FALSE);
+    PAL_getColors(16 * PAL3 + 1, saved, 2);
+    PAL_setColors(16 * PAL3 + 1, paper + 1, 2, CPU);
+    VDP_loadTileData((const u32 *)hud_tiles, TILE_FONT_INDEX, FONT_LEN, DMA);
+    u16 base = TILE_ATTR_FULL(PAL3, 1, 0, 0, TILE_FONT_INDEX);
+    VDP_fillTileMapRect(WINDOW, base, 0, 0, 40, 6);
+    VDP_drawTextEx(WINDOW, "Bitte ein 6-Tasten-Pad an", TILE_ATTR(PAL3, 1, 0, 0), 7, 2, CPU);
+    VDP_drawTextEx(WINDOW, "Anschluss 1 anschliessen.", TILE_ATTR(PAL3, 1, 0, 0), 7, 3, CPU);
+    VDP_setWindowOnTop(6);
+    VDP_setEnable(TRUE);
+    JOY_setSupport(PORT_1, JOY_SUPPORT_6BTN);
+    do
+    {
+        SYS_doVBlankProcess();
+        if (music) audioTick();
+    } while (JOY_getJoypadType(JOY_1) != JOY_TYPE_PAD6 || JOY_readJoypad(JOY_1));
+    VDP_setEnable(enabled);
+    VDP_setWindowOff();
+    PAL_setColors(16 * PAL3 + 1, saved, 2, CPU);
+}
+
 u16 padRead(void)
 {
+    requirePad(TRUE);
     return JOY_readJoypad(JOY_1);
 }
 

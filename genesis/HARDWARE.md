@@ -15,14 +15,19 @@ Use `-j 1` for sequential tests. The printed log directory contains the
 individual reports and, on success, `SHA256SUMS` for the ROM, symbols and
 cores. Check the image on the flash cartridge against the ROM hash.
 
-## Three-button route
+## Six-button route
+
+Cold boot once with a three-button controller in port 1. Expect the
+German request for a six-button pad on Anschluss 1. A, B and Start
+must leave the message visible. Power off, connect a six-button pad
+and release Mode before switching on. Use that pad for all steps below.
 
 1. Use unbanked ROM mode with backup RAM disabled. Check cold
    boot, bells, title music, German text and both neo Software notice lines.
    Listen for voices over the score in the last three reels. Replay the
    intro and press Start during speech. Check the title music returns to
    normal volume and check overscan on the bottom row.
-2. With a three-button pad on port 1, use Down and A for the pub shortcut.
+2. Use Down and A for the pub shortcut.
    Check both answers, then enter the kiosk. Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
    Press C and wait for the full plan to show £190 at 01:11. Press C, Up

@@ -38,6 +38,7 @@ static bool tick(bool music)
 {
     SYS_doVBlankProcess();
     if (music) audioTick();
+    requirePad(music);
     u16 buttons = JOY_readJoypad(JOY_1);
     u16 pressed = buttons & ~held;
     held = buttons;
@@ -135,6 +136,7 @@ static bool playReel(u16 index)
 
 void playIntro(void)
 {
+    requirePad(FALSE);
     held = JOY_readJoypad(JOY_1);
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);

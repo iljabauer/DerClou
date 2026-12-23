@@ -2,6 +2,26 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## A2 — Six-button requirement — 2026-12-23
+
+- Header peripheral `6`. Before the intro and at every input read, a
+  missing six-button pad pauses play. The German message uses the top
+  six window rows and reserved font tiles. Reconnecting and releasing
+  all buttons dismisses it without changing the underlying menu.
+- GX and BlastEm, 50/60 Hz: `cartridge.py` and `blastem.py` compared
+  both lines pixel by pixel and checked that a three-button pad could
+  not advance. Six-button starts passed through the intro, Victoria,
+  both Briggs answers, kiosk, title and password restore. GX also
+  recovered from switching devices at boot and at the title with A held.
+  `desktop/intro.py` passed the SDL scheduling comparison at both rates.
+- Working tree ROM with the 23-clip audio baseline:
+  `428e92efdefdc2b2c2b21adb90b4239210f5c5081e98cd7449176338aa5f1c62`.
+  The pre-existing audio changes are preserved separately on
+  `archive/genesis-23-clip-pcm` (`6e14c12`). The indexed feature branch
+  still has the older voice driver; its A2 ROM is
+  `e081d80376d83c5b52e68a4cda0bf3e3bf58ea93caf4e1346bcbfc4edeabda0b`.
+  Physical controllers remain for F2. Next: A3, German subtitle coverage.
+
 ## A1 — Six-button emulator input — 2026-12-23
 
 - Rebuilt the working tree's 23-clip baseline with `./build-genesis.sh`:

@@ -12,8 +12,11 @@ Docker:
 ./build-genesis.sh
 ```
 
-Open `build/genesis/DerClou.bin` in a Genesis emulator with a three-button
-pad in port 1. On Apple Silicon with Command Line Tools, `./Play\ Genesis.command`
+Open `build/genesis/DerClou.bin` with a **six-button pad in port 1**.
+Choose **MD Joypad 6 Button** in Genesis Plus GX or **gamepad6.1** in
+BlastEm. If the German controller prompt appears, select the six-button
+device and release all buttons. See [Mac keys](tools/genesis/macos/README.md).
+On Apple Silicon with Command Line Tools, `./Play\ Genesis.command`
 packages the existing ROM and opens it locally. Rebuild after source changes.
 Use `./Play\ Genesis.command --check` to verify the app signature, boot the
 bundled ROM and test keyboard, video, audio samples and password entry without
