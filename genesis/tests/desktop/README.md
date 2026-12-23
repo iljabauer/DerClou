@@ -1,5 +1,15 @@
 # Desktop comparisons
 
+## Intro sound cues
+
+Run `python3 -B genesis/tests/desktop/intro.py` with the SDL dependencies
+below. The probe decodes the five original animation files and records the
+desktop bell and WAV requests in place of sound output. It runs the cartridge
+reels with a simulated VBlank at 50 and 60 Hz and checks the recording keys,
+order, frame delays, skip after each cue and normal exit. The two later CD
+offsets for `INTRO_11` leave its WAV playing. The probe checks scheduling;
+the emulator tests cover the cartridge audio path.
+
 ## Kiosk editor and playback
 
 Run `python3 -B genesis/tests/desktop/kiosk.py` with the SDL dependencies

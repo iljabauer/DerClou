@@ -2,6 +2,15 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Intro playback — 2026-12-23
+
+- `desktop/intro.py` ran the original SDL animation decoder with sound
+  requests logged and compared them to cartridge code with stubbed output.
+  At both refresh rates it matched 22 WAVs and six bells, skipped after
+  each of the 28 triggers and checked normal completion. GX `0e6eaed7`
+  also played all 22 cues in order and returned to title when interrupted.
+  Next: repeat in the integrated validation with calibrated DAC timing.
+
 ## Concurrent speech, effects and score — 2026-12-23
 
 - `music.py` passed the 31 HSC comparisons, including a fade during

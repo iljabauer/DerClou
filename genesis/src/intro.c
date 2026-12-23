@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "intro.h"
 #include "panel.h"
+#include "voice.h"
 
 typedef struct
 {
@@ -12,6 +13,23 @@ typedef struct
 #include "intro_data.h"
 
 _Static_assert((TILE_USER_INDEX + INTRO_SLOTS + 40 * 2 + FONT_LEN) * 32 <= 0xC000, "VRAM full");
+
+// Anim_Play uses zero-based reels and one-based frames. The WAV version
+// plays INTRO_11 whole at 427, skipping the CD offsets at 445 and 467.
+static const struct
+{
+    u16 reel, frame;
+    const char *key;
+} speech[] = {
+    {2, 100, "INTRO_02"}, {2, 143, "INTRO_03"},
+    {3,   5, "INTRO_22"}, {3,  74, "INTRO_07"}, {3,  90, "INTRO_23"},
+    {3, 118, "INTRO_08"}, {3, 137, "INTRO_13"}, {3, 177, "INTRO_18"},
+    {3, 205, "INTRO_09"}, {3, 222, "INTRO_14"}, {3, 242, "INTRO_19"},
+    {3, 260, "INTRO_15"}, {3, 293, "INTRO_20"}, {3, 327, "INTRO_10"},
+    {3, 344, "INTRO_16"}, {3, 375, "INTRO_04"}, {3, 427, "INTRO_11"},
+    {4,   5, "INTRO_17"}, {4,  44, "INTRO_21"}, {4,  66, "INTRO_05"},
+    {4, 115, "INTRO_12"}, {4, 153, "INTRO_06"}
+};
 
 static u16 map[40 * 25];
 static u16 held;
@@ -43,6 +61,9 @@ static bool playReel(u16 index)
     const u16 *data = reel->data;
     const u16 hz = IS_PAL_SYSTEM ? 50 : 60;
     const bool music = index >= 2;
+    const u16 cues = sizeof(speech) / sizeof(speech[0]);
+    u16 cue = 0;
+    while (cue < cues && speech[cue].reel < index) ++cue;
     u16 time = 0;
     VDP_setEnable(FALSE);
     PAL_setColors(0, reel->palette, reel->colors, CPU);
@@ -65,6 +86,8 @@ static bool playReel(u16 index)
             (index == 1 && (frame == 2 || frame == 27 || frame == 39 || frame == 53)))
             SND_PCM_startPlay((const u8 *)church_bell, sizeof(church_bell), SOUND_PCM_RATE_11025,
                               SOUND_PAN_CENTER, FALSE);
+        if (cue < cues && speech[cue].reel == index && speech[cue].frame == frame)
+            voicePlay(speech[cue++].key);
 
         // Frame delays are in sixtieths of a second, including uploads.
         time += reel->delay * hz;
@@ -126,6 +149,7 @@ void playIntro(void)
     if (complete)
         for (u16 i = 2; i < sizeof(reels) / sizeof(reels[0]); ++i)
             if (!playReel(i)) break;
+    voiceStop();
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
