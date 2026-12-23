@@ -150,7 +150,7 @@ def shortcut(game, title, world, glyphs, route):
 
 
 def organize(game, purchases='A', *, preview=None):
-    game.tap(*(['a'] * 7), *gx.HOTEL, *(['a'] * 12), wait=25)
+    game.tap(*gx.TO_ORGANIZATION, wait=25)
     if purchases:
         taps(game, 'A')
         if preview:

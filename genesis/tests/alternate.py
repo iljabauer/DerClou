@@ -54,7 +54,7 @@ def badge(game, title):
     for accept in (False, True):
         taps(game, detour)
         if accept:
-            taps(game, 'A12A2BA4S')
+            taps(game, 'A13A2BA4S')
             game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
             route = gx.read_route()
             for button, end in route:

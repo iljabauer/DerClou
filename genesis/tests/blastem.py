@@ -146,7 +146,7 @@ def fast_result(game, expected):
 
 
 def campaign(game, title):
-    game.tap(*(['a'] * 7), *cart.HOTEL, *(['a'] * 12), wait=25)
+    game.tap(*cart.TO_ORGANIZATION, wait=25)
     game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
     game.expect(cart.EDIT, cart.START, 'buy crowbar, recruit driver, select Fiat')
     route = cart.read_route()

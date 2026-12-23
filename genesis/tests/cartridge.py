@@ -188,6 +188,8 @@ class Console:
 
 
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
+# Full campaign: arrival, Goldberg, Briggs's offer and Matt's closing narration.
+TO_ORGANIZATION = ['a'] * 7 + HOTEL + ['a'] * 13
 
 
 def colors(frame, left, top, right, bottom):
@@ -452,7 +454,7 @@ def enter(game, code, typo=False):
 
 
 def adventure(game, route, title):
-    game.tap(*(['a'] * 7), *HOTEL, *(['a'] * 12), wait=25)
+    game.tap(*TO_ORGANIZATION, wait=25)
     game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
     game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
     record(game, route)

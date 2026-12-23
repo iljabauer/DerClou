@@ -2,6 +2,13 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## After accepting Briggs's job — 2026-12-23
+
+- The campaign now shows and plays `AFTER_MEETING_BRIGGS` before committing
+  the job. At both refresh rates GX `d2ae6419` returned to Briggs on B,
+  replayed Matt on A and continued to organization. The direct pub shortcut
+  bypasses this extra page. Next: verify all routes with the extra press.
+
 ## Speech decoder regression — 2026-12-23
 
 - `python3 -B genesis/tests/voice_codec.py` compared all 9,250,543 decoded
@@ -1090,7 +1097,8 @@ preview and successful example plan (spoilers). C opens password entry.
 **New Game:** After the arrival, choose London. From Victoria take Holland
 Street, enter the hotel, bluff as Mark Goldberg, take Mami's call and go to
 Fat Man's. From the first London panel: A ×4, Down, A ×12, Up ×2, A. Accept
-Briggs's offer. In organization: A ×2 (buy crowbar), B, A ×2 (hire Justin),
+Briggs's offer and advance past Matt's closing narration (13 A presses total
+from the first pub page). In organization: A ×2 (buy crowbar), B, A ×2 (hire Justin),
 A ×2 (select Fiat), Start. This route reaches the editor with £12. The pub
 shortcut still supplies the crowbar and bypasses the driver requirement.
 

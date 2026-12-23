@@ -1,4 +1,6 @@
 #include "investigate.h"
+#include "narrative.h"
+#include "london.h"
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
@@ -306,6 +308,14 @@ int main(bool hardReset)
                 }
                 if (!shortcut && page + 1 == PAGE_COUNT && next == NEW_GAME)
                     careerDecline(&game);
+                if (!shortcut && next == KIOSK_JOB)
+                {
+                    // Finish tcDoneMeetBriggs before committing the job.
+                    // B returns to Briggs's last page with the trip intact.
+                    travelScene(LONDON_PUB);
+                    if (narrativeRead("AFTER_MEETING_BRIGGS") < 0) next = page;
+                    streetStop();
+                }
                 if (next == KIOSK_JOB)
                 {
                     if (gameAccept(&game) && (shortcut || organize(&game)))
