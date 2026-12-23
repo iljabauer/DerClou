@@ -171,6 +171,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
     }
     if (actions & LONDON_LOOK) label(3, 7, "X Umsehen", GOLD);
     if (actions & LONDON_TALK) label(18, 7, "Y Reden", GOLD);
+    if (actions & LONDON_PHONE) label(28, 7, "Z Telefon", GOLD);
     for (unsigned i = first; i < count && i < first + visible; ++i)
     {
         unsigned row = 2 + i - first, color = i == cursor ? GOLD : PAPER;
@@ -239,7 +240,7 @@ void walkLondon(Campaign *c)
         int standard = here != LONDON_TAXI && here != LONDON_GARAGE &&
                        !agencyCanVisit(here) && !interior(here);
         unsigned actions = here == LONDON_TAXI || interior(here) ? 0 : loc->actions & LONDON_LOOK;
-        if (standard) actions |= loc->actions & LONDON_TALK;
+        if (standard) actions |= loc->actions & (LONDON_TALK | LONDON_PHONE);
         residentsShop(c, here, 1);
         for (;;)
         {
@@ -263,6 +264,7 @@ void walkLondon(Campaign *c)
             else if (key & PAD_RIGHT) cursor = cursor + PAGE < count ? cursor + PAGE : count - 1;
             else if ((key & PAD_X) && (actions & LONDON_LOOK)) conversationLook(c, here);
             else if ((key & PAD_Y) && (actions & LONDON_TALK)) conversationTalk(c, here);
+            else if ((key & PAD_Z) && (actions & LONDON_PHONE)) conversationPhone(c);
             else if ((key & PAD_C) && (loc->actions & LONDON_WAIT))
             {
                 notices = residentsWait(c, here, &wait);

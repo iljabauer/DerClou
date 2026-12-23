@@ -279,9 +279,11 @@ static unsigned sizeOfTeam(const CampaignCrew *draft)
 
 static int eligible(const Campaign *c, uint16_t id, int slot)
 {
-    if (id == MARKET_MATT || !campaignResident(c, id)) return 0;
+    if (id == MARKET_MATT) return 0;
     const MarketContact *p = &c->contacts.people[id - MARKET_MATT];
-    return (p->flags & (MARKET_JOB | MARKET_JOIN)) && (slot != 1 || marketPerson(id)->ability[0]);
+    // tcAddGuyToParty lists join relations. Marc can already have agreed
+    // at his office before livesIn lets him roam or answer the phone.
+    return (p->flags & MARKET_JOIN) && (slot != 1 || marketPerson(id)->ability[0]);
 }
 
 static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
@@ -303,7 +305,11 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
     for (;;)
     {
         heading(c, slot == 1 ? "FAHRER" : "KOMPLIZEN", cursor, count);
-        if (!count) label(3, 4, "Niemand verf" UE "gbar.", PAPER);
+        if (!count)
+        {
+            label(3, 4, "Niemand verf" UE "gbar.", PAPER);
+            label(3, 6, "Erst im Gespr" AE "ch einen Job anbieten.", PAPER);
+        }
         int first = cursor / PAGE * PAGE;
         for (int i = first; i < count && i < first + PAGE; ++i)
         {
@@ -330,27 +336,19 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
     }
 }
 
-static int recruit(Campaign *c, const CampaignCrew *draft, CampaignCrew *out)
+static int selectCrew(Campaign *c, const CampaignCrew *draft, CampaignCrew *out)
 {
-    // Recruiting is modal; stage the whole roster outside the 68000 stack.
-    static MarketContacts next;
-    next = c->contacts;
-    for (int i = 0; i < MARKET_PEOPLE; ++i) next.people[i].flags &= ~MARKET_CREW;
-    next.people[0].flags |= MARKET_CREW;
+    // Offers were resolved in conversation. Confirm only the joined_by
+    // selection; retain the other recruits for a later job.
     for (int i = 1; i < CREW_BURGLARS; ++i)
-    {
-        uint16_t id = draft->people[i];
-        if (!id) continue;
-        if (!eligible(c, id, i)) return 0;
-        MarketContact *p = marketContact(&next, id);
-        if (!(p->flags & MARKET_JOIN) && !marketRecruit(&next, id, 1)) return 0;
-        p->flags |= MARKET_CREW;
-    }
+        if (draft->people[i] && !eligible(c, draft->people[i], i)) return 0;
+    for (int i = 0; i < MARKET_PEOPLE; ++i) c->contacts.people[i].flags &= ~MARKET_CREW;
+    for (int i = 0; i < CREW_BURGLARS; ++i)
+        if (draft->people[i]) marketContact(&c->contacts, draft->people[i])->flags |= MARKET_CREW;
     *out = (CampaignCrew){.building = draft->building, .driver = draft->people[1], .car = draft->car};
     int slot = 0;
     for (int i = 0; i < MARKET_PEOPLE; ++i)
-        if (next.people[i].flags & MARKET_CREW) out->people[slot++] = MARKET_MATT + i;
-    c->contacts = next;
+        if (c->contacts.people[i].flags & MARKET_CREW) out->people[slot++] = MARKET_MATT + i;
     return 1;
 }
 
@@ -399,7 +397,7 @@ int agencyCrew(Campaign *c, uint32_t building, CampaignCrew *crew)
         if (key & PAD_B) return 0;
         if ((key & PAD_START) || ((key & PAD_A) && cursor == CREW_BURGLARS))
         {
-            if (!reason) return recruit(c, &draft, crew);
+            if (!reason) return selectCrew(c, &draft, crew);
             cursor = check == CAMPAIGN_NO_DRIVER ? 1 : 0;
             continue;
         }

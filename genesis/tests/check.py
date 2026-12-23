@@ -51,9 +51,10 @@ if __name__ == '__main__':
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
         'police', 'buildings', 'password', *observation)
     for pal in (0, 1):
-        run('walk', 'walk', 'conversation', 'talk_text', 'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
-            'campaign', 'followup', 'police', 'buildings', 'password', *observation,
-            flags=[f'-DIS_PAL_SYSTEM={pal}'])
+        for test in ('walk', 'phone'):
+            run(test, 'walk', 'conversation', 'talk_text', 'agency', 'information', 'chapters', 'game',
+                'market', 'london', 'narrative', 'campaign', 'followup', 'police', 'buildings', 'password',
+                *observation, flags=[f'-DIS_PAL_SYSTEM={pal}'])
     run('travel', 'game', 'market', 'london', 'travel')
     run('market')
     run('organize', 'organize', 'information', 'game', 'market', 'narrative', 'campaign', 'london', 'buildings')

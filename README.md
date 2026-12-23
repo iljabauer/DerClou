@@ -64,7 +64,7 @@ burglars, wait, close an object, drop loot or clear a track. Press **C+A**
 to choose a tool or loot, **Left/Right** to browse, **A** to confirm and
 **Start** to replay. **B** undoes a step. On an empty track it exits,
 preserving the original zoom plan if you came from there.
-The pub shortcut is solo; hire a driver in the campaign to edit both tracks.
+Hire a driver in the campaign to edit both tracks.
 
 The **safe** is straight ahead past the door, facing up at X 90, Y 86.
 Use a crowbar in the full planner to take £90 and a £100 box of cigars.
@@ -80,8 +80,15 @@ it again to keep waiting, or press **B** to stop. Where shown, press
 **X** to look around or inspect people and **Y** to talk to someone
 present. Use **Left/Right** to change pages, **A** to ask a question
 and **B** to leave. Looking costs one minute; talking costs seven.
-Outside a target,
-choose **Beobachten** to follow patrols and events. **A** advances, **B**
+
+To find a crew for the next job, use **Y** in person or **Z** in the
+hotel room to telephone someone Matt knows. Each call takes four minutes.
+You can redial immediately if the line is busy. Ask about a **Job**,
+choose the group size including Matt, and accept or decline the share.
+Only people who agreed appear in organization. Hire the driver again
+after a job.
+
+Outside a target, choose **Beobachten** to follow patrols and events. **A** advances, **B**
 stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
 **Umsehen** shows what Matt has learned. **Information** at the hotel
 lists known buildings, contacts, equipment, money and loot. During crew

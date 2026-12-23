@@ -15,6 +15,7 @@ typedef struct
 } Street;
 
 #include "street_data.h"
+#include "telephone_data.h"
 
 static const Street *active;
 static const u16 *insets;
@@ -216,6 +217,23 @@ int streetDraw(unsigned short location)
 
 void streetIllustration(unsigned short picture)
 {
+    // tcTelefon borrows one room color and six sparse BG_A cells. Swap
+    // both maps and the color together, keeping the live panel and music.
+    if (currentLocation == LONDON_ROOM && (picture == 175 || picture == 173))
+    {
+        static const u16 blank = 0;
+        const u16 call = picture == 175;
+        const u16 count = sizeof phone_tiles / 32, first = TILE_USER_INDEX + 720 - count;
+        if (call) VDP_loadTileData((const u32 *)phone_tiles, first, count, DMA_QUEUE);
+        PAL_setColors(15, phone_colors + call, 1, DMA_QUEUE);
+        VDP_setTileMapDataRectEx(BG_B, call ? phone_map : room_map, call ? first : TILE_USER_INDEX,
+                                 15, 5, 10, 8, 10, DMA_QUEUE);
+        for (u16 i = 0; i < sizeof phone_masks / sizeof *phone_masks; i += 3)
+            VDP_setTileMapDataRectEx(BG_A, call ? phone_masks + i + 2 : &blank, call ? first : 0,
+                                     phone_masks[i], phone_masks[i+1], 1, 1, 1, DMA_QUEUE);
+        nextFrame();
+        return;
+    }
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     drawPicture(picture, 0);

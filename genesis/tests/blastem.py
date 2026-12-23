@@ -224,9 +224,17 @@ def exercise(game, phase, saved, safe):
         code, _ = kiosk_ui.both_job(game, title, *safe)
         check(code == SAFE_PASSWORD, 'safe password differs from Genesis Plus GX')
         return code
+    if phase == 'recruit':
+        from phone_ui import rehire
+        cart.enter(game, saved, typo=True)
+        rehire(game)
+        code = cart.password(game)
+        game.tap('b', wait=45)
+        check(game.screen() == title, 'phone did not return to title')
+        return code
     if phase == 'restore':
         game.fast_steps = True
-        return cart.second_job(game, saved, title)
+        return cart.second_job(game, saved, title, recruited=True)
     if phase == 'watling':
         return longplay.streets(game, saved, title, trip='shop')
     if phase == 'streets':
@@ -334,7 +342,8 @@ def main():
         cold_restore(phase)
     kiosk = cold_restore('record')
     check(kiosk == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
-    play('restore', kiosk)
+    hired = cold_restore('recruit', kiosk)
+    play('restore', hired)
     for phase in ('wait', 'streets', 'observe', 'day'):
         cold_restore(phase, kiosk)
     for phase in ('watling', 'inside', 'info', 'shop', 'baker'):

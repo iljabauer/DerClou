@@ -166,6 +166,29 @@ then verifies that even a greeting suffices for the sale. **Polen → Bierut**
 reveals the price but adds no acceptance flag. Matt gets £1,060 at 53%.
 The test restores passwords before and after the sale and revisits the room.
 
+## Telephone and recruitment
+
+After building the cartridge, run `python3 -B genesis/tests/desktop/b5.py`.
+Four German Profi SDL cases cover 18 calls and 11 offer decisions. The
+probe drives the original handlers with scripted menu and line choices.
+It supplies locations, story triggers and car capacity. The `edges` case
+also checks 43,776 cartridge quotes against `tcGetPersOffer` and 10,752
+refusals against `CalcValue`. See `build/genesis/desktop/phone/` for logs.
+
+`python3 -B genesis/tests/phone_ui.py` checks the displayed directory and
+dialogue in GX. With the kiosk checkpoint, Justin is busy at 15:05.
+Declining at 15:09 changes sympathy from 24 to 20. Accepting at 15:13
+unlocks the driver. Briggs is absent at 15:17; no line draw is consumed.
+The test cold-restores all four calls and selects the Fiat and Justin.
+`grave.py` instead meets Lucas at Highgate and checks the restored driver
+list for both answers. `blastem.py` restores a phone hire before Tante Emma.
+
+The cartridge lists known contacts by object ID, like its Information
+menu. SDL lists the most recently acquired relation first; V3 passwords
+retain membership only. A nonresident can join in person, as Marc does at
+his office, but cannot answer a call. Organization leaves unselected
+recruits available after settlement.
+
 ## London animation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/animations.py`.
@@ -174,7 +197,13 @@ and `animator` alongside the host-compiled street renderer, with the same
 cosmetic random draws. It compares the initial background and a full cycle
 of each inset after conversion to the cartridge palettes. The 50 and 60 Hz
 simulations cover skipped panel frames, VBlank counter wrap and the tile
-and transfer limits. Static scenery outside the insets is excluded.
+and transfer limits. Static scenery outside the animated insets is excluded.
+
+The same probe compares all 5,120 pixels of the hotel telephone to Profi
+`gfxShow(175)` after Genesis RGB conversion, including the eight pixels at
+palette index zero. It checks that the surrounding room stays unchanged and
+that `gfxShow(173)` restores the original map and colors without a second
+arrival. This exercises the renderer with simulated VDP transfers.
 
 ## Building observation
 
@@ -251,14 +280,12 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. On the solo route Justin waits 15 ticks after walking to
-the car at Old Curiosity. This wait avoided a radio alarm at Starford
-on the B2 cartridge. SDL seed 1 matched all nine scenes again, including
-Justin's wait, the original terminal ticks and the loot below. The Sabien
-route reaches Starford without that extra wait. With B3 (`d3f45140…`),
-resident movement changed seven of the nine start times. Both regions
-reached the quiet Tower on day 713525 at 11:31. The recorded actions,
-ticks, positions and loot stayed identical. The solo route takes 37 A
+saved random state. From B5 onward both routes call Justin before every
+ordinary job after the kiosk. Redialling on busy lines brings the solo
+route to nine attempts and Sabien's to eleven. Both use Justin's original
+18 steps at Old Curiosity. The extra 15-tick wait from B2–B4 now leads
+to a radio alarm in the host replay. The solo route reaches the quiet
+Tower on day 713524 at 12:13 and takes 37 A
 presses after Old Curiosity, including the Southampton choices.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`

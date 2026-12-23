@@ -2,6 +2,31 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B5 — Hotel telephone and individual recruitment — 2026-12-23
+
+- Press Z in room 3. Calls cost four minutes before the directory opens,
+  even on cancellation. Only London residents get a line draw. The list
+  uses object ID order because passwords preserve contacts without their
+  acquisition order. Organization now requires an accepted offer. Unused
+  recruits stay available after the selected crew returns.
+- German Profi SDL: 520 trace rows, 18 calls, 11 decisions, all nine line
+  draws, 43,776 quotes and 10,752 refusal calculations. All 5,120 pixels
+  of picture 175 matched after Genesis color conversion. The overlay uses
+  72 spare patterns in the room's existing VRAM allocation.
+- Genesis Plus GX at 50/60 Hz: Justin busy at 15:05, £110 on hand, 38%
+  demand refused at 15:09 (sympathy 24 → 20), accepted at 15:13. Briggs
+  absent at 15:17, no line draw. Cold restore matched the roster, three
+  offers, popularity 90 and RNG `473de9e2`. Both Lucas responses and the
+  Highgate sale passed. BlastEm restored Justin before Tante Emma.
+  The new draw order allows the original 18 steps at Old Curiosity on
+  both routes; the old solo wait led to a Starford radio alarm.
+- `validate.py -j 7` (`validation-8h5nvnv3`), ROM SHA-256
+  `451cfa16e15f3c1ac6c5db98c933b996be0e7fd0234f158beb8e027def019d30`;
+  2,680,164 bytes linked, 2,752,512 padded, 1,514,140 free before padding.
+  Work RAM: 30,966 static, 19,450 minimum free heap, estimated peak stack
+  2,312/2,300 bytes at 60/50 Hz. No physical hardware test. Opening hiring
+  is still scripted until C1. Next: B6, transactions and garage work.
+
 ## B4 — Look, Talk and Highgate — 2026-12-23
 
 - X opens Umsehen (one minute), Y opens Reden (seven minutes).

@@ -57,7 +57,8 @@ and release Mode before switching on. Use that pad for all steps below.
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
    expect an error. B deletes it. Press Start and verify £110, one burglary,
-   the crowbar, Fiat and the same password. Survey Tante Emma, edit a plan,
+   the crowbar, Fiat and the same password. Hire Justin again (step 17).
+   Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
    the V3 password is
@@ -146,15 +147,24 @@ and release Mode before switching on. Use that pad for all steps below.
     holding C. Release C and press B once. Expect the pub menu at 00:30.
     Press B and C to copy the V3 password. Restore it after power off.
 16. Use the [Highgate checkpoint](tests/grave.py) from a successful burglary:
-    `GSBS FDKQ WREF AKAA NSDN BECE 2E2W 43HB JFJK LPQE AK22 A5WV 6NKX AJBK F2BK ECTJ JB96 XEAL 8EF7 HWSF YYW4 LT3G 5VUS X3GB GTCJ 26X3 DHXL NQ85 GX6D JBW4 KHB6 TC`.
-    At 18:40, press Down twice, A, Start, A, Down four times, A. At Fat Man's
+    `GSBS HMDR ZMUF AKAA NSDE BECE DELE 2E2W 45G7 HBJF JKLP QEAK 3FJ5 WV6N KXAL U2FE ZAFE SLFB AH9U ZTBR K7EB PYHP C3QJ KY7R E427 FXJM QQLC ZEJU ETV4 XFRA 4APG UK2R A4C`.
+    At 19:33, press Down twice, A, Start, X, B, A, Down four times, A. At Fat Man's
     use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**. Leave
-    **Umsehen** at 18:59. Press Y, choose Luthmilla, ask about Poland
+    **Umsehen** at 19:53. Press Y, choose Luthmilla, ask about Poland
     (**Polen**) and Bierut, and read both pages of the offer. Check B on
-    page two goes back one page. Leave with **Bis bald.** at 19:06.
-    Take the first exit three times to reach the room at 19:32. Check
+    page two goes back one page. Leave with **Bis bald.** at 20:00.
+    Take the first exit three times to reach the room at 20:26. Check
     the sale dialogue, £1,170 balance and empty inventory. Copy the
     password, reboot, return to the room and check for duplicate payment.
+17. From the 15:01 checkpoint in step 4, press Down twice, A, Start.
+    Press Z in the room. Advance with A, check both pages with Right and
+    Left, then choose Justin White. Check the busy message at 15:05.
+    Redial immediately. At 15:09 ask about a job for two and accept 38%.
+    Leave the conversation and the room with B twice. Read the password,
+    cold boot, restore and verify Justin is the only driver after two
+    surveys of Tante Emma. Repeat from 15:01, declining the first quote.
+    Check that she is unavailable until you agree to a subsequent offer.
+    Calling Herbert Briggs should give no answer.
 
 ## Run record
 
@@ -183,5 +193,6 @@ Controller:
 14. Overnight wait, cold restore and Baker Street animation:
 15. Arrival notice, stop at 00:30 and restore:
 16. Look, Talk, offer pages and one sale:
+17. Telephone, busy line, refusal, acceptance and restored roster:
 Issues and evidence:
 ```

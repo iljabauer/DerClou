@@ -6,5 +6,6 @@
 // Standard London actions, including their time charges on cancellation.
 void conversationLook(Campaign *c, unsigned location);
 void conversationTalk(Campaign *c, unsigned location);
+void conversationPhone(Campaign *c);
 
 #endif

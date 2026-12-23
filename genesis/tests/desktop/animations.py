@@ -39,16 +39,36 @@ static unsigned jitter(unsigned low, unsigned high)
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
-enum { TILE_USER_INDEX = 16, BG_B = 1, PAL0 = 0, PAL2 = 2, CPU = 0, DMA, DMA_QUEUE };
+enum { TILE_USER_INDEX = 16, BG_A = 0, BG_B = 1, PAL0 = 0, PAL2 = 2, CPU = 0, DMA, DMA_QUEUE };
 static u32 vtimer;
 static int IS_PAL_SYSTEM;
 static u16 tiles[720][16], cells[18][40], loaded;
+static u16 overlay[18][40], cram[48], phoneStart;
+static unsigned transfers, rings, panels, blanks;
 static unsigned updates, maxBytes;
-#define VDP_setEnable(...) ((void)0)
-#define VDP_clearPlane(...) ((void)0)
-#define PAL_setPalette(...) ((void)0)
+#define VDP_setEnable(...) (++blanks)
+#define VDP_clearPlane(...) (++blanks)
+static void PAL_setPalette(int bank, const u16 *src, int mode)
+{
+    assert((bank == PAL0 || bank == PAL2) && mode == CPU);
+    memcpy(cram + 16 * bank, src, 32);
+}
+static void PAL_setColors(int slot, const u16 *src, int count, int mode)
+{
+    assert(slot == 15 && count == 1 && mode == DMA_QUEUE);
+    cram[slot] = *src;
+    transfers += 2;
+}
 static void VDP_loadTileData(const u32 *src, u16 dest, u16 count, int mode)
 {
+    if (mode == DMA_QUEUE)
+    {
+        assert(dest >= TILE_USER_INDEX + loaded && dest + count <= TILE_USER_INDEX + 720);
+        phoneStart = dest - TILE_USER_INDEX;
+        memcpy(tiles[phoneStart], src, count * 32);
+        transfers += count * 32;
+        return;
+    }
     assert(mode == DMA && dest == TILE_USER_INDEX + loaded && loaded + count <= 720);
     memcpy(tiles[loaded], src, count * 32);
     loaded += count;
@@ -56,7 +76,22 @@ static void VDP_loadTileData(const u32 *src, u16 dest, u16 count, int mode)
 static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
                                      int x, int y, int w, int h, int pitch, int mode)
 {
-    assert(plane == BG_B && x + w <= 40 && y + h <= 18 && pitch == w);
+    assert(x + w <= 40 && y + h <= 18 && pitch == w);
+    if (mode == DMA_QUEUE && transfers)
+    {
+        assert(plane == BG_A || plane == BG_B);
+        transfers += 2*w*h;
+        for (int j = y; j < y+h; ++j)
+            for (int i = x; i < x+w; ++i)
+            {
+                u16 cell = base + *src++;
+                unsigned index = (cell & 2047) - TILE_USER_INDEX;
+                assert(!cell || (!(cell & ~0x47ff) && (index < loaded || (index >= phoneStart && index < 720))));
+                (plane == BG_A ? overlay : cells)[j][i] = cell;
+            }
+        return;
+    }
+    assert(plane == BG_B);
     if (mode == DMA_QUEUE)
     {
         assert(base == TILE_USER_INDEX && 3936 + 2*w*h <= 4096);
@@ -76,8 +111,69 @@ static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
 #include "streets.c"
 void audioTick(void) {}
 void audioPlay(Music track) {}
-void effectsPlay(Effect cue) {}
-void panelInit(u16 tile, u16 rows) {}
+void effectsPlay(Effect cue) { if (cue == SFX_RING) ++rings; }
+void panelInit(u16 tile, u16 rows) { assert(tile == TILE_USER_INDEX+720 && rows == 10); ++panels; }
+u16 nextFrame(void) { assert(transfers && transfers <= 4096); ++vtimer; return 0; }
+
+static u16 sample(int x, int y)
+{
+    u16 cell = overlay[y/8][x/8];
+    for (int layer = 0; layer < 2; ++layer, cell = cells[y/8][x/8])
+    {
+        if (!cell) continue;
+        u16 word = tiles[(cell & 2047)-TILE_USER_INDEX][2*(y%8)+(x%8)/4];
+        unsigned slot = (word >> (12-4*(x%4))) & 15;
+        if (slot) return cram[(cell >> 13)*16 + slot];
+    }
+    return 0;
+}
+
+static void telephone(void)
+{
+    static u16 room[144][320], original[18][40], colors[48];
+    u8 rgb[768];
+    loaded = rings = panels = 0;
+    travelScene(LONDON_ROOM);
+    assert(loaded && !active && currentMusic == MUSIC_HOTEL);
+    memcpy(original, cells, sizeof cells);
+    memcpy(colors, cram, sizeof cram);
+    for (int y = 0; y < 144; ++y)
+        for (int x = 0; x < 320; ++x) room[y][x] = sample(x, y);
+    gfxShow(173, GFX_NO_REFRESH | GFX_ONE_STEP | GFX_BLEND_UP, 0, -1, -1);
+    blanks = 0;
+    for (int pass = 0; pass < 4; ++pass)
+    {
+        int call = !(pass & 1);
+        gfxShow(call ? 175 : 173, GFX_NO_REFRESH | GFX_ONE_STEP, 0, -1, -1);
+        gfxGetColorTableFromReg(rgb);
+        transfers = 0;
+        streetIllustration(call ? 175 : 173);
+        assert(transfers && transfers <= 4096);
+        for (int y = 0; y < 144; ++y)
+            for (int x = 0; x < 320; ++x)
+            {
+                u16 expected = room[y][x];
+                if (call && x >= 120 && x < 200 && y >= 40 && y < 104)
+                {
+                    u8 index = ((u8 *)l_wrp->p_BitMap)[y*320+x];
+                    expected = 0;
+                    for (int i = 0; i < 3; ++i)
+                        expected |= ((rgb[3*index+i]*7+127)/255) << (1+4*i);
+                }
+                assert(sample(x, y) == expected);
+            }
+        if (!call)
+        {
+            assert(!memcmp(original, cells, sizeof cells) && !memcmp(colors, cram, sizeof cram));
+            for (int y = 0; y < 18; ++y)
+                for (int x = 0; x < 40; ++x) assert(!overlay[y][x]);
+            travelScene(LONDON_ROOM);
+        }
+        assert(!blanks && panels == 1 && rings == 1 && currentMusic == MUSIC_HOTEL);
+    }
+    transfers = 0;
+    streetStop();
+}
 
 // Convert the live backdrop's RGB table to the closest nontransparent
 // Genesis color in each bank, following convert_art.py's distance metric.
@@ -172,7 +268,8 @@ static uint32_t animations(void)
             assert(!active);
         }
         assert(scenes == 38 && poses == 207);
-        printf("Animations: %d Hz, %u locations, %u poses, %u bytes max per update\n",
+        telephone();
+        printf("Animations: %d Hz, %u locations, %u poses, %u bytes max per update; telephone and restore OK\n",
                hz, scenes, poses, maxBytes);
     }
     return SCENE_THE_END;

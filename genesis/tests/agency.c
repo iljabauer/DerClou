@@ -10,7 +10,7 @@
 static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat;
-static int seats, jaguar, abbey, declined, empty, result;
+static int seats, jaguar, abbey, declined, empty, result, unavailable;
 static int pages, toolPages, carPages;
 extern unsigned short shownPortrait;
 
@@ -61,6 +61,7 @@ void panelShow(void)
         ++carPages;
     }
     if (strstr(rows[8], "Zu wenige")) ++seats;
+    if (strstr(rows[4], "Niemand verf")) ++unavailable;
     if (strstr(rows[8], "Jaguar")) ++jaguar;
     if (strstr(rows[8], "Fiat 634")) ++abbey;
     if (strstr(rows[7], "Kein Interesse")) ++declined;
@@ -105,12 +106,15 @@ static CampaignCrew choose(Campaign *c, uint32_t building, const char *keys, int
     {
         assert(crew.building == building && !crew.mandatoryPlan && crew.people[0] == MARKET_MATT);
         assert(campaignCheck(c, building, crew.car, crew.driver) == CAMPAIGN_READY);
-        assert(campaignResident(c, crew.driver) && marketPerson(crew.driver)->ability[0]);
+        assert(marketPerson(crew.driver)->ability[0]);
+        assert(c->contacts.jobOffers == before.contacts.jobOffers);
+        assert(c->contacts.popularity == before.contacts.popularity);
         assert(c->share == before.share);
         int n = 0, driving = 0;
         for (int i = 0; i < MARKET_PEOPLE; ++i)
         {
             if (!(c->contacts.people[i].flags & MARKET_CREW)) continue;
+            assert(before.contacts.people[i].flags & MARKET_JOIN);
             assert(n < 4 && crew.people[n] == MARKET_MATT + i);
             if (crew.people[n] == crew.driver) driving = 1;
             ++n;
@@ -248,17 +252,27 @@ static void teams(void)
     c.buildings[0] = (CampaignBuilding){127, 0, 1, 0};
     choose(&c, id, "", 0); // insufficient knowledge
     ++c.buildings[0].exactlyness;
+    choose(&c, id, "AAAB" "SB", 0); // no one has accepted yet
+    assert(unavailable);
+    assert(!campaignResident(&c, MARKET_MARC));
+    assert(marketRecruit(&c.contacts, MARKET_MARC, 1));
+    assert(choose(&c, id, "AAAAS", 1).driver == MARKET_MARC);
+    marketForgetCrew(&c.contacts);
+    assert(marketRecruit(&c.contacts, MARKET_MALOYA, 1));
+    assert(marketRecruit(&c.contacts, 9840, 1));
+    assert(marketRecruit(&c.contacts, 9851, 1));
     choose(&c, id, "AAAAB", 0); // return after choosing driver
     choose(&c, id, "AAAA" "DAA" "SB", 0);
     assert(seats); // no third seat in the Topolino
     marketSet(&c.shop.owned, 1, 1);
     CampaignCrew crew = choose(&c, id, "AA" "ADA" "DAA" "DAA" "S", 1);
     assert(crew.driver == 9840 && crew.people[1] == MARKET_MALOYA && crew.people[3]);
-    assert(c.contacts.jobOffers == 3 && crew.car == 1);
-    // Exclude a former recruit after leaving London, and clear stale crew bits.
-    campaignOpening(&c, &(NarrativeEvent){.kind = NARRATIVE_RESIDENT, .value = MARKET_MALOYA});
-    crew = choose(&c, id, "AAAA" "DAA" "AC" "S", 1);
-    assert(crew.driver == 9840 && !crew.people[2] && c.contacts.jobOffers == 3);
+    assert(c.contacts.jobOffers == 4 && crew.car == 1);
+    crew = choose(&c, id, "AAADA" "DAA" "AC" "S", 1);
+    assert(crew.driver == 9840 && !crew.people[2] && c.contacts.jobOffers == 4);
+    marketForgetCrew(&c.contacts);
+    assert(marketContact(&c.contacts, MARKET_MALOYA)->flags & MARKET_JOIN);
+    assert(!(marketContact(&c.contacts, 9840)->flags & MARKET_JOIN));
     c.buildings[22] = (CampaignBuilding){255, 0, 1, 0};
     marketSet(&c.shop.owned, 26, 1);
     crew = choose(&c, 509103UL, "AAAAS" "AUA" "S", 1);
@@ -299,6 +313,7 @@ static void nine(void)
             trade(&c, "DA" "RDDDA" "BB");
             assert(marketHas(&c.shop.owned, 10));
         }
+        assert(marketRecruit(&c.contacts, 9840, 1));
         CampaignCrew crew = choose(&c, id, i == 8 ? "ADA" "AA" "S" "AUA" "S" : "AAAAS", 1);
         assert(crew.car == (i == 8 ? 10 : 15));
         if (i == 3) campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);

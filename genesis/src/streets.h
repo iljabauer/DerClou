@@ -9,6 +9,7 @@ int streetDraw(unsigned short location);
 
 // Between dialogue panels, replace the backdrop with a static gfxShow
 // picture. Keep the travel panel tiles and music; no arrival effects.
+// In travelScene(LONDON_ROOM), use 175 to show the phone and 173 to restore.
 void streetIllustration(unsigned short picture);
 
 // Apply any explicit story music after loading the location's backdrop.

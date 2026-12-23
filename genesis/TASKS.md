@@ -57,7 +57,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **B4 — Restore Look and Talk (D12).** Inspect a scene and someone
   present, ask questions and meet Luthmilla through play. Demonstrate the
   £2,000 sale of Marx's bones without injecting the acquaintance flag.
-- [ ] **B5 — Restore calls and individual recruitment (D14, D15).** Test
+- [x] **B5 — Restore calls and individual recruitment (D14, D15).** Test
   answered, busy and unanswered calls, an accepted and a refused offer,
   sympathy, time and the resulting roster after password restore.
 - [ ] **B6 — Restore transactions and garage work (D16, D20).** Compare

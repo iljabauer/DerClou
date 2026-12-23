@@ -22,7 +22,6 @@ import cartridge as gx
 class Job(NamedTuple):
     building: int
     target: str      # from the first unlocked building
-    driver: str      # Justin White in the changing driver roster
     justin: str      # walk to the car
     matt: str        # enter, take, return
     pages: int       # A presses, starting with the police report
@@ -38,26 +37,26 @@ class Job(NamedTuple):
 # eight pays for the mandatory Jaguar without a single further dealer visit.
 JOBS = (
     # Pink Villa
-    Job(509004, 'R2', 'RD2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712897, 1302, 62, 110, 9608, 20),
+    Job(509004, 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
+        7, 712897, 1305, 62, 110, 9608, 20),
     # Seniorenheim
-    Job(509005, 'R2', 'RD3', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712899, 65, 62, 110, 9602, 439),
+    Job(509005, 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
+        7, 712899, 83, 62, 110, 9602, 439),
     # 221 B Baker Street
-    Job(509101, 'L5', 'RD3', 'D70', 'R4D25RD3RU2RU22RA2LD71',
+    Job(509101, 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
         5, 712899, 565, 62, 110, 9611, 10),
     # Madame Tussaud
-    Job(509102, 'L5', 'R2D', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712899, 756, 63, 110, 9602, 440),
+    Job(509102, 'L5', 'L20', 'U3LU16A2D6LDLD12',
+        1, 712899, 760, 63, 110, 9602, 440),
     # Downing Street 10
-    Job(509104, 'L3', 'R2D3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 712899, 956, 63, 110, 9600, 50),
+    Job(509104, 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
+        1, 712899, 971, 63, 110, 9600, 50),
     # Victoria & Albert Museum
-    Job(509016, 'L6', 'R2D3', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 712899, 1156, 63, 15110, 9607, 1000),
+    Job(509016, 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
+        5, 712899, 1177, 63, 15110, 9607, 1000),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
-    Job(509003, 'R', 'R2D3', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        37, 713525, 691, 25, 4760, 9606, 150),
+    Job(509003, 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
+        37, 713524, 733, 25, 4760, 9606, 150),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -142,9 +141,11 @@ def checkpoint(game, number, job):
 
 
 def start_job(game, number, job):
+    from phone_ui import rehire
+    rehire(game)
     if number == 9:
         taps(game, 'DADARD3ABBU')  # trade, cars, Jaguar XK 1950 (£10,350), hotel
-    taps(game, 'A' + job.target + 'ABABSA3' + job.driver + 'AS')
+    taps(game, 'A' + job.target + 'ABABSA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     game.tap('start')
     # Busy floors can take several VBlanks to draw at x32. Wait until
@@ -161,9 +162,6 @@ def start_job(game, number, job):
 def continuing_jobs(game, codes, title):
     gx.enter(game, codes[-1])
     for number, job in enumerate(JOBS, 3):
-        if number == 9:
-            # Keep the five-second wait from the solo comparison fixture.
-            job = job._replace(justin=job.justin + 'CDRA')
         start_job(game, number, job)
         game.tap(*(['a'] * job.pages), wait=55)
         checkpoint(game, number, job)

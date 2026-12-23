@@ -614,14 +614,18 @@ def adventure(game, route, title):
     return code
 
 
-def second_job(game, code, title, expected=None):
+def second_job(game, code, title, expected=None, *, recruited=False):
     # Load the continuing campaign. Two survey visits remove the knowledge
-    # penalty; choose the Fiat and Justin, then give him 30s at the car.
-    enter(game, code, typo=True)
+    # penalty; choose the Fiat and Justin, then give her 30s at the car.
+    enter(game, code, typo=not recruited)
     if expected is not None:
         same_campaign(expected, campaign(game), 'kiosk cold restore')
+    if not recruited:
+        from phone_ui import rehire
+        rehire(game)
+    check(campaign(game)[437] == 14, 'missing Justin after recruitment')
     game.tap('a', 'a', 'b', 'a', 'b', 'start',
-             'a', 'a', 'a', 'right', 'down', 'a', 'start', wait=55)
+             'a', 'a', 'a', 'a', 'start', wait=55)
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
     for button, count in [('right', 19), ('up', 4), ('a', 1), ('up', 2),
                           ('right', 10), ('up', 9), ('a', 2), ('down', 1),
@@ -633,8 +637,8 @@ def second_job(game, code, title, expected=None):
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1102), 'second job date/time')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x7549fe8c, 'wrong second job draw count')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1104), 'second job date/time')
+    check(struct.unpack_from('>I', data, 886)[0] == 0xb7e834a8, 'wrong second job draw count')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')

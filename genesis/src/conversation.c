@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "random_game.h"
 #include "residents.h"
+#include "streets.h"
 #include "talk_text.h"
 
 // People lists close before the first question. Share their scratch space
@@ -199,4 +200,47 @@ void conversationTalk(Campaign *c, unsigned location)
     uint16_t id = people(c, location, 1);
     if (id) speak(c, id, location);
     campaignAdvance(c, 7);
+}
+
+// tcTelefon lists Matt's knows relations, including people who left London.
+// Use Information's table order; reserve the last entry for DONT_CONNECT_ME.
+static uint16_t phoneBook(const Campaign *c)
+{
+    uint16_t *ids = scratch.list.ids;
+    const char **items = scratch.list.names;
+    unsigned count = 0;
+    for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
+        if (c->contacts.people[i].flags & MARKET_KNOWS)
+        {
+            ids[count] = MARKET_MATT + i;
+            items[count] = marketPerson(ids[count])->name;
+            ++count;
+        }
+    if (!count)
+    {
+        say(MARKET_MATT, talkLabel(TALK_NO_CONTACTS));
+        return 0;
+    }
+    if (say(MARKET_MATT, talkLabel(TALK_CONNECT)) < 0) return 0;
+    items[count] = talkLabel(TALK_HANG_UP);
+    int picked = choose(talkLabel(TALK_PHONE), items, count + 1, 0, 1);
+    return picked < 0 || (unsigned)picked == count ? 0 : ids[picked];
+}
+
+void conversationPhone(Campaign *c)
+{
+    enum { BEN = 9844 };
+    // StdHandle charges once before tcTelefon, including empty and cancelled calls.
+    campaignAdvance(c, 4);
+    streetIllustration(175);
+    uint16_t id = phoneBook(c);
+    if (id)
+    {
+        // Ben's aside still falls through to the ordinary livesIn and busy checks.
+        if (id == BEN) say(BEN, talkLabel(TALK_BEN));
+        if (!campaignResident(c, id)) say(BEN, talkLabel(TALK_ABSENT));
+        else if (gameDraw(&c->rng, 9) == 3) say(BEN, talkLabel(TALK_BUSY));
+        else speak(c, id, LONDON_NONE);
+    }
+    streetIllustration(173);
 }
