@@ -53,6 +53,8 @@ if __name__ == '__main__':
     run('agency', 'agency', 'information', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
     observation = ('observation_ui', 'observation', 'observation_data')
+    run('observation_ui', *observation, 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative',
+        'police', 'buildings', 'crew')
     run('settlement', 'walk', 'opening_events', 'garage_ui', 'garage', 'conversation',
         'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
         'campaign', 'followup', 'police', 'buildings', 'password', 'mission', 'job',
@@ -90,7 +92,7 @@ if __name__ == '__main__':
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
-    run('crown', 'planner', 'editor', 'mission', 'job', 'patrols',
+    run('crown', 'planner', 'editor', 'mission', 'job', 'patrols', 'chapters', 'game', 'london', 'password', *observation,
         'campaign', 'market', 'narrative', 'followup', 'police', 'buildings', 'crew')
     run('toolchoice', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')

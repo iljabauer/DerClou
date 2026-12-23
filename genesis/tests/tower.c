@@ -59,7 +59,7 @@ void plannerDraw(const Job *j, unsigned short slot)
         const CrewAction *a = &j->crew.actors[0].action;
         if (a->target == 430188 && a->type == CREW_USE)
         {
-            assert(a->param == 9520);
+            assert(a->param == 9520 && a->ticks == 174);
             upstairs = 1;
         }
     }
@@ -90,7 +90,23 @@ static void replay(unsigned hz)
     campaign.phase = CAMPAIGN_SOUTH;
     campaignEnterSouth(&campaign, 0, 0);
     for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
+    // Southampton assigns the target but grants no knowledge. Neither a
+    // missing assignment nor an already completed job can be planned.
+    const CampaignBuilding *tower = campaignBuilding(&campaign, CAMPAIGN_TOWER);
+    assert(tower->has && !tower->exactlyness && !tower->strike);
+    Campaign invalid = campaign;
+    invalid.buildings[18].has = 0;
+    assert(!missionPrepare(&mission, &invalid, campaignForced(&invalid)));
+    invalid = campaign;
+    invalid.buildings[18].completed = 1;
+    assert(!missionPrepare(&mission, &invalid, campaignForced(&invalid)));
+    invalid = campaign;
+    invalid.phase = CAMPAIGN_LONDON;
+    invalid.buildings[18].exactlyness = 255;
+    assert(campaignCheck(&invalid, CAMPAIGN_TOWER, 5, MARKET_MARC) == CAMPAIGN_NO_BUILDING);
+    assert(!missionPrepare(&mission, &invalid, campaignForced(&campaign)));
     assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
+    assert(mission.plan.uncertainty == 255);
     assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.burglars == 4 && mission.plan.guards == 2);
     assert(marketHas(&campaign.shop.owned, 9507) && marketHas(&campaign.shop.owned, 9520));
     assert(marketHas(&campaign.shop.owned, 9518) && !marketHas(&campaign.shop.owned, 9528));

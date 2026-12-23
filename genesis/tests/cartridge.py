@@ -46,10 +46,10 @@ REGISTER = ('GJAF8QRV8HFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZUJ46VJM'
             '78AGSJFEZABAH4CZTAY7BJWY3TMUHMPAGGE6TYRHG5RLWLBMJG6QGPFF4XKE6HS8E')
 HIRED = ('GJAFLHXKLLFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZVJ46VJM'
          '78ALWAFEZABAH4CZTBV5SMQSWLMN2X3DXYSDDCQJ5HVVPZXLFAXWDQHDGUU7LWUQD2AW')
-SURVEYED = ('GJAH9LLQYBFAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAVUHTX3GSZ56A'
-            'XJALKQAEH92LJB8SX6JN86C5QLSXAMN2KBPM5TSVJYZEA26TYRHG4XCYSPWWZLXEVS8AQV')
-EMMA = ('GSAJHLXEHNCFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAVJGA46VJM'
-        '78ALWAFEZAEEJAJB96X6JN7DSMN9XXELYKB3LCWBPVC86NE4FX3T5HVVPLUBYUU7LWUQD29V')
+OBSERVED = ('GJAG4EQH62FAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAWTQBX3GSZ56A'
+            'XJALKQAEH999JB8SX6JN86C5KYSXWMQQXQJ5424VVL4ECX4SQLZWSEUF28CGU5FEVS8AP2')
+EMMA = ('GSAJECHQLWMFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAVZ3246VJM'
+        '78ALWAFEZAEEJASZ997AH9UZTBVWQBPWSX7LV7N3CVKP348YGW64YTAXA6XRCKC6RBDKPUUK2RAUK')
 
 # Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
@@ -717,15 +717,18 @@ def adventure(game, route, title):
     return sell_register(game, title)
 
 
-def survey_emma(game):
+def observe_emma(game):
     from longplay import taps
+    from observation_ui import observe_target
     # Dan already greeted Matt on the way to Mary's shop.
-    taps(game, 'DAADAD4AUABABU2AR2UAAABU')
-    arrival(game, 1167, 0xfea53ac1, day=712897, money=107)
+    taps(game, 'DAADAD4A')
+    observe_target(game, 509001)
+    taps(game, 'UAR2UAAABU')
+    arrival(game, 1116, 0xb4471f98, day=712898, money=107)
 
 
 def second_job(game, code, title, expected=None, *, prepared=False):
-    # Load the continuing campaign. Two survey visits remove the knowledge
+    # Load the continuing campaign. A full watch removes the knowledge
     # penalty; choose the Fiat and Justin, then give her 30s at the car.
     enter(game, code, typo=not prepared)
     if expected is not None:
@@ -735,13 +738,13 @@ def second_job(game, code, title, expected=None, *, prepared=False):
         rehire(game)
         arrival(game, 973, 0x547aa54a, day=712897, money=107)
         checkpoint(game, HIRED, 'Justin')
-        survey_emma(game)
-        checkpoint(game, SURVEYED, 'survey')
+        observe_emma(game)
+        checkpoint(game, OBSERVED, 'observation')
     else:
-        check(code == SURVEYED, 'unexpected survey password')
+        check(code == OBSERVED, 'unexpected observation password')
     check(campaign(game)[437] == 14, 'missing Justin after recruitment')
     from longplay import taps
-    check(campaign(game)[732:736] == bytes([255, 10, 1, 0]), 'missed Tante Emma surveys')
+    check(campaign(game)[732:736] == bytes([255, 255, 1, 0]), 'missed Tante Emma observation')
     taps(game, 'A6S')
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
     for button, count in [('right', 19), ('up', 4), ('a', 1), ('up', 2),
@@ -750,21 +753,21 @@ def second_job(game, code, title, expected=None, *, prepared=False):
         game.tap(*([button] * count))
     game.tap('b', 'left', wait=100)  # undo and re-record from RAM
     game.tap('start', 'start', 'a')
-    arrival(game, 960, 0x1463a00f, day=712916, money=107)
+    arrival(game, 909, 0x20e26c3b, day=712917, money=107)
     game.frames(260, 'c')
     game.frames(60)
-    arrival(game, 1029, 0x038d246b, day=712916, money=107)
+    arrival(game, 980, 0x645d838f, day=712917, money=107)
     check(game.ticks() == 173, 'Tante Emma terminal tick')
     game.tap(*(['a'] * 7), wait=55)
-    data = arrival(game, 1048, 0xd5521d82, day=712916, money=107)
+    data = arrival(game, 999, 0x04772a8b, day=712917, money=107)
     check(struct.unpack_from('>II', data, 516) == (154, 95), 'changed Maloya totals')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
-    check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
+    check(data[732:736] == bytes([255, 255, 0, 1]), 'observation or job incomplete')
     code = checkpoint(game, EMMA, 'Tante Emma')
     game.tap('b', wait=55)
     check(game.screen() == title, 'Tante Emma did not return to title')
-    print(f'{game.hz} Hz: password, two surveys, Justin, Tante Emma £128 OK', flush=True)
+    print(f'{game.hz} Hz: password, full watch, Justin, Tante Emma £128 OK', flush=True)
     return code
 
 

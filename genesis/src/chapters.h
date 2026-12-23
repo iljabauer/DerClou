@@ -26,8 +26,8 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location);
 // a second arrival scan. Walking handles optional visits via chaptersArrive.
 unsigned short chaptersNext(Campaign *c, unsigned short location);
 
-// Southampton round trip, including either the one-hour survey or the log.
-void chaptersTowerSurvey(Campaign *c, int timed);
+// Southampton → Tower observation log → Southampton, including both journeys.
+void chaptersObserveTower(Campaign *c);
 
 // Prison and deadlock only. Successful Starford runs use playEnding in
 // the caller. Family and Dart appear in chaptersNext.

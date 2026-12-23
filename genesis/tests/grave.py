@@ -17,6 +17,7 @@ import blastem
 import cartridge as gx
 from cartridge import check
 from longplay import console, taps
+from observation_ui import observe_target
 from password_ui import Panel
 
 
@@ -24,15 +25,16 @@ SDL = json.loads((gx.TESTS / 'desktop/b4.json').read_text(encoding='utf-8'))
 MATT = 'Matt Stuvysunt'
 LUCAS = 'Lucas Grull'
 LUTHMILLA = 'Luthmilla Nervesaw'
-PEOPLE = ('Richard Doil', LUTHMILLA, 'John Gludo', 'Paul O Conner',
-          'Pater James', 'Marc Smith', 'Dan Stanford')
+PEOPLE = ('Richard Doil', 'Tina Olavson', 'Pater James', LUTHMILLA,
+          'Tony Allen', 'Marc Smith', 'Tom Cooler')
 LOOK = ('Umgebung', 'Leute', 'Genug gesehen.')
 POLICE = 'Schon was mit der Polizei zu tun gehabt?'
 BYE = 'Bis bald.'
 # Captured with this route on the V3 cartridge. Always earn it in play.
-GRAVE_PASSWORD = ('GSBSEVSKMVKFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAAEAAAAKV8JP4K8GE4SFKNC'
-                  'UMSCUJFCSSD93M2SZW8UAY7RL2XWHH8QKCXM228HCK3FA5LNVBPKDN4WSPAGVKE6HS4L')
-PUB_MINUTE = 1343  # Start of the final Look, after Luthmilla arrives.
+GRAVE_PASSWORD = ('GSBSGYPBE2KFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAA'
+                  'EAAAAK6G2P4K8GE4SFKNCUMSCUJFCTGR994AR9FRCC8V4JC'
+                  '5K9DW46YQZU4EQ4PBFLXXHELZSUNEL22VJFYL8YPEVS8AAU')
+PUB_MINUTE = 1353  # Start of the final Look, with seven people in the pub.
 
 
 class Screen(Panel):
@@ -112,7 +114,7 @@ def unsold(data):
     check(struct.unpack_from('>3I', data, 512) == (110, 159, 98), 'premature payment')
     check(data[444:446] == bytes([50, 0]) and data[856] & 2, 'Luthmilla known or absent')
     check(data[861:866] == bytes([53, 2, 2, 0, 0]), 'share, job or milestone')
-    check(data[752:756] == bytes([255, 10, 0, 1]) and not data[842] & 64,
+    check(data[752:756] == bytes([255, 255, 0, 1]) and not data[842] & 64,
           'grave incomplete or taxi 22 still available')
 
 
@@ -126,42 +128,51 @@ def clock(game, minute, rng, day=712897):
 
 
 def pub_clock(game, elapsed, rng):
-    return clock(game, PUB_MINUTE + elapsed, rng, day=712916)
+    return clock(game, PUB_MINUTE + elapsed, rng, day=712917)
+
+
+def history(before, after, *departures):
+    """Check all scene counts and preserve the B6 replies and dealer."""
+    counts = list(struct.unpack_from('>131H', before))
+    for index in departures:
+        counts[index] += 1
+    check(struct.unpack_from('>131H', after) == tuple(counts),
+          f'unexpected history after scenes {departures}')
+    check(before[873:885] == after[873:885], 'opening choices or dealer changed')
 
 
 def look(game, panel, symbols):
-    taps(game, 'DAC5DAA')  # Five hourly taps, then room -> hotel -> room.
-    clock(game, 1323, 0xe4925909, day=712916)
-    taps(game, 'AD4A')  # Holland Street -> Fat Man's Pub
-    clock(game, 1341, 0x0cdf0b71, day=712916)
-    taps(game, 'XB')
-    check(dict(residents(pub_clock(game, -1, 0xd7f2b24c), symbols))[9842] == 23,
+    taps(game, 'DAC4XBDAAXB')  # Four hourly taps and a Look on each room visit.
+    check(dict(residents(pub_clock(game, -20, 0xa00ca401), symbols))[9842] == 23,
           'expected Luthmilla at the grave')
-    taps(game, 'XB')  # One more minute moves Luthmilla to the pub.
-    before = pub_clock(game, 0, 0x4aa233d0)
+    taps(game, 'AD4A')  # Holland Street -> Fat Man's Pub
+    check(dict(residents(pub_clock(game, -2, 0x48329a34), symbols))[9842] == 4,
+          'Luthmilla has not moved to the pub')
+    taps(game, 'XBXB')  # Tina arrives, giving both menus a second page.
+    before = pub_clock(game, 0, 0xf61d3e19)
     unsold(before)
     check([p for p, loc in residents(before, symbols) if loc == 4] ==
-          [9845, 9842, 9822, 9802, 9848, 9832, 9821], 'pub resident order')
-    panel.pub(game, '22:23')
+          [9845, 9856, 9848, 9842, 9806, 9832, 9849], 'pub resident order')
+    panel.pub(game, '22:33')
     taps(game, 'X')
     panel.menu(game, 'Umsehen', LOOK)
     taps(game, 'A')
     panel.speech(game, MATT, 'Scheint mir ein sehr')
     taps(game, 'DA')
     panel.menu(game, 'Leute', PEOPLE, page=1)
-    taps(game, 'DA')
+    taps(game, 'D3A')
     panel.speech(game, MATT, 'Die Tatsache,')
-    panel.menu(game, 'Leute', PEOPLE, cursor=1, page=1)
+    panel.menu(game, 'Leute', PEOPLE, cursor=3, page=1)
     taps(game, 'R')
     panel.menu(game, 'Leute', [LOOK[-1]], page=2)
     taps(game, 'AU')
     panel.menu(game, 'Umsehen', LOOK, cursor=2)
     gx.same_campaign(before, gx.campaign(game), 'Look before exit')
     taps(game, 'A')
-    data = pub_clock(game, 1, 0xb4bd1ff0)
+    data = pub_clock(game, 1, 0x94dc6499)
     unsold(data)
     check(data[510:512] == bytes([2, 75]), 'Look changed offers or popularity')
-    panel.pub(game, '22:24')
+    panel.pub(game, '22:34')
 
 
 def met(data, sympathy):
@@ -177,39 +188,38 @@ def talk(game, panel, branch):
     panel.menu(game, 'Reden', ['...doch nicht!'], page=2)
     if branch == 'cancel':
         taps(game, 'A')
-        unsold(pub_clock(game, 8, 0x5114d8c6))
+        unsold(pub_clock(game, 8, 0x9377b91a))
         return
-    taps(game, 'LD')
-    panel.menu(game, 'Reden', PEOPLE, cursor=1, page=1)
+    taps(game, 'LD3')
+    panel.menu(game, 'Reden', PEOPLE, cursor=3, page=1)
     taps(game, 'A')
-    met(pub_clock(game, 1, 0xb4bd1ff0), 50)
+    met(pub_clock(game, 1, 0x94dc6499), 50)
     panel.speech(game, LUTHMILLA, 'Meine Name ist Nervesaw')
-    # Dialogue style draws start on a copy of b4bd1ff0; SDL rotates them.
-    first = ('... England ...?!', '... Polen?', POLICE, BYE)
+    # Dialogue style draws start on a copy of 94dc6499; SDL rotates them.
+    first = ('Was ist mit England?', 'Wie war das noch mit Polen?', POLICE, BYE)
     panel.menu(game, LUTHMILLA, first)
     if branch == 'offer':
         taps(game, 'D2')
         panel.menu(game, LUTHMILLA, first, cursor=2)
         taps(game, 'A')
         panel.speech(game, LUTHMILLA, 'Nein. Ich bin unbescholten.')
-        met(pub_clock(game, 1, 0xb4bd1ff0), 50)
-        panel.menu(game, LUTHMILLA, ('Wie war das noch mit England?',
-                                     'Wie war das noch mit Polen?', POLICE, BYE))
+        met(pub_clock(game, 1, 0x94dc6499), 50)
+        panel.menu(game, LUTHMILLA, ('... England ...?!', '... Polen?', POLICE, BYE))
         taps(game, 'A')
-        met(pub_clock(game, 1, 0xb4bd1ff0), 50)  # England's 30 cannot lower 50
+        met(pub_clock(game, 1, 0x94dc6499), 50)  # England's 30 cannot lower 50
         panel.speech(game, LUTHMILLA, 'Ein furchtbares Land')
-        panel.menu(game, LUTHMILLA, ('... Polen?', POLICE, BYE))
+        panel.menu(game, LUTHMILLA, ('Erzählen Sie mir etwas über Polen!', POLICE, BYE))
         taps(game, 'A')
-        met(pub_clock(game, 1, 0xb4bd1ff0), 100)
+        met(pub_clock(game, 1, 0x94dc6499), 100)
         panel.speech(game, LUTHMILLA, 'Zugegeben: In Polen')
-        panel.menu(game, LUTHMILLA, ('... Bierut ...?!', POLICE, BYE))
+        panel.menu(game, LUTHMILLA, ('Erzählen Sie mir etwas über Bierut!', POLICE, BYE))
         taps(game, 'A')
-        met(pub_clock(game, 1, 0xb4bd1ff0), 200)
+        met(pub_clock(game, 1, 0x94dc6499), 200)
         panel.speech(game, LUTHMILLA, 'Bierut ist einer', backtrack=True)
         panel.menu(game, LUTHMILLA, (POLICE, BYE))
     taps(game, 'UA')  # Bis bald.
-    met(pub_clock(game, 8, 0x5114d8c6), 200 if branch == 'offer' else 50)
-    panel.pub(game, '22:31')
+    met(pub_clock(game, 8, 0x9377b91a), 200 if branch == 'offer' else 50)
+    panel.pub(game, '22:41')
 
 
 def sold(data, symbols, sympathy=200):
@@ -221,15 +231,18 @@ def sold(data, symbols, sympathy=200):
 
 
 def visit(game, panel, symbols, branch):
+    hotel = gx.campaign(game)
     look(game, panel, symbols)
     talk(game, panel, branch)
     # Walk back from the pub. Charge +15, +8, +3; payment only on room entry.
-    for elapsed, rng in ((23, 0x8a4a8c15), (31, 0x5fb964c9)):
+    for elapsed, rng in ((23, 0xcc01d603), (31, 0xdb852220)):
         taps(game, 'A')
         data = pub_clock(game, elapsed, rng)
         check(inventory(data) == {9618: 1300} and data[856] & 2, 'early sale')
     taps(game, 'A')
-    data = pub_clock(game, 34, 0x759f25be)
+    data = pub_clock(game, 34, 0x3ffda2a1)
+    # Room, reception, room, Holland, pub, Holland, reception.
+    history(hotel, data, 1, 50, 1, 53, 2, 53, 50)
     if branch == 'cancel':
         unsold(data)
         check(data[510:512] == bytes([2, 75]), 'cancellation changed offers or popularity')
@@ -300,8 +313,10 @@ def offer(game, symbols, panel, accept):
     check(not inventory(data) and data[842] & 64 and not any(data[752:756]), 'kiosk checkpoint')
     tools, cars = struct.unpack_from('>2I', data, 270)
     check(tools & (1 << (9510-9501)) and cars == 1 << (15-1), 'crowbar and Fiat 1940')
+    kiosk = data
     taps(game, 'DAADA4D2A')  # London erkunden, Holland Street, Dan's free taxi to Highgate
     data = clock(game, 949, 0x253d73f8)
+    history(kiosk, data, 1, 53, 55, 6)  # Room, Holland, free ride, taxi.
     check([p for p, loc in residents(data, symbols) if loc == 22] == [9831], 'Highgate')
     check(data[400:402] == bytes([60, 1]) and data[510:512] == bytes([1, 60]), 'before offer')
     taps(game, 'Y')
@@ -364,24 +379,24 @@ def taxi_home(game, panel, pickup):
 
 
 def closed_door(game, panel):
-    """From the grave's survey row, try Baker Street on the way home."""
+    """From the grave's observation row, try Baker Street on the way home."""
     taps(game, 'DADA')  # Highgate -> taxi, still pointing at Highgate
-    clock(game, 1161, 0x661d23f7)
+    clock(game, 1146, 0xb7367b37, day=712898)
     taps(game, 'DA')
-    before = clock(game, 1181, 0x00e8b53e)
+    before = clock(game, 1166, 0x914f3014, day=712898)
     panel.capture(game, 'Baker Street after closing')
     panel.heading('221 B Baker Street')
-    panel.text(256, 145, '19:41', panel.paper, 6)
-    panel.text(46, 202, 'Geschlossen', panel.gold, 6)
+    panel.text(256, 145, '19:26', panel.paper, 6)
+    panel.text(46, 198, 'Geschlossen', panel.gold, 6)
     bottom = game.screen()[-320*80*game.pixel_size:]
     for key in 'AB':
         taps(game, key)
         gx.same_campaign(before, gx.campaign(game), f'closed door: {key}')
         check(game.screen().endswith(bottom), f'left Baker Street with {key}')
     taps(game, 'DA')  # 14 minutes back to the taxi
-    clock(game, 1195, 0x8f834635)
+    clock(game, 1180, 0xbdba886b, day=712898)
     taxi_home(game, panel, '221 B Baker Street')
-    clock(game, 1226, 0xd2a9d2e1)
+    clock(game, 1211, 0xad61aef0, day=712898)
 
 
 def check_offer(core, rom, symbols, hz, accept):
@@ -397,6 +412,7 @@ def check_offer(core, rom, symbols, hz, accept):
         clock(game, 961, 0x40c483eb)
         taxi_home(game, panel, 'Highgate')
         data = clock(game, 992, 0x6f0cadba)
+        history(before, data, 20, 6, 53, 50)  # Highgate, taxi, Holland, reception.
         code = gx.password(game)
         check(len(code) == (121 if accept else 122), f'{branch} password length')
         taps(game, 'B')
@@ -406,8 +422,7 @@ def check_offer(core, rom, symbols, hz, accept):
         gx.same_campaign(data, gx.campaign(game), f'{branch}: Lucas cold restore')
         panel = Screen(title)
         taps(game, 'DAADAD2AA')  # return by taxi to Highgate and walk to the grave
-        taps(game, 'UABAB')  # two surveys on site
-        check(clock(game, 1155, 0x1ad453b5)[752:756] == bytes([255, 10, 1, 0]), 'grave survey')
+        observe_target(game, 509006)
         closed_door(game, panel)
         taps(game, 'UAR4SA3')  # select the grave, Fiat, open driver list
         panel.capture(game, f'{branch}: driver list')
@@ -440,17 +455,17 @@ def heist(game, symbols, panel):
             game.symbols[fields[2].split('.')[0]] = int(fields[0], 16) & 65535
         if len(fields) == 3 and fields[1] == 'b' and fields[2].startswith('report.'):
             game.symbols['report'] = int(fields[0], 16) & 65535
-    offer(game, symbols, panel, True)
+    highgate = offer(game, symbols, panel, True)
     taps(game, 'A')  # cemetery -> grave
     clock(game, 961, 0x40c483eb)
-    taps(game, 'UAB')
-    check(clock(game, 1021, 0xdc6c5986)[752:756] == bytes([128, 5, 1, 0]), 'survey 1')
-    taps(game, 'AB')
-    check(clock(game, 1081, 0xa7df41df)[752:756] == bytes([255, 10, 1, 0]), 'survey 2')
+    observe_target(game, 509006)
+    watch = clock(game, 1140, 0x90989730, day=712898)
+    check(watch[752:756] == bytes([255, 255, 1, 0]), 'grave observation')
     taps(game, 'DADA')  # grave -> Highgate -> taxi
-    clock(game, 1087, 0xbf49589a)
+    clock(game, 1146, 0xb33a09f8, day=712898)
     taxi_home(game, panel, 'Highgate')
-    clock(game, 1118, 0x28d3a30e)
+    home = clock(game, 1177, 0xeda9c751, day=712898)
+    history(highgate, home, 20, 21, 20, 6, 53, 50)  # Highgate, grave and return.
     taps(game, 'UAR4')  # Objekt planen -> Karl Marx's grave
     taps(game, 'SA4')  # car, Fiat Topolino 1940, driver, Lucas
     panel.capture(game, 'organization')
@@ -460,14 +475,14 @@ def heist(game, symbols, panel):
     driver.text(250, 166, '48%', panel.gold, 6)
     panel.text(250, 193, '52%', panel.gold, 6)  # Matt's preview; settlement pays 53%.
     taps(game, 'S')
-    data = clock(game, 1118, 0x28d3a30e)
+    data = clock(game, 1177, 0xeda9c751, day=712898)
     check(data[400:402] == bytes([60, 14]) and data[510:512] == bytes([2, 75]), 'preview changed crew')
     check(struct.unpack_from('>I', gx.ram_bytes(game, 'mission', 4))[0] == 509006, 'mission')
     plan(game)
     game.tap('start', 'start')
     gx.same_campaign(data, gx.campaign(game), 'editing, review and confirmation prompt')
     game.tap('a')
-    committed = clock(game, 911, 0x77a6ca91, day=712916)
+    committed = clock(game, 970, 0x52c9e496, day=712917)
     check(world(game)[0][0] == 0 and not inventory(committed),
           'expected 27,153 minutes charged before tick 1, without loot')
     for _ in range(200):
@@ -480,8 +495,9 @@ def heist(game, symbols, panel):
     check(actors[0][5:10] == (28, 0, 0, 100, 232) and
           actors[1][5:10] == (682, 115, 321, 100, 232) and actors[2][16] == 2,
           f'walk/wait/work, car or guard: {actors}')
-    settled = clock(game, 991, 0xb10918ec, day=712916)
+    settled = clock(game, 1059, 0x568163cc, day=712917)
     check(settled[862:866] == bytes([2, 1, 0, 0]), 'police settlement')
+    history(home, settled, 1, 63)  # The room and Fahndung finish once.
     report = gx.ram_bytes(game, 'report', 26)
     check(int.from_bytes(report[:4], 'big') == 373 and report[22:26] == bytes([2, 0, 0, 90]),
           'expected 373 seconds, escaped, nobody caught, Fiat retained with strike 90')
@@ -493,11 +509,12 @@ def heist(game, symbols, panel):
     panel.text(166, 178, 'Auto', panel.paper, 6)
     panel.text(46, 188, MATT, panel.paper, 6)
     panel.text(46, 198, LUCAS, panel.paper, 6)
-    for row, value in enumerate(('1300', '53', '90', '1', '191')):
+    for row, value in enumerate(('1300', '53', '90', '1', '155')):
         panel.text(202, 158 + row * 10, value, panel.gold, 6)
     print(f'{game.hz} Hz: 1119 ticks, no alarm, guard KO, both at (100,232)')
     taps(game, 'A7')
-    saved = clock(game, 1010, 0x2704ae69, day=712916)
+    saved = clock(game, 1078, 0xacd09309, day=712917)
+    history(home, saved, 1, 67)  # The second milestone resets Fahndung.
     unsold(saved)
     check(saved[400:402] == bytes([72, 7]) and joined(saved) == [9801],
           'Lucas should be known and available for another offer after settlement')
@@ -572,7 +589,7 @@ def run(core, rom, symbols, hz):
     with console(core, rom, symbols, hz) as (game, title):
         code = heist(game, symbols, Screen(title))
         saved = gx.campaign(game)
-        print(f'{hz} Hz: 16:50, share 53%, wallet £110, loot {inventory(saved)}, '
+        print(f'{hz} Hz: 17:58, share 53%, wallet £110, loot {inventory(saved)}, '
               f'{len(code)} password characters')
         check(code == GRAVE_PASSWORD, 'unexpected grave password')
         check_display(game, title, code)
@@ -592,7 +609,7 @@ def run(core, rom, symbols, hz):
         gx.same_campaign(saved, gx.campaign(game), 'offer: unsold restore')
         paid = visit(game, panel, symbols, 'offer')
         after = gx.password(game)
-        check(len(after) == 148, f'sold password length: {len(after)}')
+        check(len(after) == 152, f'sold password length: {len(after)}')
         check_display(game, title, after)
         taps(game, 'B')
         check(game.screen() == title, 'sale: back to title')
@@ -601,16 +618,17 @@ def run(core, rom, symbols, hz):
         gx.same_campaign(paid, gx.campaign(game), 'sale cold restore')
         sold(gx.campaign(game), symbols)
         taps(game, 'DADAA')  # room -> hotel -> room (+10, +3)
-        again = pub_clock(game, 47, 0x91117eac)
+        again = pub_clock(game, 47, 0xb28ef26d)
+        history(paid, again, 1, 50)  # Only the room and reception again.
         sold(again, symbols)
         panel = Screen(title)
         panel.capture(game, 'second room visit')
         panel.heading('Hotelzimmer')
-        panel.text(256, 145, '23:10', panel.paper, 6)
+        panel.text(256, 145, '23:20', panel.paper, 6)
         check_wallet(game, panel, symbols)
         check(game.screen() == title, 'room to title')
     print(f'{hz} Hz: Look, cancel, greeting-only sale, police, England, Polen, Bierut, '
-          f'£2000 gross/£1060 net at 22:57, cold restores ({len(code)}/{len(after)}), no duplicate OK')
+          f'£2000 gross/£1060 net at 23:07, cold restores ({len(code)}/{len(after)}), history and no duplicate OK')
     return refused, accepted, saved, paid, again
 
 

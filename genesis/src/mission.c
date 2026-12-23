@@ -8,6 +8,10 @@ static int eligible(const Campaign *c, const CampaignCrew *crew)
     if (!forced)
         return crew->building != CAMPAIGN_TOWER && crew->building != CAMPAIGN_STARFORD &&
                !crew->mandatoryPlan && campaignCheck(c, crew->building, crew->car, crew->driver) == CAMPAIGN_READY;
+    // tcDoneSouthhampton calls plPlaner directly, even at zero knowledge.
+    // Require Briggs's assignment; use the actual knowledge for tool times.
+    const CampaignBuilding *target = campaignBuilding(c, forced->building);
+    if (!target->has || target->completed) return 0;
     for (unsigned i = 0; i < CREW_BURGLARS; ++i)
         if (crew->people[i] != forced->people[i]) return 0;
     return crew->building == forced->building && crew->mandatoryPlan == forced->mandatoryPlan &&

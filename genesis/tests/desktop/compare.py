@@ -114,7 +114,8 @@ def compare(job, rows):
         if crown:
             # Controller checkpoints in crown.c/crown.py, plus guard and
             # countdown values read from the finished job in GX.
-            expected.update(floor=[[756, 508042], [2114, 508043], [5117, 508042], [5330, 508041]],
+            expected.update(floor=[[756, 508042], [1976, 508043], [5117, 508042], [5330, 508041]],
+                            panel=[[848, 2], [998, 66], [1013, 64]],
                             pickup=[[4890, 508043, 292, 54]], security=[job['security']],
                             vault=[[1, 1, 1]])
         expected['say'].extend(['ST_25_OLD_0' if crown else 'ST_25O_OLD_0',
@@ -140,8 +141,8 @@ def main(args):
     if args.crown:
         jobs = capture['jobs']
         if (len(jobs) != 1 or jobs[0]['building'] != TOWER or 'security' not in jobs[0]
-                or jobs[0]['knowledge'] != 0 or jobs[0]['loot'] != {'9633': 850000}):
-            raise ValueError('expected unsurveyed Crown route')
+                or jobs[0]['knowledge'] != 255 or jobs[0]['loot'] != {'9633': 850000}):
+            raise ValueError('expected Crown route after a full watch')
     elif [job['building'] for job in capture['jobs']] != list(NAMES):
         raise ValueError('incomplete or unexpected GX route')
     seed = args.seed if args.seed is not None else (3 if args.crown else 1)

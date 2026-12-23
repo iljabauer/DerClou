@@ -35,6 +35,7 @@ unsigned short nextFrame(void)
     if (taps)
     {
         char key = *taps++;
+        if (key == 'C') return PAD_C;
         assert(key == 'A' || key == 'B' || key == 'D');
         return key == 'D' ? PAD_DOWN : key == 'B' ? PAD_B : PAD_A;
     }
@@ -552,31 +553,44 @@ static void forced(Campaign *c, int romance)
     assert(narrativeCount(&c->history, 41418752) == !romance);
     assert(narrativeCount(&c->history, 44040192) == romance);
     Campaign visit = *c;
+    const CampaignBuilding *tower = campaignBuilding(&visit, CAMPAIGN_TOWER);
+    assert(tower->has && !tower->completed && !tower->strike && tower->exactlyness == (romance ? 175 : 0));
+    // Same starting time and generator as the V1 Southampton password.
+    // Arrive at 02:14; B on the first patrol also dismisses the second.
+    // Both award four points before the search ends at 02:40.
+    visit.day = 713521;
+    visit.minute = 771;
+    visit.rng = CAMPAIGN_INITIAL_RNG;
+    Campaign start = visit;
+    for (unsigned completed = 0; completed <= 1; ++completed)
+    {
+        Campaign invalid = start;
+        invalid.buildings[18].has = completed;
+        invalid.buildings[18].completed = completed;
+        visit = invalid;
+        chaptersObserveTower(&visit);
+        assert(!memcmp(&visit, &invalid, sizeof visit));
+    }
+    visit = start;
     for (unsigned i = 0; i < 2; ++i)
     {
-        uint32_t start = visit.day * 1440 + visit.minute;
-        uint32_t rng = visit.rng;
-        unsigned minutes = 1180 + gameDraw(&rng, 270);
-        for (unsigned j = 0; j < 4; ++j) gameDraw(&rng, 57); // outward and survey
-        minutes += gameDraw(&rng, 270);
-        for (unsigned j = 0; j < 2; ++j) gameDraw(&rng, 57); // return journey
-        chaptersTowerSurvey(&visit, 0);
-        uint32_t elapsed = visit.day * 1440 + visit.minute - start;
-        assert(elapsed == minutes && visit.rng == rng);
-        assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->strike == 5 * (i+1));
-        assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness == (romance || i ? 255 : 128));
+        taps = "BA";
+        chaptersObserveTower(&visit);
+        assert(!*taps && scenes[47]);
+        taps = 0;
+        assert(visit.day == 713522 + i && visit.minute == (i ? 931 : 988));
+        assert(visit.rng == (i ? 0xf0cba129UL : 0x6032c036UL));
+        assert(tower->strike == (i ? 7 : 3) && tower->exactlyness == (romance ? 175 : 0) + 8 * (i + 1));
+        assert(narrativeCount(&visit.history, londonSceneId(47)) == i + 1);
+        assert(narrativeCount(&visit.history, londonSceneId(63)) == i + 1);
         checkpoint(&visit);
     }
-    visit = *c;
-    uint32_t start = visit.day * 1440 + visit.minute;
-    taps = "BA"; // end the timed visit, acknowledge its summary
-    chaptersTowerSurvey(&visit, 1);
-    assert(!*taps && scenes[47]);
+    visit = start;
+    taps = "CAA";
+    chaptersObserveTower(&visit);
+    assert(!*taps && visit.day == 713523 && visit.minute == 759 && visit.rng == 0x3e3b33c7UL);
     taps = 0;
-    uint32_t elapsed = visit.day * 1440 + visit.minute - start;
-    assert(elapsed >= 1120 && elapsed < 1658 + 1440);
-    assert(campaignBuilding(&visit, CAMPAIGN_TOWER)->exactlyness >
-           campaignBuilding(c, CAMPAIGN_TOWER)->exactlyness);
+    assert(tower->exactlyness == 255 && tower->strike == 219);
     checkpoint(&visit);
     Campaign crown = *c;
     campaignRetain(&crown, CAMPAIGN_CROWN, 500000);
@@ -595,8 +609,7 @@ static void forced(Campaign *c, int romance)
     assert(shown > before && scenes[25] && scenes[66] && campaignForced(c)->mandatoryPlan);
     checkpoint(c);
     Campaign failed = *c;
-    chaptersTowerSurvey(&failed, 0);
-    chaptersTowerSurvey(&failed, 1);
+    chaptersObserveTower(&failed);
     assert(!memcmp(&failed, c, sizeof failed));
     assert(campaignFinal(&failed, CAMPAIGN_STARFORD, POLICE_ESCAPED, 0));
     before = shown;

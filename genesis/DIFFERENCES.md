@@ -157,6 +157,12 @@ and [information](src/information.c).
 
 ## Reconnaissance and maps
 
+**Six-button update (D-1):** The one-hour visit described below is gone.
+Use **Beobachten** outside the target or in the Tower menu. Ordinary jobs
+require 128 knowledge. The assigned Tower plan opens at zero knowledge.
+A Tower visit charges both trips and the seven- and five-minute scene
+departures. See the [observation tests](tests/observation_gx.py).
+
 - **Beobachten** follows the original schedules. SDL's timed bubbles become
   a three-entry log that waits for input. A advances, B requests a stop,
   C completes the watch. The first search can still run to a scheduled

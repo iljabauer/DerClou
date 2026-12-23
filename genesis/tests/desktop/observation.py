@@ -29,7 +29,9 @@ def compare(lines):
                 cases += 1
                 events += int(fields[5])
                 draws += int(fields[6])
-    if cases != 112 or b'done 26' not in lines:
+    if (cases != 117 or b'done 26' not in lines or
+            sum(row.startswith(b'Planning ') for row in lines) != 4 or
+            b'Tower: direct plan, watch and return to Southampton matched' not in lines):
         raise RuntimeError('incomplete desktop observation run')
     print(f'Observation: {cases} cases, {events} events and {draws} strike draws matched')
 

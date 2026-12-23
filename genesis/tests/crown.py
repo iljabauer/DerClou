@@ -14,6 +14,7 @@ import sys
 import cartridge as gx
 from cartridge import check
 from longplay import Finale, V1_SOUTHAMPTON, checkpoint, console, world_offset
+from observation_ui import watch_tower
 
 sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
 try:
@@ -22,7 +23,7 @@ finally:
     sys.path.pop(0)
 
 
-# V1 after longplay.continuing_jobs, before surveying the Tower.
+# V1 after job nine, before observing the Tower.
 SOUTHAMPTON = 'DSMCAB5GVYBZJCSPSGTFL23BEDCN659999UEQJTEJAGLCJBZCGEYT4A9JUAFEYAWJB9634ZSEM'
 
 
@@ -56,7 +57,7 @@ def tower(game, world):
             action = struct.unpack_from('>BxHIII12xHH', actor)
             check(action == (6, 9, 450163, 9633, 508043, 292, 54),
                   f'expected Matt taking the Crown from its case, got {action}')
-        if tick in (874, 5551, 4890, 5603):
+        if tick in (862, 5551, 4890, 5603):
             print(f'{game.hz} Hz: Tower slot {slot} tick {tick}', flush=True)
     plan.replay(5604, 0, 0, [(104, 232)] * 4 + [(57, 120), (115, 126)])
     guards = ram(game, world + 4 + 4 * 42, 2 * 42)
@@ -129,14 +130,21 @@ def run(core, rom, symbols, hz):
         checkpoint(game, 9, V1_SOUTHAMPTON)
         before = gx.campaign(game)
         check(before[800:804] == bytes([0, 0, 1, 0]) and not before[870]
-              and not any(before[656:660]), 'expected unsurveyed Tower without Crown')
+              and not any(before[656:660]), 'expected unknown Tower without Crown')
+        check(watch_tower(game) == (713523, 759, 255, 219, 1, 0), 'unexpected Tower watch')
+        before = gx.campaign(game)
+        observed = gx.password(game)
+        game.tap('b', wait=55)
+        gx.enter(game, observed)
+        gx.same_campaign(before, gx.campaign(game), 'Tower watch restore')
         tower(game, world)
         escape(game, symbols)
         after = gx.campaign(game)
         expected = before[524:656] + struct.pack('>I', 850000) + before[660:720]
         check(after[524:720] == expected, 'expected only the £850000 Crown added to inventory')
         # tcDoneMafia advances 420 minutes, then SouthHampton charges seven.
-        check(struct.unpack_from('>IH', after, 720) == (713521, 1198), 'wrong post-Tower clock')
+        check(struct.unpack_from('>IH', after, 720) == (713523, 1186), 'wrong post-Tower clock')
+        check(after[800:803] == before[800:803], 'Tower settlement changed knowledge or strike')
         check(after[864:866] == bytes([4, 0]) and after[870] == 1
               and after[803:808] == bytes([1, 255, 0, 1, 0]), 'Starford not unlocked with jewels')
         briefing(game, rom, symbols, gx.PanelStyle(title).paper)

@@ -53,7 +53,11 @@ static Trace start(Campaign *c, uint32_t id, uint16_t minute, unsigned stop)
 {
     *c = (Campaign){.minute = minute, .day = 712897, .rng = CAMPAIGN_INITIAL_RNG};
     memset(c->taxi, 255, sizeof c->taxi);
-    if (id == CAMPAIGN_TOWER) c->phase = CAMPAIGN_TOWER_JOB;
+    if (id == CAMPAIGN_TOWER)
+    {
+        c->phase = CAMPAIGN_TOWER_JOB;
+        c->buildings[18].has = 1;
+    }
     return (Trace){.campaign = c, .info = campaignBuilding(c, id), .stop = stop};
 }
 
@@ -76,6 +80,10 @@ static void unavailable(void)
     assert(!observeBuilding(&c, EMMA, show, draw, &t));
     assert(!t.draws && !t.count && !t.info->has && c.minute == 330);
     assert(c.rng == CAMPAIGN_INITIAL_RNG);
+    t = start(&c, CAMPAIGN_TOWER, 160, 1);
+    c.buildings[18].has = 0;
+    assert(!observeBuilding(&c, CAMPAIGN_TOWER, show, draw, &t));
+    assert(!t.draws && !t.count && !t.info->has && c.minute == 160);
 }
 
 static void cancellation(void)
@@ -158,11 +166,30 @@ static void fullDay(void)
     }
 }
 
+static void threshold(void)
+{
+    // The jeweller pays eight points per report. Hit the exact boundary
+    // from a fresh file with a car and driver available.
+    const uint32_t jeweller = 509002;
+    for (unsigned stop = 15; stop <= 16; ++stop)
+    {
+        Campaign c;
+        Trace t = start(&c, jeweller, 450, stop);
+        marketSet(&c.shop.owned, 15, 1);
+        assert(!t.info->has && !t.info->exactlyness);
+        assert(observeBuilding(&c, jeweller, show, draw, &t) == 1);
+        assert(t.count == stop && t.info->exactlyness == stop * 8);
+        assert(campaignCheck(&c, jeweller, 15, 9802) ==
+               (stop == 16 ? CAMPAIGN_READY : CAMPAIGN_NO_KNOWLEDGE));
+    }
+}
+
 int main(void)
 {
     unavailable();
     cancellation();
     fullDay();
+    threshold();
     Campaign c;
     Trace t = start(&c, EMMA, 330, 0);
     Campaign repeat = c;

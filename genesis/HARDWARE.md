@@ -86,7 +86,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    expect an error. B deletes it. Correct it and press Start. Verify £107,
    one burglary, the crowbar, Fiat and the same password. Hire Justin
    again by telephone, redialling if busy.
-   Survey Tante Emma and choose the Fiat and Justin. Enter `R3 CACDA CX`.
+   At Tante Emma choose **Beobachten**, finish with C and return home.
+   Choose the Fiat and Justin. Enter `R3 CACDA CX`.
    Check that the hotel password excludes the draft. Reopen the plan
    with the recalled car and crew. Justin should have a one-second wait
    and Matt three steps right. Cancel discard with `CYB`, then leave
@@ -116,16 +117,22 @@ use this earlier B6 checkpoint (£110 at 15:01):
    3-minute waits. Press Start twice, A and hold C. Expect Matt's warning while
    watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
    flight dialogue at 12:05. Listen for the siren. A continues to the
-   Starford briefing. See [the emulator route](tests/lookout.py).
+    Starford briefing. See [the emulator route](tests/lookout.py).
+   Separately, load the [Crown checkpoint](tests/crown.py). Confirm you
+   can plan at zero knowledge. Reload and select **Tower beobachten**.
+   Press C to finish the watch and A twice to return. Check knowledge
+   255, suspicion 219 and 12:39 after the return trip. Save, power off
+   and restore the watched Tower before planning.
 7. Restore B6. Select **London erkunden** and press Start.
    From the hotel room press A, Down, A for a taxi, advance
    Dan's three pages, then Down ×4, A for Tante Emma. Check 15:49.
-   Press Up, A to survey, B to close the map, then Down, A, A to enter
-   and leave. Check 17:01. Press C twice: at 19:01 expect **Geschlossen**.
+   Press Up, A for **Beobachten**. At Bobby's 15:50 report press B, A.
+   Check 15:51 and 10 knowledge. Press Down, A, A to enter and leave.
+   Check 16:03. Press C twice: at 18:03 expect **Geschlossen**.
    A should leave the menu and clock
    unchanged. B stays outside. Take the taxi to Holland Street and
-   walk home (`DA R2UA AAB`). At 19:37 verify the password
-   `GJAE WPHJ 2QFA KAAP NUNC 2AAA AAAA XDUS AWAA ASAA AAAJ AAAA K3GJ 5WV6 NK8A EBKF 2AS6 AAXM 2SMR HLDR DDFZ DTE6 UBPX JL6V E2JT EFXE PLYP LFRA 5KWU QD2P C`
+   walk home (`DA R2UA AAB`). At 18:39 verify the password
+   `GJAH G6VB UCFA KAAP NUNC 2AAA AAAA XDUS AWAA ASAA AAAJ AAAA K2Z2 5WV6 NK8A EBKF 2AS2 LAKM 2SMQ J4DG GQFX BWSE 4S28 8ZC5 PQKT PLW2 7VLT M2GS DKWU QD2K Z`
    and restore it on the other console.
 8. Restore the Southampton checkpoint from step 6. Give Matt one 30-second
    wait. Press Start twice, A and then Up. Check **Funken an alle** and a frozen
@@ -134,8 +141,9 @@ use this earlier B6 checkpoint (£110 at 15:01):
    calls went out before 00:05, expect two calls and mood 158 → 140 at
     00:05. Check the recipient, long message and bottom row for clipping.
 9. Restore B6. Press `DA`, tap C 23 times in the room, then use
-   `ADA4 D4A U2A` to start observing Tante Emma at 14:49. Check
-   the patrol at 15:14. A advances to Bobby at 15:50. Press C to finish,
+   `ADA4 D4A UA` to start observing Tante Emma at 14:49. Check
+   the patrol at 15:14. A advances to Bobby at 15:50. Press A and Start.
+   Check 17:17, 16:16 and 15:50 in newest-first order. Press C to finish,
    A twice to close the reports and `UA R2UA AAB` to go home. Expect
    `GJAE N3EN 9KFA KAAP NUNB AAAA AAAF J6WA FAAA EAAA AACA AAAC X7WG 7E9D CRSB ALKQ AEH9 98L8 EC5L 8SU3 M5TM KEEH LWTK TLFB GQGS PY5G E77J BT66 4PEV S8A8 Y`.
    Restore it after a cold boot.
@@ -187,23 +195,24 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Walk home (`A3B`). At 00:56 press C to copy the V3 password. Restore it after power off.
 16. Play the [Lucas route](tests/desktop/README.md#looking-around-talking-and-selling-marxs-bones)
     or restore the [Highgate checkpoint](tests/grave.py):
-    `GSBS EVSK MVKF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA KV8J P4K8 GE4S FKNC UMSC UJFC SSD9 3M2S ZW8U AY7R L2XW HH8Q KCXM 228H CK3F A5LN VBPK DN4W SPAG VKE6 HS4L`.
-    At 16:50 press `DA`, tap C five times, then `DAA AD4A`. At Fat Man's,
-    press `XB` twice. At 22:23 use X to read **Umgebung** and
-    **Leute → Luthmilla Nervesaw** (second row). Leave **Umsehen** at
-    22:24. Press Y, choose Luthmilla and ask about the police, England,
+    `GSBS GYPB E2KF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA K6G2 P4K8 GE4S FKNC UMSC UJFC TGR9 94AR 9FRC C8V4 JC5K 9DW4 6YQZ U4EQ 4PBF LXXH ELZS UNEL 22VJ FYL8 YPEV S8AA U`.
+    The final U is on page two. At 17:58 press `DA`, tap C four times,
+    then `XB DAA XB AD4A`. At Fat Man's, press `XB` twice.
+    At 22:33 use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**
+    (fourth row). Leave **Umsehen** at 22:34. Press Y, choose Luthmilla
+    and ask about the police, England,
     **Polen** and Bierut in order. Check that B on page two of the offer
-    goes back one page. Leave with **Bis bald.** at 22:31.
-    Take the first exit three times to reach the room at 22:57. Check
+    goes back one page. Leave with **Bis bald.** at 22:41.
+    Take the first exit three times to reach the room at 23:07. Check
     the sale dialogue, £1,170 balance and empty inventory. Copy the
-    password, reboot and press `DADAA`. At 23:10 check for duplicate payment.
+    password, reboot and press `DADAA`. At 23:20 check for duplicate payment.
 17. From B6 at 15:01, press Down, A.
     Press Z in the room. Advance with A, check both pages with Right and
     Left, then choose Justin White. Check the busy message at 15:05.
     Redial immediately. At 15:09 ask about a job for two and accept 38%.
     Leave the conversation and the room with B twice. Read the password,
-    cold boot, restore and verify Justin is the only driver after two
-    surveys of Tante Emma. Repeat from 15:01, declining the first quote.
+    cold boot, restore and verify Justin is the only driver after a full
+    watch at Tante Emma. Repeat from 15:01, declining the first quote.
     Check that she is unavailable until you agree to a subsequent offer.
     Calling Herbert Briggs should give no answer.
 18. Restore B6. Press Down, A twice, Down, A four times,
@@ -234,7 +243,7 @@ Controller:
 4. Hotel, invalid entry, cold restore and other region's code:
 5. Atlas, Starford and credits:
 6. Tower warning, alarm, flight and briefing:
-7. Street travel, taxi, survey, closing time and restore:
+7. Street travel, taxi, observation, closing time and restore:
 8. Live radio pause, cancel, recipient, calls and mood:
 9. Timed observation, full knowledge password, register and exit time:
 10. Building information, page changes, time and return to street:

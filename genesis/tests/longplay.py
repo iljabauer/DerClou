@@ -39,30 +39,30 @@ class Job(NamedTuple):
         return tuple(data[728 + 4 * index:732 + 4 * index])
 
 
-# Two surveys each. Keep the crowbar and Fiat; the agent's advance after job
+# Observe each target to full knowledge. The agent's advance after job
 # eight pays for the mandatory Jaguar without a single further dealer visit.
 JOBS = (
     # Pink Villa
     Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712935, 1173, 62, 107, 9608, 20, 0xd83f8ee8),
+        7, 712937, 1087, 62, 107, 9608, 20, 0x95cb62aa),
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712955, 1301, 62, 107, 9602, 439, 0xe130b566),
+        7, 712958, 1118, 62, 107, 9602, 439, 0x0d2e79bc),
     # 221 B Baker Street
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712975, 565, 62, 107, 9611, 10, 0xbcddce09),
+        5, 712980, 565, 62, 107, 9611, 10, 0xcf5e8dc9),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712994, 646, 63, 107, 9602, 440, 0x62989039),
+        1, 713000, 569, 63, 107, 9602, 440, 0xe1223deb),
     # Downing Street 10
     Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 713013, 734, 63, 107, 9600, 50, 0x8b736576),
+        1, 713020, 624, 63, 107, 9600, 50, 0x673caf7e),
     # Victoria & Albert Museum
     Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 713032, 822, 63, 15107, 9607, 1000, 0x0540d4af),
+        5, 713040, 616, 63, 15107, 9607, 1000, 0x7ff246de),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        37, 713528, 842, 25, 4757, 9606, 150, 0x88dd1452),
+        38, 713538, 1011, 25, 4757, 9606, 150, 0x07238579),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -92,7 +92,7 @@ def streets(game, code, title, *, trip='both'):
 
     # Taxi to Watling Street. Inside Mary's shop C cannot wait and
     # B closes Handel without leaving the shop.
-    if trip != 'survey':
+    if trip != 'emma':
         gx.enter(game, code)
         press('DAADA4RD2AD2A')  # first taxi includes Dan's free ticket
         clock(957, 0x844f01b8)
@@ -110,36 +110,36 @@ def streets(game, code, title, *, trip='both'):
     gx.enter(game, code)
     press('DAADA4D4A')
     clock(949, 0x253d73f8)
-    press('UABDAA')  # survey, enter, leave
-    clock(1021, 0xa8d9c11b)
+    press('UABADAA')  # stop at Bobby's first report, enter, leave
+    clock(963, 0x8821ea57)
     press('C2')  # past the 18:00 closing time
     closed = game.screen()[-320*80*game.pixel_size:]
     press('A')
-    clock(1141, 0xf9266640)
+    clock(1083, 0x75316ffa)
     gx.check(game.screen().endswith(closed), 'Tante Emma let Matt in after closing')
     press('B')
     gx.check(game.screen().endswith(closed), 'B left the closed shop facade')
     home_from_emma(game, 'DA')
-    clock(1177, 0x28d3a30e)
+    clock(1119, 0xcdc98642)
     before = gx.campaign(game)
     gx.check(struct.unpack_from('>H', before, 55 * 2)[0] == 1, 'missing free ticket')
-    survey = gx.password(game)
+    observed = gx.password(game)
     press('B')
-    gx.check(game.screen() == title, 'street survey did not return to title')
-    gx.check(before[732:736] == bytes([128, 5, 1, 0]), 'missing street survey')
-    if trip == 'survey':  # BlastEm checks the entire campaign in a fresh process.
-        return survey
-    gx.enter(game, survey)
-    clock(1177, 0x28d3a30e)
+    gx.check(game.screen() == title, 'street observation did not return to title')
+    gx.check(before[732:736] == bytes([10, 2, 1, 0]), 'missing street observation')
+    if trip == 'emma':  # BlastEm checks the entire campaign in a fresh process.
+        return observed
+    gx.enter(game, observed)
+    clock(1119, 0xcdc98642)
     gx.check(gx.campaign(game) == before, 'street checkpoint changed on restore')
-    gx.check(gx.campaign(game)[732:736] == bytes([128, 5, 1, 0]), 'lost street survey')
     press('B')
-    gx.check(game.screen() == title, 'street survey did not return to title')
-    print(f'{game.hz} Hz: London exits, taxi, survey, closing time and password OK', flush=True)
-    return survey
+    gx.check(game.screen() == title, 'street observation did not return to title')
+    print(f'{game.hz} Hz: London exits, taxi, observation, closing time and password OK', flush=True)
+    return observed
 
 
-def checkpoint(game, number, job):
+def checkpoint(game, number, job, *, strike=10):
+    # Historical V1 passwords reconstruct completed buildings at strike 10.
     data = gx.campaign(game)
     phase = 3 if number == 9 else 0  # CAMPAIGN_TOWER_JOB / CAMPAIGN_LONDON
     state = (struct.unpack_from('>IH', data, 720), tuple(data[861:866]),
@@ -147,7 +147,7 @@ def checkpoint(game, number, job):
              struct.unpack_from('>I', data, 524 + 4 * (job.loot - 9600))[0],
              job.building_state(data))
     expected = ((job.day, job.minute), (job.share, number, number, phase, 0),
-                job.money, job.retained, (255, 10, 0, 1))
+                job.money, job.retained, (255, strike, 0, 1))
     gx.check(state == expected,
              f'job {number} ({job.building}): expected {expected}, got {state}')
 
@@ -208,18 +208,23 @@ def commit(game, *, forced=False):
 
 def start_job(game, number, job):
     from phone_ui import rehire
+    from observation_ui import observe_target
     rehire(game)
     taps(game, 'DAADA')  # room → Holland Street → taxi
     if number == 9:
         buy_jaguar(game)
-    taps(game, job.taxi + 'AUABABU2A')  # two one-hour visits, then hail a taxi
+    taps(game, job.taxi + 'A')
+    strike = observe_target(game, job.building)
+    taps(game, 'UA')  # Beobachten → taxi
     taps(game, 'R4UAA')  # last page → Holland Street → lobby
     if number == 7 and not gx.campaign(game)[867]:
-        taps(game, 'A3')  # angry Briggs and the present if we missed the tombola
+        # After angry Briggs the first hotel visit misses the present.
+        # Go through the room and Holland Street, then try reception again.
+        taps(game, 'A6')
         gx.check(gx.campaign(game)[867], 'missing hotel present')
     taps(game, 'ABU')  # room → hotel
-    gx.check(job.building_state(gx.campaign(game)) == (255, 10, 1, 0),
-             f'job {number}: missing surveys at {job.building}')
+    gx.check(job.building_state(gx.campaign(game)) == (255, strike, 1, 0),
+             f'job {number}: missing observation at {job.building}')
     taps(game, 'A' + job.target + 'SA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     commit(game)
@@ -232,9 +237,10 @@ def start_job(game, number, job):
     else:
         raise RuntimeError(f'job {number} ({job.building}): replay did not settle')
     game.frames(60)
+    return strike
 
 
-def finish_job(game, number, job):
+def finish_job(game, number, job, strike):
     taps(game, f'A{job.pages}')
     if number == 3:
         taps(game, 'AAAB')  # Victoria Station → Holland Street → lobby → room
@@ -242,7 +248,7 @@ def finish_job(game, number, job):
         taps(game, 'ADAU2AAAB')  # police station → Watling Street → taxi home
     elif number == 5:
         game.frames(100)  # advance residents overnight during Beautiful Morning
-    checkpoint(game, number, job)
+    checkpoint(game, number, job, strike=strike)
     # Historical passwords also use checkpoint(), but predate the live RNG.
     gx.arrival(game, job.minute, job.rng, day=job.day, money=job.money)
 
@@ -252,15 +258,15 @@ def continuing_jobs(game, codes, title, expected=None):
     if expected is not None:
         gx.same_campaign(expected, gx.campaign(game), 'Tante Emma cold restore')
     for number, job in enumerate(JOBS, 3):
-        start_job(game, number, job)
-        finish_job(game, number, job)
+        strike = start_job(game, number, job)
+        finish_job(game, number, job, strike)
         before = gx.campaign(game)
         codes.append(gx.password(game))
         game.tap('b', wait=55)
         gx.check(game.screen() == title, 'return to title after job')
         gx.enter(game, codes[-1])
         gx.check(gx.campaign(game) == before, f'job {number}: campaign changed on restore')
-        checkpoint(game, number, job)
+        checkpoint(game, number, job, strike=strike)
         print(f'{game.hz} Hz: job {number} ({job.building}), £{job.money}, '
               f'loot {job.loot} £{job.retained}, restored {len(codes[-1])} characters', flush=True)
     game.tap('b', wait=55)
@@ -384,38 +390,36 @@ def inspect_final_job(game, starford):
     roster = game.screen()
     taps(game, 'A')
     gx.check(game.screen() != roster, 'crew details did not open')
-    taps(game, 'BUA')
+    if not starford:
+        from observation_ui import watch_tower
+        taps(game, 'BU2')  # crew → first Tower row
+        gx.same_campaign(before, gx.campaign(game), 'Tower crew details')
+        return watch_tower(game)
+    taps(game, 'BUA')  # Starford's map is already known
     floor = game.screen()
     taps(game, 'C')
-    gx.check(game.screen() != floor, 'survey did not change floors')
+    gx.check(game.screen() != floor, 'Starford map did not change floors')
     taps(game, 'BU')
-    after = gx.campaign(game)
-    if starford:
-        gx.check(after == before, 'Starford survey changed the mandatory job')
-    else:
-        def clock(data):
-            day, minute = struct.unpack_from('>IH', data, 720)
-            return day * 1440 + minute
-        gx.check(1180 <= clock(after) - clock(before) <= 1718 and
-                 after[800:804] == bytes([128, 5, 1, 0]), 'Tower survey and return trip')
+    gx.same_campaign(before, gx.campaign(game), 'Starford map changed the mandatory job')
 
 
 def final_jobs(game, codes, title, world):
-    # Inspect the Tower, check the changed password, then restore the
-    # unsurveyed route for the original patrol and action timing fixtures.
+    # Check the full watch independently. The assignment also allows direct
+    # planning with zero knowledge, keeping the original quiet escape route.
     gx.enter(game, codes[-1])
-    inspect_final_job(game, False)
+    end = inspect_final_job(game, False)
+    gx.check(end == (713540, 979, 255, 242, 1, 0), f'unexpected Tower watch: {end}')
     before = gx.campaign(game)
-    surveyed = gx.password(game)
+    observed = gx.password(game)
     game.tap('b', wait=55)
-    gx.enter(game, surveyed)
-    gx.same_campaign(before, gx.campaign(game), 'Tower survey restore')
-    gx.check(gx.campaign(game)[800:804] == bytes([128, 5, 1, 0]), 'lost Tower survey')
+    gx.enter(game, observed)
+    gx.same_campaign(before, gx.campaign(game), 'Tower observation restore')
     game.tap('b', wait=55)
     gx.enter(game, codes[-1])
+    gx.check(gx.campaign(game)[800:804] == bytes([0, 0, 1, 0]), 'expected unknown Tower')
     tower(game, world)
     taps(game, 'A15')  # no-Crown briefing
-    before = gx.arrival(game, 1269, 0x3eec78cd, day=713528, money=4757)
+    before = gx.arrival(game, 1438, 0xe1fb8711, day=713538, money=4757)
     codes.append(gx.password(game))
     game.tap('b', wait=55)
     gx.enter(game, codes[-1])
@@ -427,7 +431,7 @@ def final_jobs(game, codes, title, world):
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
     inspect_final_job(game, True)
     starford(game, world)
-    data = gx.arrival(game, 1286, 0xf606f221, day=713528, money=4757)
+    data = gx.arrival(game, 15, 0x01913b8b, day=713539, money=4757)
     gx.check(data[807] and data[865] == 6 and not data[868], 'expected solo Starford ending')
     epilogue = game.screen()
     game.tap('start', wait=55)

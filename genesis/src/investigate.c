@@ -92,7 +92,7 @@ static uint8_t symbol(const BuildingItem *item, uint8_t flags)
     return 0;
 }
 
-// LOOK uses the unsorted ConsistOf list. The atlas and quick survey use draw
+// LOOK uses the unsorted ConsistOf list. The atlas and planner use draw
 // order. Keep the cursor in list order and translate only for object access.
 static unsigned drawIndex(const Survey *s, unsigned i)
 {

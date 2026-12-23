@@ -219,8 +219,8 @@ static void careerResume(void)
                                          "Information (1 Min.)", "Passwort anzeigen"};
     static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
                                         "Information", "Passwort anzeigen"};
-    static const char *const tower[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
-                                        "Tower beobachten", "Information", "Passwort anzeigen"};
+    static const char *const tower[] = {"Einbruch planen", "Tower beobachten", "Team und Fluchtwagen",
+                                        "Information", "Passwort anzeigen"};
     static const char *const onward[] = {"Reise fortsetzen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
@@ -228,7 +228,7 @@ static void careerResume(void)
         const CampaignCrew *forced = campaignForced(&campaign);
         int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
         int atTower = forced && forced->building == CAMPAIGN_TOWER;
-        u16 count = interrupted ? 2 : atTower ? 6 : forced ? 5 : 4;
+        u16 count = interrupted ? 2 : forced ? 5 : 4;
         if (row >= count) row = 0;
         travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
@@ -267,12 +267,8 @@ static void careerResume(void)
             else if (forced)
             {
                 if (!row) runMission(forced);
-                else if (row == 1)
-                {
-                    investigate(forced->building);
-                    if (atTower) chaptersTowerSurvey(&campaign, 0);
-                }
-                else if (atTower && row == 3) chaptersTowerSurvey(&campaign, 1);
+                else if (row == 1 && atTower) chaptersObserveTower(&campaign);
+                else if (row == 1) investigate(CAMPAIGN_STARFORD);
                 else showCrew(forced);
             }
             else if (interrupted) journey(LONDON_ROOM);

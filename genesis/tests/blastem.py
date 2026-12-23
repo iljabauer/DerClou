@@ -192,25 +192,25 @@ def exercise(game, phase, saved, safe):
         game.tap('b', wait=45)
         check(game.screen() == title, 'phone did not return to title')
         return code
-    if phase == 'survey':
+    if phase == 'emma':
         cart.enter(game, saved)
-        cart.survey_emma(game)
-        return cart.checkpoint(game, cart.SURVEYED, 'survey')
+        cart.observe_emma(game)
+        return cart.checkpoint(game, cart.OBSERVED, 'observation')
     if phase == 'restore':
         game.fast_steps = True
         return cart.second_job(game, saved, title, prepared=True)
     if phase == 'watling':
         return longplay.streets(game, saved, title, trip='shop')
     if phase == 'streets':
-        return longplay.streets(game, saved, title, trip='survey')
+        return longplay.streets(game, saved, title, trip='emma')
     if phase == 'observe':
         return observation_ui.london(game, saved, title, cold_restore=True)
     if phase == 'day':
         return observation_ui.full_day(game, saved, title, cold_restore=True)
+    if phase in ('inside', 'info', 'shop'):
+        game.compact = True  # allow for taxi rides and walking back to the hotel
     if phase == 'inside':
         return observation_ui.interior(game, saved, title)
-    if phase in ('info', 'shop'):
-        game.compact = True  # allow for taxi rides and walking back to the hotel
     if phase == 'info':
         return information_ui.london(game, saved, title)
     if phase == 'shop':
@@ -324,8 +324,8 @@ def main():
     pending = cold_restore('record', prepared)
     kiosk = cold_restore('sale', pending)
     hired = cold_restore('recruit', kiosk)
-    surveyed = cold_restore('survey', hired)
-    cold_restore('restore', surveyed)
+    observed = cold_restore('emma', hired)
+    cold_restore('restore', observed)
     for phase in ('wait', 'streets', 'observe', 'day'):
         cold_restore(phase, KIOSK_PASSWORD)
     for phase in ('watling', 'inside', 'info', 'shop', 'baker'):

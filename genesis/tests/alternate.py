@@ -285,8 +285,8 @@ def family(game, title):
     taps(game, 'D')
     check(panel(game) != first, 'missing second confession answer')
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
-    finish(game, title, 2, (9, 9, 1, 5), (712921, 605), 'Sabien and family')
-    gx.arrival(game, 605, 0x00190c34, day=712921, money=4779)
+    finish(game, title, 2, (9, 9, 1, 5), (712922, 605), 'Sabien and family')
+    gx.arrival(game, 605, 0xf4ec077e, day=712922, money=4779)
     scenes(game, 104)
     check(gx.campaign(game)[883] == 2, 'lost retirement answer')
     check(not gx.campaign(game)[872], 'retirement continued to Southampton')

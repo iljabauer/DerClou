@@ -44,6 +44,7 @@ def rehire(game):
 def calls(hz):
     from blastem import KIOSK_PASSWORD
     from grave import Screen
+    from observation_ui import observe_target
 
     reference = json.loads((gx.TESTS / 'desktop/b5.json').read_text(encoding='utf-8'))
     contacts = ('Herbert Briggs', 'Frank Maloya', 'John Gludo', 'Mary Bolton',
@@ -119,12 +120,12 @@ def calls(hz):
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, code)
         state.verify(game, 'cold restore of sympathy, offers and roster')
-        taps(game, 'DA' 'ADA4' 'D4A' 'UABAB')  # Dan, Tante Emma, two surveys
-        gx.check(gx.campaign(game)[732:736] == bytes([255, 10, 1, 0]), 'missing street surveys')
-        taps(game, 'U2A' 'R2UA' 'AABU')  # taxi to Holland Street, hotel, first row
+        taps(game, 'DA' 'ADA4' 'D4A')  # Dan, Tante Emma
+        observe_target(game, 509001)
+        taps(game, 'UA' 'R2UA' 'AABU')  # taxi to Holland Street, hotel, first row
         home = CampaignClock(game)
-        gx.check((home.day, home.minute, home.rng) == (712897, 1121, 0x8d03d673),
-                 'hotel after Tante Emma at 18:41')
+        gx.check((home.day, home.minute, home.rng) == (712898, 1116, 0xf339b885),
+                 f'hotel after Tante Emma: {home.day}, {home.minute}, {home.rng:#x}')
         taps(game, 'ASA4S')  # plan with the Fiat and the only available driver
         after = gx.campaign(game)
         from draft_ui import editor
@@ -132,7 +133,7 @@ def calls(hz):
         home.verify(game, 'preview must not set campaign crew flags')
         gx.check(after[510:512] == bytes([3, 90]), 'organization repeated the offer')
     print(f'{hz} Hz: busy, answered, refused, accepted, absent, 15:17 cold restore, '
-          'street surveys, 18:41 hotel and crew OK')
+          'observation, hotel and crew OK')
     return code
 
 

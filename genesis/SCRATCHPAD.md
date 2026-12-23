@@ -2,6 +2,53 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-1 — Earned observation — 2026-12-23
+
+- Removed **Besichtigen (1h)**. **Beobachten** is the last street choice.
+  At the Tower, Down, A starts the round trip. Both legs roll travel time
+  and record departure, resident moves and arrival checks. The assigned
+  Tower permits planning at zero knowledge in German Profi SDL. Ordinary
+  jobs need 128. Starford's story map is already known.
+- Full portable suite and sanitized observation UI passed. German Profi
+  SDL matched 117 cases across 26 schedules, 5,744 events and 117,891
+  controlled strike draws. It also checked the original planning decision,
+  Palace refusal, direct Tower assignment and both journeys.
+- GX 50/60 Hz: 120 blocked planning; 128 at the jeweller and 130 at
+  Tante Emma opened organization. Checked A/Start, C, the three latest
+  reports, and B through six patrols until 05:30. SDL can lose an early
+  stop to a later patrol; the pad remembers it. The Palace guard refused
+  both before and after the plans. The Tower watch from V1 returned at
+  12:39 with knowledge 255 and strike 219. After a restore both regions
+  took £850,000 at tick 4,890 and escaped at 5,604, matching Profi SDL.
+  Both Victoria runs continued through the £128 Tante Emma job at tick 173.
+- GX 50/60 Hz also passed the alternate routes (including the sailor,
+  Dart, family, Starford prison and emergency flight) and both Lucas
+  replies. The observed Highgate job took 1,119 ticks; selling the bones
+  paid £1,060 net. The hotel clock read 23:07 after the sale.
+- Solo and Sabien reached credits and title at 50/60 Hz on the same ROM.
+  Nine captured jobs per route and 20 distinct saved states matched
+  across rates. Sabien's nine jobs also matched isolated Profi SDL
+  playbacks, with the known extra desktop lookout warning at tick 1,718.
+  Targeted BlastEm routes passed at both rates through recruitment,
+  observation, Tante Emma and cold restores. The extended BlastEm run
+  was stopped at the checkpoint. Full release validation remains for F1.
+- ROM `56655deb3736e7ac3175533d30bb42a1f0dd298a3dde2ba63df2218ebd159de4`:
+  2,600,320 linked, 2,621,440 padded, 1,593,984 free before padding.
+  Static RAM 29,472 bytes. No new VRAM allocations. Runtime check passed.
+- **Paused after D-1.** Next: D-2, map details and overlays. On this
+  checkout `build/genesis/d2-c6/d2.patch` applies to D-1. This is a
+  private candidate; the tracked ROM still ends at D-1. Run `check.py`
+  before `desktop/maps.py` because the latter uses `check-investigate`.
+  The staged D-2 image passed both GX map tests, the portable suite and
+  the 38-floor SDL comparison, including the sanitized host renderer.
+- Later work under `build/genesis/` is local and incomplete. For D-3
+  reconcile `d3-c6/d3-complete.patch` with the changed validation list
+  and desktop notes, then merge controller updates. The combined private
+  `d3-next` passed the host tests but `desktop/d3.py` stopped in `win`
+  at the planned-duration assertion. Recheck that fixture against the
+  watched Crown timings before accepting it. No D-3 or later integration
+  is signed off. Hardware, native Mac and rights checks remain open.
+
 ## C6 — Kiosk investigation and trade — 2026-12-23
 
 - The chase now precedes the room departure and its ten minutes. Investigation

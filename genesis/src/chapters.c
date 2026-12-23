@@ -218,14 +218,28 @@ static uint16_t draw(void *context, uint16_t limit)
 static uint8_t probability(void *context) { return gameDraw(context, 255); }
 static uint8_t guest(void *context) { return gameDraw(&((Visit *)context)->rng, 10); }
 
-void chaptersTowerSurvey(Campaign *c, int timed)
+static void towerJourney(Campaign *c, uint8_t from, uint8_t to)
 {
-    // tcDoneSouthhampton charges a journey in each direction. Start the
-    // observation clock only once Matt has arrived at the Tower.
-    if (!c || !campaignInvestigate(c, CAMPAIGN_TOWER, timed ? 0 : 128, timed ? 0 : 5)) return;
+    // PlayStory records the scene and charges its duration on exit (7/5
+    // minutes). GetStoryScene still rolls at each destination; by this
+    // point the Southampton arrival interrupt is no longer eligible.
+    narrativeRecord(&c->history, londonSceneId(from));
+    campaignAdvance(c, londonLocation(from)->minutes);
+    narrativeInterrupt(&c->history, londonSceneId(to), to, probability, &c->rng);
+}
+
+void chaptersObserveTower(Campaign *c)
+{
+    if (!c || c->ending || !c->southStarted || c->phase != CAMPAIGN_TOWER_JOB) return;
+    const CampaignBuilding *tower = campaignBuilding(c, CAMPAIGN_TOWER);
+    if (!tower->has || tower->completed) return;
+    // tcDoneSouthhampton rolls actionTime even for Gehen, but does not
+    // charge it. The two travel rolls occur on opposite sides of Done.
+    gameDraw(&c->rng, 120);
     campaignAdvance(c, 560 + gameDraw(&c->rng, 270));
-    if (timed) observationVisit(c, CAMPAIGN_TOWER);
-    else campaignAdvance(c, 60);
+    towerJourney(c, SOUTH, 47);
+    observationVisit(c, CAMPAIGN_TOWER);
+    towerJourney(c, 47, SOUTH);
     campaignEnterSouth(c, draw, &c->rng);
 }
 

@@ -120,7 +120,7 @@ int campaignInvestigate(Campaign *c, uint32_t id, uint8_t exactlyness, uint8_t s
 {
     int i = indexOf(id);
     if (i < 0 || i == PALACE || i == STARFORD || c->ending || c->buildings[i].completed) return 0;
-    if (i == TOWER ? c->phase != CAMPAIGN_TOWER_JOB :
+    if (i == TOWER ? c->phase != CAMPAIGN_TOWER_JOB || !c->buildings[i].has :
         c->phase != CAMPAIGN_LONDON || (stops[i] != LONDON_TRAIN && !campaignTaxi(c, stops[i]))) return 0;
     CampaignBuilding *b = &c->buildings[i];
     b->has = 1;
@@ -224,7 +224,8 @@ int campaignCheck(const Campaign *c, uint32_t id, uint16_t car, uint16_t driver)
     if (c->phase != CAMPAIGN_LONDON || c->ending || c->burglaries != c->milestone || c->burglaries >= 9)
         return CAMPAIGN_UNAVAILABLE;
     int i = indexOf(id);
-    if (i < 0 || !c->buildings[i].has || c->buildings[i].completed) return CAMPAIGN_NO_BUILDING;
+    if (i < 0 || i == TOWER || i == STARFORD || !c->buildings[i].has || c->buildings[i].completed)
+        return CAMPAIGN_NO_BUILDING;
     if (c->buildings[i].exactlyness <= 127) return CAMPAIGN_NO_KNOWLEDGE;
     if (!driver) return CAMPAIGN_NO_DRIVER;
     // tcCheckOrganisation: the ninth job takes precedence even at the Abbey.

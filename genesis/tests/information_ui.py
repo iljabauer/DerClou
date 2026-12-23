@@ -289,7 +289,7 @@ def building_record(game, title, knowledge, strike):
                 text = str(value)
                 panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
             expected.verify(game, 'building preview changed campaign')
-    if knowledge == 128:
+    if knowledge < 255:
         gx.check(estimates[0] != estimates[1], 'expected two different estimates')
     else:
         gx.check(estimates == [630, 630], 'uncertain estimate with full knowledge')
@@ -345,10 +345,10 @@ def london(game, saved, title):
     panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
     expected.verify(game, 'browsing hotel information')
-    taps(game, 'UAADA4D4AUAB', wait=25)  # first taxi and street survey
-    building_record(game, title, 128, 5)
-    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1011, 'street information charge')
-    home_from_emma(game, 'U2A')
+    taps(game, 'UAADA4D4AUABA', wait=25)  # first taxi; stop at Bobby
+    building_record(game, title, 10, 2)
+    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 952, 'street information charge')
+    home_from_emma(game, 'UA')
     taps(game, 'B', wait=25)
     gx.check(game.screen() == title, 'information route did not return to title')
     print(f'{game.hz} Hz: hotel balance, contact privacy, abilities and street information OK', flush=True)

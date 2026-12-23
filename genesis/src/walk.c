@@ -23,7 +23,7 @@ static const uint8_t taxiOrder[] = {
     25, 81,45,41, 79,37,43, 61, 77,39,27, 70,29,31, 74,33,35, 72,14,
     75,16,22, 68,12,20,18,10, 1,2, 58,0
 };
-enum { PAGE = 6, SURVEY = LONDON_COUNT, OBSERVE, INSPECT, TRADE, SERVICE, CANCEL_TAXI, SABIEN = 62 };
+enum { PAGE = 6, OBSERVE = LONDON_COUNT, INSPECT, TRADE, SERVICE, CANCEL_TAXI, SABIEN = 62 };
 
 // DoneInsideHouse uses the next location's building. LinkScenes excludes
 // the kiosk; neither the grave nor the train has a separate interior.
@@ -61,10 +61,7 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
         // first burglary unlocks it as a taxi destination.
         if (info && !info->completed && id != CAMPAIGN_TOWER &&
             (here == LONDON_TRAIN || campaignTaxi(c, here == 23 ? 22 : here)))
-        {
             items[n++] = OBSERVE;
-            if (id != 509107UL && (here != LONDON_TRAIN || campaignTaxi(c, here))) items[n++] = SURVEY;
-        }
     }
     return n;
 }
@@ -186,7 +183,6 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         else if (items[i] == SERVICE) label(3, row, "Werkstatt", color);
         else if (items[i] == OBSERVE) label(3, row, "Beobachten", color);
         else if (items[i] == INSPECT) label(3, row, "Umsehen (19 Min.)", color);
-        else if (items[i] == SURVEY) label(3, row, "Besichtigen (1h)", color);
         else if (items[i] == CANCEL_TAXI) label(3, row, "...doch nicht!", color);
         else
         {
@@ -195,7 +191,7 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         }
     }
     unsigned to = items[cursor];
-    if (to == SURVEY || to == OBSERVE || to == INSPECT)
+    if (to == OBSERVE || to == INSPECT)
     {
         uint32_t id = to == INSPECT ? interior(here) : londonBuildingId(here);
         unsigned known = campaignBuilding(c, id)->exactlyness;
@@ -297,15 +293,6 @@ void walkLondon(Campaign *c, unsigned short here)
                     uint32_t id = interior(here);
                     investigateInterior(id, campaignBuilding(c, id)->exactlyness);
                     campaignAdvance(c, 19);
-                }
-                else if (to == SURVEY)
-                {
-                    uint32_t id = londonBuildingId(here);
-                    if (campaignInvestigate(c, id, 128, 5))
-                    {
-                        investigate(id);
-                        campaignAdvance(c, 60);
-                    }
                 }
                 else
                 {

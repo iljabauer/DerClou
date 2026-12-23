@@ -85,14 +85,15 @@ def run(args):
 
     class Capture(gx.Console):
         before = None
+        presses = ()
 
         def frames(self, count, button=None):
-            if button == 'start':
-                self.before = None
-            # Start opens review or confirmation. The first fast-forward
-            # batch follows A, after the London charge and before settlement.
-            if self.before is None and button == 'c' and count >= 16:
+            # C also finishes a day of observation. Only sample a replay
+            # immediately after the confirmation, before its first fast ticks.
+            if button == 'c' and self.presses == ('start', 'start', 'a'):
                 self.before = gx.campaign(self)
+            if button:
+                self.presses = (*self.presses[-2:], button)
             super().frames(count, button)
             if count >= 16 and self.before is not None and len(jobs) < len(expected):
                 job = snapshot(self.ram, world, reports, args.crown)
@@ -100,7 +101,12 @@ def run(args):
                     building = job['building']
                     index = building - (509081 if building >= 509101 else 509000)
                     job['clock'] = list(struct.unpack_from('>IH', self.before, 720))
-                    job['knowledge'] = self.before[728 + index * 4]
+                    offset = 728 + index * 4
+                    knowledge, strike, assigned, done = self.before[offset:offset+4]
+                    expected_knowledge = 0 if building == TOWER and not args.crown else 255
+                    gx.check((knowledge, assigned, done) == (expected_knowledge, 1, 0),
+                             f'{building}: unexpected pre-job state {self.before[offset:offset+4]}')
+                    job['knowledge'] = knowledge
                     # The cartridge carries unsold goods forward. Compare
                     # each isolated desktop scene with this burglary's gain.
                     old = struct.unpack_from('>49I', self.before, 524)
@@ -109,7 +115,9 @@ def run(args):
                     # The final replay frame can expose the police report
                     # before the campaign has received the loot.
                     if job['loot'] or (building == TOWER and not args.crown):
-                        jobs.setdefault(building, job)
+                        jobs[building] = job
+                        self.before = None
+                        print(f'{building}: knowledge {knowledge}, strike {strike}', flush=True)
 
     gx.Console = Capture
     route.run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)

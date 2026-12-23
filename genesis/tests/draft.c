@@ -217,9 +217,13 @@ static void finale(void)
 {
     campaignInit(&campaign);
     campaign.phase = CAMPAIGN_TOWER_JOB;
+    campaign.buildings[18].has = 1;
     const CampaignCrew *tower = campaignForced(&campaign);
     run(tower, "CDACX", 0);
     campaign.phase = CAMPAIGN_LAST_JOB;
+    campaign.buildings[18].has = 0;
+    campaign.buildings[18].completed = 1;
+    campaign.buildings[19].has = 1;
     const CampaignCrew *last = campaignForced(&campaign);
     run(last, "B", 0);
     assert(replace && plannerCrew()->building == CAMPAIGN_TOWER);

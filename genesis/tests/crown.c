@@ -1,8 +1,12 @@
-// Six-button Tower route from Southampton. Only the pad and display are stubs.
+// Tower after a full watch from Southampton. Only the pad and display are stubs.
+#include "chapters.h"
 #include "followup.h"
 #include "mission.h"
 #include "panel.h"
+#include "password.h"
 #include "planner.h"
+#include "streets.h"
+#include "travel.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +19,10 @@ static unsigned length, frame, waitIndex, pickup;
 
 void panelClear(void) {}
 void panelShow(void) {}
+void streetObserve(int active) { (void)active; }
+void travelScene(unsigned short location) { assert(location == 47); }
+void streetStoryMusic(unsigned long scene) { (void)scene; assert(0); }
+void streetIllustration(unsigned short picture) { (void)picture; assert(0); }
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
     (void)x; (void)y; (void)text; (void)color;
@@ -45,7 +53,7 @@ static void hold(unsigned short key, unsigned frames)
 static void tap(unsigned short key)
 {
     hold(key, 1);
-    // The longest seek is switching back to Matt at tick 2623 (16 ticks/frame).
+    // The longest seek is switching back to Matt at tick 2437 (16 ticks/frame).
     hold(0, key == PAD_A ? 164 : 1);
 }
 
@@ -93,47 +101,47 @@ static const Step steps[] = {
     // 420132. Leave the first guard free to keep punching the clock.
     {2, 0, "CRA"},
     {2, 645, "W519L31U36R15U8R26U9R"},
-    {2, 732, "A"}, // chloroform
-    {2, 874, "L33U3LD3L8D49R41D4"},
+    {2, 720, "A"}, // chloroform
+    {2, 862, "L33U3LD3L8D49R41D4"},
 
     // Matt disables X3, opens the way for Briggs and waits at the top panel.
     {0, 0, "CRA"},
     {0, 756, "W495L11U4R116U32R15U8R16U35A"},
     {0, 848, "L26U9LD3LUL33U3A"},
-    {0, 1022, "A"},
-    {0, 1093, "CD4AR22D2RD2RU3R18D7"},
-    {0, 1402, "ZRA"}, // quiet brace
-    {0, 1423, "A"},
-    {0, 1512, "R6D32A"},
-    {0, 1587, "D13L9DLA"},
-    {0, 1710, "L3D7L16DL45A"},
-    {0, 1736, "L3UL18U4"},
-    {0, 2045, "ZRA"},
-    {0, 2066, "A"},
-    {0, 2114, "L6U4R2U12A"},
-    {0, 2141, "L11U16"},
-    {0, 2450, "ZRA"},
-    {0, 2471, "A"},
-    {0, 2623, "L6U4R27U3RU17R60UA"},
+    {0, 998, "A"},
+    {0, 1069, "CD4AR22D2RD2RU3R18D7"},
+    {0, 1330, "ZRA"}, // quiet brace
+    {0, 1351, "A"},
+    {0, 1434, "R6D32A"},
+    {0, 1503, "D13L9DLA"},
+    {0, 1620, "L3D7L16DL45A"},
+    {0, 1646, "L3UL18U4"},
+    {0, 1907, "ZRA"},
+    {0, 1928, "A"},
+    {0, 1976, "L6U4R2U12A"},
+    {0, 2003, "L11U16"},
+    {0, 2264, "ZRA"},
+    {0, 2285, "A"},
+    {0, 2437, "L6U4R27U3RU17R60UA"},
 
     // Briggs follows through the open doors, cracks the vault and leaves.
     {1, 0, "CA"},
     {1, 766, "W495L21U4R116U32R15U8R16U35A"},
     {1, 2239, "W1260L13D43L13D8L16DL48UL24U8R2U12A"},
     {1, 2404, "L6D18R7DR9D4RU3R42DR20D8R3U8R8UR5U20"},
-    {1, 4465, "ZR3A"}, // stethoscope, 2061 ticks
-    {1, 4498, "A"},
-    {1, 4705, "R6U11L9D3LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
-    {1, 4894, "L2D12R11D8R47DR17UR28U40R10U12"},
-    {1, 5278, "W360A"},
+    {1, 4138, "ZR3A"}, // stethoscope, 1734 ticks
+    {1, 4171, "A"},
+    {1, 4378, "R6U11L9D3LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
+    {1, 4567, "L2D12R11D8R47DR17UR28U40R10U12"},
+    {1, 5278, "W687A"},
     {1, 5551, "L27D21L62D6L48U3LD3L8D49R41D4"},
 
     // Start the 15-minute timer late enough to return safely with the Crown.
-    {0, 2623, "CLA"},
-    {0, 4267, "W990A"},
+    {0, 2437, "CLA"},
+    {0, 4267, "W1278A"},
     {0, 4300, "CD4A"},
     {0, 4667, "L49DLD3L38D17R11D38R7DR9D4RU3R42DR20D8R3U8R8UR15U31R2U30A"},
-    {0, 4841, "A"},
+    {0, 4844, "W27A"},
     {0, 4881, "CD4ALA"},
     {0, 4890, "A"},
     // Clear the open case's alarm icon before walking left (SDL tick 4909).
@@ -178,29 +186,31 @@ static int briefing(void *context, const NarrativeEvent *e)
 
 static void run(unsigned rate)
 {
-    campaignInit(&campaign);
-    campaign.phase = CAMPAIGN_SOUTH;
-    campaignEnterSouth(&campaign, 0, 0);
-    for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
-    // Match the longplay.py job-nine replay seed.
-    campaign.day = 713521;
-    campaign.minute = 771;
+    // Same V1 checkpoint as crown.py. Finish the real watch before planning.
+    assert(passwordDecode("DSMCAB5GVYBZJCSPSGTFL23BEDCN659999UEQJTEJAGLCJBZCGEYT4A9JUAFEYAWJB9634ZSEM",
+                          &campaign));
+    assert(!campaignBuilding(&campaign, CAMPAIGN_TOWER)->exactlyness);
+    length = frame = 0;
+    taps("CAA");
+    chaptersObserveTower(&campaign);
+    assert(campaign.day == 713523 && campaign.minute == 759 && campaign.rng == 0x3e3b33c7);
+    assert(campaignBuilding(&campaign, CAMPAIGN_TOWER)->strike == 219);
     assert(!campaign.jewels && !campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT]);
     assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
-    assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.guards == 2);
+    assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.guards == 2 && !mission.plan.uncertainty);
 
     hz = rate;
     length = frame = step = pickup = 0;
     waitIndex = 1;
     assert(playDraft(&mission, &campaign, hz, &world) == 1 && frame == length && pickup);
-    assert(campaign.day == 713521 && campaign.minute == 771);
+    assert(campaign.day == 713523 && campaign.minute == 759);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 5604);
     assert(!world.skipped && !world.crew.flags && !world.crew.calls && jobAtCar(&world));
     const CrewActor *guards = &world.crew.actors[4];
     assert(guards[0].guardState == CREW_PATROLLING && guards[0].x == 57 && guards[0].y == 120);
     assert(guards[1].guardState == CREW_KO && guards[1].x == 115 && guards[1].y == 126);
     assert(world.crew.alarmMinutes == 7 && world.clocks[0].remaining == 37);
-    assert(world.crew.actors[1].walkTicks == 1197 && world.crew.actors[2].walkTicks == 167);
+    assert(world.crew.actors[1].walkTicks == 1189 && world.crew.actors[2].walkTicks == 167);
     assert(jobState(&world, 450158) & CREW_OPENED);
     assert((jobState(&world, 450167) & CREW_OFF) && (jobState(&world, 450168) & CREW_OFF));
     assert(missionHasLoot(&world) && jobLoot(&world, CAMPAIGN_CROWN) == 850000);
@@ -209,6 +219,7 @@ static void run(unsigned rate)
 
     PoliceReport report;
     assert(missionFinish(&mission, &campaign, &world, &report) == 63);
+    assert(campaign.day == 713523 && campaign.minute == 1186);
     assert(report.escape == POLICE_ESCAPED && report.flags == POLICE_STANDARD);
     assert(mission.retained == 850000 && !mission.discarded);
     assert(campaign.jewels && campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT] == 850000);

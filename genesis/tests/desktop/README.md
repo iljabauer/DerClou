@@ -374,25 +374,30 @@ Digits repeat the preceding button; S means Start.
 1. `DA ADA4 D2A` takes Dan's free taxi to Highgate. `YA2 DA4 B` accepts
    Lucas Grull's 48% quote for two. The test also declines it on a separate
    run and checks the driver list after cold boots for both answers.
-2. `A UAB AB` visits the grave and surveys it twice. `DADA R2UA AAB`
-   returns to the hotel. `UAR4 SA4 S` selects the grave, Fiat and Lucas.
+2. Press A to reach the grave at 16:01. `UA` starts **Beobachten**.
+   At the first report press C to finish the watch, then A twice.
+   Expect 19:00 the following day, knowledge 255 and strike 255.
+   `DADA R2UA AAB` returns to the hotel. `UAR4 SA4 S` selects the grave,
+   Fiat and Lucas.
 3. `R28 CA` puts Matt at the car and switches to Lucas. Matt lacks combat
    skill here, so Lucas handles the crowbar and guard. Record
    `R98 U2 A U33 R57 U30 L126 U A2`, then wait 115 ticks with
    `CDR3A CDL2A CDLA CDA CDA CDLA`. Finish with `L3 A R3 D R126 D30 L57 D35 L80`.
 4. Press Start to review, Start again for confirmation, then A to commit.
-   The 27,153-minute charge takes the clock from 18:38 to 15:11 on day
-   712916 before tick one. Hold C to accelerate. Expect 1,119 ticks
+   The 27,153-minute charge takes the clock from 19:37 to 16:10 on day
+   712917 before tick one. Hold C to accelerate. Expect 1,119 ticks
    (1,125 with Matt in SDL), no alarm, £1,300 in unsold loot and a 53% share.
    GX checks 373 seconds in RAM and on screen.
-   Press A seven times to reach the hotel at 16:50 with £110.
+   Expect suspicion 90 for the Fiat, 1 for Matt and 155 for Lucas.
+   Press A seven times to reach the hotel at 17:58 with £110.
 
 Continue with [hardware step 16](../../HARDWARE.md). GX checks the German
 text on screen, keeps the bones if Talk is cancelled and verifies that a
 greeting suffices for the sale. **Polen → Bierut** reveals the price but
 adds no acceptance flag. Matt gets £1,060 at 53%. The test restores the
-136-character and 148-character passwords before and after the sale and
-revisits the room to rule out a second payment.
+141-character and 152-character passwords before and after the sale,
+checks the visit and milestone history and revisits the room to rule
+out a second payment.
 
 ## Telephone and recruitment
 
@@ -459,14 +464,38 @@ After building the cartridge, run `python3 -B genesis/tests/desktop/observation.
 with the same SDL dependencies. The test scripts timeouts and clicks in the
 original Profi `StdHandle(INVESTIGATE)` and `Bubble`, bypasses story unlocks
 and feeds identical strike draws to `invest.c` and the host-compiled
-`observeBuilding`. It checks all 26 schedules and the Buckingham refusal:
-112 cases, 5,688 events and 116,231 draws. Each event in
+`observeBuilding`. It checks all 26 schedules and the Buckingham refusal
+before and after the plans: 117 cases, 5,744 events and 117,891 draws. Each event in
 `build/genesis/desktop/observation/desktop.log` records draws so far, day,
 clock minute, knowledge, strike, displayed minute and German text. Comparison
 allows the HUD glyph substitutions and reflow of the two untimed notices.
 At Tante Emma from 14:52, the 15:15 patrol displays 15:14; clicking it ends
 the search at 15:50. At the Tower later patrols can overwrite that first
 click. This checks simulation and text, excluding pad input and retail RNG.
+
+At Tante Emma from 05:30, stopping at report 12 gives 120 knowledge at
+12:01. Report 13 gives 130 at 12:13 and permits planning. At the jeweller
+from 07:30, reports 15 and 16 give 120 and 128. For both pairs the real
+`tcCheckOrganisation` agrees with `campaignCheck` on refusal and eligibility.
+The portable `observation_ui` test checks the three-entry log, A/Start, B during a
+multi-patrol search, C through a full day, and the Palace warning before
+and after the Downing Street plans arrive.
+
+Run `python3 -B genesis/tests/observation_gx.py` for standalone six-button
+checks at both rates. Fixed passwords bring Matt to London and Southampton.
+The test reads the log, refusal and planning headings from screen pixels,
+checks the campaign clock and RNG, restores a Tower watch and starts a
+zero-knowledge Tower plan with Start, Start, A. B during live play leaves
+the clock running.
+
+The additional `tcDoneSouthhampton` probe intercepts `plPlaner` to check
+that the forced Tower assignment permits planning even at zero knowledge.
+It scripts Gehen and `StdHandle(INVESTIGATE)`, then returns to Southampton.
+It supplies cartridge draws during the trip, with the report estimate and
+street music omitted. Both journeys include the departing scene's minutes
+(7 and 5), resident moves and the next interrupt scan. The V1 Crown route
+arrives at 02:14, finishes at 02:40 the following day with 255 knowledge
+and 219 strike, and returns at 12:39 on day 713523.
 
 ## Desktop burglary playback
 
@@ -528,18 +557,20 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. In both C6 routes Matt leaves Justin's kiosk track
+saved random state. In both routes Matt leaves Justin's kiosk track
 empty. The £190 register job finishes at tick 215. Save at 14:48 before
 meeting the sailor. After denial Maloya offers £154; Matt keeps £95
-and has £107 at 16:09. The eight hires take 11 calls on the solo route
-and 10 with Sabien.
-Matt surveys each target twice on site and returns to the hotel
+and has £107 at 16:09. Justin answers all eight rehire calls on the first
+try in both runs. Baker Street requires two full watches. On the solo route,
+Madame Tussaud reaches 252 after one watch; stop at the next report for 255.
+Matt observes each London target to full knowledge and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches the quiet Tower on day 713528 at 14:02 after 37 A
+The solo route reaches Southampton on day 713538 at 16:51 after 38 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route reaches the Tower on day 713534 at 10:07.
-The capture samples each clock after confirming the plan. All nine start
-times changed from C2. Actions and loot stayed the same.
+choices. Sabien's route arrives on day 713542 at 11:45. The solo route
+checks the Tower watch and restores the earlier Southampton password to
+play the quiet escape at zero knowledge. The capture samples the clock
+after confirmation, before fast playback starts.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical
@@ -594,13 +625,16 @@ This separate comparison uses [the Crown capture](../reference/crown_gx.json)
 and defaults to seed 3 to reach the pickup on glibc. The nine-job command
 uses seed 1. Logs for this route go to `build/genesis/desktop/crown-<seed>/`
 and `crown-<seed>.json`.
-To recapture from the unsurveyed Southampton password with [crown.py](../crown.py):
+To recapture from the V1 Southampton password with [crown.py](../crown.py):
 
 ```sh
 python3 -B genesis/tests/desktop/capture.py --crown --hz 60
 python3 -B genesis/tests/desktop/compare.py --crown --gx build/genesis/desktop/crown-gx-60.json
 ```
 
+The route completes a Tower watch and restores its password before planning.
+At 255 knowledge, X3 takes 150 ticks and the vault 1,734. The waits keep
+the pickup and return aligned with the patrol despite the faster work.
 GX 50 and 60 Hz gave identical tracks and results. The
 second guard was knocked out, Briggs opened the vault, both panels were
 disabled and Matt took £850,000 at tick 4890 (508043, 292,54). GX returned
@@ -620,6 +654,6 @@ The [current route](../crown.c) takes three left steps after the nine
 down steps to clear the icon. `player.c` samples the displayed floor for
 all actors. A failed off-floor test still allows movement but skips
 `Search.WalkTime` and the walking noise update. The cartridge now skips
-those updates too: 49 steps for Briggs and 101 for Mohammed, recorded
+those updates too: 57 steps for Briggs and 101 for Mohammed, recorded
 as `offscreen` rows in the desktop log. Compare all 31 interactions,
 security, movement, loot and the `ST_25_OLD_0` and `KEN_PLAN` dialogue.

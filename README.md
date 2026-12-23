@@ -147,8 +147,11 @@ choose the group size including Matt, and accept or decline the share.
 Only people who agreed appear in organization. Hire the driver again
 after a job.
 
-Outside a target, choose **Beobachten** to follow patrols and events. **A** advances, **B**
-stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
+Outside a target, choose **Beobachten** to follow patrols and events.
+**A** or **Start** advances the three-entry log. **B** requests a stop;
+the initial search still runs to the first scheduled event. **C** finishes
+the 24-hour watch. Ordinary jobs need at least 128 knowledge to plan.
+Buckingham Palace requires the plans from Downing Street. Inside,
 **Umsehen** shows what Matt has learned. Open **Information** at the hotel
 or with **Left/Right** on a single-page street menu. Known contacts have a
 description; a file reveals their statistics and skills. In **Beute**, press

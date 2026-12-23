@@ -94,7 +94,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 
 ## D. Reconnaissance, burglary and police
 
-- [ ] **D-1 — Earn building knowledge (D21, D22).** Remove quick surveys,
+- [x] **D-1 — Earn building knowledge (D21, D22).** Remove quick surveys,
   including the Tower. Verify a fresh target reaches planning eligibility
   through observation. Check the three-entry log, A/B/C and Palace exception.
 - [ ] **D-2 — Restore map details (D23, D40).** Check known-object limits,
