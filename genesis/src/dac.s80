@@ -1,0 +1,23 @@
+; Z80 DAC player. The 68000 owns the YM2612 address latch and leaves it
+; at $2a. effects.c fills the 256-byte ring in Z80 RAM.
+writePos    equ $100
+readPos     equ $101
+ring        equ $200
+
+            org 0
+            di
+            ld hl,ring
+effect
+            ld a,(writePos)
+            cp l
+            jr z,effect
+            ld a,(hl)
+            ld ($4001),a
+            inc l
+            ld a,l
+            ld (readPos),a
+            ld b,37             ; ~6 kHz including the ring and DAC writes
+waitEffect
+            djnz waitEffect
+            jr effect
+            block $100-$

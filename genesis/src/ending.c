@@ -4,7 +4,6 @@
 #include "ending.h"
 #include "panel.h"
 #include "streets.h"
-#include "voice.h"
 #include "ending_data.h"
 
 enum { STARFORD = 66, ART = TILE_USER_INDEX, SPEECH = ART + 720, HUD = SPEECH };
@@ -90,11 +89,7 @@ static bool epilogue(int withSabien)
         }
         VDP_setTileMapDataRectEx(BG_A, speech_map + cue * 400, SPEECH, 0, 18,
                                  40, 10, 40, page == 1 ? DMA_QUEUE : CPU);
-        if (page == 0) voicePlay(withSabien ? "ST_27_OLD_0" : "ST_28_OLD_0");
-        if (page == 2) voicePlay("ST_29_OLD_0");
         u16 pressed = show(speech_seconds[cue], page != 1, page != 0);
-        // The first two panels share a recording. An early skip loses sync.
-        if (page || pressed) voiceStop();
         if (pressed & BUTTON_B) return FALSE;
         if (pressed & BUTTON_START) break;
     }

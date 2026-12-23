@@ -18,10 +18,6 @@ static bool pal, tracing;
 #define PSG_setTone(channel, tone)
 #define YM2612_reset()
 #define YM2612_write(port, value)
-#define VOICE_TEST
-static bool speaking;
-int voiceActive(void) { return speaking; }
-void voiceStop(void) { speaking = false; }
 void effectsInit(void) {}
 void effectsStop(void) {}
 void effectsTick(void) {}
@@ -43,17 +39,14 @@ int main(int argc, char **argv)
     pal = atoi(argv[2]) == 50;
     audioInit();
     if (clockRate != (pal ? 500 : 600)) return 1;
-    // Cover a tracker fade during speech and recovery without a key-on.
+    // Check the lead fade after one second and its reset on track change.
     audioPlay(MUSIC_END);
-    speaking = true;
     audioTick();
-    if (carriers[1][0] != 17 + 63 + 16) return 1;
+    if (carriers[1][0] != 17 + 63) return 1;
     for (unsigned frame = 1; frame < (pal ? 50 : 60); ++frame) audioTick();
-    if (carriers[1][0] != 17 + 52 + 16) return 1;
-    speaking = false;
-    audioTick();
     if (carriers[1][0] != 17 + 52) return 1;
     audioPlay(testTracks[index].track);
+    if (carriers[1][0] != 17) return 1;
     const u8 *end = song + testTracks[index].size - 1;
     tracing = true;
     unsigned elapsed = 0;

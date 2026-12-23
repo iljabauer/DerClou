@@ -35,7 +35,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   checkout. Check the 22 intro cues, Victoria narration and any other voiced
   scenes against the displayed German text. Supply missing lines.
   Check timing, legibility, page changes, skip and return with speech muted.
-- [ ] **A4 — Remove recorded speech and measure space (D39, D44, D48).**
+- [x] **A4 — Remove recorded speech and measure space (D39, D44, D48).**
   Remove voice data, playback and build dependencies. Replace voice checks
   with text coverage in validation. Rebuild, record linked size and RAM,
   and verify music, bells and effects still play without a sound menu.

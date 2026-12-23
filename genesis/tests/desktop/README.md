@@ -5,16 +5,17 @@
 Run `python3 -B genesis/tests/desktop/intro.py` with the SDL dependencies
 below. The probe decodes the five original animation files and records the
 desktop bell and WAV requests in place of sound output. It runs the cartridge
-reels with a simulated VBlank at 50 and 60 Hz and checks the recording keys,
-order, frame delays, skip after each cue and normal exit. The two later CD
-offsets for `INTRO_11` leave its WAV playing. The probe checks scheduling;
-the emulator tests cover the cartridge audio path.
+reels with a simulated VBlank at 50 and 60 Hz and checks all six bells,
+skips at the original 28 cue times and normal exit. The cartridge keeps
+the embedded captions for all 22 speech cues and plays music and effects.
 
 Run `python3 -B genesis/tests/subtitles.py --hz 60` and repeat at `--hz 50`
 for silent playback in GX. The test compares the 25 caption masks in
 `INTROPIX` to the cartridge frames, checks reading time and skips, and
 typesets `ST_30_OLD` independently to compare all five Victoria pages.
 The short captions stay bright through their original fade frames.
+The same test inventories all 148 WAV keys and compares the 126 story
+entries with the German text in the two linked narrative tables.
 
 ## Kiosk editor and playback
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare SDL's intro sound requests with the cartridge at 50 and 60 Hz."""
+"""Check bells and skip at all original SDL cue times at 50 and 60 Hz."""
 
 import os
 from pathlib import Path
@@ -56,7 +56,7 @@ static void record(int reel, int frame, const char *wav)
 
 typedef uint16_t u16;
 enum { TILE_USER_INDEX = 16, FONT_LEN = 96, BUTTON_A = 64, BUTTON_B = 16, BUTTON_START = 128 };
-static int refresh, currentReel, blanks, played, stopAt, stopped;
+static int refresh, currentReel, blanks, played, stopAt;
 
 static int cueTime(int i)
 {
@@ -64,16 +64,19 @@ static int cueTime(int i)
     return (expected[i].frame - 1) * anim_delays[currentReel] * refresh / 60;
 }
 
-static void check(const char *key)
+static void bell(void)
 {
-    assert(!stopped && played < recorded && blanks == cueTime(played));
-    assert(!strcmp(expected[played].key, key));
+    assert(played < BELLS && blanks == cueTime(played));
+    assert(!expected[played].key[0]);
     ++played;
 }
 
-#define VOICE_TEST
-void voicePlay(const char *key) { check(key); }
-void voiceStop(void) { ++stopped; }
+static u16 skip(void)
+{
+    int i = stopAt - 1;
+    return i < EVENTS && currentReel == expected[i].reel && blanks == cueTime(i)+1 ? BUTTON_B : 0;
+}
+
 void audioInit(void) {}
 void audioTick(void) {}
 void requirePad(int music) {}
@@ -81,8 +84,8 @@ void panelStill(u16 index, u16 tile) {}
 #define IS_PAL_SYSTEM (refresh == 50)
 #define PAL_setColors(...) (++currentReel, blanks = 0)
 #define SYS_doVBlankProcess() (++blanks)
-#define JOY_readJoypad(...) (played == stopAt ? BUTTON_B : 0)
-#define SND_PCM_startPlay(...) check("")
+#define JOY_readJoypad(...) skip()
+#define SND_PCM_startPlay(...) bell()
 #define VDP_setEnable(...) ((void)0)
 #define VDP_clearPlane(...) ((void)0)
 #define VDP_loadTileData(...) ((void)0)
@@ -109,15 +112,15 @@ static uint32_t compareIntro(void)
         for (stopAt = 1; stopAt <= EVENTS + 1; ++stopAt)
         {
             currentReel = -1;
-            played = stopped = 0;
+            played = 0;
             playIntro();
-            assert(stopped == 1 && played == min(stopAt, EVENTS));
+            assert(played == min(stopAt, BELLS));
             if (stopAt <= EVENTS)
-                assert(blanks == cueTime(played - 1) + 1);
+                assert(blanks == cueTime(stopAt - 1) + 1);
             else
                 assert(currentReel == 4 && blanks == reels[4].frames * anim_delays[4] * refresh / 60);
         }
-        printf("Intro: %d Hz, %d WAVs, %d bells, %d skips and full exit\n", refresh, WAVS, bells, EVENTS);
+        printf("Intro: %d Hz, %d SDL speech cues, %d bells, %d skips and full exit\n", refresh, WAVS, bells, EVENTS);
     }
     return SCENE_THE_END;
 }

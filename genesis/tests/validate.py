@@ -77,7 +77,7 @@ def validate(work, jobs, *, local_release=False):
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         checks = [pool.submit(test, name, name + '.py') for name in
-                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music', 'voice_codec')]
+                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
@@ -88,7 +88,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
         for hz in ('60', '50'):
             for name in ('alternate', 'lookout', 'fatigue', 'password_ui', 'cues', 'kiosk_ui',
-                         'voice', 'voice_output', 'subtitles'):
+                         'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
                 checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))

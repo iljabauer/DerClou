@@ -1,7 +1,6 @@
 #include "travel.h"
 #include "london.h"
 #include "panel.h"
-#include "voice.h"
 
 // Commit the excursion only on meeting Briggs. B can still cancel the trip.
 typedef struct
@@ -46,9 +45,8 @@ static const Speaker matt = {"Matt Stuvysunt", 7}, ben = {"Ben Riggley", 70},
 
 // Six lines per page. The dialogue below follows STORY_0D.TXT, using the
 // panel's umlauts and spelling out glyphs missing from the HUD (ss, Ue...).
-static void say(const Trip *trip, Speaker speaker, const char *key, const char *text)
+static void say(const Trip *trip, Speaker speaker, const char *text)
 {
-    int first = 1;
     while (*text)
     {
         heading(trip, speaker.name);
@@ -75,11 +73,8 @@ static void say(const Trip *trip, Speaker speaker, const char *key, const char *
             panelShow();
         }
         else panelMenu(MENU_WALK, "A Weiter");
-        if (first && key) voicePlay(key);
-        first = 0;
         press(PAD_A | PAD_START);
     }
-    if (key) voiceStop();
 }
 
 static int choose(const Trip *trip, Speaker title, const char *const *items,
@@ -127,13 +122,13 @@ static int reception(Trip *trip)
     };
     if (gameTripMoney(trip->events) >= ROOM_PRICE)
     {
-        say(trip, matt, "THE_KEY_PLEASE", "Ich h" AE "tte gerne ein Zimmer.");
-        say(trip, ben, 0, "Einen Moment bitte, ich hole gleich den Schl" UE "ssel...");
+        say(trip, matt, "Ich h" AE "tte gerne ein Zimmer.");
+        say(trip, ben, "Einen Moment bitte, ich hole gleich den Schl" UE "ssel...");
         trip->events |= GAME_PAID_ROOM;
         trip->hotel = 2;
     }
     else if (trip->hotel)
-        say(trip, ben, 0, "Es ist bei uns so " UE "blich, dass Sie die Miete f" UE "r 3 Tage im voraus bezahlen. "
+        say(trip, ben, "Es ist bei uns so " UE "blich, dass Sie die Miete f" UE "r 3 Tage im voraus bezahlen. "
             "Tut mir leid, aber ich kann Ihnen das Zimmer nicht umsonst geben.");
     else
     {
@@ -143,42 +138,42 @@ static int reception(Trip *trip)
             answer = reply(trip, greeting, 5);
             if (answer == CANCEL) return CANCEL;
             if (answer == 2)
-                say(trip, ben, 0, "Dieses Hotel geh" OE "rt einem Oesterreicher namens Hannes Seifert. "
+                say(trip, ben, "Dieses Hotel geh" OE "rt einem Oesterreicher namens Hannes Seifert. "
                     "Er hat dieses Hotel vor wenigen Monaten gekauft, nachdem unser vorheriger Besitzer gestorben ist. "
                     "Er ist jedoch derzeit in Norwegen, um die Reise der Wale zu beobachten.");
             if (answer == 3)
-                say(trip, ben, 0, "Seltsam. Inspektor Gludo war gestern hier und hat sich auch nach ihm erkundigt.");
+                say(trip, ben, "Seltsam. Inspektor Gludo war gestern hier und hat sich auch nach ihm erkundigt.");
         } while (answer == 2 || answer == 3);
 
         trip->hotel = 1;
         if (answer == 0)
         {
-            say(trip, ben, 0, "Auf welchen Namen bitte?");
+            say(trip, ben, "Auf welchen Namen bitte?");
             int name = reply(trip, names, 5);
             if (name == CANCEL) return CANCEL;
             if (name == 1)
             {
-                say(trip, ben, 0, "Oh, Mr. Goldberg, tut mir leid, dass ich Sie nicht sofort erkannt habe. "
+                say(trip, ben, "Oh, Mr. Goldberg, tut mir leid, dass ich Sie nicht sofort erkannt habe. "
                     "Reservierung habe ich keine erhalten, aber das muss zweifelsohne unser Fehler sein. "
                     "Einen Moment bitte, ich bringe Ihnen gleich den Schl" UE "ssel Ihres Zimmers.");
-                say(trip, matt, "MILLIONAIRE", "Sieht so aus, als ob mich der Rezeptionist f" UE "r einen Million" AE "r oder so etwas h" AE "lt!");
+                say(trip, matt, "Sieht so aus, als ob mich der Rezeptionist f" UE "r einen Million" AE "r oder so etwas h" AE "lt!");
                 trip->hotel = 2;
             }
-            else say(trip, ben, 0, "Tut mir leid, aber auf diesen Namen wurde bei uns keine Reservierung vorgenommen. "
+            else say(trip, ben, "Tut mir leid, aber auf diesen Namen wurde bei uns keine Reservierung vorgenommen. "
                 "Aber wir haben noch Zimmer frei. Sie m" UE "ssten das Zimmer jedoch f" UE "r 3 Tage im voraus bezahlen.");
         }
         if (answer == 1)
-            say(trip, ben, 0, "Einen Moment... ja, da ist noch etwas frei. Die Preise haben Sie ja gesehen. "
+            say(trip, ben, "Einen Moment... ja, da ist noch etwas frei. Die Preise haben Sie ja gesehen. "
                 "Das Zimmer w" AE "re f" UE "r 3 Tage im voraus zu bezahlen.");
         if (answer != 4 && trip->hotel == 1)
         {
-            say(trip, matt, "HOTEL_MATT_3", "Ich habe im Moment kein Geld bei mir, da es mir gestohlen wurde.");
-            say(trip, ben, 0, "Umsonst kann ich Ihnen das Zimmer leider nicht geben. Aber gehen Sie zur Polizeistation "
+            say(trip, matt, "Ich habe im Moment kein Geld bei mir, da es mir gestohlen wurde.");
+            say(trip, ben, "Umsonst kann ich Ihnen das Zimmer leider nicht geben. Aber gehen Sie zur Polizeistation "
                 "in der Watling Street, und erstatten Sie dort Anzeige.");
         }
     }
     if (trip->hotel == 2)
-        say(trip, matt, "THANKS_FOR_KEY", "Zimmer 8? - Gut. Den Weg zum Zimmer finde ich selbst. Wiedersehen.");
+        say(trip, matt, "Zimmer 8? - Gut. Den Weg zum Zimmer finde ich selbst. Wiedersehen.");
     if (!gameAdvance(&trip->clock, RECEPTION)) return CANCEL;
     return trip->hotel == 2 ? LONDON_ROOM : LONDON_HOLLAND;
 }
@@ -186,11 +181,11 @@ static int reception(Trip *trip)
 static int callHome(Trip *trip)
 {
     // ST_31: the prerequisite for FirstMeetingBriggs (event 91 -> 92).
-    say(trip, narrator, "ST_31_OLD_0", "Home Sweet Home. In meinem Gem" UE "t breitete sich Frieden aus. Das sch" AE "bige Zimmer "
+    say(trip, narrator, "Home Sweet Home. In meinem Gem" UE "t breitete sich Frieden aus. Das sch" AE "bige Zimmer "
         "konnte meine gute Laune in keinster Weise beeintr" AE "chtigen, und so beschloss ich, den einzigen Menschen, "
         "den ich auf der ganzen Welt wirklich kannte, anzurufen.");
-    say(trip, matt, "ST_31_MATT_0", "Hallo Mami.");
-    say(trip, narrator, "ST_31_OLD_1", "W" UE "rde man nun dem Rest der Unterhaltung beiwohnen, k" AE "me man unweigerlich zu dem Schluss, "
+    say(trip, matt, "Hallo Mami.");
+    say(trip, narrator, "W" UE "rde man nun dem Rest der Unterhaltung beiwohnen, k" AE "me man unweigerlich zu dem Schluss, "
         "ich sei infantil. Jedoch kann ich zu meiner Verteidigung sagen, dass mein Vater vorallem in meiner Kindheit "
         "nie sehr viel Zeit f" UE "r mich hatte und daraus eine tiefe Beziehung zu meiner Mutter resultierte, die sich "
         "teilweise auch in einer " AE "usserst verniedlichenden Sprache zeigte. Ausserdem war meine Mutter ein wahrer Schatz. "
@@ -209,17 +204,17 @@ static int police(Trip *trip)
     if (answer == CANCEL) return 0;
     if (!answer)
     {
-        say(trip, john, 0, "Einen Moment, ich hole nur schnell das Formular. OK, Sie k" OE "nnen anfangen - ich bin bereit.");
-        say(trip, matt, "POLI_MATT_2", "Mir wurde bei der Ankunft in London mein Geld gestohlen.");
-        say(trip, john, 0, "Nein, wie schrecklich! Ging ein grosser Betrag verloren?");
-        say(trip, matt, "POLI_MATT_5", "Nein, bloss etwa 50 Pfund f" UE "r mein Zimmer, Verpflegung, Kleidung - das Uebliche halt.");
-        say(trip, john, 0, "Oh, d" UE "rfte ich Ihnen im Namen der Gerechtigkeit 10 Pfund leihen?");
+        say(trip, john, "Einen Moment, ich hole nur schnell das Formular. OK, Sie k" OE "nnen anfangen - ich bin bereit.");
+        say(trip, matt, "Mir wurde bei der Ankunft in London mein Geld gestohlen.");
+        say(trip, john, "Nein, wie schrecklich! Ging ein grosser Betrag verloren?");
+        say(trip, matt, "Nein, bloss etwa 50 Pfund f" UE "r mein Zimmer, Verpflegung, Kleidung - das Uebliche halt.");
+        say(trip, john, "Oh, d" UE "rfte ich Ihnen im Namen der Gerechtigkeit 10 Pfund leihen?");
         trip->events |= GAME_LOAN;
     }
-    else if (answer == 1) say(trip, john, 0, "Sie sind wohl ein kleiner Spitzbube... RAUS hier!");
-    else if (answer == 2) say(trip, john, 0, "F" UE "r Beschwerden ist Mr. Red Stanson zust" AE "ndig. Wenden Sie sich bitte an ihn.");
-    else say(trip, john, "BYE", "Wiedersehen.");
-    say(trip, matt, "POLI_MATT_6", "Ha! Ha! Gludo hat gar nicht bemerkt, dass ich seine auf dem Schreibtisch liegende Polizeimarke "
+    else if (answer == 1) say(trip, john, "Sie sind wohl ein kleiner Spitzbube... RAUS hier!");
+    else if (answer == 2) say(trip, john, "F" UE "r Beschwerden ist Mr. Red Stanson zust" AE "ndig. Wenden Sie sich bitte an ihn.");
+    else say(trip, john, "Wiedersehen.");
+    say(trip, matt, "Ha! Ha! Gludo hat gar nicht bemerkt, dass ich seine auf dem Schreibtisch liegende Polizeimarke "
         "eingesteckt habe. Wer weiss, wof" UE "r ich die noch brauchen werde...");
     trip->events |= GAME_BADGE;
     return gameAdvance(&trip->clock, POLICE);
@@ -232,26 +227,26 @@ static int danner(Trip *trip)
     };
     if (gameTripMoney(trip->events) < ROOM_PRICE)
     {
-        say(trip, jim, 0, "Entschuldigen Sie! Sie sehen jemandem, den ich kenne, sehr " AE "hnlich. "
+        say(trip, jim, "Entschuldigen Sie! Sie sehen jemandem, den ich kenne, sehr " AE "hnlich. "
             "Sind Sie zuf" AE "llig verwandt mit Sir Henry Of Yorkshire?");
         int answer = reply(trip, options, 3);
         if (answer == CANCEL) return 0;
         if (answer == 2)
-            say(trip, jim, 0, "Habe ich es doch gewusst! Meine Augen haben sich nicht geirrt. Wie geht es Sir Henry? "
+            say(trip, jim, "Habe ich es doch gewusst! Meine Augen haben sich nicht geirrt. Wie geht es Sir Henry? "
                 "- Sicher gut, nicht? Ach, wenn Sie w" UE "ssten, was wir alles gemeinsam erlebt haben... seltsam er hat mir "
                 "nie von Ihnen erz" AE "hlt... naja, ich muss weiter. Richten Sie Ihrem Onkel meine besten Empfehlungen aus "
                 "und... bevor ich es vergesse - hier haben Sie 20 Pfund. Ich schulde sie Ihrem Onkel - wenn Sie so nett "
                 "w" AE "ren und sie ihm " UE "berbringen w" UE "rden. Also, hat mich gefreut, Sie kennenzulernen. Ich muss weiter. Sch" OE "nen Tag noch.");
         else
         {
-            say(trip, jim, 0, answer ? "Entschuldigen Sie - aber Sie sehen seinem Neffen sehr " AE "hnlich. Ich habe mich wohl geirrt."
+            say(trip, jim, answer ? "Entschuldigen Sie - aber Sie sehen seinem Neffen sehr " AE "hnlich. Ich habe mich wohl geirrt."
                 : "Sir Henry of Yorkshire. Aber entschuldigen Sie - ich muss mich wohl geirrt haben.");
-            say(trip, jim, 0, "Ich h" AE "tte es ja eigentlich wissen m" UE "ssen, dass ein Yorkshire nicht einfach 20 Pfund verliert. "
+            say(trip, jim, "Ich h" AE "tte es ja eigentlich wissen m" UE "ssen, dass ein Yorkshire nicht einfach 20 Pfund verliert. "
                 "Gl" UE "cklicherweise habe ich mit meinen alten Augen genau erkannt, dass Ihnen das Geld aus der Tasche gefallen ist. "
                 "Gehen Sie in Zukunft sorgsamer mit Ihrem Geld um, sonst stehen Sie noch irgendwann einmal mittellos auf der Strasse! "
                 "Wer das Pfund nicht ehrt, ist den Schilling nicht wert! Einen sch" OE "nen Tag noch.");
         }
-        say(trip, matt, "DANNER_3", "So kommt man zu Geld. Die 20 Pfund kann ich gut gebrauchen!");
+        say(trip, matt, "So kommt man zu Geld. Die 20 Pfund kann ich gut gebrauchen!");
         trip->events |= GAME_GIFT;
     }
     trip->events |= GAME_DANNER;
@@ -266,8 +261,8 @@ static int taxi(Trip *trip, int previous)
     int first = trip->hotel ? 0 : 2;
     if (!(trip->events & GAME_FREE_RIDE))
     {
-        say(trip, matt, "AEHHH", "Aehh ich m" OE "chte gerne ...");
-        say(trip, dan, 0, "Ueberraschung!!! mmh... Junger Mann, ich, Dan Stanford, habe die grosse Ehre Ihnen "
+        say(trip, matt, "Aehh ich m" OE "chte gerne ...");
+        say(trip, dan, "Ueberraschung!!! mmh... Junger Mann, ich, Dan Stanford, habe die grosse Ehre Ihnen "
             "mitzuteilen, dass Sie der 1000000. Gast unseres Taxiunternehmens sind. Ja, nun staunen Sie und sperren "
             "Mund und Augen auf. Sie ahnen nicht, wie der Gewinn des ausgesetzten Preises Ihr Leben ver" AE "ndern wird. "
             "Und hier ist er: Ein Jahr Freifahrt in London mit unseren Taxis!");
@@ -279,7 +274,7 @@ static int taxi(Trip *trip, int previous)
     // DoneTaxi uses Bubble's default speaker, Matt.
     int choice = choose(trip, (Speaker){"Taxi", matt.picture}, items, 5 - first, trip->taxiIndex, 0, HINT_TAXI);
     if (choice == CANCEL || choice == 4 - first)
-        say(trip, matt, 0, "Entschuldigen Sie, aber ich wollte nur mal ein Taxi von innen sehen. Wiedersehen.");
+        say(trip, matt, "Entschuldigen Sie, aber ich wollte nur mal ein Taxi von innen sehen. Wiedersehen.");
     else
     {
         trip->taxiIndex = choice;
@@ -313,7 +308,7 @@ static int walk(Trip *trip, int here)
             if (!gameAdvance(&trip->clock, loc->minutes)) return CANCEL;
             return to;
         }
-        say(trip, (Speaker){items[cursor], 0}, 0, "Es ist geschlossen!");
+        say(trip, (Speaker){items[cursor], 0}, "Es ist geschlossen!");
     }
 }
 

@@ -2,6 +2,26 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## A4 — Text, score and effects — 2026-12-23
+
+- Removed the voice converter, speech data, scheduling and music ducking.
+  The Z80 runs the 6 kHz effect ring after the intro bells. Volume stays
+  with the TV or emulator. WAV files remain desktop comparison inputs.
+- `./build-genesis.sh`: SHA-256
+  `d38105c00f1768a77c45e1433a181533a4cfbd9fe0441726a33c99d3e73558ba`;
+  2,590,356 bytes linked, 2,621,440 padded, 1,603,948 free before padding
+  under 4 MiB. Static RAM 29,672 bytes, minimum free heap 20,744;
+  estimated stack peaks 2,204/2,200 of 2,560 bytes at 60/50 Hz.
+  Separate 64 KiB VRAM: opening pattern checks fit below $C000, no
+  additional tiles. Peak queued DMA 4,088 units, 49 entries (frame-end
+  samples exclude immediate transfers).
+- `python3 -B genesis/tests/validate.py -j 5` passed, including both
+  regions in GX and BlastEm, SDL comparisons, 31 scores, 11 effects,
+  silent playback and campaign cues. Also matched all 148 source keys
+  with the expanded subtitles check. GX stereo capture showed six
+  distinct bell attacks then music in both regions. Console listening
+  and release packages remain outstanding. Next: A5, title and extras.
+
 ## A3 — Reading the opening without audio — 2026-12-23
 
 - Inventoried 148 WAVs. `subtitles.py` matched all 126 non-intro names

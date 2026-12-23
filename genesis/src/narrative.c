@@ -1,7 +1,6 @@
 #include "narrative.h"
 #include "market.h"
 #include "panel.h"
-#include "voice.h"
 #include "narrative_data.h"
 #include "tool_text.h"
 
@@ -180,17 +179,12 @@ static int readText(const NarrativeText *t)
 {
     if (!t) return -1;
     const char *page = t->text;
-    const char *key = t->choices ? 0 : t->key;
-    // Both text files call this Say "Bye"; the cartridge disambiguates Gludo's.
-    if (key && (!compareKey(key, "Bye") || !compareKey(key, "BUSINESS_BYE"))) key = "BYE";
     unsigned mask = PAD_A | PAD_START | PAD_B;
     if (t->choices) mask |= PAD_UP | PAD_DOWN;
     unsigned selected = 0, held = padRead();
-    int result;
     for (;;)
     {
         const char *next = show(t, page, selected);
-        if (key && page == t->text) voicePlay(key);
         unsigned pressed;
         do
         {
@@ -200,11 +194,7 @@ static int readText(const NarrativeText *t)
         } while (!pressed);
         if (pressed & PAD_B)
         {
-            if (page == t->text)
-            {
-                result = -1;
-                break;
-            }
+            if (page == t->text) return -1;
             // Skip the separator, then find the previous seven-line boundary.
             unsigned rows = 7;
             --page;
@@ -214,11 +204,7 @@ static int readText(const NarrativeText *t)
         }
         else if (pressed & (PAD_A | PAD_START))
         {
-            if (t->choices || !*next)
-            {
-                result = (int)selected;
-                break;
-            }
+            if (t->choices || !*next) return (int)selected;
             page = next;
         }
         else if (t->choices && (pressed & PAD_UP))
@@ -226,8 +212,6 @@ static int readText(const NarrativeText *t)
         else if (t->choices && (pressed & PAD_DOWN))
             selected = selected + 1 == t->choices ? 0 : selected + 1;
     }
-    if (key) voiceStop();
-    return result;
 }
 
 int narrativeRead(const char *key)

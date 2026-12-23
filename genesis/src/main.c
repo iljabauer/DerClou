@@ -13,7 +13,6 @@
 #include "starford.h"
 #include "travel.h"
 #include "title.h"
-#include "voice.h"
 
 typedef enum { NONE, BRIGGS, MATT, OLD_MATT } Speaker;
 typedef enum { TITLE_SCREEN, BAHNHOF, FAT_MANS } Location;
@@ -150,20 +149,6 @@ static void showPage(const Page *page)
     SYS_doVBlankProcess();
     audioTick();
     second = !second;
-}
-
-static void openingVoice(u16 previous, u16 page)
-{
-    for (u16 i = 0; i < sizeof(openingVoices) / sizeof(*openingVoices); ++i)
-    {
-        u16 first = openingVoices[i].first, end = openingVoices[i].end;
-        if (page < first || page >= end) continue;
-        // B can return to the start, or re-enter a Say on its last page.
-        if (page == first || previous < first || previous >= end)
-            voicePlay(openingVoices[i].key);
-        return;
-    }
-    voiceStop();
 }
 
 static u16 navigate(u16 page, u16 pressed, bool shortcut)
@@ -336,7 +321,6 @@ int main(bool hardReset)
                 audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
             }
             showPage(&pages[next]);
-            openingVoice(page, next);
             page = next;
             VDP_setEnable(TRUE);
             held = padRead();

@@ -232,7 +232,6 @@ def generate(header):
     font = read_ilbm('MENU.FNT', indexed=True)
     sections = story()
     entries = []
-    voices = []
     patterns = {}
     write_array(header, 'ui_palette', PALETTE)
 
@@ -241,7 +240,6 @@ def generate(header):
         entries.append(emit_page(header, f'page_{len(entries)}', pixels, speaker, patterns))
 
     def speech(key, final='Weiter'):
-        first = len(entries)
         speaker = 'OLD_MATT' if key == 'ST_30_OLD' else 'MATT' if key.startswith('BRIGGS_MATT') else 'BRIGGS'
         heading = {'OLD_MATT': 'LONDON / VICTORIA STATION', 'MATT': 'MATT STUVYSUNT',
                    'BRIGGS': 'HERBERT BRIGGS'}[speaker]
@@ -253,8 +251,6 @@ def generate(header):
         for i in range(0, len(lines), 4):
             action = final if i + 4 >= len(lines) else 'Weiter'
             page(speaker, heading, lines[i:i+4], f'A/START {action}  B Zurück')
-        if (DATA / 'AUDIO' / f'{key}.WAV').is_file():
-            voices.append((first, len(entries), key))
 
     menu = ['Neues Spiel starten', 'Direkt zum Pub', 'Intro ansehen']
     for option in range(len(menu)):
@@ -302,10 +298,6 @@ def generate(header):
     header.write(f'#define PANEL_TILES {largest}\n')
     header.write('static const Page pages[] = {\n')
     header.writelines(entry for entry, _ in entries)
-    header.write('};\n')
-    header.write('static const struct { u16 first, end; const char *key; } openingVoices[] = {\n')
-    for first, end, key in voices:
-        header.write(f'    {{{first}, {end}, "{key}"}},\n')
     header.write('};\n')
     print(f'{len(entries)} dialogue panels, max {largest} tiles ({largest * 32} bytes)')
 
