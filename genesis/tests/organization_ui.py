@@ -7,6 +7,7 @@ import struct
 import cartridge as gx
 from crown import addresses, ram
 from longplay import console, taps
+from lookout import hud
 
 
 PUB = 'A11DA10U2A14'  # Goldberg, Mami, Briggs, kiosk and Fiat
@@ -61,7 +62,19 @@ def compare(name, game, rows, scene_ids):
     return data
 
 
-def organize(name, game, rows, before):
+def leave_planner(game, glyphs):
+    # Both tracks must be available immediately, including after a cold restore.
+    game.expect(gx.START, 'empty kiosk plan with Frank')
+    frame = game.screen()
+    hud(frame, glyphs, 1, 0, 'PLANUNG')
+    hud(frame, glyphs, 11, 0, 'Matt Stuvysunt')
+    taps(game, 'CA')
+    game.expect(gx.START, 'switch to Frank at tick zero')
+    hud(game.screen(), glyphs, 11, 0, 'Frank Maloya')
+    taps(game, 'B')  # leave on Frank's empty track
+
+
+def organize(name, game, rows, before, glyphs):
     # Check blocked entry, rejected offers and cancellation on the restored
     # campaign. Confirming a driver is the only change before playing.
     inputs = {'sold': 'AA', 'shop': 'A2ABDAAB', 'trade': 'A2B'}
@@ -82,7 +95,7 @@ def organize(name, game, rows, before):
     gx.check((state[26], state[24]) == (car, before[947+5*(car-1)]), f'{name}: getaway car')
     gx.check(struct.unpack_from('>HB', state, 38) == (driver, share), f'{name}: driver/share')
     gx.check(state[30:38] == before[270:278], f'{name}: equipment')
-    taps(game, 'B')
+    leave_planner(game, glyphs)
     gx.same_campaign(expected, gx.campaign(game), f'{name}: leaving editor')
     return gx.password(game), expected
 
@@ -91,7 +104,9 @@ def run(hz):
     rows = [r.split('\t') for r in (gx.TESTS / 'desktop/c1.tsv').read_text(encoding='utf8').splitlines()]
     # Each 68000 NarrativeScene starts with the original 32-bit EventNr.
     address, = addresses(gx.SYMBOLS, 'narrativeScenes')
+    font, = addresses(gx.SYMBOLS, 'speech_font')
     rom = gx.ROM.read_bytes()
+    glyphs = rom[font:font + 98 * 7]
     scene_ids = [struct.unpack_from('>I', rom, address + 22*i)[0] >> 18 for i in range(131)]
     for name, keys in ROUTES.items():
         with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
@@ -105,7 +120,7 @@ def run(hz):
             gx.same_campaign(before, gx.campaign(game), f'{name}: cold resume')
             gx.check(code == gx.password(game), f'{name}: unstable password')
             print(f'{hz} Hz: {name} matched SDL and restored {len(code)} characters: {code}', flush=True)
-            selected = organize(name, game, rows, before)
+            selected = organize(name, game, rows, before, glyphs)
             taps(game, 'B')
             gx.check(game.screen() == title, f'{name}: did not return through hotel')
         if selected:
@@ -113,7 +128,8 @@ def run(hz):
             with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
                 gx.enter(game, code)
                 gx.same_campaign(before, gx.campaign(game), f'{name}: crew on restore')
-                taps(game, 'A2SB')
+                taps(game, 'A2S')
+                leave_planner(game, glyphs)
                 gx.check(code == gx.password(game), f'{name}: reusing the crew changed the save')
                 print(f'{hz} Hz: {name} reopened with Frank: {code}', flush=True)
 

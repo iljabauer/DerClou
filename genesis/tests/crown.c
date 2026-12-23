@@ -1,4 +1,4 @@
-// Three-button Tower route from Southampton. Only the pad and display are stubs.
+// Six-button Tower route from Southampton. Only the pad and display are stubs.
 #include "followup.h"
 #include "mission.h"
 #include "panel.h"
@@ -68,7 +68,7 @@ static void waitFor(unsigned ticks)
         }
 }
 
-// Same notation as longplay.py, plus T = simultaneous C+A and W = wait ticks.
+// Same notation as longplay.py, plus W = wait ticks.
 static void taps(const char *route)
 {
     while (*route)
@@ -78,9 +78,9 @@ static void taps(const char *route)
         while (*route >= '0' && *route <= '9') count = count * 10 + *route++ - '0';
         if (key == 'W') { waitFor(count); continue; }
         static const unsigned short buttons[] = {
-            PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_C, PAD_C | PAD_A
+            PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_C, PAD_Z
         };
-        const char *keys = "LRUDACT", *p = strchr(keys, key);
+        const char *keys = "LRUDACZ", *p = strchr(keys, key);
         assert(p);
         if (!count) count = 1;
         while (count--) tap(buttons[p - keys]);
@@ -102,17 +102,17 @@ static const Step steps[] = {
     {0, 848, "L26U9LD3LUL33U3A"},
     {0, 1022, "A"},
     {0, 1093, "CD4AR22D2RD2RU3R18D7"},
-    {0, 1402, "TRA"}, // quiet brace
+    {0, 1402, "ZRA"}, // quiet brace
     {0, 1423, "A"},
     {0, 1512, "R6D32A"},
     {0, 1587, "D13L9DLA"},
     {0, 1710, "L3D7L16DL45A"},
     {0, 1736, "L3UL18U4"},
-    {0, 2045, "TRA"},
+    {0, 2045, "ZRA"},
     {0, 2066, "A"},
     {0, 2114, "L6U4R2U12A"},
     {0, 2141, "L11U16"},
-    {0, 2450, "TRA"},
+    {0, 2450, "ZRA"},
     {0, 2471, "A"},
     {0, 2623, "L6U4R27U3RU17R60UA"},
 
@@ -121,7 +121,7 @@ static const Step steps[] = {
     {1, 766, "W495L21U4R116U32R15U8R16U35A"},
     {1, 2239, "W1260L13D43L13D8L16DL48UL24U8R2U12A"},
     {1, 2404, "L6D18R7DR9D4RU3R42DR20D8R3U8R8UR5U20"},
-    {1, 4465, "TR3A"}, // stethoscope, 2061 ticks
+    {1, 4465, "ZR3A"}, // stethoscope, 2061 ticks
     {1, 4498, "A"},
     {1, 4705, "R6U11L9D3LD5LD12LD9L13DLDLDL46ULD3L27U20R6U3A"},
     {1, 4894, "L2D12R11D8R47DR17UR28U40R10U12"},

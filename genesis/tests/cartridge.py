@@ -35,7 +35,7 @@ SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 PASSWORD_MAX = 1960
 INITIAL_RNG = 0x9e3779b9
-EDIT, PLAY, RESULT = 0, 1, 2
+RESULT_FRAMES = 45  # let the police calculation and result panel finish
 
 # Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
@@ -52,12 +52,10 @@ class State(NamedTuple):
     x: int
     y: int
     ticks: int
-    loot: int
-    landscape: int
     count: int
 
 
-START = State(44, 174, 0, 0, 0, 0)
+START = State(44, 174, 0, 0)
 
 
 def read_route():
@@ -68,16 +66,15 @@ def read_route():
     route = []
     count = 0
     for action, fields in rows:
-        n, ticks, x, y, state, loot = map(str.strip, fields.split(','))
+        n, ticks, x, y, _, _ = fields.split(',')
         count += int(n)
-        landscape = ('LOCKED', 'INSIDE', 'REGISTER_OPEN').index(state)
         button = action[3:].lower() if action.startswith('GO_') else 'a'
-        route.append((button, State(int(x), int(y), int(ticks), int(loot), landscape, count)))
+        route.append((button, State(int(x), int(y), int(ticks), count)))
     return route
 
 
 def read_symbols(path):
-    names = {'zoomPlan', 'mode', 'replay', 'campaign', 'passwordText', 'joyState', 'joyType', 'row'}
+    names = {'world', 'campaign', 'passwordText', 'joyState', 'joyType', 'row'}
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
@@ -182,19 +179,20 @@ class Console:
         check(self.image, 'no video frame from core')
         return self.image
 
-    def mode(self):
-        return struct.unpack_from('=H', self.ram, self.symbols['mode'])[0]
+    def clock(self):
+        # Job starts with Crew. GX and BlastEm expose native-endian words.
+        return self.symbols['world'] + 4 + 8 * 42
 
-    def actor(self, name):
-        # GX exposes 68000 work RAM as native-endian words. Both structures
-        # start with Burglar followed by the plan count or replay cursor.
-        x, y, ticks, loot, facing_state, count = struct.unpack_from('=6H', self.ram, self.symbols[name])
-        return State(x, y, ticks, loot, facing_state & 255, count)
+    def ticks(self):
+        high, low = struct.unpack_from('=2H', self.ram, self.clock())
+        return high * 65536 + low
 
-    def expect(self, mode, expected, label):
-        actual = self.actor('zoomPlan' if mode == EDIT else 'replay')
-        check(self.mode() == mode and actual == expected,
-              f'{label}: expected mode {mode} {expected}, got mode {self.mode()} {actual}')
+    def expect(self, expected, label, *, finished=False):
+        xy = struct.unpack_from('=2H', self.ram, self.symbols['world'] + 32)
+        status = struct.unpack_from('=H', self.ram, self.clock() + 16)[0] & 255
+        actual = (*xy, self.ticks(), status)
+        check(actual == (expected.x, expected.y, expected.ticks, int(finished)),
+              f'{label}: expected {expected}, finished={finished}; got {actual}')
 
 
 HOTEL = ['a'] * 4 + ['down'] + ['a'] * 10 + ['up', 'up', 'a']
@@ -394,7 +392,8 @@ def prepare_kiosk(game, *, backtrack=False):
 
 def select_kiosk(game):
     game.tap('a', 'a', 'down', 'a', 'a', 'start', wait=25)
-    game.expect(EDIT, START, 'select Justin with the only owned Fiat')
+    game.frames(24)
+    game.expect(START, 'select Justin with the only owned Fiat')
 
 
 def open_kiosk(game, *, backtrack=False):
@@ -402,61 +401,46 @@ def open_kiosk(game, *, backtrack=False):
     select_kiosk(game)
 
 
-def start_playback(game, fast=False):
-    # Measure from the frame entering PLAY, not from the controller poll.
-    game.frames(1, 'start+c' if fast else 'start')
+def start_playback(game):
+    game.frames(2, 'start')
     for _ in range(10):
-        if game.mode() == PLAY:
+        if not game.ticks():
             break
-        game.frames(1, 'c' if fast else None)
-    game.expect(PLAY, START, 'start playback')
+        game.frames(1)
+    game.expect(START, 'start playback')
 
 
 def playback(game, route):
     start_playback(game)
-    previous = 0
-    for _, end in route:
-        frame = (end.ticks * game.hz + 2) // 3
-        game.frames(frame - previous - 1)
-        before = game.actor('replay')
-        check(before.count == end.count - 1 and before.ticks == end.ticks - 1,
-              f'expected action {end.count} to finish at frame {frame}, got {before} one frame earlier')
-        game.frames(1)
-        game.expect(PLAY, end, f'playback frame {frame}')
-        previous = frame
-    # SDL detects completion one tick after the final action (150 or 215).
-    result = end._replace(ticks=215 if len(route) == 10 else 150)
-    frames = (result.ticks * game.hz + 2) // 3
-    game.frames(frames - previous - 1)
-    game.expect(PLAY, end, 'last frame before result')
-    game.frames(1)
-    game.expect(RESULT, result, f'result frame {frames}')
-    game.frames(6)  # allow the one-time police calculation to finish
+    result = route[-1][1]._replace(ticks=215)
+    frames = 0
+    for _, end in route + [(None, result)]:
+        # Map redraws and music changes can cross a VBlank. Verify every
+        # action boundary and bound total drift against the 3 Hz clock.
+        nominal = (end.ticks * game.hz + 2) // 3
+        game.frames(nominal - frames - 1)
+        frames = nominal - 1
+        check(game.ticks() == end.ticks - 1, f'early or late action at {frames}')
+        while game.ticks() < end.ticks and frames < nominal + 8:
+            game.frames(1)
+            frames += 1
+        game.expect(end, f'playback frame {frames}', finished=end == result)
+    game.frames(RESULT_FRAMES)
     return frames
 
 
 def fast_playback(game, route):
-    # Start+C must take precedence over saving or adding a command. Sample
-    # inside each long action: x32 can cross two tick boundaries in a frame.
-    start_playback(game, fast=True)
-    previous = 0
-    for i, (button, end) in enumerate(route):
-        if button != 'a':
-            continue
-        begin = route[i - 1][1]
-        middle = (begin.ticks + end.ticks) // 2
-        frame = (middle * game.hz + 95) // 96
-        game.frames(frame - previous, 'c')
-        game.expect(PLAY, begin._replace(ticks=frame * 96 // game.hz), f'x32 during action {end.count}')
-        previous = frame
-    end = route[-1][1]
-    result = end._replace(ticks=end.ticks + 1)
-    frames = (result.ticks * game.hz + 95) // 96
-    game.frames(frames - previous - 1, 'c')
-    check(game.mode() == PLAY, 'x32 finished early')
-    game.frames(1, 'c')
-    game.expect(RESULT, result, f'x32 result frame {frames}')
-    game.frames(6, 'c')  # holding through the result must not dismiss it
+    start_playback(game)
+    result = route[-1][1]._replace(ticks=215)
+    nominal = (result.ticks * game.hz + 95) // 96
+    game.frames(nominal - 1, 'c')
+    check(game.ticks() < result.ticks, 'x32 finished early')
+    for _ in range(40):
+        game.frames(1, 'c')
+        if game.ticks() == result.ticks:
+            break
+    game.expect(result, 'x32 result', finished=True)
+    game.frames(RESULT_FRAMES, 'c')
 
 
 def release_and_cancel(game, route):
@@ -464,37 +448,33 @@ def release_and_cancel(game, route):
     game.frames(game.hz)
     game.frames(25, 'c')  # inside the door action at both refresh rates
     game.frames(5)
-    tick = game.actor('replay').ticks
+    tick = game.ticks()
     check(route[1][1].ticks < tick < route[2][1].ticks, 'C did not advance to the door')
     game.frames(game.hz)
-    game.expect(PLAY, route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
+    game.expect(route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
     game.frames(3, 'c')
-    game.tap('b+c')
-    game.expect(EDIT, route[-1][1], 'cancel accelerated replay without changing the plan')
+    game.tap('b+c', wait=110)
+    for _ in range(75):
+        if game.ticks() == route[-1][1].ticks:
+            break
+        game.frames(2)
+    game.frames(6)
+    game.expect(route[-1][1], 'cancel accelerated replay without changing the plan')
 
 
 def record(game, route):
     previous = START
     for button, end in route:
-        for _ in range(end.count - previous.count):
-            game.tap(button, wait=3)
-        game.expect(EDIT, end, f'record {button}')
+        game.tap(*([button] * (end.count - previous.count)), wait=16 if button == 'a' else 3)
+        game.expect(end, f'record {button}')
         if end.ticks == 28:
             game.tap('up')
-            game.expect(EDIT, end, 'blocked by door')
+            game.expect(end, 'blocked by door')
         if end.ticks == 73:
-            game.tap('b')
-            game.expect(EDIT, previous, 'undo door')
-            game.tap('a')
-            game.expect(EDIT, end, 'reopen door')
-        if end.ticks == 149:
-            playback(game, route[:7])
-            game.frames(4)
-            incomplete = game.screen()
-            fast_playback(game, route[:7])
-            check(game.screen() == incomplete, 'x32 changed the incomplete result or opened a menu')
-            game.tap('b')
-            game.expect(EDIT, end, 'resume incomplete escape')
+            game.tap('b', wait=25)
+            game.expect(previous, 'undo door')
+            game.tap('a', wait=16)
+            game.expect(end, 'reopen door')
         previous = end
 
 
@@ -507,7 +487,7 @@ def pad_notice(game):
     """Compare every visible cell of the rejection message with the HUD font."""
     sys.path.insert(0, str(TESTS.parents[1] / 'tools/genesis'))
     try:
-        from convert_kiosk import font_tiles
+        from convert_panel import font_tiles
         font = font_tiles()
     finally:
         sys.path.pop(0)
@@ -651,9 +631,9 @@ def enter(game, code, typo=False):
 
 
 def register_result(data):
-    check(struct.unpack_from('>III', data, 512) == (116, 169, 104) and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 937), 'Maloya visit at 15:37')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x1d97006e, 'wrong kiosk handoff draw count')
+    check(struct.unpack_from('>III', data, 512) == (120, 175, 108) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 933), 'Maloya visit at 15:33')
+    check(struct.unpack_from('>I', data, 886)[0] == 0xb6559f6b, 'wrong kiosk handoff draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
 
@@ -661,8 +641,7 @@ def register_result(data):
 def adventure(game, route, title):
     open_kiosk(game)
     record(game, route)
-    playback(game, route)
-    fast_playback(game, route)  # repeating a win must not pay or advance time twice
+    fast_playback(game, route)
     game.frames(3)
     game.tap('a', wait=40)
     check(game.screen() != title, 'skipped police')
@@ -710,8 +689,8 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1217), 'second job date/time')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x5e18b13f, 'wrong second job draw count')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1211), 'second job date/time')
+    check(struct.unpack_from('>I', data, 886)[0] == 0xf62088fb, 'wrong second job draw count')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
@@ -883,7 +862,6 @@ def exercise(game, saved):
     open_kiosk(game, backtrack=True)
     record(game, route)
     release_and_cancel(game, route)
-    fast_playback(game, route)
     frames = playback(game, route)
     game.tap('a', wait=45)
     check(game.screen() != title, 'escape skipped the police report')

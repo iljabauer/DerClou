@@ -2,6 +2,36 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C2 — One planner for all burglaries — 2026-12-23
+
+- The kiosk opens the ordinary crew planner directly. Removed the zoom
+  editor, imports and separate artwork. X/Y cycle reachable targets, A
+  records the suggestion, Z lists legal actions, B undoes and C opens crew
+  commands. Each object, guard or bag appears once regardless of contents.
+  The car limits the crew to two, three or four. If several partners can
+  drive, select the driver again after restoring a password.
+- [Seven German Profi SDL cases](tests/desktop/README.md#kiosk-editor-and-playback)
+  matched the portable pad editor and replay with controlled draws at
+  50/60 Hz, including ASan/UBSan: 84 actions, 1,504 paired snapshots, 14
+  tool uses and 3,552 shared draws per rate. SDL makes 28 more work rolls.
+  On 162 ticks each of `safe` and `axe`, lookout and fatigue draws occur
+  in a different order. Revisit these differences in D-3.
+- GX at both rates checked X/Y with two bags and the safe, alternate tools,
+  pins, undo, switching, ten kiosk outcomes and cold restores. The synthetic
+  Morris test makes Justin driver on track three; only Richard waits on
+  track four. The register job took 4,302/3,585 frames at 60/50 Hz.
+  With Justin's track empty Maloya bids £175 and Matt has £120 at 15:33.
+  Recording her 214-tick wait gives £129 at 15:54. BlastEm verified the
+  £190 and £380 routes, cancellation and restores at both rates.
+  GX completed both endings. Seven job clocks changed; SDL matched all
+  nine jobs and the separate Crown capture.
+- ROM `7a3cfb0c2a80e29a04b9bbf5aee2bd7285f8470e493db08f65ac1f134cd29fc3`:
+  2,610,664 linked, 2,621,440 padded, 1,583,640 free before padding.
+  Work RAM 30,552 static. Floor rendering reuses existing VRAM.
+- Next: C3, keep one session draft. Start still replays immediately.
+  C4/C5 cover review, commitment, charges and failed attempts. C6 replaces
+  the temporary first-job settlement. No physical hardware checks here.
+
 ## C1 — Regular kiosk organization and first password — 2026-12-23
 
 - Accept Briggs's offer and return to the hotel for Pooly's call and the

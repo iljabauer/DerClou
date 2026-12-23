@@ -99,7 +99,7 @@ def generate(folder):
         struct.pack('<4H3Bb4B', *row)  # check ranges; emit C values, not host bytes
         rows.append(row)
         exits.extend(successors)
-        # Match convert_kiosk.font_tiles. Never silently lose a German glyph.
+        # Match convert_panel.font_tiles. Never silently lose a German glyph.
         pool.extend(name.translate(str.maketrans('äöü', '\x7f\x80\x81')).encode('latin1'))
         pool.append(0)
     if max(pool) > 129 or len(names) >= 255:

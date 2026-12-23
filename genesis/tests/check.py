@@ -30,8 +30,7 @@ def run(test, *modules, flags=()):
 
 if __name__ == '__main__':
     run('unlock')
-    run('kiosk', 'plan')
-    run('kiosk_plan', 'kiosk_plan', 'plan', 'editor', 'game', 'job', 'market', 'crew', 'buildings')
+    run('kiosk', 'job', 'market', 'crew', 'buildings')
     run('kiosk_result', 'game', 'kiosk_result', 'job', 'market', 'police', 'buildings', 'crew')
     run('game', 'game', 'market')
     run('london')
@@ -68,7 +67,7 @@ if __name__ == '__main__':
     run('market')
     run('garage', 'garage', 'campaign', 'market', 'narrative')
     run('organize', 'organize', 'agency', 'information', 'game', 'market', 'narrative', 'campaign',
-        'london', 'buildings', 'kiosk_plan', 'editor', 'plan', 'job', 'crew', 'kiosk_result', 'police',
+        'london', 'buildings', 'mission', 'patrols', 'job', 'crew', 'kiosk_result', 'police',
         'password', 'chapters', 'followup', 'opening_events', 'walk', 'garage_ui', 'garage',
         'conversation', *observation)
     run('buildings')
@@ -79,7 +78,7 @@ if __name__ == '__main__':
     run('editor', 'editor', 'buildings', 'crew')
     run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
-    run('kiosk_crew', 'kiosk_plan', 'plan', 'game', 'planner', 'editor', 'mission', 'job', 'patrols',
+    run('kiosk_crew', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')

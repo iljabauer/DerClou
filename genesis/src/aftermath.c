@@ -54,20 +54,23 @@ static int inquiry(GameState *game)
     panelClear();
     label(1, 0, "FAHNDUNG / POLIZEI", GOLD);
     label(2, 2, "Bekanntheitsgrad bei der Polizei", PAPER);
-    label(4, 3, marketPerson(MARKET_MATT)->name, PAPER);
-    label(4, 4, marketPerson(game->driver)->name, PAPER);
-    value(31, 3, report.people[0].knownToPolice);
-    value(31, 4, report.people[1].knownToPolice);
-    label(2, 5, "Auff" AE "lligkeit des Wagens", PAPER);
-    value(31, 5, report.carStrike);
+    unsigned count = game->replay.count;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        label(4, 3 + i, marketPerson(game->people[i])->name, PAPER);
+        value(31, 3 + i, report.people[i].knownToPolice);
+    }
+    label(2, 3 + count, "Auff" AE "lligkeit des Wagens", PAPER);
+    value(31, 3 + count, report.carStrike);
+    unsigned row = count == CREW_BURGLARS ? 8 : 7;
     if (report.caught)
     {
-        label(2, 7, "Matt wurde verhaftet!", GOLD);
+        label(2, row, "Matt wurde verhaftet!", GOLD);
         readKey("A Zum Titel");
         return 0;
     }
-    label(2, 7, "Matts Anteil nach der Tat:    %", PAPER);
-    value(30, 7, share);
+    label(2, row, "Matts Anteil nach der Tat:    %", PAPER);
+    value(30, row, share);
     unsigned short key = readKey("A Weiter  START Zur Wahl  B Titel");
     if (key & PAD_B) return 0;
 

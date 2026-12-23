@@ -1,4 +1,5 @@
 #include "game.h"
+#include "kiosk_trace.h"
 #include "market.h"
 #include <assert.h>
 #include <stdio.h>
@@ -16,7 +17,7 @@ static void checkStory(void)
     assert(gameRelation(&game, GAME_JOINED_BY, 9801) && gameRelation(&game, GAME_JOIN, 9801));
     assert(gameRelation(&game, GAME_TAXI, 95) && gameRelation(&game, GAME_TAXI, 152));
     assert(!gameRelation(&game, GAME_KNOWS, GAME_BRIGGS));
-    assert(!gameFinish(&game, 190, 215));
+    assert(!registerReplay(&game));
     GameState before = game;
     assert(!gameAccept(&game) && !memcmp(&game, &before, sizeof game));
     assert(gameAdvance(&game, 77) && !gameAccept(&game));
@@ -25,39 +26,33 @@ static void checkStory(void)
     assert(!gameValid(&game) && !gameAccept(&game));
 }
 
-static void checkQuick(GameState game)
+static void checkRegister(GameState game)
 {
     GameState before = game;
-    assert(!gameAccept(&game) && !gameFinish(&game, 0, 215));
-    assert(!gameFinish(&game, 90, 215) && !gameFinish(&game, 280, 215));
-    assert(!gameFinish(&game, 190, 150)); // SDL incomplete escape, still at register
-    assert(!gameFinish(&game, 191, 215) && !gameFinish(&game, 190, 0));
-    assert(!gameFinish(&game, 190, 1107) && !memcmp(&game, &before, sizeof(game)));
-
-    assert(gameFinish(&game, 190, 215) && gameValid(&game));
+    assert(!gameAccept(&game) && registerReplay(&game) && gameValid(&game));
     assert(game.ticks == 215 && game.burglaries == 1);
     assert(gameRelation(&game, GAME_HAS, GAME_CASH) == 190);
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT));
     assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK));
     assert(!gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 106));
     GameState saved = game;
-    assert(!gameFinish(&game, 190, 216) && !gamePub(&game, 0) && !gameAccept(&game));
+    assert(!registerReplay(&game) && !gamePub(&game, 0) && !gameAccept(&game));
     assert(!memcmp(&game, &saved, sizeof(game)));
 
     game.relations = before.relations;
     assert(!gameValid(&game));
     game = saved;
     game.events &= ~GAME_ESCAPED;
-    assert(!gameValid(&game) && !gameFinish(&game, 190, 215));
+    assert(!gameValid(&game) && !registerReplay(&game));
     game = saved;
     game.money += game.loot;
     assert(!gameValid(&game));
     game = saved;
-    game.cigars = game.replay.cigars = 100;
-    assert(!gameValid(&game)); // the quick route has no safe
+    game.replay.count = 3;
+    assert(!gameValid(&game)); // the Fiat has only two seats
     game = before;
     game.relations |= 0x80000000U;
-    assert(!gameValid(&game) && !gameFinish(&game, 190, 215));
+    assert(!gameValid(&game) && !registerReplay(&game));
 }
 
 static void checkAdventure(void)
@@ -73,7 +68,7 @@ static void checkAdventure(void)
     assert(gameRelation(&game, GAME_TAXI, 96) && gameRelation(&game, GAME_TAXI, 97));
     assert(gameRelation(&game, GAME_KNOWS, GAME_BRIGGS) && !gamePub(&game, 0));
     assert(game.tools == marketInitial.owned.tools && !game.cars);
-    assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK) && !gameFinish(&game, 190, 215));
+    assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK) && !registerReplay(&game));
     assert(gameAccept(&game) && gameValid(&game) && !gameAccept(&game));
     assert(game.minute == 660 && game.money == 18 && game.carState == 80);
     assert(game.exactlyness == 255 && game.strike == 5);
@@ -81,7 +76,7 @@ static void checkAdventure(void)
     assert(gameRelation(&game, GAME_TAXI, 104) && gameRelation(&game, GAME_TAXI, 159));
     assert(!gameRelation(&game, GAME_HAS, GAME_CASH) && !gameRelation(&game, GAME_HAS, GAME_CIGARS));
     assert(gameRelation(&game, GAME_HAS, GAME_FIAT) && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
-    assert(!gameFinish(&game, 190, 215));
+    assert(!registerReplay(&game));
 
     MarketContacts contacts;
     marketInitContacts(&contacts);
@@ -97,7 +92,7 @@ static void checkAdventure(void)
     GameU32 tools = shop.owned.tools, cars = shop.owned.cars;
     GameState unarmed = game;
     assert(gameOrganize(&unarmed, 18, game.tools, cars, PAUL, share, 152));
-    assert(gameValid(&unarmed) && !gameFinish(&unarmed, 190, 215));
+    assert(gameValid(&unarmed) && !gameRelation(&unarmed, GAME_HAS, GAME_CROWBAR));
     assert(!gameOrganize(&game, 18, tools, cars, PAUL, share, 152));
     assert(!gameOrganize(&game, 12, tools, cars, MARKET_MATT, share, 152));
     assert(!gameOrganize(&game, 12, tools, cars, GAME_BRIGGS, share, 152));
@@ -121,8 +116,8 @@ static void checkAdventure(void)
     assert(game.location == 3 && game.minute == 812 && game.driver == PAUL && game.share == 30);
     assert(gameRelation(&game, GAME_HAS, GAME_CROWBAR) && gameRelation(&game, GAME_JOINED_BY, PAUL));
     assert(!gameOrganize(&game, 12, tools, cars, PAUL, share, 152) && !gameSettle(&game, 64));
-    checkQuick(game);
-    assert(gameFinish(&game, 190, 215) && gameValid(&game));
+    checkRegister(game);
+    assert(registerReplay(&game) && gameValid(&game));
     assert(game.day == 712897 && game.minute == 615 && game.location == 59);
     assert(game.burglaries == 1 && game.money == 12 && game.loot == 190);
     assert(!gameRelation(&game, GAME_HAS, GAME_KIOSK) && !gameRelation(&game, GAME_TAXI, 104));
@@ -137,7 +132,7 @@ static void checkAdventure(void)
     assert(gameSettle(&game, wallet.money) && gameValid(&game));
     assert((game.events & GAME_SETTLED) && game.money == 64 && !game.loot);
     assert(!gameRelation(&game, GAME_HAS, GAME_CASH) && !gameRelation(&game, GAME_JOINED_BY, PAUL));
-    assert(!gameSettle(&game, 116) && !gameFinish(&game, 190, 215));
+    assert(!gameSettle(&game, 116) && !registerReplay(&game));
     extra = game;
     extra.driver = MARKET_MATT;
     assert(!gameValid(&extra));

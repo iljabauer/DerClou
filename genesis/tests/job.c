@@ -140,6 +140,8 @@ static void work(uint8_t type, uint32_t id, uint32_t param)
 static void security(void)
 {
     JobPlan plan = {.building = 509019, .tools = TOOL(9510) | TOOL(9520) | TOOL(9518) | TOOL(9528)};
+    CrewAction action;
+    uint8_t noise;
     assert(jobInit(&job, &plan));
     assert(job.scheduler.roomCount == 14 && job.scheduler.clockCount == 2);
     assert(jobState(&job, 440148) & CREW_WIRED);
@@ -149,7 +151,13 @@ static void security(void)
     assert(jobInit(&job, &plan));
     beside(440227);
     assert(!jobWorkTicks(&job, 0, CREW_USE, 440227, 9520)); // open cover first
+    assert(jobActionAt(&job, 0, 440227, 0, &action, &noise) && action.type == CREW_OPEN && !noise);
+    assert(!jobActionAt(&job, 0, 440227, 1, &action, 0));
     work(CREW_OPEN, 440227, 0);
+    assert(jobActionAt(&job, 0, 440227, 0, &action, &noise) && action.type == CREW_USE &&
+           action.param == 9520 && noise);
+    assert(jobActionAt(&job, 0, 440227, 1, &action, &noise) && action.type == CREW_CLOSE && !noise);
+    assert(!jobActionAt(&job, 0, 440227, 2, &action, 0));
     work(CREW_USE, 440227, 9520);
     assert((jobState(&job, 440227) & CREW_OFF) && job.crew.alarmMinutes == 15);
     assert(!(jobState(&job, 440148) & CREW_WIRED));
@@ -160,8 +168,11 @@ static void security(void)
     work(CREW_USE, 440236, 9528);
     assert(job.clocks[0].remaining == 3600 && job.clocks[1].remaining < 3600);
     beside(440235);
+    assert(jobActionAt(&job, 0, 440235, 0, &action, &noise) && action.type == CREW_USE &&
+           action.param == 508044 && action.ticks == 24 && !noise);
     work(CREW_USE, 440235, 508044);
     assert(matt->area == 508045 && !jobAtCar(&job));
+    assert(!jobActionAt(&job, 0, 440235, 0, &action, 0));
     beside(460119);
     work(CREW_USE, 460119, 508045);
     assert(matt->area == 508044 && (jobState(&job, 440148) & CREW_OPENED));
@@ -182,9 +193,14 @@ static void guards(void)
     matt->x = g->x;
     matt->y = g->y - 10;
     assert(jobInReach(&job, 0, 508500));
+    CrewAction action;
+    assert(jobSuggest(&job, 0, &action) && action.target == 508500 && action.param == 9501);
+    assert(jobActionAt(&job, 0, 508500, 1, &action, 0) && action.param == 9525);
+    assert(!jobActionAt(&job, 0, 508500, 2, &action, 0));
     work(CREW_USE, 508500, 9501);
     assert(g->guardState == CREW_KO && !g->waitTicks && job.killTicks[0] == matt->workTicks);
     assert(!jobInReach(&job, 0, 508500));
+    assert(!jobActionAt(&job, 0, 508500, 0, &action, 0));
 
     tracks[1].size = crewWrite(bytes, sizeof bytes, (CrewAction){CREW_CONTROL,15,140046,0});
     plan.tools = TOOL(9510);
@@ -193,6 +209,7 @@ static void guards(void)
     assert(jobStart(&job, 0, (CrewAction)FORCE(140046,45)));
     run(1);
     assert((jobState(&job, 140046) & CREW_BUSY) && g->guardState == CREW_ALERT);
+    assert(!jobActionAt(&job, 0, 140046, 0, &action, 0));
     assert(job.crew.flags == (CREW_GUARD | CREW_ALARM));
 }
 

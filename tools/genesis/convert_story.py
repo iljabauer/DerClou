@@ -6,7 +6,7 @@ import struct
 import textwrap
 from pathlib import Path
 
-from convert_kiosk import DATA, records
+from convert_game import DATA, records
 
 
 def sections(name):

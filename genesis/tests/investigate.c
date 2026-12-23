@@ -17,7 +17,7 @@ enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
 #define VDP_setSpriteLink(i,v) (cache[i].link = (v))
 #define VDP_updateSprites(n,m) uploadSprites(n)
 #define PAL_setPalette(p,d,m) assert(sizeof(d) == 32)
-#define PAL_setColors(p,d,n,m) assert(sizeof(d) == (n)*2)
+#define PAL_setColors(p,d,n,m) do { assert(sizeof(d) == (n)*2); memcpy(palette+(p), d, (n)*2); } while (0)
 #define VDP_loadTileData(d,t,n,m) assert((d) != NULL && (t) + (n) <= 1440)
 #define VDP_setTileMapDataRect(p,d,x,y,w,h,wm,m) checkMap(p,d,w,h)
 #define audioPlay(...) ((void)0)
@@ -25,6 +25,7 @@ enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
 #define uintToStr(n,b,p) snprintf(b,sizeof(b),"%lu",(unsigned long)(n))
 
 static int enabled, frames;
+static uint16_t palette[64];
 static unsigned maps[2], spriteBytes;
 static struct Sprite { int x, y, tile, link; } cache[64], sat[64];
 static char panel[8][41];
@@ -51,6 +52,7 @@ static void VDP_setSpriteFull(int i, int x, int y, int size, int tile, int link)
 {
     assert(i < 64 && link == i + 1 && x >= -8 && x < 320 && y >= -8 && y < 160);
     assert((tile & 2047) >= CURSOR && (tile & 2047) + size <= FONT);
+    assert((tile >> 13) == GOLD);
     cache[i] = (struct Sprite){x, y, tile & 2047, link};
 }
 
@@ -322,9 +324,13 @@ static void planning(void)
     assert(maps[BG_A] == 1 && maps[BG_B] == 1 && spriteBytes <= 512);
     assert(sat[0].tile == CURSOR && sat[0].link == 1);
     assert(sat[1].x - sat[2].x == 20 && sat[1].x == sat[0].x + 4);
+    // Sample the colored center of each pin, including the actual palette
+    // upload. The moving actors share these patterns with the idle editor.
     for (int i = 1; i <= 8; ++i)
     {
         assert(sat[i].tile == CURSOR + 3 + (i <= 4 ? BURGLAR : GUARD));
+        unsigned ink = (marks[sat[i].tile - CURSOR][1] >> 16) & 15;
+        assert(palette[16 * GOLD + ink] == (i <= 4 ? 0xee6 : 0xe8c));
         assert(sat[i].link == i + 1);
     }
     int firstPin = sat[9].tile;

@@ -33,7 +33,6 @@ def run(core, rom, symbols, hz):
             song = int(address, 16) & 65535
     gx.check(song is not None and len(scores) == 31, 'missing music symbols')
     gx.check(pending is not None and len(pcm) == 11, 'missing sample symbols')
-    clock = longplay.world_offset(symbols) + 4 + 8 * 42
     changes = []
     effects = []
 
@@ -49,7 +48,7 @@ def run(core, rom, symbols, hz):
                 super().frames(1, button)
                 track = scores.get(self.read_long(song))
                 if track and (not changes or changes[-1][0] != track):
-                    changes.append((track, self.read_long(clock)))
+                    changes.append((track, self.ticks()))
                 # pending.data advances as the 68000 fills the Z80 ring.
                 length, = struct.unpack_from('=H', self.ram, pending + 4)
                 end = self.read_long(pending) + length
@@ -61,12 +60,14 @@ def run(core, rom, symbols, hz):
     with patch.object(gx, 'Console', Listener):
         sabien.run(core, rom, symbols, hz)
     names = [name for name, _ in changes]
-    # Ignore the kiosk's separate planner and its retries. From Tante Emma
-    # through the Tower, the longest nominal track in each fixture is Matt's.
-    pairs = [i for i, name in enumerate(names) if name == 'BRUCH2' and i > names.index('MALOYA')]
-    gx.check(len(pairs) == 9, 'expected nine crew replays before Starford')
-    print(f'{hz} Hz: BRUCH2 at', [changes[i][1] for i in pairs])
-    for i, duration in zip(pairs, (172, 243, 383, 153, 80, 156, 175, 358, 2119)):
+    # The full planner uses the crew clock from the kiosk through the Tower.
+    replays = [i for i, name in enumerate(names) if name == 'BRUCH2']
+    gx.check(len(replays) == 10, 'expected ten crew replays before Starford')
+    kiosk, *pairs = replays
+    gx.check(changes[kiosk + 1] == ('OK', 215) and kiosk < names.index('MALOYA') < pairs[0],
+             'expected kiosk success at tick 215 followed by Maloya')
+    print(f'{hz} Hz: BRUCH2 at', [changes[i][1] for i in replays])
+    for i, duration in zip(replays, (214, 172, 243, 383, 153, 80, 156, 175, 358, 2119)):
         gx.check(names[i-2:i] == ['HOTEL', 'BRUCH1'], f'wrong opening at {i}')
         # A VBlank can fall during a tick or after two ticks at x32.
         tick = changes[i][1]

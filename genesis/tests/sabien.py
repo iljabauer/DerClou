@@ -50,9 +50,9 @@ def london(game, title, code, before):
         if number == 6:
             job = job._replace(pages=7, day=712902, minute=275)  # dinner and tombola
         elif number == 7:
-            job = job._replace(pages=3, day=712903, minute=905)  # Sabien calls
+            job = job._replace(pages=3, day=712903, minute=893)  # Sabien calls
         elif number == 8:
-            job = job._replace(day=712904, minute=197)
+            job = job._replace(day=712904, minute=192)
         elif number == 9:
             taps(game, 'A20')  # police report through to ST_18_MATT_0
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
@@ -62,7 +62,7 @@ def london(game, title, code, before):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=29, day=713529, minute=271)  # first answer, Southampton
+            job = job._replace(pages=29, day=713524, minute=463)  # first answer, Southampton
         longplay.finish_job(game, number, job)
 
         if number == 5:

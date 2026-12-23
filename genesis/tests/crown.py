@@ -46,14 +46,10 @@ def tower(game, world):
     check(len(steps) == 42, 'expected all 42 controller checkpoints from crown.c')
     for slot, tick, route in steps:
         tick = int(tick)
-        # Wait duration persists across crew switches. C+A together selects
-        # tools; C followed by A selects a partner instead.
+        # Wait duration persists across crew switches. Z opens actions.
         if wait := re.match(r'W(\d+)', route):
             plan.wait(int(wait[1]))
             route = route[wait.end():]
-        if route.startswith('T'):
-            game.tap('c+a', wait=55)
-            route = route[1:]
         plan.route(route, tick)
         if tick == 4890:
             actor = ram(game, world + 4, 42)

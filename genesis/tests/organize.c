@@ -2,7 +2,8 @@
 #include "agency.h"
 #include "chapters.h"
 #include "investigate.h"
-#include "kiosk_plan.h"
+#include "kiosk_trace.h"
+#include "mission.h"
 #include "kiosk_result.h"
 #include "opening_events.h"
 #include "organize.h"
@@ -116,7 +117,7 @@ static void restore(const char *expected)
 
 static GameState game;
 static Opening route;
-static KioskPlan plan;
+static Mission plan;
 static Job world;
 
 static void choose(const char *keys, uint16_t car, uint16_t driver)
@@ -139,9 +140,9 @@ static void choose(const char *keys, uint16_t car, uint16_t driver)
     assert(game.car == car && game.carState == c.cars[car - MARKET_CAR].state);
     assert(game.driver == driver && game.money == c.wallet.money && game.minute == c.minute);
     assert(game.share == marketMattShare(&c.contacts) && game.tools == c.shop.owned.tools);
-    assert(kioskPrepare(&plan, &game) && plan.config.tools == game.tools);
-    assert(plan.config.rng == c.rng && plan.config.people[0]->popularity == c.contacts.popularity);
-    assert(plan.config.people[1]->known == marketContact(&c.contacts, driver)->known);
+    assert(missionPrepare(&plan, &c, &crew) && plan.plan.tools == game.tools);
+    assert(plan.plan.rng == c.rng && plan.plan.people[0]->popularity == c.contacts.popularity);
+    assert(plan.plan.people[1]->known == marketContact(&c.contacts, driver)->known);
     assert(!memcmp(&before, &c, sizeof c));
 }
 
@@ -173,7 +174,7 @@ static void blocked(void)
     restore(NULL);
     assert((richard->flags & (MARKET_JOIN | MARKET_CREW)) == MARKET_JOIN);
     richard->flags |= MARKET_CREW;
-    assert(!gameFromLondon(&game, &route, &c, 15, MARKET_MALOYA)); // third person
+    assert(!gameFromLondon(&game, &route, &c, 15, MARKET_MALOYA)); // only two seats
     richard->flags &= ~MARKET_CREW;
     c.buildings[0].exactlyness = 127;
     CampaignCrew crew = {0};
@@ -181,13 +182,13 @@ static void blocked(void)
     assert(!gameFromLondon(&game, &route, &c, 15, MARKET_MALOYA));
     c.buildings[0].exactlyness = 128;
     choose("DAAS", 15, MARKET_MALOYA);
-    assert(plan.config.uncertainty == 127 && (richard->flags & MARKET_JOIN));
+    assert(plan.plan.uncertainty == 127 && (richard->flags & MARKET_JOIN));
 
     arrive("A" PUB TAXI "RUAA" "YAAAUUUUUAAAAB" "A" "DA" "DDDA" HOME, 805, 18, 0x9758040b);
     assert(!campaignResident(&c, MARKET_MARC));
     choose("DAAS", 15, MARKET_MARC);
     assert(game.share == 10); // office recruit, even though he is a traitor
-    assert(jobInit(&world, &plan.config) && jobTick(&world) == CREW_FINISHED);
+    assert(jobInit(&world, &plan.plan) && jobTick(&world) == CREW_FINISHED);
     assert(!kioskFinishPlan(&game, &world)); // temporary failed-attempt policy
 }
 
@@ -240,8 +241,8 @@ static void trade(void)
     restore("GAFGLN6ZWFABAAESBEBEDKGBGKGZKZK2LVMTAAB4NMG3ABWCAFWZAKY6FKCC2TAWDDUBM4CMPLLBGERKCVSPNZHHB6E2");
     choose("DAAS", 14, MARKET_MALOYA);
     assert(game.carState == 40 && !gameRelation(&game, GAME_HAS, GAME_FIAT));
-    assert(game.tools == marketInitial.owned.tools && !kioskFinishQuick(&game, 190, 215));
-    assert(jobInit(&world, &plan.config) && jobTick(&world) == CREW_FINISHED);
+    assert(game.tools == marketInitial.owned.tools && !gameRelation(&game, GAME_HAS, GAME_CROWBAR));
+    assert(jobInit(&world, &plan.plan) && jobTick(&world) == CREW_FINISHED);
     assert(kioskFinishPlan(&game, &world));
     PoliceReport r = report();
     assert(r.people[1].known == 36 && r.carStrike == 90);
@@ -255,11 +256,18 @@ static void trade(void)
     restore(NULL);
 }
 
-static void quick(void)
+static void registerJob(void)
+{
+    assert(registerPlan(&world, &plan.plan, 10));
+    while (jobTick(&world) == CREW_RUNNING) assert(world.crew.ticks < 215);
+    assert(kioskFinishPlan(&game, &world) && game.loot == 190 && game.ticks == 215);
+}
+
+static void sale(void)
 {
     arrive(MARY "DDDAAB" RETURN, 819, 12, 0x25154169);
     choose("DAAS", 15, MARKET_MALOYA);
-    assert(kioskFinishQuick(&game, 190, 215));
+    registerJob();
     PoliceReport r = report();
     uint16_t speed = r.speed;
     uint8_t share = game.share;
@@ -283,7 +291,55 @@ static void quick(void)
     c.cars[GAME_FIAT - MARKET_CAR].state = (255 + 70 + 90) / 3;
     restore(NULL);
     choose("DAAS", 15, MARKET_MALOYA);
-    assert(kioskFinishQuick(&game, 190, 215) && report().speed > speed);
+    registerJob();
+    assert(report().speed > speed);
+}
+
+static void fullCrew(void)
+{
+    // Synthetic stock and contact: a four-seat Morris and Justin in
+    // addition to the two recruits met during the opening.
+    arrive("A" FRANK PUB "YAADAAAAB" "A" HOME, 736, 18, 0x658dfbc2);
+    assert(marketRecruit(&c.contacts, 9840, 1));
+    choose("DAADAA" "SB", 0, 0); // Matt, Frank and Justin cannot fit in the Fiat
+    marketSet(&c.shop.owned, 15, 0);
+    marketSet(&c.shop.owned, 17, 1);
+    marketSet(&c.shop.stock, 15, 1);
+    marketSet(&c.shop.stock, 17, 0);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code));
+    printf("Four-seat kiosk fixture: %s\n", code);
+    restore(code);
+    CampaignCrew crew = {0};
+    script = "DADA" "DAA" "DAA" "S"; // Justin drives; Frank sorts before him
+    assert(agencyCrew(&c, GAME_KIOSK, &crew) && !*script);
+    assert(crew.car == 17 && crew.driver == 9840 && crew.people[1] == MARKET_MALOYA &&
+           crew.people[2] == crew.driver && crew.people[3] == 9845);
+    assert(missionPrepare(&plan, &c, &crew) && plan.plan.burglars == CREW_BURGLARS);
+    assert(gameFromLondon(&game, &route, &c, crew.car, crew.driver) && gameValid(&game));
+    assert(!memcmp(game.people, crew.people, sizeof game.people));
+    uint8_t wait[3];
+    plan.slots[3].data = wait;
+    plan.slots[3].size = crewWrite(wait, sizeof wait, (CrewAction){CREW_WAIT, 3, 0, 0});
+    assert(jobInit(&world, &plan.plan));
+    while (jobTick(&world) == CREW_RUNNING) assert(world.crew.ticks < 4);
+    world.tracks[3].id = 9840;
+    assert(!kioskFinishPlan(&game, &world) && route.rng == c.rng);
+    world.tracks[3].id = 9845;
+    assert(kioskFinishPlan(&game, &world) && gameValid(&game));
+    assert(game.replay.count == 4 && game.replay.people[3].wait == 3 && !game.replay.people[2].wait);
+    PoliceReport r = report();
+    assert(!r.people[2].trail[POLICE_WAIT] && r.people[3].trail[POLICE_WAIT]);
+    uint8_t share;
+    assert(policeKioskResult(&r, &game, &share) == POLICE_ESCAPED);
+    assert(gameClear(&game, share, 245 + r.minutes));
+    route.sailor = 2;
+    assert(chaptersResume(&c, &game) && c.burglaries == 1 && c.share == share);
+    for (unsigned i = 1; i < CREW_BURGLARS; ++i)
+    {
+        MarketContact *p = marketContact(&c.contacts, crew.people[i]);
+        assert(p->known == r.people[i].known && !(p->flags & (MARKET_JOIN | MARKET_CREW)));
+    }
 }
 
 int main(void)
@@ -291,6 +347,7 @@ int main(void)
     blocked();
     enter();
     trade();
-    quick();
-    puts("Kiosk: London offers, car exchange, live tools, agency, restore and both playback adapters passed");
+    sale();
+    fullCrew();
+    puts("Kiosk: London offers, car exchange, live tools, restore, seat limits and four tracks passed");
 }

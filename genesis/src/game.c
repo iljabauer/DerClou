@@ -113,7 +113,7 @@ static int acceptOffer(GameState *game)
     return 1;
 }
 
-// Only the two-person kiosk editor still uses GameState. Keep the actual
+// Only the opening settlement still uses GameState. Keep the actual
 // London history and trades in the Campaign, including detours before Briggs.
 static int fromLondon(GameState *game, const Campaign *c, unsigned short car)
 {
@@ -145,28 +145,17 @@ int gameFromLondon(GameState *game, Opening *opening, const Campaign *c,
     return gameOrganize(game, game->money, game->tools, game->cars, driver, marketMattShare(&c->contacts), 0);
 }
 
-int gameKioskTools(GameU32 tools)
-{
-    MarketInventory items = {tools, 0};
-    return marketHas(&items, GAME_CROWBAR) || (marketHas(&items, 9504) && marketHas(&items, 9503));
-}
-
-static unsigned short escapedCash(const GameState *game)
-{
-    return game->replay.count ? game->replay.cash : REGISTER_CASH;
-}
-
 static int validOrganization(const GameState *game)
 {
     const MarketPerson *driver = marketPerson(game->driver);
     if (!driver || game->driver == MARKET_MATT || !driver->ability[0]) return 0;
     // The agency computes the actual percentage from the recruited contact's
-    // current Known value. A two-person crew cannot leave Matt the full take.
+    // current Known value. A crew cannot leave Matt the full take.
     if (!game->share || game->share >= 100) return 0;
 
     MarketInventory owned = {game->tools, game->cars};
     // tcCheckOrganisation permits going without equipment. The editor
-    // checks the actual tools for each lock, and the quick plan needs a bar.
+    // checks the actual tools for each lock.
     if (!marketHas(&owned, game->car)) return 0;
     if (game->opening && game->opening->live)
     {
@@ -174,13 +163,15 @@ static int validOrganization(const GameState *game)
         if (game->tools != c->shop.owned.tools || game->cars != c->shop.owned.cars ||
             (!(game->events & GAME_SETTLED) && game->money != c->wallet.money) ||
             (!(game->events & GAME_CLEARED) && game->share != marketMattShare(&c->contacts))) return 0;
+        unsigned count = 0;
+        if (!(c->contacts.people[game->driver - MARKET_MATT].flags & MARKET_CREW)) return 0;
         for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
         {
             unsigned flags = c->contacts.people[i].flags;
-            int member = !i || MARKET_MATT + i == game->driver;
-            if (!!(flags & MARKET_CREW) != member || (member && !(flags & MARKET_JOIN))) return 0;
+            if (!(flags & MARKET_CREW)) continue;
+            if (!(flags & MARKET_JOIN) || ++count > CREW_BURGLARS) return 0;
         }
-        return 1;
+        return count <= marketCar(game->car)->seats;
     }
     // Standalone legacy fixtures have no London contacts or car selection.
     if (!(driver->talkBits & MARKET_JOB)) return 0;
@@ -202,7 +193,7 @@ static int validOrganization(const GameState *game)
     }
     if (game->events & GAME_SETTLED)
     {
-        unsigned short cash = escapedCash(game);
+        unsigned short cash = game->replay.cash;
         if (!cash || !game->money) return 0;
         budget += marketPayout(cash, game->share);
     }
@@ -216,6 +207,18 @@ static void organize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars
     game->tools = tools;
     game->cars = cars;
     game->driver = driver;
+    const Campaign *c = game->opening ? game->opening->live : 0;
+    if (c)
+    {
+        unsigned slot = 0;
+        for (unsigned i = 0; i < MARKET_PEOPLE && slot < CREW_BURGLARS; ++i)
+            if (c->contacts.people[i].flags & MARKET_CREW) game->people[slot++] = MARKET_MATT + i;
+    }
+    else
+    {
+        game->people[0] = MARKET_MATT;
+        game->people[1] = driver;
+    }
     game->share = share;
     game->location = ROOM;
     if (gameRelation(game, GAME_HAS, GAME_CROWBAR)) game->relations |= CROWBAR_EDGE;
@@ -248,23 +251,13 @@ static void settle(GameState *game, GameU32 money)
     game->events |= GAME_SETTLED;
 }
 
-static int validTicks(GameU32 ticks)
-{
-    // plan.c: three mandatory actions, up to 1021 moves and one terminal tick.
-    // At 2 px/step, reaching till 20039 requires x >= 96, y <= 120 from
-    // (44,174), then at least 19 steps to reach either car band. This is a
-    // lower bound only; the caller checks the actual route with atCar().
-    enum { FIXED = 45 + 30 + 9 + 1, MIN_MOVES = 26 + 27 + 19 };
-    return ticks >= FIXED + MIN_MOVES && ticks <= FIXED + 1024 - 3;
-}
-
-static int validReplay(const GameReplay *r, GameU32 ticks, GameU32 cash)
+static int validReplay(const GameState *game, const GameReplay *r, GameU32 ticks, GameU32 cash)
 {
     if (!r->count)
     {
         if (r->flags || r->calls || r->alarmSecond || r->mood || cash || r->cigars) return 0;
     }
-    else if (!ticks || r->count != 2 || r->alarmSecond > ticks / 3 ||
+    else if (!ticks || r->count < 2 || r->count > CREW_BURGLARS || r->alarmSecond > ticks / 3 ||
              (cash && cash != SAFE_CASH && cash != REGISTER_CASH && cash != SAFE_CASH + REGISTER_CASH) ||
              (r->cigars && r->cigars != SAFE_CIGARS) ||
              (r->alarmSecond && !(r->flags & (CREW_ALARM | CREW_QUIET))) ||
@@ -275,8 +268,9 @@ static int validReplay(const GameReplay *r, GameU32 ticks, GameU32 cash)
     // the same tick as the pickup, with an action still in progress.
     if (r->count && !(r->flags & CREW_EMERGENCY)) --ticks;
     int pickup = 0;
-    for (unsigned i = 0; i < 2; ++i)
+    for (unsigned i = 0; i < CREW_BURGLARS; ++i)
     {
+        if (r->count && !!game->people[i] != (i < r->count)) return 0;
         const GameTrail *a = &r->people[i];
         if (i >= r->count)
         {
@@ -287,9 +281,9 @@ static int validReplay(const GameReplay *r, GameU32 ticks, GameU32 cash)
         // Each tick can contribute to at most one trail for this person.
         if (a->walk > ticks || a->wait > ticks - a->walk || a->work > ticks - a->walk - a->wait ||
             a->x >= 640 || a->y >= 256) return 0;
-        // The safe is farther than the register. Either pickup requires
-        // at least this walk from (44,174) or (64,174), even before flight.
-        if (a->walk >= (i ? 16U : 26U) + 27U && a->work >= 9) pickup = 1;
+        // The starting slots are ten steps apart. Slot four starts
+        // level with the register; all four start at y=174.
+        if (a->walk >= 27U + (i < 3 ? 26U - 10U * i : 0) && a->work >= 9) pickup = 1;
     }
     return pickup || (!cash && !r->cigars);
 }
@@ -298,8 +292,8 @@ int gameValid(const GameState *game)
 {
     // Reconstruct the reachable inventory and earliest time for this story
     // prefix. Reject inconsistent states before they can reopen a spent job.
-    if (!validReplay(&game->replay, game->ticks, game->replay.cash) ||
-        (game->replay.count && !(game->events & GAME_ESCAPED))) return 0;
+    if (!validReplay(game, &game->replay, game->ticks, game->replay.cash) ||
+        !!game->replay.count != !!(game->events & GAME_ESCAPED)) return 0;
     GameState expected;
     // travel() accepts uninitialized output storage before meeting Briggs.
     if ((game->events & GAME_ACCEPTED) && game->opening && game->opening->live)
@@ -320,13 +314,15 @@ int gameValid(const GameState *game)
     if (game->events & GAME_ORGANIZED)
     {
         if (!(expected.events & GAME_ACCEPTED) || !validOrganization(game)) return 0;
+        expected.opening = game->opening;
         organize(&expected, game->money, game->tools, game->cars, game->driver, game->share);
+        for (unsigned i = 0; i < CREW_BURGLARS; ++i)
+            if (expected.people[i] != game->people[i]) return 0;
     }
     if (game->events & GAME_ESCAPED)
     {
-        if (!(expected.events & GAME_ORGANIZED) || (!game->replay.count &&
-            (!(expected.relations & CROWBAR_EDGE) || !validTicks(game->ticks)))) return 0;
-        escape(&expected, game->ticks, escapedCash(game), game->replay.cigars);
+        if (!(expected.events & GAME_ORGANIZED)) return 0;
+        escape(&expected, game->ticks, game->replay.cash, game->replay.cigars);
         if (game->events & GAME_CLEARED)
         {
             expected.events |= GAME_CLEARED;
@@ -380,16 +376,10 @@ static int finish(GameState *game, GameU32 ticks, unsigned short cash, unsigned 
     return gameValid(game) && escape(game, ticks, cash, cigars);
 }
 
-int gameFinish(GameState *game, unsigned short loot, unsigned short ticks)
-{
-    return (game->relations & CROWBAR_EDGE) && loot == REGISTER_CASH &&
-           validTicks(ticks) && finish(game, ticks, loot, 0);
-}
-
 int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay)
 {
     if (!replay->count || (replay->cash && replay->cash != loot) ||
-        !validReplay(replay, ticks, loot) || !finish(game, ticks, loot, replay->cigars)) return 0;
+        !validReplay(game, replay, ticks, loot) || !finish(game, ticks, loot, replay->cigars)) return 0;
     game->replay = *replay;
     game->replay.cash = loot;
     return 1;

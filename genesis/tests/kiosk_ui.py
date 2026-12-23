@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play the zoom and full kiosk planners with a six-button pad in Genesis Plus GX.
+"""Play the full kiosk planner with a six-button pad in Genesis Plus GX.
 
 Run python3 -B genesis/tests/kiosk_ui.py --hz 60 and repeat with --hz 50.
 Requires the local core, ROM and matching SGDK symbols used by cartridge.py.
@@ -82,41 +82,42 @@ def rng_after(draws):
     return x
 
 
-def zoom(game, steps):
-    # kiosk.c's SDL action ends. Always use A for quick interactions: C
-    # should open the full editor even while facing a usable target.
-    for button, end in steps:
-        count = end.count - game.actor('zoomPlan').count
-        game.tap(*([button] * count), wait=3)
-        game.expect(gx.EDIT, end, f'zoom at tick {end.ticks}')
-
-
 class Kiosk(Finale):
-    """Share the crew checks for both zoom imports and direct entry."""
+    """Every loadout starts with two empty tracks at the car."""
 
-    def __init__(self, game, world, glyphs, *, direct=False):
+    def __init__(self, game, world, glyphs):
         self.game = game
         self.world = world
         self.clock = world + 4 + 8 * 42  # Crew.job, then eight CrewActors
         self.glyphs = glyphs
         self.duration = 1
         self.starford = False  # team commands begin with Switch
-        end = gx.START
-        if not direct:
-            end = game.actor('zoomPlan')
-            game.tap('c', wait=55)
-        self.expect(end.ticks)  # import seeks at most 16 ticks per update
+        self.expect(0)
         self.text(1, 0, 'PLANUNG')
         self.text(11, 0, 'Matt Stuvysunt')
-        self.text(8, 1, f'{end.loot:<3}')
-        xy = struct.unpack_from('>HH', self.actor(0), 28)
-        check(xy == (end.x, end.y), f'planner entry at tick {end.ticks}: Matt at {xy}')
+        self.text(8, 1, '0  ')
+        self.text(30, 1, 'Am Auto')
+        for slot, x in enumerate((44, 64)):
+            xy = struct.unpack_from('>HH', self.actor(slot), 28)
+            check(xy == (x, 174), f'planner entry: actor {slot} at {xy}')
+            self.totals(slot, 0, 0, 0)
 
     def text(self, column, row, expected):
         hud(self.game.screen(), self.glyphs, column, row, expected)
 
     def actor(self, slot):
         return ram(self.game, self.world + 4 + slot * 42, 42)
+
+    def pins(self, matt):
+        # GX RGB565. The centered kiosk viewport starts at (-64,32).
+        # Sample the four colored pixels in the first interior row of each pin.
+        pixels = memoryview(self.game.screen()).cast('H')
+        for slot, (x, y) in enumerate((matt, (64, 174))):
+            check(struct.unpack_from('>HH', self.actor(slot), 28) == (x, y),
+                  f'actor {slot} moved before pin check at tick {self.ticks()}')
+            start = (y - 32 + 4) * 320 + x + 64 + 5
+            check(list(pixels[start:start+4]) == [0x677d] * 4,
+                  f'actor {slot}: missing burglar pin at ({x},{y})')
 
     def action(self, kind, ticks, target, param=0, slot=0):
         actual = struct.unpack_from('>BxHII', self.actor(slot))
@@ -161,10 +162,10 @@ def police(game, panel, case, matt, justin):
     panel.text(214, 198, str(SHARE), panel.gold, 6)
 
 
-def bag_recovery(game, title, world, glyphs, route):
+def bag_recovery(game, title, world, glyphs):
     gx.open_kiosk(game)
-    zoom(game, route[:2])
     plan = Kiosk(game, world, glyphs)
+    plan.route('R23U5', 28)
     plan.text(4, 3, 'Brecheisen einsetzen')
     taps(game, 'CD')  # the two-person menu starts at Switch
     plan.text(3, 2, 'Warten')
@@ -172,13 +173,13 @@ def bag_recovery(game, title, world, glyphs, route):
     plan.route('A', 31)
     plan.action(2, 3, 0)  # WAIT
 
-    game.tap('c+a', wait=55)
+    taps(game, 'Z')
     plan.text(3, 2, 'Werkzeug Brecheisen')
-    plan.text(12, 3, '15')
+    plan.text(12, 5, '15')
     taps(game, 'B')  # cancel without using the tool
     plan.expect(31)
     plan.text(4, 3, 'Brecheisen einsetzen')
-    game.tap('c+a', wait=55)
+    taps(game, 'Z')
     plan.route('A', 76)
     plan.action(5, 45, 20032, 9510)  # USE crowbar
     plan.route('CU3A', 85)
@@ -195,7 +196,8 @@ def bag_recovery(game, title, world, glyphs, route):
     plan.route('CU2A', 179)
     plan.action(7, 9, 9701, 9602)  # DROP into the first bag
     plan.text(8, 1, '0  ')
-    plan.text(4, 3, 'Keine Aktion in Reichweite')
+    plan.text(4, 3, 'Ziel schliessen')
+    plan.text(7, 7, 'Kasse')
     plan.route('L5D5U', 190)  # face the bag at (100,100) from (90,108)
     plan.text(4, 3, 'Geld nehmen')
     plan.route('A', 199)
@@ -264,12 +266,11 @@ def justin_tools(game, world, glyphs, *, reopen=False, preview=None):
         taps(game, 'A2U2A2UA2BUA')  # buy crowbar, axe and hammer, leave the shop
         preview_jeep(game, preview)
         gx.arrival(game, 915, 0x333bf6e3, money=5)
-        gx.select_kiosk(game)
     else:
         taps(game, 'DA2UA2BUADAD2A3B', wait=25)  # axe and hammer only, taxi home
         gx.arrival(game, 863, rng_after(SHOP_DRAWS), money=11)
-        taps(game, 'A2DAAS')  # select Justin; no crowbar opens the full planner
-    plan = Kiosk(game, world, glyphs, direct=not crowbar)
+    gx.select_kiosk(game)
+    plan = Kiosk(game, world, glyphs)
     if reopen:  # desktop AXE: Matt waits a minute while Justin does the job
         plan.wait(180)
     plan.route('CA', 0)
@@ -278,12 +279,12 @@ def justin_tools(game, world, glyphs, *, reopen=False, preview=None):
             ('R13U5', 18, 'Axt', 9504, DOOR, 31),
             ('U32R5', 166 if reopen else 148, 'Hammer', 9503, TILL, 15)):
         plan.route(walk, tick)
-        game.tap('c+a', wait=55)
+        taps(game, 'Z')
         if crowbar:
             plan.text(12, 2, 'Brecheisen')
             taps(game, 'R')
         plan.text(12, 2, name)
-        plan.text(12, 3, str(seconds))
+        plan.text(12, 5, str(seconds))
         plan.route('A', tick + 3 * seconds)
         plan.action(5, 3 * seconds, target, tool, slot=1)
         if reopen:
@@ -295,8 +296,6 @@ def justin_tools(game, world, glyphs, *, reopen=False, preview=None):
 def tools(game, title, world, glyphs):
     plan = justin_tools(game, world, glyphs, preview=Panel(title))
     plan.route('CA', 0)  # Matt's track is still empty
-    taps(game, 'B')
-    game.expect(gx.EDIT, gx.START, 'cancel Justin tool route')
     taps(game, 'B')
     data = gx.arrival(game, 915, 0x333bf6e3, money=5)
     check(struct.unpack_from('>2I', data, 270) == (0x100020d, 1 << 14), 'lost tools or Fiat on cancel')
@@ -354,17 +353,21 @@ def driver_job(game, title, world, glyphs):
     return london(game, title, 'driver')
 
 
-def adventure(game, title, world, glyphs, route):
+def adventure(game, title, world, glyphs):
     gx.open_kiosk(game)
-    zoom(game, route[:7])
-    partial = route[6][1]
-    before = game.screen()
-    # Plan.end, count and every recorded action, including the two crowbar uses.
-    saved = gx.ram_bytes(game, 'zoomPlan', 12 + partial.count)
+    before = gx.campaign(game)
     plan = Kiosk(game, world, glyphs)
-    plan.action(6, 9, 20039, 9602)
-    plan.route('B', 140)  # undo only in the full editor
-    plan.action(5, 30, 20039, 9510)
+    plan.pins((44, 174))
+    plan.route('R23U5AU32R5A2', 149)
+    plan.action(6, 9, TILL, CASH)
+    plan.pins((100, 100))
+    game.tap('start', wait=game.hz * 5 // 6)
+    plan.text(1, 0, 'EINBRUCH')
+    plan.pins((48, 174))  # Matt moved two steps, Justin stayed put
+    plan.route('B', 149)  # return to editing the same track
+    plan.action(6, 9, TILL, CASH)
+    plan.route('B', 140)  # undo the TAKE
+    plan.action(5, 30, TILL, 9510)
     plan.text(4, 3, 'Geld nehmen')
     taps(game, 'C')
     plan.text(3, 2, 'Wechseln zu')
@@ -372,12 +375,11 @@ def adventure(game, title, world, glyphs, route):
     plan.route('A', 0)
     plan.text(11, 0, 'Justin White')
     taps(game, 'B')  # leave on Justin's empty track
-    game.expect(gx.EDIT, partial, 'cancel full editor')
-    check(gx.ram_bytes(game, 'zoomPlan', len(saved)) == saved and game.screen() == before,
-          'cancelling changed the zoom commands or display')
-
-    zoom(game, route[7:])
+    gx.same_campaign(before, gx.campaign(game), 'cancel kiosk plan')
+    gx.password(game)
+    taps(game, 'A2S')  # the hotel remembers Justin and the only car
     plan = Kiosk(game, world, glyphs)
+    plan.route('R23U5AU32R5A2L5D37L23', 214)
     plan.route('CA', 0)
     plan.text(11, 0, 'Justin White')
     plan.wait(214)  # reproduce reference/driver.json: 180 + 30 + 3 + 1
@@ -390,14 +392,13 @@ def adventure(game, title, world, glyphs, route):
     plan.totals(1, 0, 214, 0)
     code, state = london(game, title, 'standard')
     check(code == STANDARD_PASSWORD, f'unexpected Justin/Maloya password: {code}')
-    print(f'{game.hz} Hz: import, cancel, Justin WAIT 214, escape at 215, police and sale OK', flush=True)
+    print(f'{game.hz} Hz: pins, undo, cancel, Justin WAIT 214, escape at 215, police and sale OK', flush=True)
     return code, state
 
 
 def open_door(game, world, glyphs, *, justin=False, prepared=False):
     if not prepared:
         gx.open_kiosk(game)
-    game.expect(gx.EDIT, gx.START, 'crowbar job organization')
     plan = Kiosk(game, world, glyphs)
     if justin:
         plan.wait(180)
@@ -500,9 +501,11 @@ def axe_job(game, title, world, glyphs):
 def both_containers(game, world, glyphs, *, handoff=False, prepared=False):
     # BOTH and HANDOFF take the safe cash first, then the cigars and till.
     plan = open_safe(game, world, glyphs, prepared=prepared)
-    game.tap('c+a', wait=55)
+    taps(game, 'Z')
     plan.text(3, 2, 'Nehmen')
     plan.text(12, 2, 'Eine Zigarren')
+    plan.text(12, 3, 'Geld')
+    plan.text(3, 4, 'Schliessen')
     for key, name in (('R', 'Geld'), ('L', 'Eine Zigarren'), ('R', 'Geld')):
         plan.route(key, 136)
         plan.text(12, 2, name)
@@ -540,7 +543,7 @@ def handoff_job(game, title, world, glyphs):
     plan.route('A', 232)
     plan.action(7, 9, BAG, CASH)
     plan.text(8, 1, '100')  # Matt keeps the cigar box, drops both cash links
-    plan.text(4, 3, 'Keine Aktion in Reichweite')
+    plan.text(4, 3, 'Ziel schliessen')
     plan.route('L5D37L23', 297)
     plan.route('CA', 0)
     plan.wait(180)
@@ -562,6 +565,29 @@ def handoff_job(game, title, world, glyphs):
 
 def cigars_job(game, title, world, glyphs):
     plan = open_safe(game, world, glyphs)
+    # Face two separate bags and the open safe from (86,86). Browse without
+    # advancing the clock, then clear Matt's track for the desktop case.
+    before = gx.campaign(game)
+    plan.route('ACU2AACU2AL2DU', 176)
+    plan.text(7, 7, 'Beutesack')
+    plan.text(4, 3, 'Eine Zigarren')
+    plan.route('X', 176)
+    plan.text(7, 7, 'Wertschrank')
+    plan.route('Y', 176)
+    plan.text(4, 3, 'Eine Zigarren')
+    plan.route('Y', 176)
+    plan.text(4, 3, 'Geld nehmen')
+    game.tap('x+y', wait=12)
+    plan.text(4, 3, 'Geld nehmen')
+    plan.route('ZB', 176)
+    plan.text(4, 3, 'Geld nehmen')
+    plan.route('ZA', 185)
+    plan.action(6, 9, BAG + 1, CASH)
+    plan.route('B', 176)
+    plan.text(4, 3, 'Eine Zigarren')
+    plan.route('CUA', 0)
+    gx.same_campaign(before, gx.campaign(game), 'cycle targets, undo and clear')
+    plan.route('R23U5AU39A', 136)
     plan.take(145, SAFE, CIGARS, 100)
     plan.text(4, 3, 'Geld nehmen')  # leave all the cash behind
     plan.route('D7D37L23', 212)
@@ -579,8 +605,8 @@ def empty_job(game, title, world, glyphs):
     hire_justin(game)
     taps(game, 'A3B')  # walk home without visiting Mary
     gx.arrival(game, 773, rng_after(PUB_DRAWS), money=18)
-    taps(game, 'A2DAAS')
-    plan = Kiosk(game, world, glyphs, direct=True)
+    gx.select_kiosk(game)
+    plan = Kiosk(game, world, glyphs)
     plan.wait(3)
     plan.action(2, 3, 0)
     plan.route('CA', 0)
@@ -590,10 +616,40 @@ def empty_job(game, title, world, glyphs):
     return london(game, title, 'empty')
 
 
+def four_tracks(game, title, world, glyphs):
+    # Synthetic pre-job password from fullCrew() in tests/organize.c.
+    # A four-seat Morris and three recruits; Justin drives from slot 2.
+    gx.enter(game, 'GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8UFHA7LMF3WQU4YVS8APF')
+    taps(game, 'A2DADADAADAAS')
+    plan = Kiosk(game, world, glyphs)
+    names = ('Matt Stuvysunt', 'Frank Maloya', 'Justin White', 'Richard Doil')
+    for who in names[1:]:
+        plan.route('CA', 0)
+        plan.text(11, 0, who)
+    plan.wait(3)
+    plan.route('CA', 0)
+    plan.text(11, 0, names[0])
+    plan.escape(4, [(44, 174), (64, 174), (84, 174), (104, 174)], loot=0)
+    for slot in range(4):
+        plan.totals(slot, 0, 3 if slot == 3 else 0, 0)
+    taps(game, 'A')
+    panel = Panel(title)
+    panel.capture(game, 'four-person report')
+    for i, who in enumerate(names):
+        panel.text(58, 164 + i * 8, who, panel.paper, 6)
+    taps(game, 'SDA2S')
+    data = gx.campaign(game)
+    check(data[862] == 1, 'four-person escape did not reach London')
+    code = gx.password(game)
+    taps(game, 'B')
+    check(game.screen() == title, 'four-person escape did not return to title')
+    return code, data
+
+
 def restore(core, rom, symbols, hz, code, case):
     with console(core, rom, symbols, hz) as (game, title):
         gx.enter(game, code)  # also read the hotel password back through the UI
-        state = checkpoint(game, case)
+        state = gx.campaign(game) if case == 'four' else checkpoint(game, case)
         taps(game, 'B')
         check(game.screen() == title, 'restored hotel did not return to title')
         return state
@@ -607,12 +663,11 @@ def hud_font(rom, symbols):
 def run(core, rom, symbols, hz):
     world = world_offset(symbols)
     glyphs = hud_font(rom, symbols)
-    route = gx.read_route()
     with console(core, rom, symbols, hz) as (game, title):
-        bag_recovery(game, title, world, glyphs, route)
+        bag_recovery(game, title, world, glyphs)
         tools(game, title, world, glyphs)
         saves = {
-            'standard': adventure(game, title, world, glyphs, route),
+            'standard': adventure(game, title, world, glyphs),
             'driver': driver_job(game, title, world, glyphs),
             'register': register_job(game, title, world, glyphs),
             'safe': safe_only_job(game, title, world, glyphs),
@@ -621,6 +676,7 @@ def run(core, rom, symbols, hz):
             'axe': axe_job(game, title, world, glyphs),
             'cigars': cigars_job(game, title, world, glyphs),
             'empty': empty_job(game, title, world, glyphs),
+            'four': four_tracks(game, title, world, glyphs),
         }
     for case, (code, before) in saves.items():
         with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:

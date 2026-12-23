@@ -1,30 +1,21 @@
 #include "kiosk_result.h"
 #include "police.h"
 
-int kioskFinishQuick(GameState *game, uint16_t loot, uint16_t ticks)
-{
-    if (!game) return 0;
-    GameState next = *game;
-    if (!gameFinish(&next, loot, ticks) ||
-        !policeKioskCommit(&next, game->opening ? game->opening->rng : 0)) return 0;
-    *game = next;
-    return 1;
-}
-
 int kioskFinishPlan(GameState *game, const Job *world)
 {
     if (!game || !world || !(game->events & GAME_ORGANIZED) || (game->events & GAME_ESCAPED)) return 0;
 
     const Crew *crew = &world->crew;
     const JobPlan *plan = &world->plan;
-    const unsigned count = 2;
+    const unsigned count = plan->burglars;
     if (crew->result != CREW_FINISHED || crew->job != &world->scheduler ||
         plan->building != GAME_KIOSK || world->building != buildingFind(GAME_KIOSK) ||
-        world->start != buildingFloor(world->building, 0) || plan->burglars != count ||
+        world->start != buildingFloor(world->building, 0) || count < 2 || count > CREW_BURGLARS ||
         plan->guards || plan->tracks != world->tracks || (plan->tools & ~game->tools) ||
         crew->job->burglars != count || crew->job->tracks != world->tracks ||
-        world->tracks[0].id != MARKET_MATT || world->tracks[1].id != game->driver ||
         (!(crew->flags & CREW_EMERGENCY) && !jobAtCar(world))) return 0;
+    for (unsigned i = 0; i < count; ++i)
+        if (world->tracks[i].id != game->people[i]) return 0;
 
     // Both containers total £190. Count carried links by ID, even after
     // a handoff. A closed container remains unlocked. Dropped bags stay behind.

@@ -75,7 +75,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **C1 — Use regular kiosk organization (D3, D8, D15).** After B5/B8,
   keep Briggs's gift, use normal car and recruit eligibility, remove shopping
   reset and cold-restore the new checkpoint with purchases and choices intact.
-- [ ] **C2 — Use the full planner only (D7, D24, D40).** Remove zoom entry
+- [x] **C2 — Use the full planner only (D7, D24, D40).** Remove zoom entry
   and imports. Check X/Y target cycling, A/Z actions, B undo, C crew and
   colored pins. Replay the seven desktop kiosk cases with controlled draws.
 - [ ] **C3 — Retain one session draft (D2, D18).** Resume with compatible

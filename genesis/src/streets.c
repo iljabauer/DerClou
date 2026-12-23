@@ -1,10 +1,10 @@
+#include "travel.h" // stdint.h before the SGDK aliases
 #include <genesis.h>
 #include "london.h"
 #include "streets.h"
 #include "audio.h"
 #include "effects.h"
 #include "panel.h"
-#include "travel.h"
 
 typedef struct
 {

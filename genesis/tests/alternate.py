@@ -70,15 +70,13 @@ def badge_kiosk(game, title):
           'expected badge and Frank recruited but not selected')
     restore(game, title)
     taps(game, 'A2DAAS')  # kiosk → driver → Frank → start with the only owned car
-    game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
+    game.expect(gx.START, 'organize after the Danner visit')
     check(gx.campaign(game)[frank] == 30, 'Frank was not selected as driver')
     route = gx.read_route()
-    for button, end in route:
-        game.tap(*([button] * (end.count - game.actor('zoomPlan').count)), wait=3)
-        game.expect(gx.EDIT, end, 'kiosk with badge')
+    gx.record(game, route)  # Matt takes the cash; Frank's track stays empty
     gx.fast_playback(game, route)
     taps(game, 'ASDA4S')  # deny Gludo, sell to Maloya and enter London
-    after = gx.arrival(game, 1068, 0x3eb7a8bd, day=712897, money=39)
+    after = gx.arrival(game, 1061, 0xc18beb15, day=712897, money=39)
     check(after[270:278] == data[270:278] and after[frank] == 7 and after[861] == 10,
           'wrong inventory, driver release or share after the kiosk')
     check(not any(after[524:720]), 'sold cash remained in inventory')
@@ -140,7 +138,7 @@ def badge(game, title):
               'wrong taxi, lobby, Holland or reception count after detour')
         expected = [2, 0, 4, 1, 2, 1, 0, 0, 0, 0, 0, 1] if accept else [2, 0, 4, 1, 0, 2, 2, 3, 0, 0, 0, 0]
         check(data[873:885] == bytes(expected), 'lost badge route answers or dealer')
-        check(struct.unpack_from('>III', data, 512) == ((39, 178, 17) if accept else (13, 0, 0)),
+        check(struct.unpack_from('>III', data, 512) == ((39, 176, 17) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
         # A second walk through Holland and reception cannot repeat the call or letter.
@@ -151,7 +149,7 @@ def badge(game, title):
         check(after[860] == 1 and after[873:885] == data[873:885], 'lost badge detour on return')
         check(after[512:720] == data[512:720], 'hotel return changed money or loot')
         if accept:
-            gx.arrival(game, 1089, 0x92a447de, day=712897, money=39)
+            gx.arrival(game, 1082, 0x6f99aeb8, day=712897, money=39)
         else:
             gx.arrival(game, 626, 0x8b83c5c0, day=712880, money=13)
             sell_ring(game, title)

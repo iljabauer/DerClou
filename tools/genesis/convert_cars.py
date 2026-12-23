@@ -8,7 +8,7 @@ from pathlib import Path
 
 from convert_art import DATA, read_ilbm, unpack_body, write_array
 from convert_intro import chunks, unpack_tile
-from convert_kiosk import records
+from convert_game import records
 from convert_streets import records as list_rows
 
 

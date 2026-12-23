@@ -1,0 +1,201 @@
+// C2: record ordinary Mission tracks with the pad. The SDL plan is only
+// read by the comparison script, never by this executable.
+#include "mission.h"
+#include "panel.h"
+#include "planner.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { KIOSK = 509000, FIAT = 15, JUSTIN = 9840, HAMMER = 9503, AXE = 9504, CROWBAR = 9510,
+       CASH = 9602, CIGARS = 9610, DOOR = 20032, SAFE = 20036, TILL = 20039 };
+enum Route { REGISTER, DRIVER_SAFE, BOTH, HANDOFF, DRIVER_AXE, ONLY_CIGARS, EMPTY };
+static const char *const names[] = {"register", "safe", "both", "handoff", "axe", "cigars", "empty"};
+static Job world;
+static unsigned short pad[3000];
+static unsigned frame, length, hz, snapshots;
+
+void panelClear(void) {}
+void panelShow(void) {}
+void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
+{
+    (void)x; (void)y; (void)text; (void)color;
+}
+
+static uint16_t draw(void *context, uint16_t limit)
+{
+    const Job *j = context;
+    assert(j == &world && limit && frame >= length);
+    unsigned tick = j->crew.ticks;
+    unsigned value = limit == 15 || limit == 4 ? tick % limit : limit - 1u;
+    printf("draw %u 0 %u %u\n", tick, limit, value);
+    return value;
+}
+
+static unsigned held(const Job *j, unsigned slot, unsigned loot)
+{
+    unsigned value = 0;
+    assert(j->building->floorCount == 1);
+    for (unsigned i = 0; i < j->start->linkCount; ++i)
+    {
+        const BuildingLink *l = buildingLink(j->start, i);
+        if (l->kind == BUILDING_LOOT && l->target == loot && j->owner[i] == slot + 1)
+            value += l->value;
+    }
+    return value;
+}
+
+static void snapshot(const Job *j)
+{
+    unsigned tick = j->crew.ticks;
+    assert(tick == snapshots);
+    ++snapshots;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        const CrewActor *a = &j->crew.actors[i];
+        if (a->ended || a->elapsed != 1) continue;
+        const CrewAction *act = &a->action;
+        printf("action %u %u %u %u %u %u\n", tick, j->tracks[i].id, act->type,
+               act->ticks, act->target, act->param);
+    }
+    printf("state %u", tick);
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        const CrewActor *a = &j->crew.actors[i];
+        printf(" %u %u %u %u %u %u %u %u %u %u", j->tracks[i].id, a->area, a->x, a->y,
+               a->walkTicks, a->waitTicks, a->workTicks, a->exhaustion,
+               held(j, i, CASH), held(j, i, CIGARS));
+    }
+    printf(" %u %u %u\n", !!(jobState(j, DOOR) & CREW_OPENED),
+           !!(jobState(j, SAFE) & CREW_OPENED), !!(jobState(j, TILL) & CREW_OPENED));
+}
+
+void plannerDraw(const Job *j, unsigned short slot)
+{
+    assert(j == &world && slot == j->selected && slot < 2 && !j->skipped);
+    if (!j->crew.ticks)
+        for (unsigned i = 0; i < 2; ++i)
+        {
+            const CrewActor *a = &j->crew.actors[i];
+            assert(a->area == 508001 && a->x == 44 + 20 * i && a->y == 174);
+        }
+    if (j->plan.randomBelow && j->crew.ticks >= snapshots) snapshot(j);
+}
+
+unsigned short padRead(void) { return 0; }
+unsigned short nextFrame(void)
+{
+    // At normal speed the drawing callback observes every nonterminal tick.
+    assert(frame < length + hz * 120);
+    unsigned n = frame++;
+    return n < length ? pad[n] : 0;
+}
+
+static void hold(unsigned short key, unsigned frames)
+{
+    assert(length + frames <= sizeof pad / sizeof *pad);
+    while (frames--) pad[length++] = key;
+}
+static void tap(unsigned short key) { hold(key, 1); hold(0, 1); }
+static void walk(unsigned short key, unsigned steps) { hold(key, steps * (hz / 10)); hold(0, 1); }
+static void act(void) { tap(PAD_A); hold(0, 6); }
+static void command(int row, int clicks)
+{
+    tap(PAD_C);
+    while (row > 0) { tap(PAD_DOWN); --row; }
+    while (row < 0) { tap(PAD_UP); ++row; }
+    while (clicks > 0) { tap(PAD_RIGHT); --clicks; }
+    while (clicks < 0) { tap(PAD_LEFT); ++clicks; }
+    tap(PAD_A);
+    hold(0, 12); // up to 180 ticks at 16 preview ticks per frame
+}
+
+static void record(enum Route route)
+{
+    int driver = route == DRIVER_SAFE || route == DRIVER_AXE;
+    unsigned across = driver ? 13 : 23;
+    if (route == EMPTY) { command(1, 0); command(0, 0); return; } // one second, no purchased tools
+    if (route == REGISTER) { tap(PAD_RIGHT); tap(PAD_B); } // undo before recording
+    if (driver) { command(1, 4); command(0, 0); } // Matt waits a minute
+    walk(PAD_RIGHT, across); walk(PAD_UP, 5);
+    tap(PAD_X); tap(PAD_Y); // one available door
+    act();
+    if (route == DRIVER_AXE) { act(); act(); } // close, reopen
+    if (route == REGISTER || route == DRIVER_AXE) walk(PAD_UP, 32);
+    else
+    {
+        walk(PAD_UP, 39); act();
+        if (route == BOTH || route == HANDOFF) { tap(PAD_Z); tap(PAD_RIGHT); } // cash first
+        act();
+        if (route != ONLY_CIGARS) act();
+        if (route == HANDOFF) { act(); act(); }
+        walk(PAD_DOWN, 7);
+    }
+    if (route != DRIVER_SAFE && route != ONLY_CIGARS)
+    {
+        walk(PAD_RIGHT, 5); act();
+        if (route == DRIVER_AXE) { tap(PAD_Z); tap(PAD_LEFT); act(); act(); }
+        act();
+        if (route == HANDOFF) command(-2, 1); // drop both cash links
+        walk(PAD_LEFT, 5);
+    }
+    walk(PAD_DOWN, 37); walk(PAD_LEFT, across);
+    if (driver) return;
+    command(0, 0);
+    if (route == REGISTER) return; // switch to Justin but leave his track empty
+    command(1, 4);
+    if (route == HANDOFF)
+    {
+        walk(PAD_RIGHT, 13); walk(PAD_UP, 33);
+        command(1, -4); command(1, 0); command(1, 0); // three one-second waits
+        act();
+        walk(PAD_DOWN, 33); walk(PAD_LEFT, 13);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    assert(argc == 3);
+    setbuf(stdout, NULL);
+    enum Route route = REGISTER;
+    while (route <= EMPTY && strcmp(argv[1], names[route])) ++route;
+    hz = (unsigned)atoi(argv[2]);
+    assert(route <= EMPTY && (hz == 50 || hz == 60));
+    Campaign c;
+    Mission m;
+    campaignInit(&c);
+    c.minute = 819;
+    c.buildings[0] = (CampaignBuilding){.has = 1, .exactlyness = 255, .strike = 5};
+    c.wallet.money += 15;
+    marketSet(&c.shop.owned, FIAT, 1);
+    assert(marketRecruit(&c.contacts, JUSTIN, 1));
+    marketContact(&c.contacts, JUSTIN)->flags |= MARKET_CREW;
+    if (route == DRIVER_AXE)
+    {
+        assert(marketBuy(&c.shop, &c.wallet.money, HAMMER, 0) == MARKET_OK);
+        assert(marketBuy(&c.shop, &c.wallet.money, AXE, 0) == MARKET_OK);
+    }
+    else if (route != EMPTY) assert(marketBuy(&c.shop, &c.wallet.money, CROWBAR, 0) == MARKET_OK);
+    assert(c.wallet.money == (route == EMPTY ? 18u : route == DRIVER_AXE ? 11u : 12u));
+    CampaignCrew crew = {.building = KIOSK, .car = FIAT, .driver = JUSTIN};
+    assert(missionPrepare(&m, &c, &crew));
+    assert(m.plan.burglars == 2 && !m.plan.guards && !m.plan.uncertainty);
+    assert(m.slots[0].id == MARKET_MATT && m.slots[1].id == JUSTIN);
+    assert(!m.slots[0].size && !m.slots[1].size && m.plan.rng == c.rng);
+    JobPlan controlled = m.plan;
+    controlled.rng = 0; // jobInit selects the explicit callback only for a zero seed
+    controlled.context = &world;
+    controlled.randomBelow = draw;
+    record(route);
+    hold(PAD_START, 1);
+    assert(playPlan(&controlled, hz, &world) == 1);
+    snapshot(&world); // terminal tick returns before draw
+    assert(frame - length == (world.crew.ticks * hz + 2) / 3);
+    assert(world.crew.result == CREW_FINISHED && !world.crew.flags && !world.crew.calls);
+    assert(!world.skipped && jobAtCar(&world) && !world.lookout.fled);
+    assert(world.crew.actors[0].ended && world.crew.actors[1].ended);
+    assert(!!missionHasLoot(&world) == (route != EMPTY));
+    assert(m.ready && m.plan.rng == c.rng);
+    printf("finish %u %u %u\n", world.crew.ticks, jobLoot(&world, CASH), jobLoot(&world, CIGARS));
+}

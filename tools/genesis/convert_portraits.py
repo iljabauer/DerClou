@@ -8,7 +8,7 @@ from pathlib import Path
 
 from convert_art import BLACK, convert, crop_tiles, read_ilbm, write_array
 from convert_dialogue import INK, PALETTE, keycap
-from convert_kiosk import records
+from convert_game import records
 from convert_streets import records as list_rows
 
 

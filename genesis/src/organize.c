@@ -110,7 +110,7 @@ void settle(GameState *game)
         label(3, 2, marketPerson(dealer->person)->name, GOLD);
         label(3, 4, "Verkaufserl" OE "s", PAPER);
         number(36, 4, wallet.stolen, '$', PAPER);
-        label(3, 5, "Fahrer", PAPER);
+        label(3, 5, game->replay.count > 2 ? "Komplizen" : "Fahrer", PAPER);
         number(36, 5, wallet.stolen - wallet.myStolen, '$', PAPER);
         label(3, 6, "Matts Gewinn", GOLD);
         number(36, 6, wallet.myStolen, '$', GOLD);

@@ -41,8 +41,8 @@ press A at the result first), release between taps:
 
 Justin's initial quote leaves Matt 53% at 14:23 with £12. On day 712897
 at 11:06, the police report shows Matt 26, Justin 15, Fiat 90 and Matt's
-revised share of 62%. Both routes finish at 15:37. Maloya offers £169 for
-the £190 cash. Justin gets £65 and Matt £104, leaving £116 and no loot.
+revised share of 62%. Both routes finish at 15:54. Maloya offers £190 for
+the £190 cash. Justin gets £73 and Matt £117, leaving £129 and no loot.
 The diagnostic checks the displayed evidence, payout and London handoff.
 
 In Starford hold C for ×32 and call Ken once and Herbert twice **when prompted**
@@ -50,8 +50,9 @@ with A. B exits.
 
 This is a 60 Hz panel diagnostic with static street art. It skips the intro,
 investigation view, audio and campaign passwords. The kiosk uses the fixed 215-tick plan
-through `plan.c` without displaying the editor or replay. A loadout without
-a crowbar ends the preview at organization. Use the cartridge to play the
+through `missionPrepare` and `jobTick` without displaying the editor or replay.
+Justin waits 214 ticks. The fixture requires a crowbar and a crew of two.
+Use the cartridge to play the
 axe and hammer route, open the safe or edit Justin's track. Returning to the
 hotel without the job or leaving organization ends the preview. Starford runs
 separately and exercises synchronization only.

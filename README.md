@@ -83,19 +83,19 @@ Press **A** or **B** to stop. Approving a repaint spends the money even
 if you cancel the color choice. [Passwords](genesis/PASSWORDS.md) keep
 your car's condition and paint after you sell it.
 
-In the zoomed kiosk, **A** performs the action shown. **C** copies your
-steps into **Erweiterter Plan**. There, **C** opens commands to switch
-burglars, wait, close an object, drop loot or clear a track. Press **C+A**
-to choose a tool or loot, **Left/Right** to browse, **A** to confirm and
-**Start** to replay. **B** undoes a step. On an empty track it exits,
-preserving the original zoom plan if you came from there.
-Leaving an empty plan returns to the hotel with your purchases intact.
+In the planner, use the D-pad to record steps. **X/Y** cycle through
+nearby targets. **A** records the suggested action. **Z** lists actions,
+tools and loot for the selected target. Browse with the D-pad, confirm
+with **A** or cancel with **B**. **C** opens commands to switch burglars,
+wait, close an object, drop loot or clear a track. **Start** plays the
+plan. **B** undoes one step or action. On an empty track it leaves the
+planner and returns to the hotel with your purchases intact.
 
 The **safe** is straight ahead past the door, facing up at X 90, Y 86.
 Use a crowbar in the full planner to take £90 and a £100 box of cigars.
 The register holds another £190. The first dealer buys cash; sell the
-cigars in London. A crowbar opens all three locks. An axe and hammer let
-you do the door and register and take you straight to the full planner.
+cigars in London. A crowbar opens all three locks. An axe opens the door
+and a hammer opens the register.
 
 Choose **London erkunden** at the hotel to resume street travel.
 Press **A** or **Start** to take the selected exit. Closed doors cost

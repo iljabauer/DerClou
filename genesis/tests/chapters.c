@@ -1,4 +1,5 @@
 #include "chapters.h"
+#include "kiosk_trace.h"
 #include "panel.h"
 #include "password.h"
 #include "password_reject.h"
@@ -177,8 +178,7 @@ static GameState importKiosk(Campaign *c)
     MarketInventory items = {g.tools, g.cars};
     marketSet(&items, GAME_CROWBAR, 1);
     assert(gameOrganize(&g, 12, items.tools, items.cars, 9840, 53, 159));
-    GameState planner = g;
-    assert(gameFinish(&g, 190, 215) && g.minute == 622 && g.day == 712897);
+    assert(registerReplay(&g) && g.minute == 622 && g.day == 712897);
     assert(!chaptersResume(c, &g));
     assert(gameClear(&g, 62, 58 + 17 + 150 + 10 + 27) && g.minute == 884);
     assert(chaptersResume(c, &g) && !shown);
@@ -234,19 +234,11 @@ static GameState importKiosk(Campaign *c)
     chaptersNext(c, 3);
     assert(!shown && c->minute == 892);
     checkpoint(c);
-    char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
+    char code[PASSWORD_MAX+1];
     assert(passwordEncode(c, code));
     printf("Justin/Maloya: %s\n", code);
-    // Both planners should save the same campaign for this exact route.
-    GameReplay replay = {.count = 2, .mood = 220, .known = {200, 20},
-                         .people = {{130, 0, 84, 44, 174}, {0, 214, 0, 64, 174}}};
-    assert(gameStageReplay(&planner, 190, 215, &replay));
-    assert(gameClear(&planner, 62, 262) && gameAdvance(&planner, 8) && gameSettle(&planner, 129));
-    assert(chaptersResume(c, &planner));
-    chaptersNext(c, 0);
-    chaptersNext(c, 3);
-    assert(passwordEncode(c, again) && !strcmp(again, code));
     // A longer plan must survive the second review during London import.
+    GameState planner = g;
     planner.ticks += 1200;
     planner.replay.people[0].wait = 1200;
     assert(chaptersResume(c, &planner));
@@ -394,7 +386,8 @@ static void passwordLimits(Campaign c, GameState game)
 
     // A different driver, a later hire and a full set of possible loot IDs
     // exercise the differences from the tutorial defaults and multi-page codes.
-    game.driver = 9851;
+    game.people[1] = game.driver = 9851;
+    game.replay.known[1] = marketPerson(game.driver)->known;
     Opening o = *game.opening;
     game.opening = &o;
     o.hired[0] = game.driver;
@@ -497,7 +490,7 @@ static void badge(void)
     marketSet(&items, GAME_CROWBAR, 1);
     assert(!gameOrganize(&g, 23, items.tools, items.cars, 9840, 53, 159));
     assert(gameOrganize(&g, 22, items.tools, items.cars, 9840, 53, 159));
-    assert(gameFinish(&g, 190, 215) && gameClear(&g, 62, 270) && gameSettle(&g, 139));
+    assert(registerReplay(&g) && gameClear(&g, 62, 270) && gameSettle(&g, 139));
     o.hired[0] = 9840;
     o.balance = 22;
     o.stockCars = marketInitial.stock.cars;
@@ -638,7 +631,7 @@ static void liveKiosk(void)
     assert(game.money == 12 && game.minute == 722 && game.tools == c.shop.owned.tools);
     route.sailor = 2;
     assert(game.driver == 9840 && game.share == 53);
-    assert(gameFinish(&game, 190, 215) && gameClear(&game, 62, 262));
+    assert(registerReplay(&game) && gameClear(&game, 62, 262));
     assert(chaptersResume(&c, &game));
     assert(c.contacts.jobOffers == 1 && c.loot[2] == 190);
     assert(narrativeCount(&c.history, NARRATIVE_BRIGGS) == 1);

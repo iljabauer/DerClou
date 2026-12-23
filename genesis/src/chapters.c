@@ -183,9 +183,8 @@ int chaptersResume(Campaign *c, const GameState *game)
         if (!(marketContact(&c->contacts, game->driver)->flags & MARKET_JOIN)) return 0;
         marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     }
-    learned(c, MARKET_MATT);
-    learned(c, game->driver);
-    uint16_t cash = game->replay.count ? game->replay.cash : 190;
+    for (unsigned i = 0; i < game->replay.count; ++i) learned(c, game->people[i]);
+    uint16_t cash = game->replay.cash;
     if (cash) campaignRetain(c, GAME_CASH, cash);
     if (game->cigars) campaignRetain(c, GAME_CIGARS, game->cigars);
     uint8_t states[MARKET_CARS];

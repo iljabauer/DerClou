@@ -8,7 +8,7 @@
 #include "followup.h"
 #include "game.h"
 
-// Keep the zoomed kiosk's cues when either burglar works on the full map.
+// Keep the kiosk's work cues until the original effects pass (E4).
 // Only completed work ticks count: an occupied target can cause a wait,
 // and an action made redundant by a partner can be skipped entirely.
 static inline void kioskSound(const Crew *crew, const uint32_t *before)

@@ -267,6 +267,16 @@ static ubyte choose(const char *menu, unsigned bits)
 }
 
 static ubyte replay(unsigned bits);
+static int tracing;
+static uint32_t useTool(unsigned tick, unsigned target, uint32_t person, Building building,
+                        uint32_t tool, uint32_t item, uint32_t seconds)
+{
+    uint32_t actual = tcGuyUsesToolInPlayer(person, building, tool, item, seconds);
+    if (tracing) printf("use %u %u %u %u %u\n", tick, person, target, tool, actual * 3);
+    return actual;
+}
+
+#define tcGuyUsesToolInPlayer(...) useTool(PD.timer, ActionData(PD.action, struct ActionUse *)->ItemId, __VA_ARGS__)
 #define plOpen(id, mode, file) (*(file) = dskOpen("job.pln", "r", 0), PLANING_OPEN_OK)
 #define Menu(menu, bits, ...) replay(bits)
 #define plSay(text, person) message(text)
@@ -274,6 +284,44 @@ static ubyte replay(unsigned bits);
 #undef plSay
 #undef Menu
 #undef plOpen
+#undef tcGuyUsesToolInPlayer
+
+// Keep the ordinary srand(1) reference intact. During the optional controlled
+// replay, bound and tick determine the result, independent of call order.
+#define CalcRandomNr originalDraw
+#include "random/random.c"
+#undef CalcRandomNr
+uint32_t CalcRandomNr(uint32_t lo, uint32_t hi)
+{
+    if (!tracing) return originalDraw(lo, hi);
+    CHECK(hi > lo);
+    unsigned value = hi - 1;
+    if (!lo && (hi == 15 || hi == 4)) value = PD.timer % hi;
+    printf("draw %u %u %u %u\n", PD.timer, lo, hi, value);
+    return value;
+}
+
+static unsigned held(unsigned person, unsigned loot)
+{
+    void *owner = dbGetObject(person), *item = dbGetObject(loot);
+    return Ask(owner, take_RelId, item) ? GetP(owner, take_RelId, item) : 0;
+}
+
+static void snapshot(void)
+{
+    printf("state %u", PD.timer);
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        unsigned id = OL_NR(GetNthNode(PersonsList, i));
+        printf(" %u %u %u %u %u %u %u %u %u %u", id, livWhereIs(Planing_Name[i]),
+               livGetXPos(Planing_Name[i]), livGetYPos(Planing_Name[i]),
+               Search.WalkTime[i], Search.WaitTime[i], Search.WorkTime[i], Search.Exhaust[i],
+               held(id, Loot_Geld), held(id, Loot_Zigarren));
+    }
+    printf(" %u %u %u\n", !!CHECK_STATE(lsGetObjectState(DOOR), Const_tcOPEN_CLOSE_BIT),
+           !!CHECK_STATE(lsGetObjectState(SAFE), Const_tcOPEN_CLOSE_BIT),
+           !!CHECK_STATE(lsGetObjectState(TILL), Const_tcOPEN_CLOSE_BIT));
+}
 
 // Keep tcBurglary's actual successor and removal of access, up to the
 // investigation. Capture the player's result before tcBurglary translates it.
@@ -287,16 +335,20 @@ static int playerResult;
 static ubyte replay(unsigned bits)
 {
     CHECK(bits == (BIT(PLANING_PLAYER_PERSON_CHANGE) | BIT(PLANING_PLAYER_ESCAPE)));
+    tracing = getenv("C2_TRACE") != NULL;
+    if (tracing) snapshot();
     while (!PD.ende)
     {
         CHECK(PD.timer < 500);
         plPlayerAction();
+        if (tracing) snapshot();
         if (route == HANDOFF && PD.timer == 232)
         {
             CHECK(GetP(dbGetObject(BAG), hasLoot(0), dbGetObject(Loot_Geld)) == 280);
             CHECK(!plObjectInReach(0, BAG) && plObjectInReach(1, BAG));
         }
     }
+    tracing = 0;
     for (unsigned i = 0; i < 2; ++i)
     {
         printf("end %u %u %u walk %u wait %u work %u\n", i, livGetXPos(Planing_Name[i]),

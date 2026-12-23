@@ -121,14 +121,16 @@ static void kiosk(unsigned rate, int fast)
     check(0, 28, 0, "Weg versperrt");
     shown(3, "A: Brecheisen einsetzen"); // blocked step must not hide the action
     shown(3, "+00:15");
-    shown(5, "C+A");
-    tap(PAD_C | PAD_A); tap(PAD_B);
+    shown(5, "X/Y");
+    shown(5, "Z");
+    shown(7, "Holzt" UE "r");
+    tap(PAD_Z); tap(PAD_B);
     check(0, 28, 0, NULL);
     shown(3, "Brecheisen");
     tap(PAD_A);
     hold(0, 4);
     check(0, 73, 0, NULL);
-    shown(3, "A: Keine Aktion");
+    shown(3, "A: Ziel schliessen");
     tap(PAD_B); // restore the closed door
     hold(0, 2);
     shown(3, "Brecheisen");
@@ -147,9 +149,8 @@ static void kiosk(unsigned rate, int fast)
     tap(PAD_C); // solo menu starts at Wait; go up three entries to Drop
     tap(PAD_UP); tap(PAD_UP); tap(PAD_UP); tap(PAD_A);
     check(0, 158, 0, NULL);
-    shown(3, "A: Keine Aktion in Reichweite");
-    tap(PAD_A); // facing right at the till, the bag is behind the reach rectangle
-    check(0, 158, 0, "Stell dich direkt vor das Ziel.");
+    shown(3, "A: Ziel schliessen"); // bag behind reach; only the till remains
+    shown(7, "Kasse");
     tap(PAD_B);
     hold(0, 12);
     check(0, 149, 190, NULL);
@@ -179,6 +180,122 @@ static void kiosk(unsigned rate, int fast)
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 215 && jobAtCar(&world));
     assert(jobLoot(&world, 0) == 190 && !world.skipped && world.tracks[0].size == 61);
     assert(world.crew.actors[0].x == 44 && world.crew.actors[0].y == 174);
+}
+
+// Compact pad notation shared with the emulator routes. Allow the preview
+// to seek after each confirmation or undo (16 ticks per update).
+static void route(const char *s)
+{
+    static const char keys[] = "LRUDABCXYZ";
+    static const unsigned short buttons[] = {
+        PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_B, PAD_C, PAD_X, PAD_Y, PAD_Z
+    };
+    while (*s)
+    {
+        const char *key = strchr(keys, *s++);
+        assert(key);
+        unsigned n = 0;
+        while (*s >= '0' && *s <= '9') n = n * 10 + *s++ - '0';
+        for (unsigned i = 0; i < (n ? n : 1); ++i)
+        {
+            tap(buttons[key - keys]);
+            if (*key == 'A' || *key == 'B') hold(0, 20);
+        }
+    }
+}
+
+static void targets(unsigned rate)
+{
+    const CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9840}};
+    JobPlan plan = {.building = 509000, .tools = TOOL(9510), .tracks = cast,
+                    .burglars = 2, .randomBelow = roll};
+    begin(rate);
+    route("XYZ");
+    check(0, 0, 0, "Stell dich");
+    route("R23U5AU39AZ");
+    check(0, 136, 0, "Eine Zigarren");
+    shown(3, "Geld");
+    shown(4, "Schliessen");
+    route("U");
+    shown(2, "Schliessen");
+    route("B");
+    shown(3, "Eine Zigarren");
+    // Drop cigars and cash separately at (90,86), then face both bags
+    // and the empty safe from (86,86). Each target must be one X/Y stop.
+    route("ACU2AACU2AL2DU");
+    check(0, 176, 0, NULL);
+    shown(7, "Beutesack");
+    shown(3, "Eine Zigarren");
+    hold(PAD_Y, rate); hold(0, 1);
+    shown(3, "Geld nehmen");
+    route("Y");
+    shown(7, "Wertschrank");
+    shown(3, "Ziel schliessen");
+    route("Y");
+    shown(3, "Eine Zigarren");
+    hold(PAD_X, rate); hold(0, 1);
+    shown(7, "Wertschrank");
+    tap(PAD_X | PAD_Y);
+    shown(7, "Wertschrank");
+    route("ZC");
+    shown(7, "Wertschrank");
+    route("XCU3A"); // C Close cannot silently switch from bag to safe
+    check(0, 176, 0, "Nicht m" OE "glich");
+    shown(3, "Geld nehmen");
+    route("ZB");
+    shown(3, "Geld nehmen");
+    route("A");
+    check(0, 185, 90, NULL);
+    route("B");
+    check(0, 176, 0, NULL);
+    route("YZA");
+    check(0, 185, 90, NULL);
+    route("CA");
+    check(1, 0, 0, NULL);
+    tap(PAD_B);
+    run(&plan, 0);
+    assert(!patrols && !playing);
+}
+
+// desktop/kiosk.c, using full tracks even for an idle partner. The supplied
+// roll returns bound-1 on replay; it asserts if browsing consumes a draw.
+static void desktopKiosk(unsigned rate)
+{
+    static const struct {
+        const char *keys;
+        unsigned ticks, cash, cigars, totals[2][3]; // walk/wait/work
+    } cases[] = {
+        {"R23U5AU32R5A2L5D37L23CA", 215, 190, 0, {{130,0,84},{0,0,0}}},
+        {"CDL3ACAR13U5AU39A3D44L13", 202, 90, 100, {{0,180,0},{114,0,87}}},
+        {"R23U5AU39AZRAAD7R5A2L5D37L23CACDL3A", 271, 280, 100, {{144,0,126},{0,180,0}}},
+        {"R23U5AU39AZRAAZA2D7R5A2CU2RAL5D37L23CACDL3AR13U33CDR3ACDACDAAD33L13",
+         298, 280, 100, {{144,0,153},{92,189,9}}},
+        {"CDL3ACAR13U5ZAZA2U32R5ZAZDAA2L5D37L13", 294, 190, 0, {{0,180,0},{110,0,183}}},
+        {"R23U5AU39A2D44L23CACDL3A", 213, 0, 100, {{134,0,78},{0,180,0}}},
+        {"CDACA", 4, 0, 0, {{0,3,0},{0,0,0}}}
+    };
+    const CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9840}};
+    JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2, .randomBelow = roll};
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i)
+    {
+        plan.tools = i == 4 ? TOOL(9503) | TOOL(9504) : i == 6 ? 0 : TOOL(9510);
+        begin(rate);
+        route(cases[i].keys);
+        hold(PAD_START, 1);
+        hold(PAD_C, (cases[i].ticks * rate + 95) / 96);
+        run(&plan, 1);
+        assert(frame == length && world.crew.ticks == cases[i].ticks && patrols);
+        assert(jobAtCar(&world) && !world.skipped && !world.crew.calls && !world.crew.flags);
+        assert(jobLoot(&world, 9602) == cases[i].cash && jobLoot(&world, 9610) == cases[i].cigars);
+        for (unsigned slot = 0; slot < 2; ++slot)
+        {
+            const CrewActor *a = &world.crew.actors[slot];
+            const unsigned *expected = cases[i].totals[slot];
+            assert(a->ended && a->x == 44 + 20 * slot && a->y == 174);
+            assert(a->walkTicks == expected[0] && a->waitTicks == expected[1] && a->workTicks == expected[2]);
+        }
+    }
+    printf("Planner %u Hz: X/Y targets, Z actions and seven Profi kiosk routes passed\n", rate);
 }
 
 static void radio(void)
@@ -423,6 +540,10 @@ static void caught(void)
 
 int main(void)
 {
+    targets(50);
+    targets(60);
+    desktopKiosk(50);
+    desktopKiosk(60);
     kiosk(50, 0);
     kiosk(60, 0);
     kiosk(50, 1);

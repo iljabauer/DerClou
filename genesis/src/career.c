@@ -14,7 +14,8 @@
 #include "career.h"
 #include "ending.h"
 #include "investigate.h"
-#include "kiosk.h"
+#include "aftermath.h"
+#include "kiosk_result.h"
 #include "panel.h"
 #include "streets.h"
 #include "travel.h"
@@ -85,27 +86,75 @@ static void journey(u16 location)
         walkLondon(&campaign, stop);
 }
 
-static void runMission(const CampaignCrew *crew)
+// The first job still shows the opening's result and dealer screens until C6.
+static void kioskResult(int success, u16 cigars)
 {
-    if (!missionPrepare(&mission, &campaign, crew) || !floorBegin(crew->building))
+    audioPlay(success ? MUSIC_OK : MUSIC_FAILED);
+    effectsPlay(success ? SFX_CAR : SFX_KNOCK);
+    plannerDraw(&world, world.selected);
+    panelClear();
+    hudTitle(1, "Kiosk / Ergebnis");
+    hudRule(1);
+    u32 value = jobLoot(&world, 0);
+    label(2, 2, !success ? "Flucht gescheitert." :
+          value ? "Mit der Beute entkommen!" : "Ohne Beute entkommen.", GOLD);
+    label(2, 3, "Zeit (Sekunden)", PAPER);
+    digits(23, 3, world.crew.ticks / 3);
+    label(2, 4, "Beute ($)", PAPER);
+    digits(23, 4, success ? value : 0);
+    if (success && cigars) label(2, 5, "Davon Zigarren im Wert von $100", PAPER);
+    hudHint(2, 6, "A", success ? "Weiter" : "Neu planen");
+    panelShow();
+    u16 held = padRead();
+    for (;;)
     {
-        travelScene(LONDON_ROOM);
-        notice("Plan nicht verf" UE "gbar.");
-        return;
+        u16 buttons = nextFrame();
+        if (buttons & ~held & (BUTTON_A | BUTTON_START)) break;
+        held = buttons;
     }
-    int result = playPlan(&mission.plan, IS_PAL_SYSTEM ? 50 : 60, &world);
-    nextFrame();
-    floorEnd();
-    if (!result) return;
+}
+
+static int runMission(const CampaignCrew *crew)
+{
+    static Opening opening;
+    static GameState game;
+    int first = !campaign.burglaries && crew->building == GAME_KIOSK && campaign.choices.briggs == 1;
+    if (!missionPrepare(&mission, &campaign, crew) ||
+        (first && !gameFromLondon(&game, &opening, &campaign, crew->car, crew->driver)))
+    {
+        notice("Plan nicht verf" UE "gbar.");
+        return 1;
+    }
+    if (first) streetStop();
+    for (;;)
+    {
+        if (!floorBegin(crew->building))
+        {
+            travelScene(LONDON_ROOM);
+            notice("Plan nicht verf" UE "gbar.");
+            return 1;
+        }
+        int result = playPlan(&mission.plan, IS_PAL_SYSTEM ? 50 : 60, &world);
+        nextFrame();
+        int success = first && result > 0 && kioskFinishPlan(&game, &world);
+        if (first && result) kioskResult(success, game.cigars);
+        floorEnd();
+        if (!result) return 1;
+        if (!first) break;
+        if (!success) continue;
+        int onward = aftermath(&game);
+        streetStop();
+        return onward && chaptersResume(&campaign, &game);
+    }
     static PoliceReport report;
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     replayCarEffect(&report);
-    if (campaign.ending) return;
+    if (campaign.ending) return 1;
     if (crew->building == CAMPAIGN_TOWER)
     {
         chaptersNext(&campaign, 66);
-        return;
+        return 1;
     }
     travelScene(LONDON_POLICE_OFFICE);
     panelClear();
@@ -119,6 +168,7 @@ static void runMission(const CampaignCrew *crew)
     label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
     choose("A Weiter", PAD_A | PAD_B | PAD_START);
     if (location != LONDON_NONE) journey(location);
+    return 1;
 }
 
 // Cycle only destinations unlocked by story events. The grave's taxi stop is
@@ -136,24 +186,6 @@ static const BuildingDef *target(int from, int delta)
             return b;
     }
     return 0;
-}
-
-// Use the same target and organization menus for every London job. Until
-// the kiosk editor is retired, only its first-job playback needs this bridge.
-static int kiosk(const CampaignCrew *crew)
-{
-    static Opening opening;
-    static GameState game;
-    if (!gameFromLondon(&game, &opening, &campaign, crew->car, crew->driver))
-    {
-        notice("Plan nicht verf" UE "gbar.");
-        return 1;
-    }
-    streetStop();
-    if (playKiosk(&game, &world)) return chaptersResume(&campaign, &game);
-    // B on an empty plan returns to the pending room menu. After escape
-    // the existing result screens still offer an explicit return to title.
-    return !(game.events & GAME_ESCAPED);
 }
 
 static int buildings(void)
@@ -196,10 +228,7 @@ static int buildings(void)
             {
                 CampaignCrew crew = {0};
                 if (!agencyCrew(&campaign, b->id, &crew)) return 1;
-                if (!campaign.burglaries && b->id == GAME_KIOSK && campaign.choices.briggs == 1)
-                    return kiosk(&crew);
-                runMission(&crew);
-                return 1;
+                return runMission(&crew);
             }
         }
     }

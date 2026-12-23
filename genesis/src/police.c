@@ -290,10 +290,9 @@ static uint16_t kioskDraw(void *context, uint16_t bound)
 static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const GameState *game,
                  uint32_t *rng)
 {
-    // Only the quick route has fixed work and no waits or delays.
+    // Only the standalone SDL trace fixtures supply a duration without tracks.
     enum { WORK = 45 + 30 + 9, FIXED = WORK + 1 };
-    int full = game && game->replay.count;
-    if (!full && (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3)) return POLICE_INVALID;
+    if (!game && (ticks < FIXED + 72 || ticks > FIXED + 1024 - 3)) return POLICE_INVALID;
     const BuildingDef *building = buildingFind(GAME_KIOSK);
     const BuildingFloor *floor = buildingFloor(building, 0);
     const Campaign *live = game && game->opening ? game->opening->live : 0;
@@ -315,7 +314,7 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
                                    1, 0, 1, 4, 0, 3, 1, 5, 0, 4, 1, 6, 3,
                                    1, 6, 1, 4, 0, 6, 0, 6, 5, 168, 74};
     KioskTrace trace = {driver ? team : solo, 0, driver ? sizeof(team) : sizeof(solo)};
-    CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = driver}};
+    CrewTrack tracks[CREW_BURGLARS] = {{.id = MARKET_MATT}, {.id = driver}};
     // Only the standalone SDL comparison fixtures use the recorded draws.
     CrewJob job = {.burglars = driver ? 2 : 1, .tracks = tracks,
                    .randomBelow = rng ? gameDrawBelow : kioskDraw, .context = rng ? (void *)rng : &trace};
@@ -331,35 +330,32 @@ static int kiosk(PoliceReport *report, uint32_t ticks, uint16_t driver, const Ga
                    .startArea = floor->id, .driver = driver ? partner->ability[0] : -1,
                    .carId = carId, .carAge = capped(age), .buildingStrike = game ? game->strike : 5,
                    .jobOffers = live ? live->contacts.jobOffers : driver != 0, .profidisk = 1};
-    static MarketPerson people[2];
-    if (live || full)
+    static MarketPerson people[CREW_BURGLARS];
+    if (game)
     {
+        const GameReplay *r = &game->replay;
+        if (r->count < 2 || r->count > CREW_BURGLARS || r->count > car.seats) return POLICE_INVALID;
+        job.burglars = r->count;
         MarketInventory owned = {game->tools, game->cars};
         j.gloves = marketHas(&owned, 9506);
         j.mask = marketHas(&owned, 9508);
-        for (unsigned i = 0; i < job.burglars; ++i)
-        {
-            people[i] = *j.people[i];
-            if (live) people[i].known = live->contacts.people[tracks[i].id - MARKET_MATT].known;
-            j.people[i] = &people[i];
-        }
-        if (live) people[0].popularity = live->contacts.popularity;
-    }
-    if (full)
-    {
-        const GameReplay *r = &game->replay;
-        if (r->count != job.burglars) return POLICE_INVALID;
         crew.flags = r->flags;
         crew.alarmSecond = r->alarmSecond;
         crew.calls = r->calls;
         j.teamMood = r->mood;
         for (unsigned i = 0; i < r->count; ++i)
         {
+            tracks[i].id = game->people[i];
+            const MarketPerson *p = marketPerson(game->people[i]);
+            if (!p) return POLICE_INVALID;
+            people[i] = *p;
+            j.people[i] = &people[i];
             const GameTrail *a = &r->people[i];
             crew.actors[i] = (CrewActor){.area = floor->id, .x = a->x, .y = a->y,
                                         .walkTicks = a->walk, .waitTicks = a->wait, .workTicks = a->work};
             people[i].known = r->known[i];
         }
+        if (live) people[0].popularity = live->contacts.popularity;
     }
     else
     {
@@ -397,23 +393,26 @@ static uint16_t learnedCapability(uint16_t id)
     return total;
 }
 
-static uint8_t learnedShare(const PoliceReport *report, uint16_t driver)
+static uint8_t learnedShare(const PoliceReport *report, const uint16_t *ids, unsigned count)
 {
     // tcStartEvidence replaces the quote via tcCalcMattsPart before
-    // forgetting the crew. Only these two contacts enter marketShare.
+    // forgetting the crew. Evidence is ordered by track, not by role.
     MarketContacts contacts = {0};
-    contacts.people[0].capability = learnedCapability(MARKET_MATT);
-    MarketContact *other = marketContact(&contacts, driver);
-    other->capability = learnedCapability(driver);
-    other->known = report->people[1].known;
-    return 100 - marketShare(&contacts, driver, 2);
+    for (unsigned i = 0; i < count; ++i)
+    {
+        MarketContact *member = marketContact(&contacts, ids[i]);
+        member->flags = MARKET_CREW;
+        member->capability = learnedCapability(ids[i]);
+        member->known = report->people[i].known;
+    }
+    return marketMattShare(&contacts);
 }
 
 int policeKioskTeam(PoliceReport *report, uint16_t ticks, uint16_t driver, uint8_t *share)
 {
     if (!driver || !share || !*share || *share >= 100) return POLICE_INVALID;
     int result = kiosk(report, ticks, driver, 0, 0);
-    if (result == POLICE_ESCAPED) *share = learnedShare(report, driver);
+    if (result == POLICE_ESCAPED) *share = learnedShare(report, (uint16_t[]){MARKET_MATT, driver}, 2);
     return result;
 }
 
@@ -439,6 +438,6 @@ int policeKioskResult(PoliceReport *report, const GameState *game, uint8_t *shar
     if (!game || !(game->events & GAME_ESCAPED) || !share) return POLICE_INVALID;
     uint32_t rng = game->policeRng;
     int result = kiosk(report, game->ticks, game->driver, game, rng ? &rng : 0);
-    if (result == POLICE_ESCAPED) *share = game->driver ? learnedShare(report, game->driver) : 100;
+    if (result == POLICE_ESCAPED) *share = learnedShare(report, game->people, game->replay.count);
     return result;
 }

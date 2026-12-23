@@ -68,11 +68,14 @@ int jobInReach(const Job *job, unsigned slot, uint32_t target);
 // Duration for eligible work at the current position; zero if unavailable.
 // USE param: tool ID, source area for stairs, 0 to climb an open window.
 uint16_t jobWorkTicks(const Job *job, unsigned slot, uint8_t type, uint32_t target, uint32_t param);
-// Context action (take, open, use). Returns 0 if no usable object in reach.
+// Prefer bags, guards, loose loot, opening/use, then closing. Cycling wraps
+// over distinct actionable targets (step -1/+1) and updates the suggestion.
 int jobSuggest(const Job *job, unsigned slot, CrewAction *action);
-// For a suggested tool USE, preview (0) or cycle (-1/+1) eligible tools on
-// the same target. Returns 1 with updated duration and actor noise, 0 if invalid.
-int jobToolChoice(const Job *job, unsigned slot, CrewAction *action, int step, uint8_t *noise);
+int jobCycleTarget(const Job *job, unsigned slot, CrewAction *action, int step);
+// Zero-based legal actions on one target; index 0 is its suggestion. A tool
+// or loot type is one entry. Optional noise receives the tool's actor noise.
+int jobActionAt(const Job *job, unsigned slot, uint32_t target, unsigned index,
+                CrewAction *action, uint8_t *noise);
 // Start an action on an idle, empty burglar track. Tick for its duration,
 // then supply the next action before the terminal tick. No time passes here.
 int jobStart(Job *job, unsigned slot, CrewAction action);

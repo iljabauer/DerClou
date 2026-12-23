@@ -39,8 +39,8 @@ CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
 # Keep the older B6 street fixture separate from the live Victoria run.
 KIOSK_PASSWORD = ('GJAHCH5HBRFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRC'
                   'BPY5VUSX3GKSE4EKBPNQL6TV4XGHRPVLTM2GSDKQGUK2RAYJ')
-VICTORIA_PASSWORD = ('GJAEQ3QADQFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQWT4KLJ4D6A'
-                     'PASLKQACZTAY8GQL4KBRLJH8SE4X4SPEXJKM7KNQNFW5AV3XCXKKE6HSMJ')
+VICTORIA_PASSWORD = ('GJAG5FMH5MFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQUT6KM25D6A'
+                     'PASLKQACZTAY62ZXLFAUCYSVGYG5BLQLJ6N4JVKQZ4ASPWJXPLZKE6HSP9')
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -145,46 +145,13 @@ class BlastEm(cart.Console):
         super().tap(*buttons, wait=min(wait, 45))
 
 
-def fast_result(game, expected):
-    # BlastEm can present a frame during the game's transition into PLAY.
-    # Allow one frame either side of the nominal x32 duration.
-    cart.start_playback(game, fast=True)
-    start = game.presented
-    nominal = (expected.ticks * game.hz + 95) // 96
-    game.frames(nominal - 2, 'c')
-    check(game.mode() == cart.PLAY, 'x32 finished early')
-    for _ in range(3):
-        game.frames(1, 'c')
-        if game.mode() == cart.RESULT:
-            break
-    game.expect(cart.RESULT, expected, 'x32 result')
-    print(f'{game.hz} Hz: x32 tick {expected.ticks} in {game.presented - start} frames', flush=True)
-    game.frames(6, 'c')
-
-
 def campaign(game, title, saved):
     cart.enter(game, saved)
     cart.select_kiosk(game)
     route = cart.read_route()
-    previous = cart.START
-    for button, end in route:
-        game.tap(*([button] * (end.count - previous.count)), wait=3)
-        game.expect(cart.EDIT, end, f'record {button}')
-        if end.ticks == 28:
-            game.tap('up')
-            game.expect(cart.EDIT, end, 'blocked by door')
-        if end.ticks == 73:
-            game.tap('b')
-            game.expect(cart.EDIT, previous, 'undo door')
-            game.tap('a')
-            game.expect(cart.EDIT, end, 'reopen door')
-        if end.ticks == 149:
-            fast_result(game, end._replace(ticks=150))
-            game.tap('b')
-            game.expect(cart.EDIT, end, 'resume incomplete escape')
-        previous = end
+    cart.record(game, route)
     cart.release_and_cancel(game, route)
-    fast_result(game, end._replace(ticks=215))
+    cart.fast_playback(game, route)
     game.tap('a', wait=40)
     check(game.screen() != title, 'skipped police')
     if game.hz == 60:
@@ -196,8 +163,8 @@ def campaign(game, title, saved):
     code = cart.password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
-    print(f'{game.hz} Hz: undo, retry at tick 150, x32 £190 escape at tick 215, '
-          'Justin, Maloya £116 at 15:37 and title OK', flush=True)
+    print(f'{game.hz} Hz: undo, cancel playback, x32 £190 escape at tick 215, '
+          'Justin, Maloya £120 at 15:33 and title OK', flush=True)
     return code
 
 

@@ -1,5 +1,5 @@
 // Host link as for tests/tower.c. Compare the same steel door and crew with
-// A's automatic power drill and the slower brace selected through C+A.
+// A's automatic power drill and the slower brace selected through Z.
 #include "mission.h"
 #include "panel.h"
 #include "planner.h"
@@ -82,12 +82,12 @@ static void run(unsigned manual)
     }
     walk(PAD_LEFT,11); walk(PAD_UP,4); walk(PAD_RIGHT,116); walk(PAD_UP,32);
     walk(PAD_RIGHT,15); walk(PAD_UP,8); walk(PAD_RIGHT,16); walk(PAD_UP,35);
-    tap(PAD_A | PAD_C); // stairs are not tools; leave the action to normal A
+    tap(PAD_Z); // stairs appear as a single action
     tap(PAD_A); walk(PAD_LEFT,5); walk(PAD_DOWN,1);
-    tap(PAD_A | PAD_C); tap(PAD_LEFT); tap(PAD_B); // cancel without recording
+    tap(PAD_Z); tap(PAD_LEFT); tap(PAD_B); // cancel without recording
     if (manual)
     {
-        hold(PAD_C, 2); tap(PAD_A | PAD_C); // C may already be held
+        hold(PAD_Z, 2); hold(0, 1);
         tap(PAD_RIGHT); tap(PAD_RIGHT); tap(PAD_LEFT);
     }
     tap(PAD_A); hold(0, 32);

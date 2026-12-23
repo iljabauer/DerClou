@@ -54,16 +54,21 @@ Use a six-button pad in port 1. Start skips the intro; use the D-pad to
 select, A to confirm and B to go back. Press C in the campaign hotel or
 final mission menu to view your password. Press C at the title to enter it.
 Use A to type, B to erase, C to cancel and Start to continue.
+Accept Briggs's offer, return to your room and read the letter. At the
+hotel choose London erkunden. Walk to Fat Man's and press Y to hire a
+driver. Buy a crowbar from Mary on Watling Street. Return to your room
+via Holland Street and press B. Choose Objekt planen, the kiosk and
+Fahrer, then confirm the driver. Start opens the planner.
 When buying tools or cars, Start previews the item. Press A to finish
 Mary's explanation and see tool requirements. Left/Right changes detail
 pages. B goes back. Press A on the purchase list to buy.
-In the zoomed kiosk, A performs the action and C copies your steps to the
-full planner. There, C opens commands, C+A selects tools or loot, B undoes
-and Start replays. Use the crowbar on the safe at X 90, Y 86 facing up.
+In the full planner, X/Y cycle nearby targets. A records the suggested
+action. Z lists actions, tools and loot for the selected target. Use the
+D-pad to browse, A to confirm and B to cancel. C opens crew commands,
+B undoes and Start replays. Face up at X 90, Y 86 to open the kiosk safe.
 The first dealer buys cash. Take the cigars to a dealer in London.
-Accept Briggs's offer and hire a driver to plan the kiosk job with two tracks.
-After the kiosk, choose London besuchen at the hotel. Start opens street
-and taxi travel. A makes a short visit instead. B returns to the hotel.
+On the street, use A or Start to take the selected exit. Press X to
+look around or Y to talk. In your room press Z to phone a contact.
 Where the street menu allows waiting, tap C for one hour or hold for up
 to 16 hours. Release C to stop.
 Outside a target, choose Beobachten to follow events. A advances, B stops,

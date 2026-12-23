@@ -5,7 +5,17 @@ import argparse
 import struct
 from pathlib import Path
 
-from convert_kiosk import DATA, records
+from convert_art import DATA
+
+
+def records(name):
+    data = (DATA / 'DATA' / name).read_bytes()
+    pos = 0
+    while pos < len(data):
+        number, kind, size = struct.unpack_from('<III', data, pos)
+        pos += 12
+        yield number, data[pos:pos + size]
+        pos += size
 
 
 def relations(name):

@@ -1,7 +1,10 @@
 // Host regression against the SDL plPlayer trace in SCRATCHPAD.md.
 #include <assert.h>
 #include <stdio.h>
-#include "plan.h"
+#include "kiosk_trace.h"
+
+enum { GO_RIGHT, GO_UP, OPEN_DOOR, OPEN_TILL, TAKE_CASH, GO_LEFT, GO_DOWN };
+enum { LOCKED, INSIDE, REGISTER_OPEN };
 
 static const struct
 {
@@ -19,57 +22,28 @@ static const struct
     {GO_LEFT, 23, 214, 44, 174, REGISTER_OPEN, 190},
 };
 
-static void check(const Burglar *actor, int i)
-{
-    assert(actor->ticks == route[i].ticks);
-    assert(actor->x == route[i].x && actor->y == route[i].y);
-    assert(actor->landscape == route[i].state && actor->loot == route[i].loot);
-}
-
-static void playback(const Plan *plan, int hz, int complete)
-{
-    Replay replay;
-    replayStart(&replay);
-    int step = 0, frames = 0;
-    while (1)
-    {
-        ++frames;
-        assert(frames < 4400);
-        if (replayFrame(&replay, plan, hz)) break;
-        if (step < 10 && replay.actor.ticks == route[step].ticks) check(&replay.actor, step++);
-    }
-    assert(step == (complete ? 10 : 7));
-    assert(replay.actor.ticks == (complete ? 215 : 150));
-    assert(frames == (replay.actor.ticks * hz + 2) / 3);
-    assert(atCar(&replay.actor) == complete);
-}
-
 int main(void)
 {
-    Plan plan;
-    planReset(&plan);
-    assert(plan.end.x == 44 && plan.end.y == 174);
-    assert(!planRecord(&plan, OPEN_DOOR));
-    for (int i = 0; i < 10; ++i)
+    static Job job;
+    CrewTrack tracks[] = {{.id = MARKET_MATT}, {.id = 9840}};
+    JobPlan plan = {.building = GAME_KIOSK, .tracks = tracks, .burglars = 2,
+                    .tools = 1u << (GAME_CROWBAR - MARKET_TOOL)};
+    for (unsigned n = 1; n <= 10; ++n)
     {
-        for (int n = 0; n < route[i].count; ++n) assert(planRecord(&plan, route[i].action));
-        if (i == 1) assert(!planRecord(&plan, GO_UP));
-        if (i == 6) playback(&plan, 60, 0);
-        check(&plan.end, i);
+        assert(registerPlan(&job, &plan, n));
+        for (unsigned i = 0; i < n; ++i)
+        {
+            while (job.crew.ticks < route[i].ticks) assert(jobTick(&job) == CREW_RUNNING);
+            const CrewActor *matt = &job.crew.actors[0];
+            assert(matt->x == route[i].x && matt->y == route[i].y && !job.skipped);
+            assert(jobLoot(&job, GAME_CASH) == route[i].loot);
+            assert(!!(jobState(&job, 20032) & CREW_OPENED) == (route[i].state >= INSIDE));
+            assert(!!(jobState(&job, 20039) & CREW_OPENED) == (route[i].state == REGISTER_OPEN));
+            if (i == 1) assert(!jobCanMove(&job, 0, CREW_UP));
+        }
+        assert(jobTick(&job) == CREW_FINISHED && job.crew.ticks == route[n-1].ticks + 1U);
+        if (n == 7) assert(!jobAtCar(&job) && job.crew.ticks == 150);
+        if (n == 10) assert(jobAtCar(&job) && job.crew.ticks == 215);
     }
-    playback(&plan, 50, 1);
-    playback(&plan, 60, 1);
-    for (int i = 9; i >= 0; --i)
-    {
-        for (int n = 0; n < route[i].count; ++n) planUndo(&plan);
-        if (i) check(&plan.end, i - 1);
-    }
-    assert(!plan.count && !plan.end.ticks);
-    for (unsigned i = 0; i < sizeof(plan.actions); ++i)
-        assert(planRecord(&plan, i & 1 ? GO_LEFT : GO_RIGHT));
-    assert(!planRecord(&plan, GO_RIGHT));
-    assert(plan.count == sizeof(plan.actions));
-    planReset(&plan);
-    assert(!plan.count && !plan.end.ticks && !plan.end.loot);
-    puts("SDL kiosk trace matched at 50/60 Hz; escape, collision, undo, capacity and reset passed");
+    puts("Kiosk: all ten SDL register prefixes, collision, incomplete and completed escape passed");
 }

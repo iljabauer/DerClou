@@ -269,36 +269,31 @@ class Profiler(cart.Console):
         title = self.screen()
         cart.PanelStyle(title).notices(title)
         cart.open_kiosk(self)
+        plan = kiosk_ui.Kiosk(self, world, glyphs)
         self.finish('Victoria -> edit')
 
-        previous = cart.START
-        for button, end in route:
-            for _ in range(end.count - previous.count):
-                self.tap(button, wait=3)
-            self.expect(cart.EDIT, end, f'record {button}')
-            previous = end
-        # Import Matt's complete walk. Clear the full track and back out:
-        # the quick plan must still be ready to replay on the next frame.
-        editor = self.screen()
-        self.tap('c', wait=100)
-        check(self.hud_text(1, 8, 3) == '190', 'import lost the register cash')
-        longplay.taps(self, 'CUAB', wait=25)  # Switch → Clear Matt's track, then cancel
-        self.expect(cart.EDIT, previous, 'cancel full kiosk plan')
-        check(self.screen() == editor, 'editing the crew changed the zoomed kiosk plan')
+        cart.record(self, route)
+        plan.expect(214)
+        plan.text(8, 1, '190')
+        plan.text(30, 1, 'Am Auto')
         self.finish('record')
 
-        # cartridge.playback verifies both sides of each SDL action boundary.
-        # Separate the Start press through entry into PLAY from the timed ticks.
+        # cartridge.playback checks all ten action ends. Its return value
+        # excludes the Start press and the final wait for the result panel.
         elapsed = cart.playback(self, route)
-        self.finish('enter PLAY', keep=elapsed)
-        self.finish('replay')
+        self.finish('enter PLAY', keep=elapsed + cart.RESULT_FRAMES)
+        self.finish('replay', keep=cart.RESULT_FRAMES)
+        check(self.hud_text(0, 1, 16) == 'KIOSK / ERGEBNIS' and self.hud_text(4, 23, 3) == '190',
+              'expected £190 on the kiosk result screen')
+        plan.totals(0, 130, 0, 84)
+        plan.totals(1, 0, 0, 0)
+        self.finish('result')
         self.tap('a', wait=45)
         check(self.screen() != title, 'kiosk result skipped the police report')
         self.tap('b', wait=45)
         check(self.screen() == title, 'police did not return to title')
         self.finish('return')
-        # Include the full editor, both tracks and police settlement in the
-        # stack and DMA samples before exercising the larger missions.
+        # Include both tracks, the safe and police settlement in the samples.
         kiosk_code, _ = kiosk_ui.both_job(self, title, world, glyphs)
         self.finish('Kiosk safe')
         title = cart.unlock(self, title)
@@ -313,7 +308,7 @@ class Profiler(cart.Console):
         self.finish('Starford example')
         self.atlas(title)
         self.finish('survey')
-        print(f'{self.hz} Hz: kiosk import and cancel; Starford 3 KOs, 17 calls, win at 6090, '
+        print(f'{self.hz} Hz: kiosk £190 at tick 215, £380 at 271; Starford 3 KOs, 17 calls, win at 6090, '
               'restart and exit; atlas target and building wrap both ways OK', flush=True)
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')

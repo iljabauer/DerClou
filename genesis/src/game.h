@@ -2,6 +2,7 @@
 #define CLOU_GAME_H
 
 #include "opening.h"
+#include "crew.h"
 
 // Host long can be 64 bits; some 68000 compilers use 16-bit int.
 #if __SIZEOF_INT__ == 4
@@ -27,8 +28,8 @@ enum {
     GAME_GIFT = 16, GAME_PAID_ROOM = 32
 };
 
-// Only the shared planner records these inputs to Fahndung. The kiosk has
-// one floor, no guards and at most two burglars. Keep no pointers into Job.
+// Snapshot the shared planner's inputs to Fahndung. The kiosk has one
+// floor and no guards. Keep no pointers into Job.
 typedef struct
 {
     GameU32 walk, wait, work;
@@ -37,10 +38,10 @@ typedef struct
 
 typedef struct
 {
-    GameTrail people[2];
+    GameTrail people[CREW_BURGLARS];
     GameU32 alarmSecond;
     unsigned short flags, calls;
-    unsigned char count, mood, known[2];
+    unsigned char count, mood, known[CREW_BURGLARS];
     unsigned short cash, cigars; // Original haul, retained after the cash sale.
 } GameReplay;
 
@@ -57,13 +58,14 @@ typedef struct
     unsigned short driver;
     unsigned char share; // Matt's percentage
     unsigned char trip;
-    GameReplay replay; // zero for gameFinish's quick route
+    unsigned short people[CREW_BURGLARS]; // sorted track IDs, zero padded
+    GameReplay replay;
     Opening *opening; // Session scratch, never serialized as a pointer.
     GameU32 policeRng; // Snapshot for redisplaying Fahndung and resuming London.
 } GameState;
 
 void gameNew(GameState *game);
-// Adapt a confirmed two-person agency selection without moving the clock.
+// Adapt a confirmed agency selection without moving the clock.
 int gameFromLondon(GameState *game, Opening *opening, const struct Campaign *campaign,
                    unsigned short car, unsigned short driver);
 int gameValid(const GameState *game);
@@ -71,11 +73,8 @@ int gameAdvance(GameState *game, unsigned short minutes);
 unsigned short gameTripMoney(unsigned char trip);
 int gamePub(GameState *game, unsigned char trip); // Travel has already advanced the clock.
 int gameAccept(GameState *game); // Requires the campaign meeting with Briggs.
-int gameKioskTools(GameU32 tools); // Crowbar or axe (door) plus hammer (till).
 int gameOrganize(GameState *game, GameU32 money, GameU32 tools, GameU32 cars,
                  unsigned short driver, unsigned char share, unsigned short minutes);
-// Stage a quick escape for kioskFinishQuick; ticks includes the terminal tick.
-int gameFinish(GameState *game, unsigned short loot, unsigned short ticks);
 // Stage a planner result for police review. Only kioskFinishPlan commits it.
 // loot supplies the cash recorded in replay.cash; replay.cigars is separate.
 int gameStageReplay(GameState *game, GameU32 loot, GameU32 ticks, const GameReplay *replay);

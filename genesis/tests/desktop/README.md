@@ -49,8 +49,8 @@ prices are outside this probe. The timings below use Linux arm64, glibc,
 | `cigars` | Matt takes only the cigars from the safe | 213 | — | £100 |
 | `empty` | Matt waits one second at the car with no purchased tools | 4 | — | — |
 
-The original has **three** selectable objects on 508001. The zoom prototype
-omitted the safe. `TOBAETA0.REL` gives it two separate loot links. The
+There are **three** selectable objects on 508001. `TOBAETA0.REL` gives
+the safe two separate loot links. The
 £190 safe total and £190 register total have different inventory contents:
 cigars go to `Delikatessen`. Each **Take**, **Drop**, **Close** or unlocked
 **Open** costs 9 ticks. **Open** on a locked object fails. **Use** with
@@ -82,6 +82,49 @@ Hand and foot fail the combat requirement for both men. Mary stocks the
 lock picks (9502, 9514) after job one and radio 9527 after job two
 (`src/story/story.c`). Both signal commands return `NO_RADIO` here;
 playback offers person change and escape.
+
+### Six-button planner
+
+The D-pad records movement. **X** selects the previous actionable target
+in reach, **Y** the next. The last row shows its name and position; the
+coordinates beside **Blick** are the burglar's. Each bag, guard or object
+is one stop, regardless of tool and loot count. **A** records the displayed
+suggestion. **Z** lists the selected target's legal actions. Use Up/Down
+or Left/Right to scroll, A to record the highlighted line, B or C to
+cancel. The menu shows duration and, for tools, noise. For the kiosk safe
+use Z, Right, A to take the cash first, then A for the cigars.
+
+**B** undoes a single step or a complete action, leaving the editor on an
+empty track. **C** opens crew commands. Up/Down selects a command and
+Left/Right changes the partner, wait or loot type. **Schliessen** applies
+to the selected target only. **Start** currently replays the plan. Look
+for cyan burglar pins and violet guard pins in both modes.
+
+After building the ROM, run:
+
+```sh
+python3 -B genesis/tests/desktop/kiosk.py --compare-host
+```
+
+This checks the seven original saved plans against the
+full planner with controlled draws at 50 and 60 Hz. Each rate covers
+84 actions, 1,504 paired actor snapshots and 14 tool uses. In `handoff`,
+Justin's three-second wait is entered as three one-second waits.
+The comparator checks all 3,552 shared draws. SDL also rolls twice per
+tool use for danger and duration (D-3). On 162 ticks each of `safe` and
+`axe`, the port processes the second burglar's fatigue before Matt's
+lookout check. This difference can affect sequential random draws.
+
+To exercise three simultaneous targets in `kiosk_ui.py`, take and drop
+each safe item separately, then walk Left twice,
+Down, Up. From (86,86), X selects the empty safe and Y the cash bag from
+the initial cigar bag selection. `crown.c` and `crown.py` share **ZRA**
+for the quiet brace and **ZR3A** for the stethoscope.
+
+The four-person check uses a synthetic password from `tests/organize.c`.
+It supplies a four-seat Morris and recruits Justin alongside Frank and
+Richard. Justin drives. Only Richard waits. Check the names on all four
+tracks and on the police report after the four-tick escape.
 
 ## Mary's tool explanations
 
@@ -213,8 +256,8 @@ selection leaves the original offers and all purchases intact.
 
 The desktop charges 443 minutes on leaving organization or 27,153 on
 commitment, before the file picker. The probe includes interrupted plans,
-flight and a later job for C5. The C1 cartridge still uses its two-track
-kiosk adapter and charges for a successful escape.
+flight and a later job for C5. The C2 cartridge uses the same planner
+for every job. The kiosk still charges for a successful escape.
 
 ## Residents and waiting
 
@@ -394,15 +437,16 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. Both C1 routes call Justin before every ordinary job
-after the kiosk. Justin answers immediately before Tante Emma. The solo
-route takes 11 calls in total and Sabien's takes nine.
+saved random state. In both C2 routes Matt leaves Justin's kiosk track
+empty. The £190 register job finishes at tick 215. Maloya offers £175;
+Matt keeps £108 and has £120 at 15:33. Justin answers all eight phone
+calls on the first attempt.
 Matt surveys each target twice on site and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches the quiet Tower on day 713527 at 14:15 after 37 A
+The solo route reaches the quiet Tower on day 713528 at 10:51 after 37 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route reaches the Tower on day 713529 at 04:31. At both
-50 and 60 Hz seven job clocks changed from B8. Actions and loot stayed the same.
+choices. Sabien's route reaches the Tower on day 713524 at 07:43. At both
+50 and 60 Hz seven job clocks changed from C1. Actions and loot stayed the same.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical

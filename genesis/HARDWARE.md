@@ -37,15 +37,15 @@ use this earlier B6 checkpoint (£110 at 15:01):
    hiring Justin, buying the crowbar and starting the plan.
    Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
-   Press C and wait for the full plan to show £190 at 01:11. Press C, Up,
-   A to clear Matt's track, then B. Check the original zoomed route
-   still shows £190 at 01:11.
-3. Replay with Start. Time normal playback from the start of the replay to
+   Check for £190 at 01:11. Press B to undo the last step, then Left
+   to put it back. Press C, A to select Justin, then C, A to return to
+   Matt. Check the pins and both tracks.
+3. Press Start and hold C. Release C while opening the door to check the
+   return to normal speed. Press B to return to editing with the plan
+   intact. Replay with Start. Time normal playback from the start to
    the result: about 72 seconds in either region (215 ticks). Expect £190,
-   01:11 and a successful escape. Listen for tool, door, till, loot and car sounds.
-   Repeat with Start+C. Release C while opening the door to check the progress
-   bar, countdown and return to normal speed. B should return to the editor
-   with all steps intact. Power off and play through to the kiosk again.
+   71 seconds and a successful escape. Listen for tool, door, till, loot and car sounds.
+   Power off and play through to the kiosk again.
    Expect an empty plan.
 4. Take the [Goldberg route](tests/desktop/README.md#victoria-station-and-briggs).
    At Victoria, read all five pages, wait on a page and backtrack.
@@ -62,21 +62,21 @@ use this earlier B6 checkpoint (£110 at 15:01):
    `GAGT GDHE SFAB AAES DNBK ATA4 KUUP RAAD KYUP 4QCW 46JA APRS GGJA PASL KQAC WTBM 2SYE JN86 CUCQ SU5L L4L3 ELKM USUC 8GEV DVVT KV2A K`.
    Power off, restore at the title with C, then use `A2 DAAB` to select
    Justin and cancel. Check the same code. `A2 DAAS` confirms Justin
-   with the sole Fiat. Play the reference route in the zoom editor.
+   with the sole Fiat. Play the reference route with Justin's track empty.
    At the police report, press Start and verify the sailor still asks
    what Matt has with him. Choose the second reply and sell to Maloya.
    Press Start to enter London, then C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
-   expect an error. B deletes it. Correct it and press Start. Verify £116,
+   expect an error. B deletes it. Correct it and press Start. Verify £120,
    one burglary, the crowbar, Fiat and the same password. Hire Justin
    again by telephone, redialling if busy.
    Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
    the V3 password is
-   `GJAE Q3QA DQFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QWT4 KLJ4 D6AP ASLK QACZ TAY8 GQL4 KBRL JH8S E4X4 SPEX JKM7 KNQN FW5A V3XC XKKE 6HSM J`.
+   `GJAG 5FMH 5MFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QUT6 KM25 D6AP ASLK QACZ TAY6 2ZXL FAUC YSVG YG5B LQLJ 6N4J VKQZ 4ASP WJXP LZKE 6HSP 9`.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
    same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
@@ -130,9 +130,10 @@ use this earlier B6 checkpoint (£110 at 15:01):
     to the street at 17:36. Check that the selected exit has not changed.
     In **Bekannte** compare Briggs's description with Justin's full file
     (**Autos 110**). Check **Aufpassen** and **Kampf** in crew selection.
-11. Repeat step 4 with the crowbar and Justin. At the kiosk press C, then
+11. Repeat step 4 with the crowbar and Justin. In the planner press
     Right ×23, Up ×5, A, Up ×39, A. Check X 90, Y 86 and the cigar box.
-    Press C+A together, Right, A to take £90, then A for the cigars.
+    Press Z. Check the cigar box, cash and **Schliessen**. B cancels.
+    Press Z, Right, A to take £90, then A for the cigars.
     Down ×7, Right ×5, A twice takes the register cash. Verify £380.
     Left ×5, Down ×37, Left ×23 returns Matt to the car. C, A selects
     Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
