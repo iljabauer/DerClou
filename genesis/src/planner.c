@@ -29,7 +29,7 @@ const CampaignCrew *plannerCrew(void)
 }
 
 enum { READY, SEEK, STUCK, REVIEW, PLAY };
-enum { NO_MENU, COMMAND_MENU, CHOICE_MENU, ESCAPE_MENU, RADIO_MENU, DISCARD_MENU, CLEAR_MENU, WAIT_MENU };
+enum { NO_MENU, COMMAND_MENU, CHOICE_MENU, ESCAPE_MENU, RADIO_MENU, DISCARD_MENU, CLEAR_MENU, WAIT_MENU, COMMIT_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -43,7 +43,7 @@ typedef struct
     uint32_t musicTick, cursor, actionStart;
     uint16_t phase, waitTicks, adjusted;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
-    uint8_t actionIndex, actionCount, releaseDirection;
+    uint8_t actionIndex, actionCount, releaseDirection, unfinished;
     uint8_t warningFrames, speaker, exhausted, pendingFatigue;
 } Planner;
 
@@ -111,7 +111,6 @@ static int restart(Planner *p, int mode)
     if (mode == PLAY)
     {
         p->mode = PLAY;
-        p->editSlot = p->slot;
         // plPlayer measures the longest burglar track, excluding guards.
         // plPlayerAction switches on the first tick strictly beyond 20%.
         int final = plan.building == CAMPAIGN_STARFORD;
@@ -140,6 +139,18 @@ static uint32_t trackTicks(Planner *p, unsigned slot)
     return editorActionAt(p->job->tracks, UINT32_MAX, &p->suggested);
 }
 
+// Remember a complete preview across review seeks. Do not fast-forward a
+// long or stalled track just to open the question. The live test is final.
+static int previewEnded(const Job *j)
+{
+    for (unsigned i = 0; i < j->plan.burglars; ++i)
+    {
+        const CrewActor *a = j->crew.actors + i;
+        if (!a->ended && (a->next < j->tracks[i].size || a->elapsed < a->action.ticks)) return 0;
+    }
+    return 1;
+}
+
 // Review scrolls the recorded actions, even if a missed signal or an
 // early arrest prevents the simulated team from completing the plan.
 // The simulation always uses the selected burglar's floor from tick zero.
@@ -151,12 +162,19 @@ static int review(Planner *p, unsigned keys)
     if (p->mode != REVIEW)
     {
         p->editSlot = slot;
+        p->unfinished = p->mode == READY && previewEnded(j) && !jobAtCar(j);
         tick = 0;
     }
-    else if (keys & (PAD_B | PAD_START))
+    else if (keys & PAD_B)
     {
         p->slot = p->editSlot;
-        return restart(p, keys & PAD_B ? READY : PLAY);
+        return restart(p, READY);
+    }
+    else if (keys == PAD_START)
+    {
+        if (previewEnded(j)) p->unfinished = !jobAtCar(j);
+        p->menu = COMMIT_MENU;
+        return 1;
     }
     else if (keys & PAD_A) p->slot = cycle(slot, editor.burglars, 0);
     else if (keys & PAD_C) tick = 0;
@@ -734,7 +752,21 @@ static void draw(const Planner *p, int fast)
             label(20, 1, "Alarm!", GOLD);
         if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
     }
-    if (p->mode == REVIEW) timeline(p);
+    if (p->menu == COMMIT_MENU)
+    {
+        int blank = 1;
+        for (unsigned i = 0; i < editor.burglars; ++i)
+            if (j->tracks[i].size) blank = 0;
+        label(1, 2, blank ? "Leeren Plan wirklich ausf" UE "hren?" : "Einbruch jetzt ausf" UE "hren?", GOLD);
+        label(1, 3, "Danach gibt es kein Zur" UE "ck.", PAPER);
+        if (j->building->id != CAMPAIGN_TOWER && j->building->id != CAMPAIGN_STARFORD)
+        {
+            label(1, 4, "Planung: 18 Tage, 20 Std., 33 Min.", PAPER);
+            if (p->unfinished) label(1, 5, "Nicht alle am Auto! Notflucht!", GOLD);
+            else label(1, 5, "Wer das Auto verfehlt, muss fliehen.", PAPER);
+        }
+    }
+    else if (p->mode == REVIEW) timeline(p);
     else if (p->menu == RADIO_MENU) radioMenu(p);
     else if (p->menu == DISCARD_MENU || p->menu == CLEAR_MENU)
     {
@@ -747,7 +779,7 @@ static void draw(const Planner *p, int fast)
     else if (p->menu == ESCAPE_MENU)
     {
         label(1, 2, "Einbruch abbrechen und fliehen?", GOLD);
-        label(1, 3, "Zur" UE "ck zum Plan ist dann unm" OE "glich.", PAPER);
+        label(1, 3, "Die Flucht hinterl" AE "sst Spuren.", PAPER);
         hudRule(4);
     }
     else if (p->menu == CHOICE_MENU) actionMenu(p);
@@ -846,7 +878,6 @@ static void draw(const Planner *p, int fast)
         {
             hudHint(1, 5, "C", fast ? "Tempo x32" : "halten: Tempo x32");
             if (editor.burglars > 1) hudHint(22, 5, "A", " Person wechseln");
-            hudHint(1, 6, "B", " Zur" UE "ck zum Plan");
             hudHint(22, 6, "S", " Flucht");
             label(1, 7, "Stimmung", GOLD);
             number(11, 7, j->lookout.mood);
@@ -955,7 +986,7 @@ static int replaceDraft(const Job *world)
     }
 }
 
-static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
+static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mission *mission, Campaign *campaign)
 {
     Planner p = {.config = configuration, .job = world, .wait = 1, .waitTicks = waits[1], .slot = draft.slot};
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
@@ -972,7 +1003,21 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
         if (p.releaseDirection) dir = 0;
         if (!dir || dir != direction(held)) repeat = 0;
         held = keys;
-        if (p.mode == REVIEW)
+        if (p.menu == COMMIT_MENU)
+        {
+            if (pressed & (PAD_B | PAD_C)) p.menu = NO_MENU;
+            else if (pressed == PAD_A)
+            {
+                p.slot = p.editSlot;
+                if (!restart(&p, PLAY)) return 0;
+                if (mission && !missionCommit(mission, campaign, world)) return 0;
+                // Invalidate only the draft; the streams remain bound for
+                // playback and settlement. No branch from PLAY resets them.
+                draft.crew.building = 0;
+            }
+            else continue;
+        }
+        else if (p.mode == REVIEW)
         {
             if (!pressed && (world->crew.ticks == p.cursor || world->crew.result != CREW_RUNNING)) continue;
             if (!review(&p, pressed)) return 0;
@@ -986,11 +1031,10 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
         else if (p.menu == ESCAPE_MENU)
         {
             if (pressed & (PAD_B | PAD_C | PAD_START)) p.menu = NO_MENU;
-            else if (pressed & PAD_A)
+            else if (pressed == PAD_A)
             {
-                world->crew.flags |= POLICE_EMERGENCY;
-                world->crew.result = CREW_FINISHED;
-                return 1;
+                jobFlee(world);
+                return replayTick(world) == CREW_CAUGHT ? -1 : 1;
             }
             else continue;
         }
@@ -1026,14 +1070,9 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
             if (plannerCrew() && pressed == PAD_Y) p.menu = DISCARD_MENU;
             else if (!command(&p, pressed)) return 0;
         }
-        else if (pressed & PAD_B)
+        else if (p.mode != PLAY && (pressed & PAD_B))
         {
-            if (p.mode == PLAY)
-            {
-                p.slot = p.editSlot;
-                audioPlay(MUSIC_HOTEL);
-            }
-            if (p.mode != PLAY && !editorUndo(&editor, p.slot))
+            if (!editorUndo(&editor, p.slot))
             {
                 if (plannerCrew()) draft.slot = p.slot;
                 return 0;
@@ -1078,19 +1117,10 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
                         moraleFlight(keys);
                         return 1;
                     }
-                    // The final missions resolve their own objectives. Starford
-                    // explicitly requires Matt to stay away from the car.
-                    if (world->building->id == 509018UL || world->building->id == 509019UL) return 1;
-                    int atCar = jobAtCar(world);
-                    // The original kiosk advances to Fahndung even after
-                    // a one-second wait at the car. Any edited track counts.
-                    if (atCar && (missionHasLoot(world) ||
-                        (world->building->id == GAME_KIOSK && editor.used))) return 1;
-                    p.slot = p.editSlot;
-                    if (!restart(&p, READY)) return 0;
-                    audioPlay(MUSIC_HOTEL);
-                    p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
-                    break;
+                    // A loaded empty plan still reaches the inquiry. An
+                    // unfinished plan has the same costs as manual flight.
+                    if (!jobAtCar(world)) world->crew.flags |= CREW_EMERGENCY;
+                    return 1;
                 }
             }
             if (!p.warningFrames && p.pendingFatigue)
@@ -1147,8 +1177,9 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
     }
 }
 
-static int begin(const JobPlan *configuration, const CampaignCrew *crew, unsigned short hz, Job *world)
+static int begin(const JobPlan *configuration, Mission *mission, Campaign *campaign, unsigned short hz, Job *world)
 {
+    const CampaignCrew *crew = mission ? &mission->crew : 0;
     if ((hz != 50 && hz != 60) || !jobInit(world, configuration)) return 0;
     if (!compatible(world, crew))
     {
@@ -1163,16 +1194,17 @@ static int begin(const JobPlan *configuration, const CampaignCrew *crew, unsigne
         draft.crew = *crew;
         draft.tools = configuration->tools;
     }
-    int result = edit(configuration, hz, world);
-    if (result) draft.crew.building = 0;
-    return result;
+    return edit(configuration, hz, world, mission, campaign);
 }
 
-int playDraft(const JobPlan *configuration, const CampaignCrew *crew, unsigned short hz, Job *world)
+int playDraft(Mission *mission, Campaign *campaign, unsigned short hz, Job *world)
 {
+    if (!mission || !campaign || mission->ready != MISSION_READY || mission->plan.rng != campaign->rng) return 0;
+    const JobPlan *configuration = &mission->plan;
+    const CampaignCrew *crew = &mission->crew;
     // Only the prepared roster and Starford's permanent ROM partners may
     // back a retained plan.
-    if (!configuration || !crew || !configuration->tracks || configuration->building != crew->building ||
+    if (!configuration->tracks || configuration->building != crew->building ||
         !crew->driver || !marketCar(crew->car) || crew->people[0] != MARKET_MATT ||
         !configuration->burglars || configuration->burglars > CREW_BURGLARS ||
         configuration->burglars > marketCar(crew->car)->seats ||
@@ -1193,10 +1225,10 @@ int playDraft(const JobPlan *configuration, const CampaignCrew *crew, unsigned s
         else if (t->size) return 0;
         if (i && t->id == crew->driver) driving = 1;
     }
-    return driving ? begin(configuration, crew, hz, world) : 0;
+    return driving ? begin(configuration, mission, campaign, hz, world) : 0;
 }
 
 int playPlan(const JobPlan *configuration, unsigned short hz, Job *world)
 {
-    return begin(configuration, 0, hz, world);
+    return begin(configuration, 0, 0, hz, world);
 }

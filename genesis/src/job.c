@@ -777,13 +777,21 @@ int jobInit(Job *j, const JobPlan *plan)
     j->skipped = 0;
     j->selected = 0;
     j->warnings = 0;
+    j->motion = 0;
     return lookoutInit(&j->lookout, &j->plan) &&
            loadFloors(j) && crewInit(&j->crew, &j->scheduler);
 }
 
+void jobFlee(Job *j)
+{
+    if (j->crew.result != CREW_RUNNING) return;
+    j->crew.flags |= CREW_EMERGENCY;
+    for (unsigned i = 0; i < j->plan.burglars; ++i) j->crew.actors[i].ended = 1;
+}
+
 int jobTick(Job *j)
 {
-    int result = crewTick(&j->crew);
+    int result = crewStep(&j->crew, &j->motion);
     if (j->scheduler.flee) j->warnings = lookoutTick(&j->lookout, &j->crew);
     return result;
 }

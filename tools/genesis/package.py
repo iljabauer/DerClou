@@ -69,8 +69,12 @@ B undoes. Choose Warten, then Z to adjust a wait by seconds (Up/Down)
 or ticks (Right/Left). Face up at X 90, Y 86 to open the kiosk safe.
 Start opens review. A switches tracks, X/Y jump between actions, C and Z
 go to the beginning and end. Left/Right move one tick, Up/Down one second.
-B returns to editing. Start plays the plan from the beginning.
-The first dealer buys cash. Take the cigars to a dealer in London.
+B returns to editing. Start asks to begin. B or C cancels. A commits
+even an empty plan. In London this costs 18 days, 20 hours and 33 minutes.
+Leaving organization without a job costs 7 hours and 23 minutes.
+During a job, hold C to speed up. Start pauses to offer emergency flight.
+A confirms flight, B resumes. You cannot undo the burglary.
+Take cash and cigars to dealers in London.
 On the street, use A or Start to take the selected exit. Press X to
 look around or Y to talk. In your room press Z to phone a contact.
 Where the street menu allows waiting, tap C for one hour or hold for up

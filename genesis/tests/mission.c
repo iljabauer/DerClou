@@ -4,6 +4,7 @@
 #include "panel.h"
 #include "random_game.h"
 #include <assert.h>
+#include <string.h>
 #include <stdio.h>
 
 void panelClear(void) { assert(0); }
@@ -88,7 +89,11 @@ static void replay(const CrewAction *actions, unsigned count, unsigned ticks, un
     uint32_t start = c.rng;
     assert(jobInit(&world, &plan));
     assert(jobTick(&world) == CREW_RUNNING && world.plan.rng != start && c.rng == start);
-    assert(jobInit(&world, &plan) && world.plan.rng == start); // discard playback
+    assert(!missionCommit(&m, &c, &world)); // already ticking
+    assert(jobInit(&world, &plan) && world.plan.rng == start);
+    assert(missionCommit(&m, &c, &world) && !missionCommit(&m, &c, &world));
+    start = afterAdvances(start, 1);
+    assert(c.rng == start && world.plan.rng == start);
     assert(!missionHasLoot(&world));
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && m.ready);
     for (unsigned i = 1; i < ticks; ++i) assert(jobTick(&world) == CREW_RUNNING);
@@ -138,6 +143,9 @@ static void finals(void)
     assert(m.plan.burglars == 4 && m.plan.guards == 2 && m.car.motor == 255);
     assert(m.people[0].ability[4] == 251 && m.people[2].ability[6] == 255);
     assert(jobInit(&world, &m.plan) && world.tracks[2].combat == 255);
+    Campaign saved = c;
+    missionLeave(&c);
+    assert(missionCommit(&m, &c, &world) && !memcmp(&c, &saved, sizeof c));
     assert(jobStart(&world, 0, (CrewAction)GO(LEFT, 1)));
     assert(jobTick(&world) == CREW_RUNNING && world.plan.rng != c.rng);
     assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
@@ -158,6 +166,9 @@ static void finals(void)
     assert(m.people[2].known == 96); // Briggs moved from slot 1 to 2, no police learning
     for (unsigned i = 1; i < 7; ++i) assert(m.slots[i].size);
     assert(jobInit(&world, &m.plan));
+    saved = c;
+    missionLeave(&c);
+    assert(missionCommit(&m, &c, &world) && !memcmp(&c, &saved, sizeof c));
     assert(jobTick(&world) == CREW_RUNNING);
     take(CAMPAIGN_DOCUMENT, 2);
     world.states[buildingObjectIndex(world.start, CAMPAIGN_LEFT)] &= ~CREW_OFF;
@@ -185,6 +196,7 @@ static void radio(void)
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && m.ready);
     assert(m.people[1].known == 55 && c.contacts.people[1].known == 55);
     assert(jobInit(&world, &m.plan) && world.lookout.known[1] == 55 && !world.crew.calls);
+    assert(missionCommit(&m, &c, &world));
     assert(lookoutCall(&world.lookout, &world.crew, CALL_GLUDO, 1));
     assert(jobTick(&world) == CREW_FINISHED);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
@@ -215,6 +227,7 @@ int main(void)
     assert(m.discarded == 190);
     setup(509104);
     assert(jobInit(&world, &m.plan));
+    assert(missionCommit(&m, &c, &world));
     take(CAMPAIGN_DOCUMENT, 5);
     assert(!missionHasLoot(&world));
     take(CAMPAIGN_DOCUMENT, 2);
@@ -225,6 +238,7 @@ int main(void)
     setup(509000);
     m.people[0].mood = m.people[1].mood = 35;
     assert(jobInit(&world, &m.plan));
+    assert(missionCommit(&m, &c, &world));
     assert(jobStart(&world, 0, (CrewAction)GO(RIGHT, 20)));
     for (unsigned i = 0; i < 14; ++i) assert(jobTick(&world) == CREW_RUNNING);
     assert(jobTick(&world) == CREW_FINISHED && world.lookout.fled);
@@ -232,6 +246,7 @@ int main(void)
     assert(report.seconds == 5 && report.flags == POLICE_EMERGENCY && !m.ready);
     setup(509000);
     assert(jobInit(&world, &m.plan));
+    assert(missionCommit(&m, &c, &world));
     world.crew.flags = CREW_SURROUNDED;
     world.crew.result = CREW_CAUGHT;
     uint32_t arrested = world.plan.rng;

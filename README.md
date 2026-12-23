@@ -98,8 +98,16 @@ of a second and Left subtracts one. Confirm the wait with **A**.
 Press **Start** for **Vorschau**. **A** changes burglar, **X/Y** jump
 between actions, Left/Right step one tick and Up/Down move one second
 back or forward. **C** rewinds to zero and **Z** jumps to the end of the
-selected track. **B** returns to editing. Press **Start** again to play
-the plan from the beginning.
+selected track. **B** returns to editing. Press **Start** again to ask
+for confirmation. **B** or **C** cancels. **A** starts the burglary from
+the beginning and consumes the draft. Even an empty plan counts.
+
+In London, committing costs **18 days, 20 hours and 33 minutes**. Leaving
+organization without committing costs **7 hours and 23 minutes**. Editing
+and reviewing carry no separate charge. During a burglary, **A** changes
+the view and holding **C** speeds up playback. You can't undo a live
+attempt. Press **Start** and confirm with **A** to flee, or press **B**
+to resume. Finishing away from the car can force an emergency escape.
 
 Press **C**, then **X** to leave with a draft. Return to the same building
 with the same car, driver, crew and equipment to continue. **C**, then
@@ -109,8 +117,8 @@ Powering off erases it, even if you wrote down the campaign password.
 
 The **safe** is straight ahead past the door, facing up at X 90, Y 86.
 Use a crowbar in the full planner to take £90 and a £100 box of cigars.
-The register holds another £190. The first dealer buys cash; sell the
-cigars in London. A crowbar opens all three locks. An axe opens the door
+The register holds another £190. Take the cash and cigars to dealers
+in London. A crowbar opens all three locks. An axe opens the door
 and a hammer opens the register.
 
 Choose **London erkunden** at the hotel to resume street travel.

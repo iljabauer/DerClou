@@ -279,7 +279,7 @@ def flight(game, title, world):
     gx.enter(game, STARFORD)
     plan = longplay.Finale(game, world, True)
     plan.wait(180)
-    game.tap('start', 'start')
+    game.tap('start', 'start', 'a')
     matt = game.screen()
     game.tap('a', wait=25)
     # Compare only the name in the first HUD row; ignore clock and scenery.
@@ -287,9 +287,9 @@ def flight(game, title, world):
         size = game.pixel_size
         return b''.join(frame[(320*y+88)*size:(320*y+224)*size] for y in range(160, 168))
     check(name(game.screen()) != name(matt), 'partner view did not change')
+    tick = plan.ticks()
     game.tap('b', wait=55)
-    plan.expect(180)
-    game.tap('start', 'start', wait=25)
+    check(tick < plan.ticks() < 180, 'B interrupted live playback')
     game.tap('start', wait=25)
     tick = plan.ticks()
     game.frames(game.hz)
@@ -302,7 +302,7 @@ def flight(game, title, world):
     check(flags & 32 and gx.campaign(game)[865] == 2, 'missing emergency flight or prison')
     taps(game, 'A3')
     check(game.screen() == title, 'flight did not return to title')
-    print(f'{game.hz} Hz: partner view, return to plan, pause, resume and flight OK')
+    print(f'{game.hz} Hz: partner view, live B, pause, resume and flight OK')
 
 
 def run(core, rom, symbols, hz):

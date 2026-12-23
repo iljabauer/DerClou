@@ -405,9 +405,10 @@ def start_playback(game):
     # Keep review and its release outside the measured playback interval.
     game.tap('start', wait=12)
     game.expect(START, 'review at zero')
-    # Review has already reset the world. The second frame of a held
-    # Start belongs to the playback clock, so count from the press edge.
-    game.frames(1, 'start')
+    game.tap('start', wait=12)
+    game.expect(START, 'commit question')
+    # Count from the confirming edge, before the next held frame.
+    game.frames(1, 'a')
     game.expect(START, 'start playback')
 
 
@@ -444,7 +445,7 @@ def fast_playback(game, route):
     game.frames(RESULT_FRAMES, 'c')
 
 
-def release_and_cancel(game, route):
+def release_and_resume(game, route):
     start_playback(game)
     game.frames(game.hz)
     game.frames(25, 'c')  # inside the door action at both refresh rates
@@ -453,14 +454,15 @@ def release_and_cancel(game, route):
     check(route[1][1].ticks < tick < route[2][1].ticks, 'C did not advance to the door')
     game.frames(game.hz)
     game.expect(route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
-    game.frames(3, 'c')
-    game.tap('b+c', wait=110)
-    for _ in range(75):
-        if game.ticks() == route[-1][1].ticks:
-            break
-        game.frames(2)
-    game.frames(6)
-    game.expect(route[-1][1], 'cancel accelerated replay without changing the plan')
+    game.frames(game.hz, 'b')
+    game.expect(route[1][1]._replace(ticks=tick + 6), 'B cannot rewind live playback')
+    game.tap('start', wait=20)
+    paused = game.ticks()
+    game.frames(game.hz)
+    check(game.ticks() == paused, 'clock moved at the flight question')
+    game.tap('b', wait=5)
+    game.frames(240, 'c')
+    game.expect(route[-1][1]._replace(ticks=215), 'resumed after cancelling flight', finished=True)
 
 
 def record(game, route):
@@ -862,16 +864,20 @@ def exercise(game, saved):
     route = read_route()
     open_kiosk(game, backtrack=True)
     record(game, route)
-    release_and_cancel(game, route)
     frames = playback(game, route)
     game.tap('a', wait=45)
     check(game.screen() != title, 'escape skipped the police report')
-    game.tap('b', wait=45)
+    game.tap('b', 'b', wait=55)  # pause the chapter, leave the hotel menu
     check(game.screen() == title, 'police did not return to the unlocked title')
     game.tap('right', wait=40)
     check(game.screen() != title, 'campaign relocked extras')
     game.tap('b', wait=45)
     check(game.screen() == title, 'extras cancel did not return to title')
+    open_kiosk(game)
+    record(game, route)
+    release_and_resume(game, route)
+    game.tap('a', 'b', 'b', wait=55)
+    check(game.screen() == title, 'flight cancellation did not lead to settlement')
     print(f'{game.hz} Hz: both pub branches, recorded plan; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)
     return adventure(game, route, title), campaign(game)

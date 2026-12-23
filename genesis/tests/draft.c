@@ -71,7 +71,8 @@ static void run(const CampaignCrew *crew, const char *input, int result)
     assert(missionPrepare(&mission, &campaign, crew));
     replace = discard = clear = full = held = idle = 0;
     keys = input;
-    assert(playDraft(&mission.plan, &mission.crew, rate, &world) == result);
+    assert(playDraft(&mission, &campaign, rate, &world) == result);
+    if (result && !campaignForced(&before)) campaignAdvance(&before, 27153);
     assert(!*keys && !memcmp(&before, &campaign, sizeof before));
 }
 
@@ -159,7 +160,7 @@ static void largest(void)
     run(&pair, "CDZURACX", 0);
     run(&pair, ".SZAB.CX", 0);
     assert(plannerCrew() && world.crew.ticks == 7 && !world.selected);
-    run(&pair, ".SS.", 1);
+    run(&pair, ".SSA.", 1);
     assert(!plannerCrew() && world.crew.ticks == 8 && world.tracks[0].size == 3);
     run(&pair, "CYA", 0);
     assert(!world.crew.ticks && !plannerCrew());
@@ -171,7 +172,7 @@ static void largest(void)
     assert(world.crew.ticks == 73);
     run(&pair, "." TEN("U") TEN("U") TEN("U") "UURRRRRA.A.CX", 0);
     assert(world.crew.ticks == 149 && jobLoot(&world, 0) == 190);
-    run(&pair, ".LLLLL" TEN("D") TEN("D") TEN("D") "DDDDDDD" TEN("L") TEN("L") "LLLSS!", 1);
+    run(&pair, ".LLLLL" TEN("D") TEN("D") TEN("D") "DDDDDDD" TEN("L") TEN("L") "LLLSSA!", 1);
     #undef TEN
     assert(!plannerCrew() && world.crew.ticks == 215 && jobAtCar(&world) && jobLoot(&world, 0) == 190);
 }
@@ -190,7 +191,7 @@ static void kioskCrew(void)
     crew.people[3] = 9845;
     run(&crew, ".CAB", 0); // exit on Matt's empty track
     assert(!world.selected && world.tracks[3].size == 3);
-    run(&crew, "SAAAZS.", 1); // review the fourth person's wait before playback
+    run(&crew, "SAAAZSA.", 1); // review the fourth person's wait before playback
     assert(!plannerCrew() && world.crew.ticks == 4 && jobAtCar(&world));
     for (unsigned i = 0; i < 4; ++i)
         assert(world.crew.actors[i].waitTicks == (i == 3 ? 3 : 0));

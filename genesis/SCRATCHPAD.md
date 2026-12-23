@@ -2,6 +2,34 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C5 — Commitment, time and flight — 2026-12-23
+
+- Start opens review; a second Start asks for confirmation. B/C cancels.
+  A starts the job at tick zero and consumes the draft. Leaving organization
+  costs 443 minutes, committing costs 27,153. Each moves two residents once.
+  The Tower and Starford bypass both charges. Live B cannot rewind. Start
+  pauses for emergency flight; B/C/Start resumes, A flees on the next tick.
+- Fresh German Profi SDL: 5,281 rows across 25 C1/C5 cases. Per region,
+  `commit.c` checked 32 charges, 64 resident moves and 14 attempts. Four
+  charges precede desktop file-picker exits; the cartridge has no picker.
+  Host suite, 14 targeted ASan/UBSan tests and seven controlled kiosk routes
+  passed. The preview check covered 976 frames. C2's draw differences remain.
+- GX at 50/60 Hz verified the prompt, live B, paused flight, draft retention,
+  cold restore and first milestone. Empty kiosk and Tante Emma plans ended
+  on tick 1, unfinished ones on 106 and 71. Flight after ten steps ended on
+  11 in both buildings, preserving momentum without another walking trace.
+  Lookout, exhaustion, Starford flight and both Crown captures passed.
+  Normal register play took 4,301/3,585 frames at 60/50 Hz. Fast play
+  and cancelling flight reached the same campaign bytes as normal play.
+  The isolated C4 host rerun and final BlastEm sweep passed too.
+- ROM `3c213d2a4dce9ebf530d53defceeddc40dff4ed91ec9605abc0fe18380bf3b0d`:
+  2,607,496 linked, 2,621,440 padded, 1,586,808 free before padding. SGDK
+  `_bend` at `$FF7250`. Runtime digest passed. No new VRAM allocations.
+- Next: C6. The ordinary police path now owns committed kiosk attempts.
+  The empty kiosk returns ten minutes early and some shares still omit
+  learning. Update the sale, history, password and longplay fixtures with
+  settlement. Full validation and physical checks remain outstanding.
+
 ## C4 — Timeline review and precise waits — 2026-12-23
 
 - Start opens **Vorschau** at tick zero. A switches tracks, X/Y jump by

@@ -92,12 +92,12 @@ static void run(unsigned manual)
     }
     tap(PAD_A); hold(0, 32);
     tap(PAD_A); // open the unlocked door
-    tap(PAD_START); hold(PAD_START, 1); hold(PAD_C, 1000);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1); hold(PAD_C, 1000);
     assert(playPlan(&mission.plan, 60, &world) == 1);
     assert(choices == (manual ? 6u : 2u) && replayed);
     assert(jobState(&world, 430142) & CREW_OPENED);
     assert(world.crew.ticks == 762u + duration + 21 + 1);
-    assert(world.crew.flags == (manual ? 0 : CREW_QUIET | CREW_LOUD));
+    assert(world.crew.flags == (CREW_EMERGENCY | (manual ? 0 : CREW_QUIET | CREW_LOUD)));
     printf("Tower door: %s %u ticks, noise %u, flags %x\n",
            marketTool(manual ? 9513 : 9512)->name, duration, noise, world.crew.flags);
 }

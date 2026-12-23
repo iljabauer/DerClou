@@ -14,8 +14,6 @@
 #include "career.h"
 #include "ending.h"
 #include "investigate.h"
-#include "aftermath.h"
-#include "kiosk_result.h"
 #include "panel.h"
 #include "streets.h"
 #include "travel.h"
@@ -86,70 +84,24 @@ static void journey(u16 location)
         walkLondon(&campaign, stop);
 }
 
-// The first job still shows the opening's result and dealer screens until C6.
-static void kioskResult(int success, u16 cigars)
-{
-    audioPlay(success ? MUSIC_OK : MUSIC_FAILED);
-    effectsPlay(success ? SFX_CAR : SFX_KNOCK);
-    plannerDraw(&world, world.selected);
-    panelClear();
-    hudTitle(1, "Kiosk / Ergebnis");
-    hudRule(1);
-    u32 value = jobLoot(&world, 0);
-    label(2, 2, !success ? "Flucht gescheitert." :
-          value ? "Mit der Beute entkommen!" : "Ohne Beute entkommen.", GOLD);
-    label(2, 3, "Zeit (Sekunden)", PAPER);
-    digits(23, 3, world.crew.ticks / 3);
-    label(2, 4, "Beute ($)", PAPER);
-    digits(23, 4, success ? value : 0);
-    if (success && cigars) label(2, 5, "Davon Zigarren im Wert von $100", PAPER);
-    hudHint(2, 6, "A", success ? "Weiter" : "Neu planen");
-    panelShow();
-    u16 held = padRead();
-    for (;;)
-    {
-        u16 buttons = nextFrame();
-        if (buttons & ~held & (BUTTON_A | BUTTON_START)) break;
-        held = buttons;
-    }
-}
-
+// A nonzero result means the job was committed, including a failed escape.
 static int runMission(const CampaignCrew *crew)
 {
-    static Opening opening;
-    static GameState game;
-    int first = !campaign.burglaries && crew->building == GAME_KIOSK && campaign.choices.briggs == 1;
-    if (!missionPrepare(&mission, &campaign, crew) ||
-        (first && !gameFromLondon(&game, &opening, &campaign, crew->car, crew->driver)))
+    if (!missionPrepare(&mission, &campaign, crew) || !floorBegin(crew->building))
     {
+        travelScene(LONDON_ROOM);
         notice("Plan nicht verf" UE "gbar.");
-        return 1;
+        return 0;
     }
-    if (first) streetStop();
-    for (;;)
-    {
-        if (!floorBegin(crew->building))
-        {
-            travelScene(LONDON_ROOM);
-            notice("Plan nicht verf" UE "gbar.");
-            return 1;
-        }
-        int result = playDraft(&mission.plan, &mission.crew, IS_PAL_SYSTEM ? 50 : 60, &world);
-        nextFrame();
-        int success = first && result > 0 && kioskFinishPlan(&game, &world);
-        if (first && result) kioskResult(success, game.cigars);
-        floorEnd();
-        if (!result) return 1;
-        if (!first) break;
-        if (!success) continue;
-        int onward = aftermath(&game);
-        streetStop();
-        return onward && chaptersResume(&campaign, &game);
-    }
+    int result = playDraft(&mission, &campaign, IS_PAL_SYSTEM ? 50 : 60, &world);
+    nextFrame();
+    floorEnd();
+    if (!result) return 0;
     static PoliceReport report;
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     replayCarEffect(&report);
+    audioPlay(campaign.ending == CAMPAIGN_PRISON ? MUSIC_FAILED : MUSIC_OK);
     if (campaign.ending) return 1;
     if (crew->building == CAMPAIGN_TOWER)
     {
@@ -165,6 +117,7 @@ static int runMission(const CampaignCrew *crew)
     digits(27, 3, jobLoot(&world, 0));
     label(2, 4, "Verdacht gegen Matt", PAPER);
     digits(27, 4, report.people[0].knownToPolice);
+    if (report.flags & POLICE_EMERGENCY) label(2, 5, "Notflucht! Mehr Spuren.", GOLD);
     label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
     choose("A Weiter", PAD_A | PAD_B | PAD_START);
     if (location != LONDON_NONE) journey(location);
@@ -191,7 +144,7 @@ static const BuildingDef *target(int from, int delta)
 static int buildings(void)
 {
     const BuildingDef *b = target(-1, 1);
-    if (!b) { notice("Keine weiteren Objekte bekannt."); return 1; }
+    if (!b) { notice("Keine weiteren Objekte bekannt."); return 0; }
     for (;;)
     {
         unsigned index = 0;
@@ -213,8 +166,9 @@ static int buildings(void)
         label(2, 5, "Polizei (Sek.)", PAPER);
         digits(26, 5, b->policeSeconds);
         label(2, 7, "Beobachten vor Ort in London", GOLD);
+        label(2, 8, "Ohne Einbruch: 7 Std., 23 Min.", PAPER);
         u16 pressed = choose("A Planen  <> Objekt  B Hotel", 0xffff);
-        if (pressed & PAD_B) return 1;
+        if (pressed & PAD_B) return 0;
         if (pressed & (PAD_LEFT | PAD_RIGHT))
         {
             const BuildingDef *next = target(index, pressed & PAD_LEFT ? -1 : 1);
@@ -227,7 +181,7 @@ static int buildings(void)
             else
             {
                 CampaignCrew crew = {0};
-                if (!agencyCrewFrom(&campaign, b->id, &crew, plannerCrew())) return 1;
+                if (!agencyCrewFrom(&campaign, b->id, &crew, plannerCrew())) return 0;
                 return runMission(&crew);
             }
         }
@@ -317,8 +271,9 @@ static void careerResume(void)
             else if (interrupted) journey(LONDON_ROOM);
             else if (!row)
             {
-                if (!campaign.burglaries && !openingPlan(&campaign)) continue;
-                if (!buildings()) break;
+                // Only an actual organization session costs time. Editing
+                // and seeking are free; the final A charges in missionCommit.
+                if (openingPlan(&campaign) && !buildings()) missionLeave(&campaign);
             }
             else walkLondon(&campaign, LONDON_ROOM);
         }

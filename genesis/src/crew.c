@@ -358,7 +358,7 @@ static int advance(CrewActor *a, const CrewTrack *t, int guard)
     return 1;
 }
 
-int crewTick(Crew *c)
+int crewStep(Crew *c, uint8_t *motion)
 {
     const CrewJob *j = c->job;
     int count = j->burglars + j->guards;
@@ -427,6 +427,22 @@ int crewTick(Crew *c)
         }
     }
     // livDoAnims commits movement together, after all guards checked sight.
+    // PLANING_PLAYER_ESCAPE ends the handlers before this final tick, so
+    // the last walking velocity persists without adding another walk trace.
+    if (motion)
+    {
+        if (c->flags & CREW_EMERGENCY)
+            for (int i = 0; i < j->burglars; ++i)
+            {
+                if (!(*motion & (1u << i))) continue;
+                CrewActor *a = c->actors + i;
+                if (a->facing == CREW_LEFT && a->x >= 2) a->x -= 2;
+                if (a->facing == CREW_RIGHT && a->x < 638) a->x += 2;
+                if (a->facing == CREW_UP && a->y >= 2) a->y -= 2;
+                if (a->facing == CREW_DOWN && a->y < 254) a->y += 2;
+            }
+        *motion = moving;
+    }
     int active = 0;
     for (int i = 0; i < count; ++i)
     {

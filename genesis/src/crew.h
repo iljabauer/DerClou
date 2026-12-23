@@ -120,6 +120,7 @@ struct Crew
 int crewInit(Crew *crew, const CrewJob *job);
 // One simulation tick. A missed signal waits indefinitely as on PC; caller
 // handles manual escape. Terminal results are stable on subsequent calls.
-int crewTick(Crew *crew);
+int crewStep(Crew *crew, uint8_t *motion);
+static inline int crewTick(Crew *crew) { return crewStep(crew, 0); }
 
 #endif

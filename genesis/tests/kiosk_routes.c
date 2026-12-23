@@ -80,7 +80,17 @@ void plannerDraw(const Job *j, unsigned short slot)
             const CrewActor *a = &j->crew.actors[i];
             assert(a->area == 508001 && a->x == 44 + 20 * i && a->y == 174);
         }
-    if (j->plan.randomBelow && j->crew.ticks >= snapshots) snapshot(j);
+    if (j->plan.randomBelow && j->crew.ticks >= snapshots)
+    {
+        // Override only the host's live draws, after normal missionCommit.
+        if (!snapshots)
+        {
+            assert(frame == length && j->plan.rng && !plannerCrew());
+            world.plan.context = world.lookout.context = &world;
+            world.plan.randomBelow = world.lookout.randomBelow = draw;
+        }
+        snapshot(j);
+    }
 }
 
 unsigned short padRead(void) { return 0; }
@@ -191,14 +201,10 @@ int main(int argc, char **argv)
     record(route);
     tap(PAD_C);
     hold(PAD_X, 1);
-    assert(!playDraft(&m.plan, &m.crew, hz, &world) && plannerCrew() && frame == length);
+    assert(!playDraft(&m, &c, hz, &world) && plannerCrew() && frame == length);
     memset(&world, 0x5a, sizeof world);
     memset(&m, 0xa5, sizeof m);
     assert(missionPrepare(&m, &c, &crew));
-    JobPlan controlled = m.plan;
-    controlled.rng = 0; // jobInit selects the explicit callback only for a zero seed
-    controlled.context = &world;
-    controlled.randomBelow = draw;
     frame = length = 0;
     hold(0, 60); // let the active track seek before Start
     tap(PAD_START);
@@ -210,14 +216,15 @@ int main(int argc, char **argv)
     }
     tap(PAD_B); hold(0, 20); // restore the resumed draft before launching
     tap(PAD_START);
-    hold(PAD_START, 1);
-    assert(playDraft(&controlled, &m.crew, hz, &world) == 1 && !plannerCrew());
+    tap(PAD_START);
+    hold(PAD_A, 1);
+    assert(playDraft(&m, &c, hz, &world) == 1 && !plannerCrew());
     snapshot(&world); // terminal tick returns before draw
     assert(frame - length == (world.crew.ticks * hz + 2) / 3);
     assert(world.crew.result == CREW_FINISHED && !world.crew.flags && !world.crew.calls);
     assert(!world.skipped && jobAtCar(&world) && !world.lookout.fled);
     assert(world.crew.actors[0].ended && world.crew.actors[1].ended);
     assert(!!missionHasLoot(&world) == (route != EMPTY));
-    assert(m.ready && m.plan.rng == c.rng);
+    assert(m.ready == MISSION_LIVE && m.plan.rng == c.rng);
     printf("finish %u %u %u\n", world.crew.ticks, jobLoot(&world, CASH), jobLoot(&world, CIGARS));
 }

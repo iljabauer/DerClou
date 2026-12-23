@@ -158,7 +158,7 @@ unsigned short nextFrame(void)
         if (step < sizeof steps / sizeof *steps) taps(steps[step++].route);
         else
         {
-            tap(PAD_START); hold(PAD_START, 1);
+            tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
             hold(PAD_C, (5604 * hz + 95) / 96);
         }
     }
@@ -192,7 +192,8 @@ static void run(unsigned rate)
     hz = rate;
     length = frame = step = pickup = 0;
     waitIndex = 1;
-    assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && pickup);
+    assert(playDraft(&mission, &campaign, hz, &world) == 1 && frame == length && pickup);
+    assert(campaign.day == 713521 && campaign.minute == 771);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 5604);
     assert(!world.skipped && !world.crew.flags && !world.crew.calls && jobAtCar(&world));
     const CrewActor *guards = &world.crew.actors[4];

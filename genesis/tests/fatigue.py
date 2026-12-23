@@ -21,7 +21,7 @@ def run(hz):
         plan.route('L11', 11)
         plan.wait(540)
         check_rng(plan, 0)
-        game.tap('start', 'start', wait=30)
+        game.tap('start', 'start', 'a', wait=30)
         matt = world + 4
 
         def state():

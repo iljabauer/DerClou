@@ -80,6 +80,8 @@ if __name__ == '__main__':
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('planner', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    run('commit', 'planner', 'editor', 'mission', 'job', 'patrols',
+        'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('kiosk_crew', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',

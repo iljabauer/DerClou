@@ -77,7 +77,8 @@ def validate(work, jobs, *, local_release=False):
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         checks = [pool.submit(test, name, name + '.py') for name in
-                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music', 'grave', 'phone_ui', 'garage_ui')]
+                  ('check', 'profile_rom', 'cartridge', 'blastem', 'music', 'grave',
+                   'phone_ui', 'garage_ui', 'commit_ui')]
         checks.append(pool.submit(run, 'sdl', 'sh', 'genesis/sdl/run.sh', '--check'))
         checks.append(pool.submit(test, 'desktop-london', 'desktop/london.py'))
         checks.append(pool.submit(test, 'desktop-residents', 'desktop/residents.py'))

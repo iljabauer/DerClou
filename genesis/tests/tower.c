@@ -116,7 +116,7 @@ static void replay(unsigned hz)
     walk(PAD_LEFT,23); walk(PAD_DOWN,32); walk(PAD_LEFT,2); walk(PAD_DOWN,10);
     walk(PAD_LEFT,1); walk(PAD_DOWN,10); walk(PAD_LEFT,107); walk(PAD_UP,2);
     walk(PAD_LEFT,9); walk(PAD_DOWN,34); walk(PAD_RIGHT,41); walk(PAD_DOWN,4);
-    tap(PAD_START); hold(PAD_START, 1);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
     hold(PAD_C, (2120 * hz + 95) / 96);
     assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && upstairs);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 2120 && !world.crew.flags);

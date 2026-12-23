@@ -1,0 +1,114 @@
+"""C5: exercise the six-button commitment and flight controls on the patched ROM."""
+import struct
+
+import cartridge as gx
+from longplay import console, taps, world_offset
+
+# Frank checkpoint with crowbar and Fiat, and a later Tante Emma checkpoint.
+code = 'GAEUTLSMKFABAAESESJSPE3E47G4KZK2LVMTAABVGAG3ABWCECDFKF2AKZ6FKCCZTBNJSK7TXRJKLLTJE2T7ESQXFU666HSUZ'
+emma = 'GJAHT8X3DEAAAAAEVQWCWEXGZCAFD5JSGM6HL9AEAWU6AJD9SMB998CARSTQUPT29FGVYLUEFMCC2TJ7GRQTTB7AFC'
+
+def run(hz):
+    offset = world_offset(gx.SYMBOLS)
+
+    def clock():
+        c = gx.campaign(game)
+        return (*struct.unpack_from('>IH', c, 720), struct.unpack_from('>I', c, 886)[0])
+
+    def state():
+        # GX exposes the live Crew as native 16-bit words: tick, flags and Matt's position.
+        hi, lo, _, _, flags = struct.unpack_from('=5H', game.ram, offset + 340)
+        return hi * 65536 + lo, flags, *struct.unpack_from('=2H', game.ram, offset + 32)
+
+    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, emma)
+        taps(game, 'A6SR19U4AU2SS')
+        assert clock() == (712898,986,0xe3eae464)
+        taps(game, 'CBCX')
+        assert clock() == (712898,1429,0x0b740274)
+        print(hz, 'Emma leave after cancelled confirmation:', clock(), flush=True)
+        taps(game, 'B')
+        assert game.screen() == title
+    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, code)
+        assert clock() == (712878,819,0x25154169)
+        taps(game, 'AB')
+        assert clock() == (712878,1262,0x93d21a1e)
+        taps(game, 'AAB')
+        assert clock() == (712879,265,0x8b11efcc)
+        taps(game, 'AASR23SS')
+        assert clock() == (712879,265,0x8b11efcc) and state() == (0,0,44,174)
+        taps(game, 'BBCX')
+        assert clock() == (712879,708,0x4ca672f4) and state() == (23,0,90,174)
+        taps(game, 'AAS')
+        assert state() == (23,0,90,174)
+        taps(game, 'SS')
+        assert clock() == (712879,708,0x4ca672f4) and state() == (0,0,44,174)
+        taps(game, 'ABS')
+        assert clock() == (712898,501,0xb247cab7)
+        tick = state()[0]
+        assert 0 < tick < 23
+        game.frames(hz)
+        assert state() == (tick,0,44+2*tick,174)
+        taps(game, 'A')
+        assert state() == (tick+1,32,46+2*tick,174)
+        assert gx.campaign(game)[862:866] == bytes([1,0,0,0])
+        print(hz, 'three exits, draft resume, commit, B, flight:', clock(), state(), flush=True)
+    for later in (False, True):
+        for route, expected in [('', (1,0,44,172 if later else 174)),
+                                ('R19U4AU2' if later else 'R23U5AU32',
+                                 (71,32,82,160) if later else (106,32,90,100)),
+                                ('f', (11,32,66,172 if later else 174))]:
+            with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+                gx.enter(game, emma if later else code)
+                start = clock()
+                taps(game, 'A6S' if later else 'AAS')
+                if route:
+                    taps(game, ('R19U4AU2' if later else 'R23') if route == 'f' else route)
+                taps(game, 'SS')
+                assert start == clock()
+                assert state() == (0,0,44,172 if later else 174), state()
+                game.tap('a', wait=7)
+                charge = (712917,779,0x0b740274) if later else (712897,612,0x93d21a1e)
+                assert clock() == charge, clock()
+                if route == 'f':
+                    for _ in range(600):
+                        if state()[0] >= 10:
+                            break
+                        game.frames(1, 'b')
+                    assert state()[0] == 10, state()
+                    game.frames(8, 'start')
+                    game.frames(30)
+                    assert state()[0] == 10 and clock() == charge, (state(), clock())
+                    taps(game, 'A')
+                else:
+                    game.frames(240, 'b+c')
+                game.frames(80)
+                print(hz, 'Emma' if later else 'kiosk', route or 'blank', clock(), state(),
+                      list(gx.campaign(game)[861:866]), flush=True)
+                assert state() == expected
+                assert gx.campaign(game)[862:866] == bytes([1+later,int(later),0,0])
+                taps(game, 'AB')
+                saved = gx.campaign(game)
+                password = gx.password(game)
+                taps(game, 'B')
+                assert game.screen() == title
+                gx.enter(game, password)
+                gx.same_campaign(saved, gx.campaign(game), 'pending inquiry restore')
+                if not later and not route:
+                    empty_password, empty_saved = password, saved
+    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, empty_password)
+        gx.same_campaign(empty_saved, gx.campaign(game), 'cold resume after empty kiosk')
+        taps(game, 'A6')
+        hotel = gx.campaign(game)
+        assert hotel[862:866] == bytes([1,1,0,0]) and hotel[877] == hotel[884] == 0
+        print(hz, 'cold restore, first milestone, before sailor:', clock(), flush=True)
+        gx.password(game)
+        taps(game, 'B')
+        assert game.screen() == title
+
+
+if __name__ == '__main__':
+    for hz in (60, 50):
+        run(hz)

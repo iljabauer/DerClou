@@ -51,11 +51,13 @@ typedef struct
     Lookout lookout;
     uint8_t warnings; // bit per burglar on the most recent tick
     CrewFatigue fatigue;
+    uint8_t motion; // last tick's walking actors; retained for emergency flight
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.
 int jobInit(Job *job, const JobPlan *plan);
 int jobTick(Job *job); // crewTick codes. Blocked movement/waiting can stall indefinitely.
+void jobFlee(Job *job); // stop burglar handlers; still run one final tick
 int jobAtCar(const Job *job); // position check, independent of finish/police result
 uint32_t jobLoot(const Job *job, uint16_t loot); // combined carried value, 0 selects all IDs
 

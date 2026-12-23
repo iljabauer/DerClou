@@ -16,6 +16,12 @@ to the title or entering a password leaves the in-memory draft alone.
 Powering off loses it. The draft uses up to 8,064 bytes of actions shared
 among editable tracks. Fixed Starford partners stay on the cartridge.
 
+Leaving London organization advances the clock by 443 minutes even when
+you keep a draft. The password records that time and the residents' moves.
+Press Start in review and confirm with A to commit instead. That consumes
+the draft and charges 27,153 minutes once. The Tower and Starford are
+scripted jobs and skip both London charges.
+
 ## Compatibility
 
 | Input | Restore behavior |

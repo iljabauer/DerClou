@@ -60,7 +60,7 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
         m->plan.burglars != count) return 0;
     for (unsigned i = 0; i < count; ++i)
         if (m->slots[i].id != m->crew.people[i]) return 0;
-    m->ready = 1;
+    m->ready = MISSION_READY;
     return 1;
 }
 
@@ -148,17 +148,39 @@ static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceRepo
     return campaignForced(c) ? policeEscape(r, &police) : policeResolve(r, &police);
 }
 
-uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
+static int matches(const Mission *m, const Campaign *c, const Job *j)
 {
-    if (!m || !m->ready || !c || !j || !r || !eligible(c, &m->crew) ||
+    if (!m || !m->ready || !c || !j || !eligible(c, &m->crew) ||
         !j->plan.rng || m->plan.rng != c->rng ||
         j->crew.job != &j->scheduler || j->building != buildingFind(m->crew.building) ||
-        (j->crew.result != CREW_FINISHED && j->crew.result != CREW_CAUGHT) ||
-        j->plan.burglars != m->plan.burglars || j->plan.guards != m->plan.guards) return LONDON_NONE;
+        j->plan.burglars != m->plan.burglars || j->plan.guards != m->plan.guards) return 0;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
-        if (j->tracks[i].id != m->crew.people[i] || j->plan.people[i] != &m->people[i]) return LONDON_NONE;
-    // Apply personal radio calls only on settlement. Police learning and
-    // questioning start from this Known; cancelled replays keep the roster.
+        if (j->tracks[i].id != m->crew.people[i] || j->plan.people[i] != &m->people[i]) return 0;
+    return 1;
+}
+
+int missionCommit(Mission *m, Campaign *c, Job *j)
+{
+    if (!matches(m, c, j) || m->ready != MISSION_READY || j->crew.ticks ||
+        j->crew.result != CREW_RUNNING || j->plan.rng != c->rng) return 0;
+    // StdHandle(PLAN) calls AddVTime once. Tower and Starford call
+    // plPlayer directly. jobInit binds the live draw context to j->plan.rng.
+    if (!campaignForced(c)) campaignAdvance(c, 27153);
+    m->plan.rng = j->plan.rng = c->rng;
+    m->ready = MISSION_LIVE;
+    return 1;
+}
+
+void missionLeave(Campaign *c)
+{
+    if (c->phase == CAMPAIGN_LONDON) campaignAdvance(c, 443);
+}
+
+uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
+{
+    if (!r || !matches(m, c, j) || (m->ready != MISSION_LIVE && !campaignForced(c)) ||
+        (j->crew.result != CREW_FINISHED && j->crew.result != CREW_CAUGHT)) return LONDON_NONE;
+    // Police learning and questioning start from the live radio calls.
     for (unsigned i = 0; i < m->plan.burglars; ++i)
         m->people[i].known = j->lookout.known[i];
     int escape = resolve(m, c, j, r);

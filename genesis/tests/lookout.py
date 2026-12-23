@@ -53,7 +53,7 @@ def encouragement(game, title, world, glyphs):
     # Campaign.contacts.people[4] is Herbert Briggs (9805); Known is
     # the byte after his two-byte capability.
     check(gx.campaign(game)[296] == 120, 'unexpected initial Briggs sympathy')
-    taps(game, 'S2U')
+    taps(game, 'S2AU')
     paused = plan.ticks()
     sequence = ram(game, world + 828, 4)
     game.frames(game.hz)
@@ -112,7 +112,7 @@ def run(core, rom, symbols, hz):
         taps(game, 'CA')
         plan.wait(1620)
         check_rng(plan, 0)
-        game.tap('start', 'start', wait=20)
+        game.tap('start', 'start', 'a', wait=20)
 
         def advance(tick):
             for _ in range(1500):

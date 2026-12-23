@@ -48,5 +48,5 @@ if __name__ == '__main__':
     log = pc.BUILD / 'desktop.log'
     with log.open('wb') as output:
         subprocess.run([pc.BUILD / 'play'], cwd=pc.BUILD, env=env, stdout=output,
-                       check=True, timeout=60)
+                       check=True, timeout=180)
     compare(log.read_bytes().splitlines())

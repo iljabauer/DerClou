@@ -150,7 +150,6 @@ def campaign(game, title, saved):
     cart.select_kiosk(game)
     route = cart.read_route()
     cart.record(game, route)
-    cart.release_and_cancel(game, route)
     cart.fast_playback(game, route)
     game.tap('a', wait=40)
     check(game.screen() != title, 'skipped police')
@@ -163,7 +162,7 @@ def campaign(game, title, saved):
     code = cart.password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
-    print(f'{game.hz} Hz: undo, cancel playback, x32 £190 escape at tick 215, '
+    print(f'{game.hz} Hz: undo, commit, x32 £190 escape at tick 215, '
           'Justin, Maloya £120 at 15:33 and title OK', flush=True)
     return code
 

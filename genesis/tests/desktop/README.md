@@ -105,7 +105,7 @@ wait and B/C cancels. The limit is 65,535 ticks per wait.
 action, C rewinds and Z jumps to that track's end. Move Left/Right one
 tick or Up/Down one second. The recorded action times stay visible even
 when a radio stall delays playback. B resumes editing the original
-burglar. Press Start again to replay from zero. Look for cyan burglar
+burglar. Press Start again, then A to commit from zero. Look for cyan burglar
 pins and violet guard pins in all three modes.
 
 After building the ROM, run:
@@ -270,10 +270,18 @@ the editor's driver, equipment, car and share with the desktop selection.
 Back out and cold-restore again to reopen with the same crew. A cancelled
 selection leaves the original offers and all purchases intact.
 
-The desktop charges 443 minutes on leaving organization or 27,153 on
-commitment, before the file picker. The probe includes interrupted plans,
-flight and a later job for C5. The C2 cartridge uses the same planner
-for every job. The kiosk still charges for a successful escape.
+London charges 443 minutes on leaving organization or 27,153 on commitment.
+The desktop charges before opening its plan file picker. On the cartridge
+only A at the confirmation starts the job. B or C returns to review for
+free. After commitment Start asks whether to flee, and B resumes play.
+
+`check.py` runs `commit.c` against the C1 trace: 14 exits, 14 attempts
+and four desktop picker cases at each refresh rate. `commit_ui.py` checks
+the prompts and clock with a Frank checkpoint and a separate Tante Emma
+fixture. At the kiosk an empty plan ends on tick 1, an unfinished route
+inside ends on tick 106 and flight after ten steps ends on tick 11.
+Tante Emma gives ticks 1, 71 and 11. Check the last walking position even
+on the flight tick. The crew gains no extra walking trace on that tick.
 
 ## Residents and waiting
 

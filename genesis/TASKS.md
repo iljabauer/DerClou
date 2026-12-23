@@ -84,7 +84,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **C4 — Add timeline review and precise waits (D26, D27).** Start opens
   review. Seek both tracks, return to editing and adjust waits by seconds
   and ticks. Compare preview state after seeking with replay from the start.
-- [ ] **C5 — Make commitment explicit and final (D17, D18, D28).** Verify
+- [x] **C5 — Make commitment explicit and final (D17, D18, D28).** Verify
   27,153 minutes on commitment or 443 on leaving organization, charged once.
   Test unfinished and empty plans, voluntary flight and no live undo at both
   the kiosk and a later job.

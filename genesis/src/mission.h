@@ -4,8 +4,9 @@
 #include "campaign.h"
 #include "patrols.h"
 
-// Caller-owned, fixed address from preparation through settlement. The editor
-// can restart the Job repeatedly without changing this roster or the campaign.
+enum { MISSION_READY = 1, MISSION_LIVE };
+
+// Caller-owned, fixed address from preparation through settlement.
 typedef struct Mission
 {
     JobPlan plan;
@@ -19,11 +20,16 @@ typedef struct Mission
 
 // Pass sorted, zero-padded people or all zeros for the current MARKET_CREW.
 // Use campaignForced(campaign) for Tower/Starford. Returns 1 if ready to call
-// playPlan(&m->plan, hz, &job). Cancel by simply dropping the Mission.
+// playDraft(m, campaign, hz, &job). Cancel by dropping the Mission.
 int missionPrepare(Mission *m, Campaign *campaign, const CampaignCrew *crew);
+// Called by the planner on confirmation, once the live streams have passed
+// jobInit but before the first tick. Updates both copies of the gameplay RNG.
+int missionCommit(Mission *m, Campaign *campaign, Job *job);
+// Once per exit from a London organization session without committing.
+void missionLeave(Campaign *campaign);
 // Includes the Downing Street document (present with a value of zero).
 int missionHasLoot(const Job *job);
-// Call once for either nonzero playPlan result. LONDON_NONE means ending or
+// Call once for either nonzero playDraft result. LONDON_NONE means ending or
 // invalid/stale input. Tower returns Southampton (63) for the next forced job.
 uint8_t missionFinish(Mission *m, Campaign *campaign, const Job *job, PoliceReport *report);
 
