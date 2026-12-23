@@ -15,7 +15,7 @@ def run(test, *modules, flags=()):
     sources = [SOURCES / (module + '.c') for module in modules or (test,)]
     if 'job' in modules:
         sources.append(SOURCES / 'lookout.c')
-    if 'narrative' in modules or test == 'narrative':
+    if test != 'dialogue_voice' and ('narrative' in modules or test == 'narrative'):
         sources.append(ROOT / 'genesis/tests/portrait.c')
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
                     '-Werror', '-I', SOURCES, '-I', BUILD / 'project/inc', *flags,
@@ -44,6 +44,7 @@ if __name__ == '__main__':
             'campaign', 'followup', 'police', 'buildings', 'password', *observation,
             flags=[f'-DIS_PAL_SYSTEM={pal}'])
     run('travel', 'game', 'market', 'london', 'travel')
+    run('dialogue_voice', 'game', 'market', 'london', 'travel', 'narrative', flags=['-DVOICE_TEST'])
     run('market')
     run('organize', 'organize', 'information', 'game', 'market', 'narrative', 'campaign', 'london', 'buildings')
     run('buildings')

@@ -1,6 +1,7 @@
 #include "narrative.h"
 #include "market.h"
 #include "panel.h"
+#include "voice.h"
 #include "narrative_data.h"
 #include "tool_text.h"
 
@@ -99,15 +100,20 @@ const NarrativeText *narrativeSection(unsigned index)
     return index < NARRATIVE_SECTIONS ? &texts[index] : 0;
 }
 
+static int compareKey(const char *a, const char *b)
+{
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a - *b;
+}
+
 static const NarrativeText *lookup(const char *key, unsigned lo, unsigned hi)
 {
     while (lo < hi)
     {
         unsigned i = (lo + hi) / 2;
-        const char *a = texts[i].key, *b = key;
-        while (*a && *a == *b) { ++a; ++b; }
-        if (*a == *b) return &texts[i];
-        if (*a < *b) lo = i + 1;
+        int order = compareKey(texts[i].key, key);
+        if (!order) return &texts[i];
+        if (order < 0) lo = i + 1;
         else hi = i;
     }
     return 0;
@@ -174,20 +180,31 @@ static int readText(const NarrativeText *t)
 {
     if (!t) return -1;
     const char *page = t->text;
+    const char *key = t->choices ? 0 : t->key;
+    // Both text files call this Say "Bye"; the cartridge disambiguates Gludo's.
+    if (key && (!compareKey(key, "Bye") || !compareKey(key, "BUSINESS_BYE"))) key = "BYE";
+    unsigned mask = PAD_A | PAD_START | PAD_B;
+    if (t->choices) mask |= PAD_UP | PAD_DOWN;
     unsigned selected = 0, held = padRead();
+    int result;
     for (;;)
     {
         const char *next = show(t, page, selected);
+        if (key && page == t->text) voicePlay(key);
         unsigned pressed;
         do
         {
             unsigned pad = nextFrame();
-            pressed = pad & ~held;
+            pressed = pad & ~held & mask;
             held = pad;
         } while (!pressed);
         if (pressed & PAD_B)
         {
-            if (page == t->text) return -1;
+            if (page == t->text)
+            {
+                result = -1;
+                break;
+            }
             // Skip the separator, then find the previous seven-line boundary.
             unsigned rows = 7;
             --page;
@@ -197,7 +214,11 @@ static int readText(const NarrativeText *t)
         }
         else if (pressed & (PAD_A | PAD_START))
         {
-            if (t->choices || !*next) return (int)selected;
+            if (t->choices || !*next)
+            {
+                result = (int)selected;
+                break;
+            }
             page = next;
         }
         else if (t->choices && (pressed & PAD_UP))
@@ -205,6 +226,8 @@ static int readText(const NarrativeText *t)
         else if (t->choices && (pressed & PAD_DOWN))
             selected = selected + 1 == t->choices ? 0 : selected + 1;
     }
+    if (key) voiceStop();
+    return result;
 }
 
 int narrativeRead(const char *key)

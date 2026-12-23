@@ -2,6 +2,19 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Spoken dialogue and epilogues — 2026-12-23
+
+- The opening uses generated page ranges. The walking trip maps 13 keys
+  including Gludo's `Bye`. Later speech starts when the text panel is shown;
+  replaying story events to reconstruct a save stays silent. The host
+  `dialogue_voice.c` regression covers trip variants and cancellation.
+- In GX `0e6eaed7` at 50/60 Hz the Victoria recording continued across page
+  changes, B returned to title, and only Matt's two pub replies played.
+  The Sabien run reached the recorded `ST_27` and shared `ST_29` epilogue.
+  Early A on a timed ending stops that recording. The SDL panel diagnostic
+  passed without speech. Next: restore `AFTER_MEETING_BRIGGS`, currently
+  only processed when reconstructing the campaign.
+
 ## Intro playback — 2026-12-23
 
 - `desktop/intro.py` ran the original SDL animation decoder with sound
