@@ -45,6 +45,11 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 void panelShow(void)
 {
+    if (strstr(rows[0], "FAHRER / ZWEIERTEAM"))
+    {
+        assert(strstr(rows[8], "Aufpassen"));
+        assert(strstr(rows[8], strstr(rows[3], "> Justin White") ? " 0 " : " 240 "));
+    }
     if (strstr(rows[0], "Mary Bolton"))
     {
         assert(scene == LONDON_TOOLS && shownPortrait == 136);

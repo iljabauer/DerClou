@@ -123,18 +123,29 @@ def generate(path):
             pic, country, value, year, color, strike, capacity, *stats = struct.unpack('<HHIHHBI7B', main[n])
             row(names[str(n)][0], capacity, value, year, pic, country, color, strike, *stats)
         out.write('};\nstatic const MarketLoot marketLoots[MARKET_LOOTS] = {\n')
+        items = []
         for n in range(9600, 9649):
             kind, special, volume, weight, pic = struct.unpack('<HHIHH', main[n])
             if kind >= 10:  # MARKET_TYPES, including items with a special name
                 raise ValueError(f'Invalid dealer category {kind} for loot {n}')
             name = enums['enum_LootNameE'][special] if special else enums['enum_LootE'][kind]
             row(name, volume, weight, pic, kind, special)
-        out.write('};\nstatic const MarketPerson marketPeople[MARKET_PEOPLE] = {\n')
+            items.append(name if special else names[str(n)][0])
+        out.write('};\n')
+        for array, labels in [('marketLootNames', items), ('marketJobs', enums['enum_JobE']),
+                              ('marketSexes', enums['enum_SexE'])]:
+            out.write(f'const char *const {array}[] = {{\n')
+            for text in labels:
+                out.write(f'    {label(text)},\n')
+            out.write('};\n')
+        out.write('static const MarketPerson marketPeople[MARKET_PEOPLE] = {\n')
         for n in range(9801, 9859):  # excludes narrator Old Matt (36)
             fields = struct.unpack('<HHH13BI2B', main[n])
             abilities = [has.get((n, ability), 0) for ability in range(173, 180)]
             if max(fields[:-1]) > 255 or min(abilities) < 0 or max(abilities) > 255:
                 raise ValueError(f'Unexpected person fields for {n}')
+            if fields[1] >= len(enums['enum_JobE']) or fields[2] >= len(enums['enum_SexE']):
+                raise ValueError(f'Unknown occupation or sex for {n}')
             row(names[str(n)][0], *fields[:-1], abilities=abilities)  # omit OldHealth
         out.write('};\n')
         stock = inventory(owned(9824, 9501, 28), owned(9832, 1, 27))

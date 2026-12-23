@@ -110,8 +110,10 @@ and release Mode before switching on. Use that pad for all steps below.
    A ×12 selects the £128 register. B, Up, A leaves at 17:09.
 10. From the street press Left for **Information**. Up twice, A twice
     opens the building record: knowledge 255, suspicion 221, police 700 s.
-    Check page changes with Right and Left. Press B three times to return
+    Check the £630 estimate after Right, Left, B, A. Press B three times to return
     to the street at 17:10. Check that the selected exit has not changed.
+    In **Bekannte** compare Briggs's description with Justin's full file
+    (**Autos 110**). Check **Aufpassen** and **Kampf** in crew selection.
 11. Repeat step 4 with the crowbar and Justin. At the kiosk press C, then
     Right ×23, Up ×5, A, Up ×39, A. Check X 90, Y 86 and the cigar box.
     Press C+A together, Right, A to take £90, then A for the cigars.
@@ -121,7 +123,7 @@ and release Mode before switching on. Use that pad for all steps below.
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
     A, Start, Down, A ×4, Start answers the sailor, sells the cash and enters
     London. Restore `GJAF Z4QF 2GFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KY7T JW8J U38A EBKF 2BFB UCWS BM2S MPJG 3MWS XKTZ CUCZ JBCM GYWD ZXW6 7GN8 CPKU YU8H WUQD 2ZL`
-    and check for the cigars.
+    and check **Information → Beute → Einzelposten** for the £100 cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.
     Repeat with the axe and hammer, skipping the crowbar. Confirm that the

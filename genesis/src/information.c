@@ -1,5 +1,7 @@
 #include "information.h"
 #include "panel.h"
+#include "random_game.h"
+#include "talk_text.h"
 
 // THECLOUD / INFORMATION. B replaces "Genug nachgedacht."
 enum { GENERAL, CARS, PEOPLE, TOOLS, BUILDINGS, LOOT, CATEGORIES, PAGE = 7 };
@@ -20,6 +22,17 @@ static unsigned prompt(const char *hint, unsigned mask)
         if (pressed) return pressed;
         held = now;
     }
+}
+
+static int nextPage(unsigned *page, unsigned pages)
+{
+    unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
+                          PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
+    if (key & PAD_B) return 0;
+    if (key & PAD_LEFT) *page = *page ? *page - 1 : pages - 1;
+    else if (key & PAD_RIGHT) *page = *page + 1 == pages ? 0 : *page + 1;
+    else if (++*page == pages) return 0;
+    return 1;
 }
 
 static void heading(const char *title, unsigned page, unsigned pages)
@@ -45,6 +58,7 @@ static void nameAt(unsigned category, unsigned index, unsigned row, unsigned col
         case CARS: name = marketCar(MARKET_CAR + index)->name; break;
         case TOOLS: name = marketTool(MARKET_TOOL + index)->name; break;
         case BUILDINGS: name = londonName(buildingAt(index)->location); break;
+        case LOOT: name = marketLootNames[index]; break;
         default: name = marketPerson(MARKET_MATT + index)->name; break;
     }
     char text[37];
@@ -59,7 +73,7 @@ static void nameAt(unsigned category, unsigned index, unsigned row, unsigned col
 }
 
 // The ROM tables are dense. Keep only the offsets of visible entries.
-_Static_assert(MARKET_CARS <= MARKET_PEOPLE && MARKET_TOOLS <= MARKET_PEOPLE &&
+_Static_assert(MARKET_CARS <= MARKET_PEOPLE && MARKET_TOOLS <= MARKET_PEOPLE && MARKET_LOOTS <= MARKET_PEOPLE &&
                sizeof(((Campaign *)0)->buildings) / sizeof(CampaignBuilding) <= MARKET_PEOPLE &&
                MARKET_PEOPLE <= PAGE * 9, "information list or page counter too small");
 
@@ -70,6 +84,12 @@ static unsigned entries(const Campaign *c, unsigned category, uint8_t *items)
     {
         for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
             if (c->contacts.people[i].flags & MARKET_KNOWS) items[count++] = i;
+    }
+    else if (category == LOOT)
+    {
+        for (unsigned i = 0; i < MARKET_LOOTS; ++i)
+            if (c->loot[i] || (i == CAMPAIGN_DOCUMENT - MARKET_LOOT && c->downingDocument))
+                items[count++] = i;
     }
     else if (category == BUILDINGS)
     {
@@ -178,6 +198,26 @@ static void toolDetails(unsigned id, const MarketTool *tool, unsigned page, uint
     }
 }
 
+// LOOKD already wraps at 38 columns. Keep the name above every six lines.
+enum { BIO_LINES = PAGE - 1, PERSON_PAGES = 4 };
+static void description(const char *text, unsigned page)
+{
+    char line[39];
+    for (unsigned i = 0; i < page * BIO_LINES; ++i)
+    {
+        while (*text && *text != '\n') ++text;
+        if (*text) ++text;
+    }
+    for (unsigned row = 3; *text && row <= 8; ++row)
+    {
+        unsigned n = 0;
+        while (*text && *text != '\n' && n < sizeof line - 1) line[n++] = *text++;
+        if (*text == '\n') ++text;
+        line[n] = 0;
+        label(1, row, line, PAPER);
+    }
+}
+
 static void person(const Campaign *c, unsigned index, const MarketPerson *p, unsigned page)
 {
     if (!page)
@@ -188,6 +228,25 @@ static void person(const Campaign *c, unsigned index, const MarketPerson *p, uns
         field(6, "Ausdauer", p->stamina, 0);
         field(7, "Sympathie", c->contacts.people[index].known, 0);
         field(8, "Bekanntheit", index ? p->popularity : c->contacts.popularity, 0);
+        return;
+    }
+    if (page == 2)
+    {
+        label(3, 3, "Beruf", PAPER);
+        label(18, 3, marketJobs[p->job], GOLD);
+        label(3, 4, "Geschlecht", PAPER);
+        label(18, 4, marketSexes[p->sex], GOLD);
+        field(5, "Intelligenz", p->intelligence, 0);
+        field(6, "Geschick", p->skill, 0);
+        field(7, "Loyalit" AE "t", p->loyalty, 0);
+        return;
+    }
+    if (page == 3)
+    {
+        field(3, "Stimmung", p->mood, 0);
+        field(4, "Habgier", p->avarice, 0);
+        field(5, "Nerven", 255 - p->panic, 0);
+        field(6, "Vorhandene Akten", p->knownToPolice, 0);
         return;
     }
     static const char *const skills[] = {
@@ -246,83 +305,130 @@ static void crewDetails(const Campaign *c, unsigned category, unsigned index, un
     else person(c, index, who, page);
 }
 
-static void building(const Campaign *c, unsigned index, unsigned page)
+uint32_t informationEstimate(int32_t base, uint8_t knowledge, uint8_t draw)
+{
+    // Both divisions truncate towards zero, including below the base value.
+    int32_t spread = (255 - knowledge) / 3;
+    int32_t percent = spread * (draw - 128) / 127;
+    int32_t value = base + base * percent / 100;
+    if (value < 0) value = 0;
+    if (value > base + 500000) value = base + 500000;
+    return value >= 1000 ? value / 1000 * 1000 : value;
+}
+
+static void building(const Campaign *c, unsigned index, uint32_t *preview)
 {
     const BuildingDef *b = buildingAt(index);
     const CampaignBuilding *info = campaignBuilding(c, b->id);
-    if (!page)
-    {
-        static const char *const routes[] = {"Innenstadt", "Stadt", "Landstrasse", "Autobahn"};
-        field(3, "Kenntnis / 255", info->exactlyness, 0);
-        field(4, "Auff" AE "lligkeit", info->strike, 0);
-        field(5, "Polizei (Sek.)", b->policeSeconds, 0);
-        field(6, "Wert", b->value, '$');
-        label(3, 7, "Fluchtweg", PAPER);
-        label(27, 7, routes[b->escapeRoute], GOLD);
-        return;
-    }
-    unsigned guards = 0;
+    // One draw per opening, even at full knowledge. Redraws keep the quote.
+    uint32_t estimate = informationEstimate(b->value, info->exactlyness, gameDraw(preview, 255));
+    unsigned guards = 0, page = 0;
     for (unsigned i = 0; i < b->floorCount; ++i)
         for (unsigned mask = buildingFloor(b, i)->guardMask; mask; mask >>= 1) guards += mask & 1;
-    field(3, "Wachen", guards, 0);
-    field(4, "Bewachungsgrad", b->guardRate, 0);
-    field(5, "Funkverkehr durch Wachen", b->radioGuarding, 0);
-    field(6, "Ausbildung der Wachen", b->guardStrength, 0);
-    field(7, "Maximaler Ger" AE "uschpegel", b->maxVolume, 0);
+    do
+    {
+        heading(categories[BUILDINGS], page, 2);
+        nameAt(BUILDINGS, index, 2, GOLD);
+        if (!page)
+        {
+            static const char *const routes[] = {"Innenstadt", "Stadt", "Landstrasse", "Autobahn"};
+            field(3, "Kenntnis / 255", info->exactlyness, 0);
+            field(4, "Auff" AE "lligkeit", info->strike, 0);
+            field(5, "Polizei (Sek.)", b->policeSeconds, 0);
+            field(6, "Gesch" AE "tzter Wert", estimate, '$');
+            label(3, 7, "Fluchtweg", PAPER);
+            label(27, 7, routes[b->escapeRoute], GOLD);
+        }
+        else
+        {
+            field(3, "Wachen", guards, 0);
+            field(4, "Bewachungsgrad", b->guardRate, 0);
+            field(5, "Funkverkehr durch Wachen", b->radioGuarding, 0);
+            field(6, "Ausbildung der Wachen", b->guardStrength, 0);
+            field(7, "Maximaler Ger" AE "uschpegel", b->maxVolume, 0);
+        }
+    } while (nextPage(&page, 2));
 }
 
-static void loot(const Campaign *c, unsigned page)
+static const char *const types[MARKET_TYPES] = {
+    "Bilder", "Gold", "Geld", "Juwelen", "Delikatessen", "Skulpturen",
+    "Kuriosit" AE "ten", "Historische Kunstobjekte", "Gebrauchsartikel", "Vasen"
+};
+
+static void loot(const Campaign *c, uint8_t *items)
 {
-    static const char *const types[MARKET_TYPES] = {
-        "Bilder", "Gold", "Geld", "Juwelen", "Delikatessen", "Skulpturen",
-        "Kuriosit" AE "ten", "Historische Kunstobjekte", "Gebrauchsartikel", "Vasen"
-    };
+    unsigned count = entries(c, LOOT, items);
     uint32_t values[MARKET_TYPES] = {0}, total = 0;
-    for (unsigned i = 0; i < MARKET_LOOTS; ++i)
+    for (unsigned i = 0; i < count; ++i)
     {
-        if (!c->loot[i]) continue;
-        values[marketLoot(MARKET_LOOT + i)->type] += c->loot[i];
-        total += c->loot[i];
+        unsigned index = items[i];
+        values[marketLoot(MARKET_LOOT + index)->type] += c->loot[index];
+        total += c->loot[index];
     }
-    for (unsigned i = 0; i < 5; ++i)
+    unsigned page = 0, cursor = 0;
+    for (;;)
     {
-        unsigned type = 5 * page + i;
-        field(2 + i, types[type], values[type], '$');
+        heading(categories[LOOT], page, 2);
+        for (unsigned i = 0; i < 5; ++i)
+        {
+            unsigned type = 5 * page + i;
+            field(2 + i, types[type], values[type], '$');
+        }
+        field(8, "Gesamtwert", total, '$');
+        unsigned key = prompt("<> Seite  A Einzelposten  B Zur" UE "ck",
+                              PAD_B | PAD_A | PAD_START | PAD_LEFT | PAD_RIGHT);
+        if (key & PAD_B) return;
+        if (key & (PAD_LEFT | PAD_RIGHT)) { page ^= 1; continue; }
+        for (;;)
+        {
+            int choice = selectEntry(LOOT, items, count, cursor);
+            if (choice < 0) break;
+            cursor = choice;
+            unsigned index = items[cursor];
+            const MarketLoot *item = marketLoot(MARKET_LOOT + index);
+            heading(categories[LOOT], 0, 1);
+            nameAt(LOOT, index, 2, GOLD);
+            field(3, "Wert", c->loot[index], '$');
+            field(4, "Gewicht (Gramm)", item->weight, 0);
+            field(5, "Volumen (cm3)", item->volume, 0);
+            label(3, 6, types[item->type], PAPER);
+            prompt("B Zur" UE "ck", PAD_A | PAD_START | PAD_B);
+        }
     }
-    field(8, "Gesamtwert", total, '$');
 }
 
 static void details(const Campaign *c, unsigned category, unsigned index, uint32_t rng,
                     const MarketCar *preview)
 {
     // knows makes a contact visible; only has (MARKET_FILE) reveals stats.
-    int private = category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE);
+    const char *look = 0;
     const MarketTool *tool = category == TOOLS ? marketTool(MARKET_TOOL + index) : 0;
     const char *title = c ? categories[category] : tool ? "Mary / Werkzeuge" : "Marc / Autos";
-    unsigned pages = category == GENERAL ? 3 : private ? 1 : 2;
+    unsigned pages = 2;
+    if (category == PEOPLE && !(c->contacts.people[index].flags & MARKET_FILE))
+    {
+        look = lookPerson(MARKET_MATT + index);
+        if (!look) return;
+        unsigned lines = 1;
+        for (const char *p = look; *p; ++p) lines += *p == '\n';
+        pages = (lines + BIO_LINES - 1) / BIO_LINES;
+    }
+    else if (category == GENERAL || category == PEOPLE) pages = PERSON_PAGES + (category == GENERAL);
     if (tool) pages = 1 + (tool->useCount + USES_PER_PAGE - 1) / USES_PER_PAGE;
     if (tool) panelInset(tool->picture);
     else if (category == GENERAL || category == PEOPLE)
         panelInset(marketPerson(MARKET_MATT + index)->picture);
     unsigned page = 0;
-    for (;;)
+    do
     {
         heading(title, page, pages);
-        if (category != LOOT) nameAt(category, index, 2, GOLD);
-        if (private) label(3, 4, "Mehr weiss ich noch nicht.", PAPER);
+        nameAt(category, index, 2, GOLD);
+        if (look) description(look, page);
         else if (category == GENERAL && !page) player(c);
-        else if (category == BUILDINGS) building(c, index, page);
-        else if (category == LOOT) loot(c, page);
         else if (tool) toolDetails(MARKET_TOOL + index, tool, page, rng);
         else if (preview) car(index, preview, page);
         else crewDetails(c, category, index, category == GENERAL ? page - 1 : page);
-        unsigned key = prompt(pages > 1 ? "<> Seite  A Weiter  B Zur" UE "ck" : "B Zur" UE "ck",
-                              PAD_B | PAD_A | PAD_START | (pages > 1 ? PAD_LEFT | PAD_RIGHT : 0));
-        if (key & PAD_B) break;
-        if (key & PAD_LEFT) page = page ? page - 1 : pages - 1;
-        else if (key & PAD_RIGHT) page = page + 1 == pages ? 0 : page + 1;
-        else if (++page == pages) break;
-    }
+    } while (nextPage(&page, pages));
     panelInset(0);
 }
 
@@ -348,19 +454,25 @@ void informationPreviewFor(const Campaign *c, uint16_t id) { preview(c, id, c->r
 
 void information(const Campaign *c)
 {
+    if (!c) return;
+    uint32_t preview = c->rng;
     uint8_t items[MARKET_PEOPLE];
     int category = 0;
-    while (c)
+    for (;;)
     {
         category = selectEntry(CATEGORIES, 0, CATEGORIES, category);
         if (category < 0) return;
-        if (category == GENERAL || category == LOOT) details(c, category, 0, c->rng, 0);
+        if (category == LOOT) loot(c, items);
+        else if (category == GENERAL) details(c, category, 0, c->rng, 0);
         else
         {
             unsigned count = entries(c, category, items);
             int cursor = 0;
             while ((cursor = selectEntry(category, items, count, cursor)) >= 0)
-                details(c, category, items[cursor], c->rng, 0);
+            {
+                if (category == BUILDINGS) building(c, items[cursor], &preview);
+                else details(c, category, items[cursor], c->rng, 0);
+            }
         }
     }
 }

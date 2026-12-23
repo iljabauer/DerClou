@@ -214,6 +214,26 @@ retain membership only. A nonresident can join in person, as Marc does at
 his office, but cannot answer a call. Organization leaves unselected
 recruits available after settlement.
 
+## Information
+
+After `python3 -B genesis/tests/check.py`, run
+`python3 -B genesis/tests/desktop/b7.py --panels build/genesis/check-information`.
+The German Profi probe scripts menu choices and scrolls the original
+presentations. It checks contact access, one minute and two resident draws
+for `StdHandle(INFO)`, and free direct access at the Tower. It supplies
+controlled draws to `tcGetBuildValues` for 28 buildings, 256 knowledge
+levels and 255 draws each. The portable tests check each building's
+accumulated results. The ROM draws from a copy of the gameplay sequence
+on each Information visit. Paging leaves the current estimate unchanged.
+
+The panel comparison checks the rendered text for 58 profiles, 113 skills,
+57 descriptions and 49 individual loot records, allowing for glyph changes
+and reflow. The desktop Information menu gives category totals. The port
+also offers individual sheets using the desktop planner's `InitOneLootPresent`
+fields. The test supplies synthetic inventory values and checks the original
+names, weights and volumes. The GX tests check the actual font and controller
+navigation, including Marx's bones before a sale.
+
 ## London animation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/animations.py`.

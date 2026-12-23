@@ -99,8 +99,11 @@ after a job.
 
 Outside a target, choose **Beobachten** to follow patrols and events. **A** advances, **B**
 stops and **C** finishes the day. **Besichtigen** takes one hour. Inside,
-**Umsehen** shows what Matt has learned. **Information** at the hotel
-lists known buildings, contacts, equipment, money and loot. During crew
+**Umsehen** shows what Matt has learned. Open **Information** at the hotel
+or with **Left/Right** on a single-page street menu. Known contacts have a
+description; a file reveals their statistics and skills. In **Beute**, press
+**A** for individual items. Building estimates can change when you reopen
+a record. During crew
 playback with a radio, press **Up** to pause and choose a message.
 
 See the [controls and opening route](genesis/SCRATCHPAD.md#current-build--2026-12-22),

@@ -7,6 +7,8 @@
 // B from the categories returns without changing the scene or game clock.
 void information(const Campaign *c);
 void informationPerson(const Campaign *c, uint16_t person);
+// tcGetBuildValues for a Profi building and one draw in [0,254].
+uint32_t informationEstimate(int32_t base, uint8_t knowledge, uint8_t draw);
 
 // Inspect a stock item without buying. Mary explains tools first; show
 // the shop's next offer without consuming its draws.

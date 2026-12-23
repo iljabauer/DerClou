@@ -57,6 +57,9 @@ const MarketTool *marketTool(uint16_t id);
 const MarketCar *marketCar(uint16_t id);
 const MarketLoot *marketLoot(uint16_t id);
 const MarketPerson *marketPerson(uint16_t id);
+// Information uses object names for ordinary loot; dealers use the enum.
+extern const char *const marketLootNames[MARKET_LOOTS];
+extern const char *const marketJobs[], *const marketSexes[];
 const MarketDealer *marketDealer(uint16_t location);
 extern const MarketDealer marketDealers[MARKET_DEALERS];
 

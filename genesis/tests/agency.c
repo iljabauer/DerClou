@@ -7,6 +7,7 @@
 #include "panel.h"
 #include "travel.h"
 
+static int miguel;
 static const char *script;
 static char rows[10][41];
 static unsigned short held, repeat;
@@ -44,6 +45,12 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 }
 void panelShow(void)
 {
+    if (strstr(rows[2], "> Miguel Garcia"))
+    {
+        assert(strstr(rows[7], "Auto 100 Safe   0 Elekt.   0 Kampf 150"));
+        assert(strstr(rows[8], "Schloss 210 Spreng.   0 Aufpassen  190"));
+        ++miguel;
+    }
     if (strstr(rows[0], "Mary Bolton"))
     {
         assert(shownPortrait == 136 && rows[1][1] != ' ');
@@ -444,6 +451,11 @@ static void teams(void)
     ++c.buildings[0].exactlyness;
     choose(&c, id, "AAAB" "SB", 0); // no one has accepted yet
     assert(unavailable);
+    Campaign recruited = c;
+    assert(marketRecruit(&recruited.contacts, 9809, 1));
+    choose(&recruited, id, "DABB", 0);
+    choose(&recruited, id, "DDABB", 0);
+    assert(miguel == 2); // both driver and accomplice lists
     assert(!campaignResident(&c, MARKET_MARC));
     assert(marketRecruit(&c.contacts, MARKET_MARC, 1));
     assert(choose(&c, id, "AAAAS", 1).driver == MARKET_MARC);

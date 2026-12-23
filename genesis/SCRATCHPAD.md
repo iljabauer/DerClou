@@ -2,6 +2,29 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B7 — Information and crew skills — 2026-12-23
+
+- **Bekannte** shows LOOKD descriptions until Matt has the contact's file.
+  Full records include occupation, attributes and skills. Crew selection
+  shows **Aufpassen** beside the other six abilities. In **Beute**, A opens
+  individual items with the original planner's value, weight and volume.
+  The desktop Information menu itself only shows totals.
+- `validate.py -j 8` passed (`validation-hcqx4et1`). German Profi SDL:
+  [496 trace rows](tests/desktop/README.md#information). Portable panels
+  matched 58 profiles, 57 descriptions, 113 skills and 49 individual items.
+  Per-building checksums matched over 1,827,840 estimates. GX checked the
+  crew list, Marx's bones, file access, German text and both endings.
+- GX and BlastEm at 60/50 Hz: reopening Tante Emma at knowledge 128
+  changed £385 to £511. Turning pages kept the quote. GX at 255 gave
+  £630 twice. Per D30 the preview uses a local copy of the RNG per visit;
+  only the one-minute entry charge moves residents. Direct finale access
+  is free. Learned skill changes across jobs remain D-3.
+- ROM SHA-256 `e456426c600a23591d5a418ff2292dd2c18b4beeff127dfcb45ccb6c2a81324e`,
+  2,708,032 linked, 2,752,512 padded, 1,486,272 free before padding.
+  Work RAM: 31,760 static, 18,656 minimum free heap, peak stack estimate
+  2,240/2,224 bytes at 60/50 Hz. Existing panel VRAM allocation; no
+  physical display check. Next: B8, ordinary travel from Victoria onward.
+
 ## B6 — Trading, repairs and paint — 2026-12-23
 
 - Restored German purchase and resale dialogue, dealer questions, repeat

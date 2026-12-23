@@ -95,6 +95,8 @@ static void drivers(Preparation *job)
         uint16_t id = people[cursor];
         label(3, 7, "Matts Anteil", PAPER);
         number(36, 7, 100 - marketShare(&job->contacts, id, 2), '%', GOLD);
+        label(3, 8, "Aufpassen", PAPER);
+        number(36, 8, marketPerson(id)->ability[5], 0, GOLD);
         unsigned key = input("A Anheuern    B Zur" UE "ck");
         if (key & PAD_B) return;
         if (key & (PAD_A | PAD_START))

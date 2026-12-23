@@ -18,6 +18,8 @@ def run(test, *modules, flags=()):
         sources.append(SOURCES / 'lookout.c')
     if 'campaign' in modules:
         sources.append(SOURCES / 'residents.c')
+    if 'information' in modules and 'talk_text' not in modules:
+        sources.append(SOURCES / 'talk_text.c')
     if 'narrative' in modules or test == 'narrative':
         sources.append(ROOT / 'genesis/tests/portrait.c')
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',

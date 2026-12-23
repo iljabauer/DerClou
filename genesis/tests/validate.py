@@ -99,6 +99,7 @@ def validate(work, jobs, *, local_release=False):
         for check in checks:
             check.result()
 
+    test('desktop-information', 'desktop/b7.py', '--panels', gx.BUILD / 'check-information')
     # compare.py shares a single desktop executable between the two routes.
     # Each route has identical PAL and NTSC records, so replay it once.
     for prefix, fixture, flags in (('gx', 'longplay_gx.json', ()),

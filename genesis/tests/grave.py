@@ -347,6 +347,13 @@ def check_offer(core, rom, symbols, hz, accept):
         panel = Screen(title)
         panel.capture(game, f'{branch}: driver list')
         if accept:
+            # The two skill rows use silver labels and gold, right-aligned values.
+            colors = set(panel.pixels[191*320+184:191*320+238]) - {panel.ink}
+            check(len(colors) == 1, 'missing lookout label')
+            silver, = colors
+            panel.text(184, 191, 'Aufpassen', silver, 6)
+            panel.text(262, 191, '0', panel.gold, 6)
+            panel.text(256, 177, '90', panel.gold, 6)  # Kampf
             panel.ink = panel.wine
             panel.text(52, 163, LUCAS, panel.gold, 6)
             panel.text(250, 163, '48%', panel.gold, 6)
@@ -440,6 +447,15 @@ def check_loot_page(game, title):
     for y, label in ((166, 'Kuriositäten'), (202, 'Gesamtwert')):
         panel.text(52, y, label, panel.paper, 6)
         panel.text(238, y, '$1300', panel.gold, 6)
+    totals = game.screen()[-320*80*game.pixel_size:]
+    taps(game, 'AA')
+    panel.capture(game, 'individual loot')
+    panel.text(52, 158, 'Die Gebeine von Karl Marx', panel.gold, 6)
+    for row, value in enumerate(('$1300', '3200', '25000'), 1):
+        panel.text(268-6*len(value), 158+10*row, value, panel.gold, 6)
+    panel.text(52, 198, 'Kuriositäten', panel.paper, 6)
+    taps(game, 'B2')
+    check(game.screen().endswith(totals), 'lost the second page of loot totals')
     taps(game, 'B2')
     unsold(gx.campaign(game))
 
@@ -459,6 +475,10 @@ def check_wallet(game, panel, symbols):
     panel.capture(game, 'empty inventory')
     for y in (166, 202):
         panel.text(256, y, '$0', panel.gold, 6)
+    taps(game, 'A')
+    panel.capture(game, 'sold item removed')
+    panel.text(52, 177, 'Habe ich noch nicht.', panel.paper, 6)
+    taps(game, 'B')
     sold(gx.campaign(game), symbols)
     taps(game, 'B3')
 

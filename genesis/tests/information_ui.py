@@ -1,5 +1,6 @@
 """Verify campaign information on the six-button controller in GX and BlastEm."""
 
+from copy import copy
 import re
 import struct
 import sys
@@ -238,15 +239,34 @@ def building_record(game, title, knowledge, strike):
     street = game.screen()[-320*65*game.pixel_size:]  # exclude clock and street animation
     taps(game, 'LU2AA', wait=25)
     panel = Panel(title)
-    panel.capture(game, 'Tante Emma')
-    panel.text(52, 157, 'Tante Emma Laden', panel.gold, 6)
-    for row, value in enumerate((knowledge, strike, 700)):
-        text = str(value)
-        panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
-    taps(game, 'RLB3', wait=25)
     expected.advance(1)
+    preview = copy(expected)
+    estimates = []
+    for i in range(2):
+        if i:
+            taps(game, 'BA', wait=25)  # reopen the same record
+        # SDL's signed division truncates toward zero.
+        percent = int(((255 - knowledge) // 3) * (preview.draw(255) - 128) / 127)
+        estimate = min(1000, 630 + int(630 * percent / 100))
+        estimates.append(estimate)
+        for scroll in ('', 'RL'):
+            if scroll:
+                taps(game, scroll, wait=25)
+            panel.capture(game, 'Tante Emma')
+            panel.text(52, 157, 'Tante Emma Laden', panel.gold, 6)
+            panel.text(52, 193, 'Geschätzter Wert', panel.paper, 6)
+            for row, value in enumerate((knowledge, strike, 700, f'${estimate}')):
+                text = str(value)
+                panel.text(268-6*len(text), 166+9*row, text, panel.gold, 6)
+            expected.verify(game, 'building preview changed campaign')
+    if knowledge == 128:
+        gx.check(estimates[0] != estimates[1], 'expected two different estimates')
+    else:
+        gx.check(estimates == [630, 630], 'uncertain estimate with full knowledge')
+    taps(game, 'B3', wait=25)
     expected.verify(game, 'street information one-minute charge')
     gx.check(game.screen().endswith(street), 'building record lost the street selection')
+    print(f'{game.hz} Hz: Tante Emma at {knowledge}/255: {estimates}', flush=True)
 
 
 def london(game, saved, title):
@@ -265,14 +285,23 @@ def london(game, saved, title):
     taps(game, 'BD2AA', wait=25)
     panel.capture(game, 'Briggs without a file')
     inset(panel, 'FACES1', 62, 0)
-    panel.text(52, 169, 'Herbert Briggs', panel.gold, 6)
-    panel.text(52, 185, 'Mehr weiss ich noch nicht.', panel.paper, 6)
+    panel.text(52, 156, 'Herbert Briggs', panel.gold, 6)
+    panel.text(40, 164, 'Briggs wirkt recht gemütlich. Er', panel.paper, 6)
+    panel.text(40, 204, 'Geschäft geht.', panel.paper, 6)
     taps(game, 'BU2AR', wait=25)
     panel.capture(game, 'Justin with a file')
     inset(panel, 'FACES3', 124, 67)
     panel.text(52, 169, 'Justin White', panel.gold, 6)
     panel.text(52, 185, 'Autos', panel.paper, 6)
     panel.text(250, 185, '110', panel.gold, 6)
+    taps(game, 'R', wait=25)
+    panel.capture(game, 'Justin: occupation')
+    panel.text(142, 166, 'Hausfrau', panel.gold, 6)
+    panel.text(142, 175, 'Weiblich', panel.gold, 6)
+    taps(game, 'R', wait=25)
+    panel.capture(game, 'Justin: nerves')
+    panel.text(52, 188, 'Nerven', panel.paper, 6)
+    panel.text(250, 188, '155', panel.gold, 6)
     taps(game, 'B2DADAA', wait=25)  # owned tools → crowbar → first page of targets
     panel.capture(game, 'Brecheisen')
     inset(panel, 'TOOLS2', 62, 67)

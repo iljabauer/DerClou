@@ -473,14 +473,15 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
         if (count)
         {
             const uint8_t *a = marketPerson(ids[cursor])->ability;
-            label(1, 7, "Auto      Schloss       Spreng.", PAPER);
-            label(1, 8, "Safe      Elektro       Kampf", PAPER);
+            label(1, 7, "Auto     Safe     Elekt.     Kampf", PAPER);
+            label(1, 8, "Schloss     Spreng.     Aufpassen", PAPER);
             amount(8, 7, a[0], 0, GOLD);
-            amount(22, 7, a[1], 0, GOLD);
-            amount(38, 7, a[2], 0, GOLD);
-            amount(8, 8, a[3], 0, GOLD);
-            amount(22, 8, a[4], 0, GOLD);
-            amount(38, 8, a[6], 0, GOLD);
+            amount(17, 7, a[3], 0, GOLD);
+            amount(28, 7, a[4], 0, GOLD);
+            amount(38, 7, a[6], 0, GOLD);
+            amount(11, 8, a[1], 0, GOLD);
+            amount(23, 8, a[2], 0, GOLD);
+            amount(38, 8, a[5], 0, GOLD);
         }
         unsigned key = readKey("A W" AE "hlen   C Entfernen   B Zur" UE "ck");
         if (key & PAD_B) return;
