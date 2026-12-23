@@ -17,6 +17,30 @@ The short captions stay bright through their original fade frames.
 The same test inventories all 148 WAV keys and compares the 126 story
 entries with the German text in the two linked narrative tables.
 
+## Campaign timing and sound in Genesis Plus GX
+
+Use the patched ROM, matching SGDK symbols and `residents_data.h` from
+the same build. Run `python3 -B genesis/tests/profile_rom.py` for both
+regions. The `replay` row measures the ten-action `register` plan at
+normal speed, with Justin's track empty. Start opens review, Start asks
+for confirmation and A commits. The count begins after that A press and
+ends on escape at tick 215. The C6 run took 4,301 frames at 60 Hz and
+3,585 at 50 Hz (about 71.7 seconds). The separate `settlement` row includes
+45 frames allowed for the report to appear. The profiler checks **Fahndung**
+for £190 unsold, a 62% share and recognition 26/0, then checks the 14:48
+hotel password before the sailor encounter.
+
+Run `python3 -B genesis/tests/cues.py --hz 60` and repeat with `--hz 50`.
+On the Sabien route, `HOTEL` continues through review. `BRUCH1` starts
+at tick zero on confirmation. `BRUCH2` starts just past one fifth of the
+longest track; a frame sample at 32× can differ by one tick. Each of the
+nine London escapes selects `OK` then `FAHNDUNG` on the terminal tick.
+After the kiosk, the route goes via `HOTEL` and `STREET1` to `MALOYA`.
+The Tower goes from `OK` to `SOUTH` at tick 2120. Starford uses `FINAL`.
+The test reads score changes and pending PCM requests from RAM, including
+the kiosk tools, door, till, loot, nine chases and Jaguar explosion.
+Check audible transitions and overlapping effects separately on hardware.
+
 ## Kiosk editor and playback
 
 Run `python3 -B genesis/tests/desktop/kiosk.py` with the SDL dependencies
@@ -283,6 +307,30 @@ inside ends on tick 106 and flight after ten steps ends on tick 11.
 Tante Emma gives ticks 1, 71 and 11. Check the last walking position even
 on the flight tick. The crew gains no extra walking trace on that tick.
 
+### Kiosk investigation and sales
+
+`python3 -B genesis/tests/desktop/c6.py` runs 31 German Profi games and
+reloads 28 saves in fresh processes. It verifies all 13,967 trace rows by
+digest and regenerates [the portable fixture](../settlement.tsv) from the
+original `.PLN` files and traces. Inspect `build/genesis/desktop/c6/` for
+`actual.tsv`, `summary.tsv`, `settlement.tsv` and each case's SDL log.
+Use `--case handoff` for one run. `--record` replaces the fixture and
+prints the full trace digest for separate review.
+
+`check.py` feeds the original tracks and 1,314 recorded police draws to
+the cartridge code. It compares all seven trails, inquiry delays, crew
+shares, car searches, betrayal, history and restores. The 19 recorded
+bids are checked separately from the live shop's random prices.
+
+The GX checks use the cartridge's own draws. `settlement_ui.py` plays the
+register, axe and both-container plans, then cold-loads the hotel before
+the sailor. The £380 route has £280 cash and £100 cigars. Test the first
+reply, denial, keeping both items, refusing both offers and selling one or
+both. Matt receives 63% rounded down per item: £144 plus £56. `kiosk_ui.py`
+also checks the report pixels and all ten continuing routes before and
+after travel. `draft_ui.py` checks crew capacity and calculated shares
+with two, three and four seats.
+
 ## Residents and waiting
 
 `python3 -B genesis/tests/desktop/residents.py` runs 29 German Profi SDL
@@ -320,12 +368,31 @@ Thomas Groul's ten choices test paging. The cartridge uses a copy of the
 random state for the wording of questions.
 
 `python3 -B genesis/tests/grave.py` plays GX at both rates using only the
-pad. Matt lacks combat skill here, so Lucas Grull handles the guard and
-the crowbar. The route takes 1,119 ticks versus 1,125 with Matt in SDL.
-It checks the German text on screen, keeps the bones if Talk is cancelled,
-then verifies that even a greeting suffices for the sale. **Polen → Bierut**
-reveals the price but adds no acceptance flag. Matt gets £1,060 at 53%.
-The test restores passwords before and after the sale and revisits the room.
+pad. Start from the [B6 hotel password](../../HARDWARE.md) at 15:01.
+Digits repeat the preceding button; S means Start.
+
+1. `DA ADA4 D2A` takes Dan's free taxi to Highgate. `YA2 DA4 B` accepts
+   Lucas Grull's 48% quote for two. The test also declines it on a separate
+   run and checks the driver list after cold boots for both answers.
+2. `A UAB AB` visits the grave and surveys it twice. `DADA R2UA AAB`
+   returns to the hotel. `UAR4 SA4 S` selects the grave, Fiat and Lucas.
+3. `R28 CA` puts Matt at the car and switches to Lucas. Matt lacks combat
+   skill here, so Lucas handles the crowbar and guard. Record
+   `R98 U2 A U33 R57 U30 L126 U A2`, then wait 115 ticks with
+   `CDR3A CDL2A CDLA CDA CDA CDLA`. Finish with `L3 A R3 D R126 D30 L57 D35 L80`.
+4. Press Start to review, Start again for confirmation, then A to commit.
+   The 27,153-minute charge takes the clock from 18:38 to 15:11 on day
+   712916 before tick one. Hold C to accelerate. Expect 1,119 ticks
+   (1,125 with Matt in SDL), no alarm, £1,300 in unsold loot and a 53% share.
+   GX checks 373 seconds in RAM and on screen.
+   Press A seven times to reach the hotel at 16:50 with £110.
+
+Continue with [hardware step 16](../../HARDWARE.md). GX checks the German
+text on screen, keeps the bones if Talk is cancelled and verifies that a
+greeting suffices for the sale. **Polen → Bierut** reveals the price but
+adds no acceptance flag. Matt gets £1,060 at 53%. The test restores the
+136-character and 148-character passwords before and after the sale and
+revisits the room to rule out a second payment.
 
 ## Telephone and recruitment
 
@@ -461,16 +528,18 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. In both C2 routes Matt leaves Justin's kiosk track
-empty. The £190 register job finishes at tick 215. Maloya offers £175;
-Matt keeps £108 and has £120 at 15:33. Justin answers all eight phone
-calls on the first attempt.
+saved random state. In both C6 routes Matt leaves Justin's kiosk track
+empty. The £190 register job finishes at tick 215. Save at 14:48 before
+meeting the sailor. After denial Maloya offers £154; Matt keeps £95
+and has £107 at 16:09. The eight hires take 11 calls on the solo route
+and 10 with Sabien.
 Matt surveys each target twice on site and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches the quiet Tower on day 713528 at 10:51 after 37 A
+The solo route reaches the quiet Tower on day 713528 at 14:02 after 37 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route reaches the Tower on day 713524 at 07:43. At both
-50 and 60 Hz seven job clocks changed from C1. Actions and loot stayed the same.
+choices. Sabien's route reaches the Tower on day 713534 at 10:07.
+The capture samples each clock after confirming the plan. All nine start
+times changed from C2. Actions and loot stayed the same.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical

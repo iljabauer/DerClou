@@ -175,12 +175,17 @@ static const char *show(const NarrativeText *t, const char *page, unsigned selec
     return page;
 }
 
-static int readText(const NarrativeText *t)
+static int readText(const NarrativeText *t, uint8_t *skip)
 {
     if (!t) return -1;
     const char *page = t->text;
     unsigned mask = PAD_A | PAD_START | PAD_B;
-    if (t->choices) mask |= PAD_UP | PAD_DOWN;
+    if (t->choices)
+    {
+        mask |= PAD_UP | PAD_DOWN;
+        if (skip) { *skip = 0; mask &= ~PAD_START; }
+    }
+    else if (skip && *skip) return 0;
     unsigned selected = 0, held = padRead();
     for (;;)
     {
@@ -192,6 +197,7 @@ static int readText(const NarrativeText *t)
             pressed = pad & ~held & mask;
             held = pad;
         } while (!pressed);
+        if (skip && (pressed & PAD_START)) { *skip = 1; return 0; }
         if (pressed & PAD_B)
         {
             if (page == t->text) return -1;
@@ -216,7 +222,7 @@ static int readText(const NarrativeText *t)
 
 int narrativeRead(const char *key)
 {
-    return readText(narrativeText(key));
+    return readText(narrativeText(key), 0);
 }
 
 int explainTool(uint16_t id)
@@ -225,13 +231,18 @@ int explainTool(uint16_t id)
     const MarketPerson *mary = marketPerson(MARKET_MARY);
     NarrativeText speech = {.speaker = mary->name, .portrait = mary->picture,
                             .text = explanations[id - MARKET_TOOL]};
-    return readText(&speech);
+    return readText(&speech, 0);
 }
 
 int narrativePanel(void *context, const NarrativeEvent *event)
 {
     (void)context;
-    return event->text ? readText(event->text) : 0;
+    return event->text ? readText(event->text, 0) : 0;
+}
+
+int narrativeBrief(const NarrativeEvent *event, uint8_t *skip)
+{
+    return event->text ? readText(event->text, skip) : 0;
 }
 
 // STORY_0D contains individual Say calls, not their order or branches. Those
@@ -507,7 +518,7 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
         case 25952256UL: return burglary(s, 3);
         case 26214400UL: return burglary(s, 4);
         case 26476544UL: return burglary(s, 5);
-        case 25165824UL: // Gludo as sailor
+        case NARRATIVE_SAILOR:
             effect(s, NARRATIVE_KNOW, 9822, 0);
             say(s, "SAILOR_GLUDO_0");
             say(s, "SAILOR_MATT_0");
@@ -524,7 +535,7 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             effect(s, NARRATIVE_VISIT, 60, 0);
             say(s, "THE_END_MONASTERY");
             return NARRATIVE_NEW_GAME;
-        case 25427968UL: // call from Briggs
+        case NARRATIVE_CALL:
             effect(s, NARRATIVE_TIME, 130, 0);
             say(s, "A_CALL_FOR_YOU");
             say(s, "CALL_BRIGGS_0");

@@ -80,7 +80,8 @@ static int chase(PoliceReport *r, const PoliceJob *j)
     uint32_t lead = r->timeLeft == INT32_MAX ? length / 2 : r->speed * r->timeLeft / 5;
     if (lead > length / 2) lead = length / 2;
     r->headStart = lead < 2000 ? 2000 : lead;
-    if (!j->crew->alarmSecond || r->speed >= r->policeSpeed) return POLICE_ESCAPED;
+    r->pursuit = j->crew->alarmSecond != 0;
+    if (!r->pursuit || r->speed >= r->policeSpeed) return POLICE_ESCAPED;
 
     // Constant speeds: check the smallest gap, on the finish iteration. SDL
     // starts the police at 5 m, runs at least once and catches on a 50 m tie.
@@ -148,6 +149,7 @@ static void evidence(PoliceReport *r, const PoliceJob *j, int i)
     }
     uint32_t total = 0;
     for (int k = 0; k < POLICE_TRAILS; ++k) total += e->trail[k];
+    e->previous = p->knownToPolice;
     e->knownToPolice = capped(total / 3);
 
     // tcPersonLearns changes these *before* questioning. SDL's max macro
@@ -156,6 +158,17 @@ static void evidence(PoliceReport *r, const PoliceJob *j, int i)
     int growth = p->known / (1 + draw(j, 8, 10));
     growth = growth > 20 ? p->known / (1 + draw(j, 8, 10)) : 20;
     e->known = capped(p->known + p->known * growth / 100);
+}
+
+// AddVTime consumes two draws even if neither resident actually moves.
+// Save the destinations here so the campaign can apply them around departures.
+static void advance(PoliceReport *r, const PoliceJob *j, unsigned minutes)
+{
+    r->minutes += minutes;
+    if (!r->timed) return;
+    PoliceClock *t = &r->clock[r->clocks++];
+    t->minutes = minutes;
+    for (unsigned i = 0; i < 2; ++i) t->moves[i] = draw(j, 1, MARKET_PEOPLE);
 }
 
 // tcStartEvidence advances time *before the next draw* if a nonzero trail
@@ -167,7 +180,7 @@ static void review(PoliceReport *r, const PoliceJob *j)
     int delay = 0;
     for (int n = 0; n < count * POLICE_TRAILS; ++n)
     {
-        if (delay) r->minutes += draw(j, 1, 11);
+        if (delay) advance(r, j, draw(j, 1, 11));
         int i = draw(j, 0, count);
         while (shown[i] == (1 << POLICE_TRAILS) - 1) i = (i + 1) % count;
         int k = draw(j, 0, POLICE_TRAILS);
@@ -188,7 +201,8 @@ static void investigate(PoliceReport *r, const PoliceJob *j)
         uint32_t id = crew->tracks[i].id;
         if (e->knownToPolice > 240)
         {
-            r->minutes += 60 * draw(j, 4, 7);
+            e->hours = draw(j, 4, 7);
+            for (unsigned h = 0; h < e->hours; ++h) advance(r, j, 60);
             int chance = (p->intelligence + 255 - e->panic) / 2;
             chance = adjust(chance, 255, 255 - e->knownToPolice, 15);
             chance = adjust(chance, 255, 255 - p->popularity, 25);
@@ -229,9 +243,12 @@ static void searchCar(PoliceReport *r, const PoliceJob *j)
     strike = adjust(strike, 255, 127 + distance(127, c->body), 30);
     uint32_t weight = (r->seconds - j->crew->alarmSecond) / 8;
     strike = adjust(strike, 255, 127 + (weight > 127 ? 127 : weight), 100);
-    if (j->carId != 10 && recognised(j, strike)) // Jaguar needed later by the story
+    r->effectiveStrike = strike;
+    r->protectedCar = j->carId == 10; // Jaguar needed later by the story
+    if (!r->protectedCar && recognised(j, strike))
     {
-        r->minutes += 60 * draw(j, 2, 5);
+        r->carHours = draw(j, 2, 5);
+        for (unsigned h = 0; h < r->carHours; ++h) advance(r, j, 60);
         if (recognised(j, strike))
         {
             r->carFound = 1;
@@ -256,6 +273,7 @@ int policeEscape(PoliceReport *r, const PoliceJob *j)
     for (int i = 0; i < count; ++i) if (!j->people[i]) return POLICE_INVALID;
 
     *r = (PoliceReport){.seconds = c->ticks / 3, .flags = c->flags, .carStrike = j->car->strike};
+    r->oldStrike = r->carStrike;
     r->timeLeft = leaveBuilding(r, j);
     r->escape = !r->timeLeft ? POLICE_NOT_ESCAPED : skipChase ? POLICE_ESCAPED : chase(r, j);
     r->caught = r->escape != POLICE_ESCAPED;
@@ -265,12 +283,17 @@ int policeEscape(PoliceReport *r, const PoliceJob *j)
 int policeResolve(PoliceReport *r, const PoliceJob *j)
 {
     int result = policeEscape(r, j);
-    if (result != POLICE_ESCAPED) return result;
+    if (result == POLICE_ESCAPED) policeInvestigate(r, j);
+    return result;
+}
+
+void policeInvestigate(PoliceReport *r, const PoliceJob *j)
+{
+    r->timed = j->moveResidents;
     for (int i = 0; i < j->crew->job->burglars; ++i) evidence(r, j, i);
     review(r, j);
     investigate(r, j);
     searchCar(r, j);
-    return r->escape;
 }
 
 // Headless plPlayer -> tcStartEvidence. Offsets from CalcRandomNr's lower

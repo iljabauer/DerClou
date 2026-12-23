@@ -121,6 +121,13 @@ The register holds another £190. Take the cash and cigars to dealers
 in London. A crowbar opens all three locks. An axe opens the door
 and a hammer opens the register.
 
+After the police report, press **A** to continue. **Start** skips through
+the first job's dialogue and phone call. You can get a password at the
+hotel before you meet the sailor. Leaving for Holland Street brings up
+his question. **Start** stops there. Choose your answer with Up/Down
+and press **A**. Your share of each sale is paid only when you accept
+the dealer's offer. You can keep either item or both.
+
 Choose **London erkunden** at the hotel to resume street travel.
 Press **A** or **Start** to take the selected exit. Closed doors cost
 no time. **B** in a taxi cancels the ride and still costs 20 minutes.

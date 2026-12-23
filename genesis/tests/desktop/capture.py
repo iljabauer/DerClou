@@ -84,11 +84,17 @@ def run(args):
         expected = [TOWER]
 
     class Capture(gx.Console):
+        before = None
+
         def frames(self, count, button=None):
             if button == 'start':
+                self.before = None
+            # Start opens review or confirmation. The first fast-forward
+            # batch follows A, after the London charge and before settlement.
+            if self.before is None and button == 'c' and count >= 16:
                 self.before = gx.campaign(self)
             super().frames(count, button)
-            if count >= 16 and len(jobs) < len(expected):
+            if count >= 16 and self.before is not None and len(jobs) < len(expected):
                 job = snapshot(self.ram, world, reports, args.crown)
                 if job:
                     building = job['building']

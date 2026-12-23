@@ -161,6 +161,25 @@ MarketContact *marketContact(MarketContacts *contacts, uint16_t id)
     return marketPerson(id) ? &contacts->people[id - MARKET_MATT] : 0;
 }
 
+uint8_t marketGrowth(uint8_t skill, uint8_t uses)
+{
+    if (!skill) return 0; // SDL iterates only existing has(Ability) relations
+    unsigned growth = uses ? 7 + 4 * uses : 10;
+    if (growth < skill / 10u) growth = skill / 10u;
+    return skill + growth < 255 ? (uint8_t)(skill + growth) : 255;
+}
+
+uint16_t marketTrain(MarketPerson *p, const MarketPractice *practice)
+{
+    uint16_t capability = 1;
+    for (unsigned i = 0; i < 7; ++i)
+    {
+        p->ability[i] = marketGrowth(p->ability[i], practice ? practice->uses[i] : 0);
+        if (i != 6) capability += p->ability[i]; // tcGetPersOffer excludes combat
+    }
+    return capability;
+}
+
 void marketInitContacts(MarketContacts *contacts)
 {
     contacts->jobOffers = 0;

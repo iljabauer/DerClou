@@ -312,8 +312,13 @@ static void dealerItem(Campaign *c, uint16_t person, MarketQuote quote, uint16_t
     uint32_t offer = marketLootOffer(*value, quote.rate);
     const char *text = dealerText(marketLoot(id), *value, offer, marketPayout(offer, c->share));
     if (dealerDialog(person, text, 0) < 0 || dealerDialog(MARKET_MATT, dealerAnswers, 2) != 0) return;
-    if (marketSellLoot(&c->contacts, &c->wallet, quote, id, value, c->share) && id == CAMPAIGN_DOCUMENT)
-        c->downingDocument = 0;
+    if (!marketSellLoot(&c->contacts, &c->wallet, quote, id, value, c->share)) return;
+    if (id == CAMPAIGN_DOCUMENT) c->downingDocument = 0;
+    // The existing password field holds the last accepted kiosk sale. A
+    // visit, a refusal or a later job must not overwrite it.
+    if (c->burglaries == 1 && campaignBuilding(c, GAME_KIOSK)->completed &&
+        (id == GAME_CASH || id == GAME_CIGARS))
+        c->choices.kioskDealer = 1 + (marketDealer(quote.location) - marketDealers);
 }
 
 static void dealerOffers(Campaign *c, const MarketDealer *dealer)

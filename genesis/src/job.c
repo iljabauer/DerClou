@@ -591,6 +591,22 @@ static int togglePanel(Job *j, const Target *t)
     return CREW_CHANGED;
 }
 
+// Different from the timing skill: e.g. crowbars always train locks.
+static void practice(MarketPractice *p, uint16_t tool)
+{
+    unsigned skill;
+    switch (tool)
+    {
+        case HAND: case FOOT: case 9509: skill = 6; break;
+        case 9502: case 9510: case 9512: case 9513: case 9514: case 9524: skill = 1; break;
+        case 9522: skill = 2; break;
+        case 9505: case 9511: case 9515: case 9516: case 9517: case 9523: skill = 3; break;
+        case 9520: skill = 4; break;
+        default: return;
+    }
+    if (p->uses[skill] < 62) ++p->uses[skill]; // 7 + 4*62 already reaches 255
+}
+
 static int work(void *ctx, Crew *c, uint8_t slot)
 {
     Job *j = ctx;
@@ -620,6 +636,7 @@ static int work(void *ctx, Crew *c, uint8_t slot)
             if (object && t.item == STAIRS) a->area = destination(&t);
             const ToolUse *u = toolUse(j, slot, object ? t.item : GUARD, action->param);
             a->noise = useNoise(j->plan.people[slot], u);
+            if (j->plan.randomBelow && u) practice(&j->practice[slot], u->tool);
         }
         if (object && t.item != STAIRS) j->states[t.index] |= BUILDING_BUSY;
         if (bag(id)) j->bags[id - JOB_FIRST_BAG].busy = 1;
@@ -759,6 +776,7 @@ int jobInit(Job *j, const JobPlan *plan)
             t->x = j->start->startX[i];
             t->y = j->start->startY[i];
             j->killTicks[i] = 0;
+            j->practice[i] = (MarketPractice){0};
         }
         else if (!placeGuard(j, t)) return 0;
     }

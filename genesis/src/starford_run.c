@@ -75,7 +75,7 @@ static void draw(const Job *job, int fast, int won)
     panelShow();
 }
 
-static int finish(Campaign *c, Mission *m, const Job *job)
+static int finish(Campaign *c, Mission *m, Job *job)
 {
     PoliceReport report;
     missionFinish(m, c, job, &report);

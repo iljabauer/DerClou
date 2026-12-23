@@ -249,6 +249,12 @@ static void done(Campaign *c, uint32_t id)
     campaignAdvance(c, narrativeScene(id)->minutes);
 }
 
+static void policeTime(Campaign *c, const PoliceClock *t)
+{
+    advanceClock(c, t->minutes);
+    residentsMove(c, t->moves);
+}
+
 uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
                        const PoliceReport *r, const uint8_t *carStates)
 {
@@ -268,7 +274,10 @@ uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
     // only happens in the subsequent interrupt, after the deadlock test.
     ++c->burglaries;
     c->buildings[i].completed = 1;
-    campaignAdvance(c, r->minutes);
+    unsigned clock = 0;
+    if (!r->timed) campaignAdvance(c, r->minutes); // standalone reports
+    while (clock < r->clocks && r->clock[clock].minutes < 60)
+        policeTime(c, &r->clock[clock++]);
     if (r->carFound) marketSet(&c->shop.owned, car, 0);
     // plPrepareSys sorts the selected burglars by object ID. tcPersonWanted
     // takes both fugitives and prisoners out of London's roaming population.
@@ -280,7 +289,10 @@ uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
         const PoliceEvidence *e = &r->people[slot++];
         p->known = e->known;
         if (e->status != POLICE_CLEAR) leaveLondon(c, MARKET_MATT + j);
+        for (unsigned h = 0; h < e->hours && clock < r->clocks; ++h)
+            policeTime(c, &r->clock[clock++]);
     }
+    while (clock < r->clocks) policeTime(c, &r->clock[clock++]);
     c->share = marketMattShare(&c->contacts);
     marketForgetCrew(&c->contacts);
     uint32_t total = 0;

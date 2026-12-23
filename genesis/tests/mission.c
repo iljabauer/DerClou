@@ -103,7 +103,7 @@ static void replay(const CrewAction *actions, unsigned count, unsigned ticks, un
     assert(c.rng == start && beforePolice != start);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
     uint32_t afterPolice = world.plan.rng;
-    uint32_t settled = afterAdvances(afterPolice, 2); // investigation time and search scene
+    uint32_t settled = afterAdvances(afterPolice, 1); // only search; delays consumed in order
     assert(afterPolice != beforePolice && c.rng == settled);
     assert(report.seconds == ticks / 3 && report.escape == POLICE_ESCAPED && !report.caught);
     assert(report.flags == POLICE_STANDARD && report.people[0].trail[POLICE_WORK]);
@@ -252,7 +252,7 @@ int main(void)
     uint32_t arrested = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(c.ending == CAMPAIGN_PRISON && report.escape == POLICE_NOT_ESCAPED);
-    assert(world.plan.rng == arrested && c.rng == afterAdvances(arrested, 1));
+    assert(world.plan.rng == afterAdvances(arrested, 1) && c.rng == afterAdvances(arrested, 2));
     radio();
     finals();
     printf("Mission: Kiosk, Tante Emma, capacity, document, arrest and forced crews passed (%zu bytes)\n", sizeof m);

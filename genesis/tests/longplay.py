@@ -32,6 +32,7 @@ class Job(NamedTuple):
     money: int
     loot: int
     retained: int    # cumulative value of this loot ID
+    rng: int         # after the police report and follow-up scenes
 
     def building_state(self, data):
         index = self.building - (509081 if self.building >= 509101 else 509000)
@@ -43,25 +44,25 @@ class Job(NamedTuple):
 JOBS = (
     # Pink Villa
     Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712898, 79, 62, 120, 9608, 20),
+        7, 712935, 1173, 62, 107, 9608, 20, 0xd83f8ee8),
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712899, 402, 62, 120, 9602, 439),
+        7, 712955, 1301, 62, 107, 9602, 439, 0xe130b566),
     # 221 B Baker Street
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712900, 565, 62, 120, 9611, 10),
+        5, 712975, 565, 62, 107, 9611, 10, 0xbcddce09),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712900, 838, 63, 120, 9602, 440),
+        1, 712994, 646, 63, 107, 9602, 440, 0x62989039),
     # Downing Street 10
     Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 712900, 1368, 63, 120, 9600, 50),
+        1, 713013, 734, 63, 107, 9600, 50, 0x8b736576),
     # Victoria & Albert Museum
     Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 712901, 216, 63, 15120, 9607, 1000),
+        5, 713032, 822, 63, 15107, 9607, 1000, 0x0540d4af),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        37, 713528, 651, 25, 4770, 9606, 150),
+        37, 713528, 842, 25, 4757, 9606, 150, 0x88dd1452),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -193,6 +194,18 @@ def buy_jaguar(game):
     taps(game, 'DA')  # taxi
 
 
+def commit(game, *, forced=False):
+    """Review is free. Only confirmed London jobs advance the organization clock."""
+    from information_ui import CampaignClock
+    state = CampaignClock(game)
+    game.tap('start', 'start', wait=30)
+    state.verify(game, 'review and commit prompt')
+    game.tap('a', wait=8)
+    if not forced:
+        state.advance(27153)
+    state.verify(game, 'confirmed job')
+
+
 def start_job(game, number, job):
     from phone_ui import rehire
     rehire(game)
@@ -209,7 +222,7 @@ def start_job(game, number, job):
              f'job {number}: missing surveys at {job.building}')
     taps(game, 'A' + job.target + 'SA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
-    game.tap('start', 'start', 'a')  # review, request commitment, confirm
+    commit(game)
     # Busy floors can take several VBlanks to draw at x32. Wait until
     # settlement updates the burglary count before pressing through the report.
     for _ in range(100):
@@ -230,6 +243,8 @@ def finish_job(game, number, job):
     elif number == 5:
         game.frames(100)  # advance residents overnight during Beautiful Morning
     checkpoint(game, number, job)
+    # Historical passwords also use checkpoint(), but predate the live RNG.
+    gx.arrival(game, job.minute, job.rng, day=job.day, money=job.money)
 
 
 def continuing_jobs(game, codes, title, expected=None):
@@ -306,7 +321,7 @@ class Finale:
         self.expect(tick)
 
     def replay(self, tick, calls, expected_flags, positions):
-        self.game.tap('start', 'start', 'a', wait=30)
+        commit(self.game, forced=True)
         for _ in range(1500):
             self.game.frames(16, 'c')
             if self.ticks() >= tick:
@@ -355,8 +370,8 @@ def starford(game, world):
     plan.route('CDRA', 2713)  # Briggs at tick 2699
     plan.wait(3076)
     plan.route('CDRA', 5804)  # Briggs at tick 5790
-    # CREW_QUIET | CREW_LOUD, before policeResolve adds POLICE_EMERGENCY.
-    plan.replay(6090, 17, 0x42, [(203, 81), (299, 232), (289, 235), (275, 234)])
+    # Matt stays behind. The planner sets CREW_EMERGENCY before settlement.
+    plan.replay(6090, 17, 0x62, [(203, 81), (299, 232), (289, 235), (275, 234)])
 
 
 def inspect_final_job(game, starford):
@@ -400,7 +415,7 @@ def final_jobs(game, codes, title, world):
     gx.enter(game, codes[-1])
     tower(game, world)
     taps(game, 'A15')  # no-Crown briefing
-    before = gx.campaign(game)
+    before = gx.arrival(game, 1269, 0x3eec78cd, day=713528, money=4757)
     codes.append(gx.password(game))
     game.tap('b', wait=55)
     gx.enter(game, codes[-1])
@@ -412,6 +427,8 @@ def final_jobs(game, codes, title, world):
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
     inspect_final_job(game, True)
     starford(game, world)
+    data = gx.arrival(game, 1286, 0xf606f221, day=713528, money=4757)
+    gx.check(data[807] and data[865] == 6 and not data[868], 'expected solo Starford ending')
     epilogue = game.screen()
     game.tap('start', wait=55)
     credits = game.screen()

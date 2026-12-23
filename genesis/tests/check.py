@@ -53,6 +53,10 @@ if __name__ == '__main__':
     run('agency', 'agency', 'information', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
     observation = ('observation_ui', 'observation', 'observation_data')
+    run('settlement', 'walk', 'opening_events', 'garage_ui', 'garage', 'conversation',
+        'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
+        'campaign', 'followup', 'police', 'buildings', 'password', 'mission', 'job',
+        'patrols', 'crew', *observation)
     run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
         'police', 'buildings', 'password', *observation)
     for pal in (0, 1):

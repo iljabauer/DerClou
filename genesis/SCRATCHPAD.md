@@ -2,6 +2,41 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C6 — Kiosk investigation and trade — 2026-12-23
+
+- The chase now precedes the room departure and its ten minutes. Investigation
+  advances residents at each delay. The report shows seconds, unsold loot,
+  share, car strike and recognition per burglar. A continues; Start skips
+  dialogue up to a decision. Save at the hotel before the sailor. Showing
+  him the goods leads to prison. Denial allows normal travel and trade.
+- German Profi SDL: 13,967 rows, 31 cases and 28 reloads. Full host suite
+  and 12 ASan/UBSan runs passed. `settlement.c` checks the original tracks,
+  1,314 police draws and 19 bids. Seven controlled planner replays passed
+  at both rates with C2's known tool and draw-order differences.
+- GX 50/60 Hz: 20 kiosk cold restores per rate, both sailor replies,
+  backtracking, four sale combinations and refusing both bids. Matt at
+  the register: 215 ticks, 62%, £190 unsold at 14:48. Justin with axe
+  and hammer: 294 ticks, 61%, 14:54. Both containers: 271 ticks, 63%,
+  £280 cash and £100 cigars. Selling both returned £200 from £318.
+  The original refusal and sale history, equipment, RNG and placements
+  survived cold boot. Two-, three- and four-seat drafts passed, as did
+  commitment, pause/resume, the Lucas sale, lookout, fatigue and Crown.
+- GX solo, Sabien, alternate endings and the Sabien audio route passed at
+  50/60 Hz. The nine captured jobs matched across regions and against
+  isolated Profi SDL playbacks. The desktop's extra Tower warning at
+  tick 1718 still had no effect on escape. Normal register playback took
+  4,301/3,585 frames at 60/50 Hz. The hotel password before the sailor
+  matched after normal playback, fast playback and cancelling flight.
+- ROM `51b4b0f77f3403e2ccdc5cbc5171f2a5a9e6a1d5aef5adfd2a1b62c1c493302d`:
+  2,603,136 linked, 2,621,440 padded, 1,591,168 free before padding.
+  Static RAM 29,472 bytes. Draft and kiosk samples left 20,944 free heap
+  with peak estimated stack 2,040/2,560. No new VRAM allocations.
+  Runtime check passed. The separate C2 full validation and hashes passed.
+- Next: D-1, replace surveys with timed observation. D-3 must replace
+  the first-job capability adjustment with persistent skills. D-7 must
+  persist recognition and car strike and reuse the resolved report.
+  Physical hardware, native Mac and release review remain outstanding.
+
 ## C5 — Commitment, time and flight — 2026-12-23
 
 - Start opens review; a second Start asks for confirmation. B/C cancels.

@@ -37,6 +37,20 @@ PASSWORD_MAX = 1960
 INITIAL_RNG = 0x9e3779b9
 RESULT_FRAMES = 45  # let the police calculation and result panel finish
 
+# Six-button Victoria route. Keep historical migration and street passwords separate.
+PREPARED = ('GAGTGDHESFABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAPRSGGJAPASLKQACWTBM2'
+            'SYEJN86CUCQSU5LL4L3ELKMUSUC8GEVDVVTKV2AK')
+PENDING = ('GJAFCN38TAFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD6APASLK'
+           'QAJJZ2SD7BG2NRCVK6FMACZTBNERBP3DN8QVAK39MUEPY8XJWCJL4BYGLVT23WWYSC4XLUK2RAXD')
+REGISTER = ('GJAF8QRV8HFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZUJ46VJM'
+            '78AGSJFEZABAH4CZTAY7BJWY3TMUHMPAGGE6TYRHG5RLWLBMJG6QGPFF4XKE6HS8E')
+HIRED = ('GJAFLHXKLLFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZVJ46VJM'
+         '78ALWAFEZABAH4CZTBV5SMQSWLMN2X3DXYSDDCQJ5HVVPZXLFAXWDQHDGUU7LWUQD2AW')
+SURVEYED = ('GJAH9LLQYBFAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAVUHTX3GSZ56A'
+            'XJALKQAEH92LJB8SX6JN86C5QLSXAMN2KBPM5TSVJYZEA26TYRHG4XCYSPWWZLXEVS8AQV')
+EMMA = ('GSAJHLXEHNCFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAVJGA46VJM'
+        '78ALWAFEZAEEJAJB96X6JN7DSMN9XXELYKB3LCWBPVC86NE4FX3T5HVVPLUBYUU7LWUQD29V')
+
 # Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
     UPGRADES = {source: row['V3'] for row in csv.DictReader(fixtures, delimiter='\t')
@@ -402,13 +416,11 @@ def open_kiosk(game, *, backtrack=False):
 
 
 def start_playback(game):
-    # Keep review and its release outside the measured playback interval.
-    game.tap('start', wait=12)
+    before = campaign(game)
+    game.tap('start', 'start', wait=15)  # review, then prompt
+    same_campaign(before, campaign(game), 'premature commitment')
     game.expect(START, 'review at zero')
-    game.tap('start', wait=12)
-    game.expect(START, 'commit question')
-    # Count from the confirming edge, before the next held frame.
-    game.frames(1, 'a')
+    game.frames(1, 'a')  # start measuring from the confirmation edge
     game.expect(START, 'start playback')
 
 
@@ -422,6 +434,8 @@ def playback(game, route):
         nominal = (end.ticks * game.hz + 2) // 3
         game.frames(nominal - frames - 1)
         frames = nominal - 1
+        if end == route[0][1]:
+            arrival(game, 656, 0x10a75839, day=712897, money=12)
         check(game.ticks() == end.ticks - 1, f'early or late action at {frames}')
         while game.ticks() < end.ticks and frames < nominal + 8:
             game.frames(1)
@@ -431,10 +445,27 @@ def playback(game, route):
     return frames
 
 
-def fast_playback(game, route):
+def fast_playback(game, route, *, release=False, pause=False):
     start_playback(game)
     result = route[-1][1]._replace(ticks=215)
-    nominal = (result.ticks * game.hz + 95) // 96
+    if release:
+        # B cannot undo a live commitment. C accelerates even with B held.
+        game.frames(25, 'b+c')
+        game.frames(5)
+        tick = game.ticks()
+        check(route[1][1].ticks < tick < route[2][1].ticks, 'C did not advance to the door')
+        game.frames(game.hz)
+        game.expect(route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
+        arrival(game, 656, 0x10a75839, day=712897, money=12)
+        if pause:
+            game.frames(game.hz, 'b')
+            game.expect(route[1][1]._replace(ticks=tick + 6), 'B cannot rewind live playback')
+            game.tap('start', wait=20)
+            paused = game.ticks()
+            game.frames(game.hz)
+            check(game.ticks() == paused, 'clock moved at the flight question')
+            game.tap('b', wait=5)
+    nominal = ((result.ticks - game.ticks()) * game.hz + 95) // 96
     game.frames(nominal - 1, 'c')
     check(game.ticks() < result.ticks, 'x32 finished early')
     for _ in range(40):
@@ -445,24 +476,18 @@ def fast_playback(game, route):
     game.frames(RESULT_FRAMES, 'c')
 
 
-def release_and_resume(game, route):
-    start_playback(game)
-    game.frames(game.hz)
-    game.frames(25, 'c')  # inside the door action at both refresh rates
-    game.frames(5)
-    tick = game.ticks()
-    check(route[1][1].ticks < tick < route[2][1].ticks, 'C did not advance to the door')
-    game.frames(game.hz)
-    game.expect(route[1][1]._replace(ticks=tick + 3), 'release C restores normal speed')
-    game.frames(game.hz, 'b')
-    game.expect(route[1][1]._replace(ticks=tick + 6), 'B cannot rewind live playback')
-    game.tap('start', wait=20)
-    paused = game.ticks()
-    game.frames(game.hz)
-    check(game.ticks() == paused, 'clock moved at the flight question')
-    game.tap('b', wait=5)
-    game.frames(240, 'c')
-    game.expect(route[-1][1]._replace(ticks=215), 'resumed after cancelling flight', finished=True)
+def cancel_review(game, route):
+    before = campaign(game)
+    game.tap('start', 'start', 'b', wait=20)
+    game.expect(START, 'cancel commitment back to review')
+    game.tap('b', wait=110)
+    for _ in range(75):
+        if game.ticks() == route[-1][1].ticks:
+            break
+        game.frames(2)
+    game.frames(6)
+    game.expect(route[-1][1], 'leave review without changing the plan')
+    same_campaign(before, campaign(game), 'cancel review')
 
 
 def record(game, route):
@@ -562,10 +587,15 @@ def same_campaign(before, after, label):
         raise RuntimeError(f'{label}: Campaign changed at byte offsets {changed[:20]}')
 
 
-def kiosk_history(data):
+def kiosk_history(data, *, pending=False):
     counts = struct.unpack_from('>131H', data)
-    check((counts[53], counts[6], counts[55]) == (6, 2, 1), 'Holland, taxi or free ride history')
-    check(data[873:885] == bytes([1, 2, 0, 0, 2, 1, 0, 0, 0, 0, 0, 1]),
+    expected = {1: 3, 2: 2, 4: 1, 6: 2, 50: 2, 53: 6, 54: 2, 55: 1, 56: 1, 57: 1,
+                58: 1, 61: 1, 62: 1, 64: 1, 66: 1, 83: 1, 113: 1}
+    if not pending:
+        expected.update({1: 4, 49: 1, 50: 3, 53: 8, 65: 1})
+    actual = {i: count for i, count in enumerate(counts) if count}
+    check(actual == expected, f'kiosk departures: {actual.items() ^ expected.items()}')
+    check(data[873:885] == bytes([1, 2, 0, 0, 0 if pending else 2, 1, 0, 0, 0, 0, 0, int(not pending)]),
           'Goldberg, sailor, Briggs or Maloya choice missing')
     check(any(data[886:890]), 'missing gameplay RNG')
 
@@ -633,38 +663,65 @@ def enter(game, code, typo=False):
     return written
 
 
+def checkpoint(game, expected, label):
+    code = password(game)
+    check(code == expected, f'{label} password changed: {code}')
+    return code
+
+
+def register_pending(game):
+    from longplay import taps
+    inquiry = arrival(game, 721, 0x94025283, day=712897, money=12)
+    check(inquiry[861:866] == bytes([62, 1, 0, 0, 0]), 'missing police inquiry')
+    taps(game, 'ASS')  # close the report, skip first-job speech and Briggs's call
+    data = arrival(game, 888, 0x44ccfa20, day=712897, money=12)
+    check(data[861:866] == bytes([62, 1, 1, 0, 0]) and data[437] == 7, 'milestone or Justin')
+    check(inquiry[512:720] == data[512:720] and
+          struct.unpack_from('>5I', data, 516) == (0, 0, 0, 0, 190) and not any(data[536:720]),
+          'expected £190 unsold through the call')
+    kiosk_history(data, pending=True)
+    return checkpoint(game, PENDING, 'before sailor')
+
+
 def register_result(data):
-    check(struct.unpack_from('>III', data, 512) == (120, 175, 108) and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 933), 'Maloya visit at 15:33')
-    check(struct.unpack_from('>I', data, 886)[0] == 0xb6559f6b, 'wrong kiosk handoff draw count')
+    check(struct.unpack_from('>III', data, 512) == (107, 154, 95) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 969), 'hotel after Maloya at 16:09')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x7ce7cfc7, 'wrong kiosk handoff draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
+
+
+def sell_register(game, title):
+    from longplay import taps
+    pending = campaign(game)
+    taps(game, 'DAASDAA')  # leave, skip speech, deny showing the goods
+    street = arrival(game, 925, 0x3d96435e, day=712897, money=12)
+    check(street[877] == 2, 'sailor denial missing')
+    taps(game, 'D3ADADAA')  # Maloya → Handel → offer
+    offer = arrival(game, 933, 0x08a2e90d, day=712897, money=12)
+    check(offer[512:720] == pending[512:720] and not offer[884], 'premature sale')
+    taps(game, 'ABUAAAB')  # accept, leave and return to the hotel
+    register_result(campaign(game))
+    code = checkpoint(game, REGISTER, 'Maloya')
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'adventure did not return after settlement')
+    print(f'{game.hz} Hz: sailor denial, Maloya £154 gross, £95 net, wallet £107 OK', flush=True)
+    return code
 
 
 def adventure(game, route, title):
     open_kiosk(game)
     record(game, route)
-    fast_playback(game, route)
-    game.frames(3)
-    game.tap('a', wait=40)
-    check(game.screen() != title, 'skipped police')
-    if game.hz == 60:
-        game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
-    else:
-        game.tap('start', 'down', *(['a'] * 4), wait=40)
-    game.tap('start', wait=55)
-    register_result(campaign(game))
-    code = password(game)
-    game.tap('b', wait=45)
-    check(game.screen() == title, 'adventure did not return after settlement')
-    print(f'{game.hz} Hz: Victoria, hotel, Briggs, £6 crowbar, driver, £190, office and sale OK', flush=True)
-    return code
+    fast_playback(game, route, release=True)
+    register_pending(game)
+    return sell_register(game, title)
 
 
 def survey_emma(game):
     from longplay import taps
     # Dan already greeted Matt on the way to Mary's shop.
     taps(game, 'DAADAD4AUABABU2AR2UAAABU')
+    arrival(game, 1167, 0xfea53ac1, day=712897, money=107)
 
 
 def second_job(game, code, title, expected=None, *, prepared=False):
@@ -676,7 +733,12 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     if not prepared:
         from phone_ui import rehire
         rehire(game)
+        arrival(game, 973, 0x547aa54a, day=712897, money=107)
+        checkpoint(game, HIRED, 'Justin')
         survey_emma(game)
+        checkpoint(game, SURVEYED, 'survey')
+    else:
+        check(code == SURVEYED, 'unexpected survey password')
     check(campaign(game)[437] == 14, 'missing Justin after recruitment')
     from longplay import taps
     check(campaign(game)[732:736] == bytes([255, 10, 1, 0]), 'missed Tante Emma surveys')
@@ -687,17 +749,19 @@ def second_job(game, code, title, expected=None, *, prepared=False):
                           ('left', 10), ('down', 14), ('left', 19)]:
         game.tap(*([button] * count))
     game.tap('b', 'left', wait=100)  # undo and re-record from RAM
-    game.tap('start', 'start')
+    game.tap('start', 'start', 'a')
+    arrival(game, 960, 0x1463a00f, day=712916, money=107)
     game.frames(260, 'c')
     game.frames(60)
+    arrival(game, 1029, 0x038d246b, day=712916, money=107)
+    check(game.ticks() == 173, 'Tante Emma terminal tick')
     game.tap(*(['a'] * 7), wait=55)
-    data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1211), 'second job date/time')
-    check(struct.unpack_from('>I', data, 886)[0] == 0xf62088fb, 'wrong second job draw count')
+    data = arrival(game, 1048, 0xd5521d82, day=712916, money=107)
+    check(struct.unpack_from('>II', data, 516) == (154, 95), 'changed Maloya totals')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
-    code = password(game)
+    code = checkpoint(game, EMMA, 'Tante Emma')
     game.tap('b', wait=55)
     check(game.screen() == title, 'Tante Emma did not return to title')
     print(f'{game.hz} Hz: password, two surveys, Justin, Tante Emma £128 OK', flush=True)
@@ -864,19 +928,20 @@ def exercise(game, saved):
     route = read_route()
     open_kiosk(game, backtrack=True)
     record(game, route)
+    cancel_review(game, route)
     frames = playback(game, route)
-    game.tap('a', wait=45)
-    check(game.screen() != title, 'escape skipped the police report')
-    game.tap('b', 'b', wait=55)  # pause the chapter, leave the hotel menu
-    check(game.screen() == title, 'police did not return to the unlocked title')
+    register_pending(game)
+    game.tap('b', wait=45)
+    check(game.screen() == title, 'hotel did not return to the unlocked title')
     game.tap('right', wait=40)
     check(game.screen() != title, 'campaign relocked extras')
     game.tap('b', wait=45)
     check(game.screen() == title, 'extras cancel did not return to title')
     open_kiosk(game)
     record(game, route)
-    release_and_resume(game, route)
-    game.tap('a', 'b', 'b', wait=55)
+    fast_playback(game, route, release=True, pause=True)
+    register_pending(game)
+    game.tap('b', wait=45)
     check(game.screen() == title, 'flight cancellation did not lead to settlement')
     print(f'{game.hz} Hz: both pub branches, recorded plan; '
           f'10 actions, £190, escape at tick 215 in {frames} frames, x32 replay and title OK', flush=True)

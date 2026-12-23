@@ -87,6 +87,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-business', 'desktop/b6.py'))
         checks.append(pool.submit(test, 'desktop-victoria', 'desktop/b8.py'))
         checks.append(pool.submit(test, 'desktop-organization', 'desktop/c1.py'))
+        checks.append(pool.submit(test, 'desktop-settlement', 'desktop/c6.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py', '--compare-host'))
@@ -95,7 +96,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
         for hz in ('60', '50'):
             for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'password_ui', 'residents_ui',
-                         'cues', 'organization_ui', 'kiosk_ui', 'draft_ui', 'subtitles'):
+                         'cues', 'organization_ui', 'kiosk_ui', 'draft_ui', 'settlement_ui', 'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
                 checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))

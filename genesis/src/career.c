@@ -101,7 +101,7 @@ static int runMission(const CampaignCrew *crew)
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     replayCarEffect(&report);
-    audioPlay(campaign.ending == CAMPAIGN_PRISON ? MUSIC_FAILED : MUSIC_OK);
+    audioPlay(campaign.ending ? MUSIC_FAILED : MUSIC_OK);
     if (campaign.ending) return 1;
     if (crew->building == CAMPAIGN_TOWER)
     {
@@ -110,15 +110,22 @@ static int runMission(const CampaignCrew *crew)
     }
     travelScene(LONDON_POLICE_OFFICE);
     panelClear();
-    label(1, 0, "FAHNDUNG", GOLD);
-    label(2, 2, "Zeit (Sekunden)", PAPER);
-    digits(27, 2, report.seconds);
-    label(2, 3, "Beute ($)", PAPER);
-    digits(27, 3, jobLoot(&world, 0));
-    label(2, 4, "Verdacht gegen Matt", PAPER);
-    digits(27, 4, report.people[0].knownToPolice);
-    if (report.flags & POLICE_EMERGENCY) label(2, 5, "Notflucht! Mehr Spuren.", GOLD);
-    label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
+    label(1, 0, report.flags & POLICE_EMERGENCY ? "NOTFLUCHT!" : "FAHNDUNG", GOLD);
+    // Row one shares the heading's right half, with room for 22 characters.
+    label(2, 1, "Zeit (s)", PAPER);
+    digits(11, 1, report.seconds);
+    label(2, 2, "Beute ($), unverkauft", PAPER);
+    digits(28, 2, mission.retained);
+    label(2, 3, "Matts Anteil (%)", PAPER);
+    digits(28, 3, campaign.share);
+    label(2, 4, "Verdacht", PAPER);
+    label(22, 4, report.carFound ? "Auto verloren!" : "Auto", PAPER);
+    if (!report.carFound) digits(28, 4, report.carStrike);
+    for (u16 i = 0; i < mission.plan.burglars; ++i)
+    {
+        label(2, 5 + i, mission.people[i].name, PAPER);
+        digits(28, 5 + i, report.people[i].knownToPolice);
+    }
     choose("A Weiter", PAD_A | PAD_B | PAD_START);
     if (location != LONDON_NONE) journey(location);
     return 1;

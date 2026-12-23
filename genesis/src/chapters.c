@@ -206,7 +206,7 @@ int chaptersResume(Campaign *c, const GameState *game)
 typedef struct {
     uint32_t rng;
     int choice;
-    uint8_t committed;
+    uint8_t committed, brief, skip;
     uint8_t guests[(MARKET_PEOPLE + 7) / 8];
 } Visit;
 
@@ -243,7 +243,7 @@ static int display(void *context, const NarrativeEvent *e)
     if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT && e->value == CAMPAIGN_TOWER) travelScene(47);
     replayStoryEffect(e);
-    int answer = narrativePanel(0, e);
+    int answer = visit && visit->brief ? narrativeBrief(e, &visit->skip) : narrativePanel(0, e);
     if (e->kind == NARRATIVE_CHOICE && answer >= 0)
     {
         visit->choice = answer;
@@ -330,7 +330,15 @@ static unsigned short interrupt(Campaign *c, unsigned short location, const Foll
     }
     travelScene(location);
     streetStoryMusic(*scene);
-    int answer = play(c, *scene, view);
+    visit->brief = *scene == NARRATIVE_FIRST_JOB || *scene == NARRATIVE_CALL || *scene == NARRATIVE_SAILOR;
+    int answer;
+    do
+    {
+        // Back at Gludo's question replays his approach. The trip from
+        // the hotel is already paid; don't dispatch or draw a second time.
+        visit->skip = 0;
+        answer = play(c, *scene, view);
+    } while (answer < 0 && *scene == NARRATIVE_SAILOR);
     if (answer < 0) return LONDON_NONE;
     // Birthday guests move in the same order as their greetings. Publish
     // the attendance draws and moves together only after the final page.
@@ -395,6 +403,8 @@ unsigned short chaptersNext(Campaign *c, unsigned short location)
 void chaptersEnding(Campaign *c)
 {
     if (!c || (c->ending != CAMPAIGN_PRISON && c->ending != CAMPAIGN_DEADLOCK)) return;
+    // Gludo's reply already includes prison and monastery.
+    if (c->ending == CAMPAIGN_PRISON && c->choices.sailor == 1) return;
     int starford = c->phase == CAMPAIGN_LAST_JOB;
     travelScene(starford ? STARFORD : LONDON_POLICE_OFFICE);
     const FollowupView view = {display, 0, 0};

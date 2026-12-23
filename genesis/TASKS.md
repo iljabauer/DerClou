@@ -88,7 +88,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   27,153 minutes on commitment or 443 on leaving organization, charged once.
   Test unfinished and empty plans, voluntary flight and no live undo at both
   the kiosk and a later job.
-- [ ] **C6 — Settle the kiosk from actual play (D9, D10).** Compare different
+- [x] **C6 — Settle the kiosk from actual play (D9, D10).** Compare different
   actors and tools, shares and police results. Continue with unsold cash
   and cigars, stop for the sailor choice and check actual history on restore.
 

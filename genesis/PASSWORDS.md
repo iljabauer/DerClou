@@ -70,6 +70,19 @@ occurred. Acceptance requires the kiosk, full knowledge, strike at least
 five and taxi stop 10. Only the refusal route can have monastery and
 ring dialogue. A sale can remove the gift car before organization.
 
+## After the kiosk
+
+The report shows the crew's unsold loot and Matt's share. The wallet
+changes when you accept an offer. After the call, save in the room to
+keep the sailor's question open. Returning to London through Holland
+Street triggers the question. Backtracking there repeats his approach
+without another room departure. Showing him the goods leads to prison.
+
+The password stores the actual scene counts, reply and unsold quantities.
+The dealer field records the last accepted cash or cigar sale after the
+kiosk and before the next burglary. A refusal leaves that field unchanged.
+After another job, cash from different sources shares an inventory slot.
+
 ## Format and tests
 
 `src/password.c` shares one field order for encoding and decoding. The

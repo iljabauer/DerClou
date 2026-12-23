@@ -16,6 +16,7 @@ from typing import NamedTuple
 import cartridge as gx
 from cartridge import check
 from crown import addresses, ram
+from information_ui import CampaignClock
 from longplay import Finale, console, taps, world_offset
 from lookout import hud
 from password_ui import Panel
@@ -23,52 +24,49 @@ from password_ui import Panel
 
 CASH, CIGARS = 9602, 9610
 DOOR, SAFE, TILL, BAG = 20032, 20036, 20039, 9701
-SHARE = 62  # Matt's post-learning share with Justin
 # From Victoria through Briggs and Justin, then straight home or via Mary.
 PUB_DRAWS, SHOP_DRAWS = 811, 1140
-# chaptersResume: burglary/search, then first job/Briggs call/sailor.
-# The call also advances 130 individual minutes, two resident draws each.
-RESIDENT_DRAWS = 2 * (2 + 3 + 130)
+# Synthetic four-seat Morris and three recruits from organize.c:fullCrew.
+FOUR = ('GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8'
+        'UFHA7LMF3WQU4YVS8APF')
+# At the hotel after Briggs's call, before answering the sailor or trading.
 STANDARD_PASSWORD = (
-    'GJAHVC6ABWFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQ7CAV6APAS'
-    'LKQACZTAY77VKZLAWFRLPWWGEVUKXPC3NUB35D3DBFKL7TWTKE6HSJ8'
+    'GJAEY8NDEFFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW5SGJAAAD6APASLKQAJ'
+    'JZ2VNGHTKW8CXSBM2SYCHSY6EUFWU3VX6VKZK6WFRLTCTG6UPMG4EDT7ML7TWTKE6HSY2'
 )
 SAFE_PASSWORD = (
-    'GJAGPWBWVRFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQXC4LAJSFJRS'
-    'BWCBKF2BFBUCZTAY6CUFWU3VX7VKZLAWFRLPBTE6UPML3EDT7KL7TWTKE6HSZQ'
+    'GJAHQZ53BEFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP7AGJAAAD8APASLKQAJKAEN'
+    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZA3LNPCBGSCJUFW67RN3PYRXBMUVQFGFXNYHXFM4KHB6WJ'
 )
 
 
 class Outcome(NamedTuple):
     cash: int       # face value carried out, before Maloya's quote
     cigars: int     # retained in London
-    matt: int       # police recognition
-    justin: int
-    gross: int
-    minute: int
-    kiosk_draws: int  # from organization through police and any accepted quote
-    opening_draws: int = SHOP_DRAWS
-
-    @property
-    def draws(self):
-        return self.opening_draws + self.kiosk_draws + RESIDENT_DRAWS
+    recognition: tuple  # track order
+    share: int
+    minute: int     # pending sailor decision
+    draws: int      # cumulative from Victoria
+    gross: int      # later sale of cash only
 
     @property
     def payout(self):
-        return self.gross * SHARE // 100
+        return self.gross * self.share // 100
 
 
 # Keep the desktop/kiosk.c takes separate from the seeded cartridge outcomes.
 OUTCOMES = {
-    'standard': Outcome(190,   0, 26, 15, 190, 954, 533),
-    'driver':   Outcome(190,   0,  0, 21, 155, 935, 377),
-    'register': Outcome(190,   0, 26,  0, 175, 933, 318),
-    'safe':     Outcome( 90, 100, 11, 20,  85, 941, 807),
-    'both':     Outcome(280, 100, 27, 10, 272, 938, 557),
-    'handoff':  Outcome(280, 100, 28, 17, 252, 947, 668),
-    'axe':      Outcome(190,   0,  7, 21, 163, 941, 898),
-    'cigars':   Outcome(  0, 100, 26, 13,   0, 939, 497),
-    'empty':    Outcome(  0,   0,  6,  0,   0, 843,  49, PUB_DRAWS),
+    'bag':      Outcome(190,   0, (27,  0), 62,  889, 1825,   0),  # show Gludo the cash
+    'standard': Outcome(190,   0, (26, 15), 62, 1335, 2020, 179),  # left organization once
+    'driver':   Outcome(190,   0, ( 0, 21), 61,  893, 1860, 168),
+    'register': Outcome(190,   0, (26,  0), 62,  888, 1802, 154),
+    'safe':     Outcome( 90, 100, (11, 20), 61,  901, 2291,  78),
+    'both':     Outcome(280, 100, (27, 10), 63,  890, 2041, 229),
+    'handoff':  Outcome(280, 100, (28, 17), 63,  921, 2157, 239),
+    'axe':      Outcome(190,   0, ( 7, 21), 61,  894, 2380, 155),
+    'cigars':   Outcome(  0, 100, (26, 13), 62,  907, 1983,   0),
+    'empty':    Outcome(  0,   0, ( 6,  0), 61,  800, 1203,   0),
+    'four':     Outcome(  0,   0, (0, 0, 0, 6), 1, 762, 968, 0),
 }
 
 
@@ -82,8 +80,16 @@ def rng_after(draws):
     return x
 
 
+def leave_organization(game, keys):
+    clock = CampaignClock(game)
+    taps(game, keys)
+    clock.advance(443)
+    clock.verify(game, 'leaving organization once')
+    return bytes(clock.data)
+
+
 class Kiosk(Finale):
-    """Check a fresh two-person plan at the car."""
+    """Check a fresh crew plan at the car."""
 
     def __init__(self, game, world, glyphs):
         self.game = game
@@ -143,23 +149,56 @@ class Kiosk(Finale):
         self.route('A', tick + 18)
         self.action(8, 9, target, slot=slot)
 
-    def escape(self, tick, positions, *, loot=190):
-        self.replay(tick, 0, 0, positions)
-        self.text(1, 0, 'KIOSK / ERGEBNIS')
-        self.text(2, 2, 'Mit der Beute entkommen!' if loot else 'Ohne Beute entkommen.')
-        self.text(23, 3, str(tick // 3))
-        self.text(23, 4, str(loot))
-        self.text(4, 6, 'Weiter')
+    def escape(self, tick, positions, *, loot=190, live_pins=False):
+        game = self.game
+        clock = CampaignClock(game)
+        game.tap('start', 'start', wait=16)
+        self.text(1, 4, 'Planung: 18 Tage, 20 Std., 33 Min.')
+        clock.verify(game, 'review before commitment')
+        game.tap('a', wait=12)
+        clock.advance(27153)
+        clock.verify(game, 'committed once')
+        if live_pins:
+            game.tap('b', wait=game.hz * 5 // 6 - 16)  # cannot undo live playback
+            self.text(1, 0, 'EINBRUCH')
+            self.pins((48, 174))
+        for _ in range(60):
+            game.frames(16, 'c')
+            if self.ticks() >= tick:
+                break
+        game.frames(80)
+        self.expect(tick)
+        flags, calls, _, _, status = struct.unpack_from('=5H', game.ram, self.clock + 8)
+        check((flags, calls, status & 255) == (0, 0, 1), f'escape at {tick}: {flags}, {calls}, {status}')
+        for slot, expected in enumerate(positions):
+            xy = struct.unpack_from('>2H', self.actor(slot), 28)
+            check(xy == expected, f'at {tick}: actor {slot}, expected {expected}, got {xy}')
+        data = gx.campaign(game)
+        check(data[862:866] == bytes([1, 0, 0, 0]) and sum(struct.unpack_from('>49I', data, 524)) == loot,
+              f'escape at {tick}: failed inquiry or missing £{loot}')
 
 
-def police(game, panel, case, matt, justin):
-    taps(game, 'A')
+def police(game, panel, case):
+    outcome = OUTCOMES[case]
+    four = case == 'four'
+    names = ('Matt Stuvysunt', 'Frank Maloya', 'Justin White', 'Richard Doil') if four else (
+        'Matt Stuvysunt', 'Justin White')
+    top, step = (156, 8) if four else (158, 10)
     panel.capture(game, f'{case} police report')
-    for y, name, recognition in ((168, 'Matt Stuvysunt', matt), (178, 'Justin White', justin)):
-        panel.text(58, y, name, panel.paper, 6)
-        panel.text(220, y, f'{recognition:<3}', panel.gold, 6)
-    panel.text(220, 188, '90 ', panel.gold, 6)  # Fiat strike
-    panel.text(214, 198, str(SHARE), panel.gold, 6)
+    panel.text(158, 145, f'Zeit (s) {game.ticks() // 3}', panel.gold, 6)
+    panel.text(46, top, 'Beute ($), unverkauft', panel.paper, 6)
+    panel.text(202, top, f'{outcome.cash + outcome.cigars:<3}', panel.gold, 6)
+    panel.text(202, top + step, f'{outcome.share:<3}', panel.gold, 6)
+    panel.text(202, top + 2*step, '90 ', panel.gold, 6)  # car strike
+    for i, name in enumerate(names):
+        y = top + (3+i)*step
+        panel.text(46, y, name, panel.paper, 6)
+        panel.text(202, y, f'{outcome.recognition[i]:<3}', panel.gold, 6)
+    data = gx.campaign(game)
+    check(data[861] == outcome.share and data[886:890] == rng_after(outcome.draws - 334).to_bytes(4, 'big'),
+          f'{case}: police share or RNG')
+    taps(game, 'ASS')  # dismiss Fahndung, skip chapter and Briggs's call
+    check(struct.unpack_from('>H', data, 724)[0] + 167 == outcome.minute, f'{case}: inquiry clock')
 
 
 def bag_recovery(game, title, world, glyphs):
@@ -208,8 +247,9 @@ def bag_recovery(game, title, world, glyphs):
     plan.escape(256, [(44, 174), (64, 174)])
     plan.totals(0, 132, 3, 120)
     plan.totals(1, 0, 0, 0)
-    police(game, Panel(title), 'bag recovery', 27, 0)
-    taps(game, 'S')
+    police(game, Panel(title), 'bag')
+    checkpoint(game, 'bag')
+    taps(game, 'DAAS')  # leave for Holland Street and skip to the sailor question
     reply = game.screen()[-80*320*game.pixel_size:]
     taps(game, 'D')
     check(not game.screen().endswith(reply), 'Start skipped the sailor decision')
@@ -296,53 +336,69 @@ def justin_tools(game, world, glyphs, *, reopen=False, preview=None):
 def tools(game, title, world, glyphs):
     plan = justin_tools(game, world, glyphs, preview=Panel(title))
     plan.route('CA', 0)  # Matt's track is still empty
-    taps(game, 'B')
-    data = gx.arrival(game, 915, 0x333bf6e3, money=5)
+    leave_organization(game, 'B')
+    data = gx.campaign(game)
     check(struct.unpack_from('>2I', data, 270) == (0x100020d, 1 << 14), 'lost tools or Fiat on cancel')
     gx.password(game)
     taps(game, 'A2S')
     plan.expect(0)
     plan.route('CA', 193)  # Justin's work survived B on Matt's empty track
     plan.action(5, 45, TILL, 9503, slot=1)
-    taps(game, 'CYA')  # explicitly discard before the next campaign
-    gx.same_campaign(data, gx.campaign(game), 'discard after tool preview')
+    gx.same_campaign(data, gx.campaign(game), 'resume after tool preview')
+    leave_organization(game, 'CYA')  # explicitly discard before the next campaign
     taps(game, 'B')
     check(game.screen() == title, 'hotel did not return to title after cancelling')
     print(f'{game.hz} Hz: Mary and Marc previews, Justin used axe and hammer, cancelled to hotel OK', flush=True)
 
 
-def checkpoint(game, case):
+def checkpoint(game, case, *, home=False):
     data = gx.campaign(game)
-    crowbar = case not in ('driver', 'axe', 'empty')
     outcome = OUTCOMES[case]
+    four = case == 'four'
+    no_tools = case in ('empty', 'four')
+    sold = home and outcome.cash
     # Campaign.shop.owned follows 131 two-byte history entries and stock.
     tools, cars = struct.unpack_from('>2I', data, 262 + 8)
-    bought = () if case == 'empty' else (9510,) if crowbar else (9504, 9503)
+    bought = () if no_tools else (9504, 9503) if case in ('driver', 'axe') else (9510,)
     expected = sum(1 << (tool - 9501) for tool in (9501, 9525, *bought))  # hand, foot, purchases
     check(tools == expected, f'expected tools {expected:#x}, got {tools:#x}')
-    check(cars == 1 << 14, f'{case}: expected Briggs’s Fiat, got car mask {cars:#x}')
+    check(cars == 1 << (16 if four else 14), f'{case}: wrong car mask {cars:#x}')
+    for person in ((9814, 9840, 9845) if four else (9840,)):
+        check(data[281+4*(person-9801)] == 7, f'{case}: crew member {person} not released')
     check(data[730:732] == bytes([0, 1]) and data[862:866] == bytes([1, 1, 0, 0]),
           'expected completed kiosk and first London milestone')
     money, gross, payout = struct.unpack_from('>III', data, 512)
     share = data[861]
     clock = struct.unpack_from('>IH', data, 720)
-    inventory = {9600 + i: value for i, value in enumerate(struct.unpack_from('>49I', data, 524)) if value}
-    check(inventory == ({CIGARS: outcome.cigars} if outcome.cigars else {}), f'{case}: London loot {inventory}')
-    check((gross, share, payout) == (outcome.gross, SHARE, outcome.payout),
-          f'{case}: £{outcome.cash} cash, Maloya sale £{gross} at {share}% paid £{payout}')
-    check(clock == (712897, outcome.minute), f'{case}: expected minute {outcome.minute}, got {clock}')
-    rng, = struct.unpack_from('>I', data, 886)
-    check(rng == rng_after(outcome.draws), f'{case}: expected {outcome.draws} draws, got RNG {rng:#x}')
-    cost = 0 if case == 'empty' else 6 if crowbar else 5 + 2
+    inventory = struct.unpack_from('>49I', data, 524)
+    cash = 0 if sold else outcome.cash
+    check((inventory[2], inventory[10], sum(inventory)) == (cash, outcome.cigars, cash + outcome.cigars),
+          f'{case}: London loot {inventory}')
+    check(share == outcome.share and (gross, payout) == ((outcome.gross, outcome.payout) if sold else (0, 0)),
+          f'{case}: £{gross} at {share}% paid £{payout}')
+    cost = 0 if no_tools else 6 if bought == (9510,) else 5 + 2
     check(money == 18 - cost + payout, f'£18 less £{cost} plus £{payout} left £{money}')
-    if outcome.cash:
-        gx.kiosk_history(data)
-    else:
-        counts = struct.unpack_from('>131H', data)
-        expected = (5, 0, 0) if case == 'empty' else (6, 2, 1)
-        check((counts[53], counts[6], counts[55]) == expected, f'{case}: Holland, taxi or free ride history')
-        check(data[873:885] == bytes([1, 2, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0]),
-              f'{case}: unexpected choices or dealer without a cash sale')
+    day, minute, draws = 712897, outcome.minute, outcome.draws
+    if home:
+        # Walk home directly or via Maloya. The late draft resumes after closing.
+        minute += 81 if sold else 48
+        draws += 284 + bool(outcome.cigars) if sold else 173
+        if case == 'standard':
+            day += 1
+            minute += 11 * 60 - 1440
+            draws += 22
+    check(clock == (day, minute), f'{case}: expected minute {minute}, got {clock}')
+    rng, = struct.unpack_from('>I', data, 886)
+    check(rng == rng_after(draws), f'{case}: expected {draws} draws, got RNG {rng:#x}')
+    counts = struct.unpack_from('>131H', data)
+    holland = 3 if four else 5 if no_tools else 6
+    check((counts[53], counts[6], counts[55]) ==
+          (holland + home + bool(sold), 0 if no_tools else 2, int(not no_tools)),
+          f'{case}: Holland, taxi or free ride history')
+    check((counts[63:67], counts[49]) == ((0, 1, int(home), 1), int(bool(sold))),
+          f'{case}: police, first job, sailor, call or dealer history')
+    check(data[873:885] == bytes([1, 2, 0, 0, 2 if home else 0, 1, 0, 0, 0, 0, 0, int(bool(sold))]),
+          f'{case}: unexpected choices or dealer')
     return data
 
 
@@ -370,9 +426,9 @@ def adventure(game, title, world, glyphs):
     game.tap('start')
     plan.text(1, 0, 'VORSCHAU')
     plan.pins((44, 174))
-    game.tap('start', wait=game.hz * 5 // 6)
-    plan.text(1, 0, 'EINBRUCH')
-    plan.pins((48, 174))  # Matt moved two steps, Justin stayed put
+    taps(game, 'SB')  # decline commitment; B again returns to editing
+    plan.text(1, 0, 'VORSCHAU')
+    gx.same_campaign(before, gx.campaign(game), 'cancel commitment')
     plan.route('B', 149)  # return to editing the same track
     plan.action(6, 9, TILL, CASH)
     plan.route('B', 140)  # undo the TAKE
@@ -383,8 +439,8 @@ def adventure(game, title, world, glyphs):
     plan.text(20, 2, 'Justin White')
     plan.route('A', 0)
     plan.text(11, 0, 'Justin White')
-    taps(game, 'B')  # leave on Justin's empty track
-    gx.same_campaign(before, gx.campaign(game), 'cancel kiosk plan')
+    gx.same_campaign(before, gx.campaign(game), 'editing kiosk plan')
+    leave_organization(game, 'B')  # leave on Justin's empty track
     gx.password(game)
     taps(game, 'A2S')  # the hotel remembers Justin and the only car
     plan.expect(0)
@@ -403,12 +459,12 @@ def adventure(game, title, world, glyphs):
     plan.text(11, 0, 'Matt Stuvysunt')
     plan.text(8, 1, '190')
     plan.text(30, 1, 'Am Auto')
-    plan.escape(215, [(44, 174), (64, 174)])
+    plan.escape(215, [(44, 174), (64, 174)], live_pins=True)
     plan.totals(0, 130, 0, 84)
     plan.totals(1, 0, 214, 0)
     code, state = london(game, title, 'standard')
-    check(code == STANDARD_PASSWORD, f'unexpected Justin/Maloya password: {code}')
-    print(f'{game.hz} Hz: pins, undo, cancel, Justin WAIT 214, escape at 215, police and sale OK', flush=True)
+    check(code == STANDARD_PASSWORD, f'unexpected Justin password: {code}')
+    print(f'{game.hz} Hz: pins, undo, cancel, Justin WAIT 214, escape at 215 and police OK', flush=True)
     return code, state
 
 
@@ -438,44 +494,45 @@ def open_safe(game, world, glyphs, *, justin=False, prepared=False):
 
 def london(game, title, case):
     outcome = OUTCOMES[case]
-    panel = Panel(title)
-    police(game, panel, case, outcome.matt, outcome.justin)
-    taps(game, 'SDA2')  # skip the call and choose the second sailor answer
-    if outcome.cash:
-        if case == 'register':
-            # Preview another dealer and return. The quote and final draw
-            # count must still match a direct sale to Maloya.
-            offer = game.screen()[-320*80*game.pixel_size:]
-            taps(game, 'D')
-            check(not game.screen().endswith(offer), 'dealer selection did not change')
-            taps(game, 'U')
-            check(game.screen().endswith(offer), 'preview changed the Maloya quote')
-        panel.capture(game, f'{case} offer')
-        for y, value in ((184, outcome.cash), (193, outcome.gross), (202, outcome.payout)):
-            amount = f'${value}'
-            panel.text(256 - 6 * len(amount), y, amount, panel.gold if y == 202 else panel.paper, 6)
-        panel.text(154, 202, f'{SHARE}%', panel.gold, 6)
-        taps(game, 'A')  # Maloya buys only the cash
-        panel.capture(game, f'{case} settlement')
-        for y, value in ((172, outcome.gross), (184, outcome.gross - outcome.payout), (196, outcome.payout)):
-            amount = f'${value}'
-            panel.text(256 - 6 * len(amount), y, amount, panel.gold if y == 196 else panel.paper, 6)
-        taps(game, 'A')
-    panel.capture(game, f'{case} hotel summary')
-    if not outcome.cigars:
-        panel.text(142, 172, '0', panel.gold, 6)
-    else:
-        panel.text(142, 168, '100', panel.gold, 6)
-        panel.text(46, 178, 'Zigarren: beim Hehler in London', panel.paper, 6)
-    taps(game, 'S')  # hotel summary → London, including both no-cash exits
+    police(game, Panel(title), case)
     state = checkpoint(game, case)
     code = gx.password(game)
     taps(game, 'B')
     check(game.screen() == title, f'{case}: hotel did not return to title')
-    print(f'{game.hz} Hz: {case} police {outcome.matt}/{outcome.justin}, £{outcome.gross} gross, '
-          f'{SHARE}% paid £{outcome.payout}, hotel {outcome.minute // 60}:{outcome.minute % 60:02}, '
+    print(f'{game.hz} Hz: {case} police {outcome.recognition}, £{outcome.cash}/£{outcome.cigars} unsold, '
+          f'{outcome.share}%, hotel {outcome.minute // 60}:{outcome.minute % 60:02}, '
           f'{outcome.draws} draws OK', flush=True)
     return code, state
+
+
+def visit(game, title, case):
+    outcome = OUTCOMES[case]
+    taps(game, 'DAASDAA')  # leave room, fast forward and deny knowing the sailor
+    check(gx.campaign(game)[877] == 2, f'{case}: missing denial')
+    if outcome.cash:
+        if case == 'standard':
+            taps(game, 'C11')  # wait on Holland Street until Maloya opens
+        taps(game, 'D3ADADA')  # Maloya → Handel → request offers
+        panel = Panel(title)
+        panel.capture(game, f'{case} cash offer')
+        for i, text in enumerate(('Sie haben Geld', f'im Wert von {outcome.cash} Pfund.',
+                                  f'Ich biete Ihnen {outcome.gross} Pfund.', f'Matt: ${outcome.payout}')):
+            panel.text(80, 160 + 11*i, text, panel.paper, 6)
+        before = gx.campaign(game)
+        taps(game, 'A')
+        if case == 'register':
+            reply = game.screen()[-320*80*game.pixel_size:]
+            taps(game, 'D')
+            check(not game.screen().endswith(reply), 'missing refusal choice')
+            taps(game, 'U')
+            check(game.screen().endswith(reply), 'cannot reselect acceptance')
+        gx.same_campaign(before, gx.campaign(game), 'unconfirmed sale')
+        taps(game, 'A')
+        if outcome.cigars:
+            taps(game, 'ADA')  # keep every cigar
+        taps(game, 'BUA')
+    taps(game, 'AAB')  # home via reception
+    return checkpoint(game, case, home=True)
 
 
 def review(plan):
@@ -549,7 +606,6 @@ def safe_only_job(game, title, world, glyphs):
     plan.take(144, SAFE, CASH, 190, slot=1)
     plan.route('D7D37L13', 201)
     plan.escape(202, [(44, 174), (64, 174)])
-    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
     plan.totals(0, 0, 180, 0)
     plan.totals(1, 114, 0, 87)
     return london(game, title, 'safe')
@@ -593,7 +649,6 @@ def both_job(game, title, world, glyphs, *, prepared=False):
     plan.route('CA', 0)
     plan.wait(180)
     plan.escape(271, [(44, 174), (64, 174)], loot=380)
-    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
     plan.totals(0, 144, 0, 126)
     plan.totals(1, 0, 180, 0)
     code, state = london(game, title, 'both')
@@ -624,7 +679,6 @@ def handoff_job(game, title, world, glyphs):
     plan.take(244, BAG, CASH, 380, slot=1)
     plan.route('D33L13', 290)
     plan.escape(298, [(44, 174), (64, 174)], loot=380)
-    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
     plan.totals(0, 144, 0, 153)
     plan.totals(1, 92, 189, 9)
     return london(game, title, 'handoff')
@@ -661,7 +715,6 @@ def cigars_job(game, title, world, glyphs):
     plan.route('CA', 0)
     plan.wait(180)
     plan.escape(213, [(44, 174), (64, 174)], loot=100)
-    plan.text(2, 5, 'Davon Zigarren im Wert von $100')
     plan.totals(0, 134, 0, 78)
     plan.totals(1, 0, 180, 0)
     return london(game, title, 'cigars')
@@ -686,7 +739,7 @@ def empty_job(game, title, world, glyphs):
 def four_tracks(game, title, world, glyphs):
     # Synthetic pre-job password from fullCrew() in tests/organize.c.
     # A four-seat Morris and three recruits; Justin drives from slot 2.
-    gx.enter(game, 'GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8UFHA7LMF3WQU4YVS8APF')
+    gx.enter(game, FOUR)
     taps(game, 'A2DADADAADAAS')
     plan = Kiosk(game, world, glyphs)
     names = ('Matt Stuvysunt', 'Frank Maloya', 'Justin White', 'Richard Doil')
@@ -699,27 +752,20 @@ def four_tracks(game, title, world, glyphs):
     plan.escape(4, [(44, 174), (64, 174), (84, 174), (104, 174)], loot=0)
     for slot in range(4):
         plan.totals(slot, 0, 3 if slot == 3 else 0, 0)
-    taps(game, 'A')
-    panel = Panel(title)
-    panel.capture(game, 'four-person report')
-    for i, who in enumerate(names):
-        panel.text(58, 164 + i * 8, who, panel.paper, 6)
-    taps(game, 'SDA2S')
-    data = gx.campaign(game)
-    check(data[862] == 1, 'four-person escape did not reach London')
-    code = gx.password(game)
-    taps(game, 'B')
-    check(game.screen() == title, 'four-person escape did not return to title')
-    return code, data
+    return london(game, title, 'four')
 
 
-def restore(core, rom, symbols, hz, code, case):
+def restore(core, rom, symbols, hz, code, case, home):
     with console(core, rom, symbols, hz) as (game, title):
         gx.enter(game, code)  # also read the hotel password back through the UI
-        state = gx.campaign(game) if case == 'four' else checkpoint(game, case)
+        state = checkpoint(game, case, home=home)
+        onward = None
+        if not home:
+            after = visit(game, title, case)
+            onward = gx.password(game), after
         taps(game, 'B')
         check(game.screen() == title, 'restored hotel did not return to title')
-        return state
+        return state, onward
 
 
 def hud_font(rom, symbols):
@@ -751,11 +797,18 @@ def run(core, rom, symbols, hz, review_only=False):
             'four': four_tracks(game, title, world, glyphs),
         }
     for case, (code, before) in saves.items():
-        with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-            after = pool.submit(restore, core, rom, symbols, hz, code, case).result()
-        gx.same_campaign(before, after, f'{case} cold restore')
-        print(f'{hz} Hz: {case} cold restore {code} ({len(code)} characters), '
-              'tools, loot, wallet, share, clock, history, choices and RNG OK', flush=True)
+        for home in (False, True):
+            with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
+                after, onward = pool.submit(restore, core, rom, symbols, hz, code, case, home).result()
+            gx.same_campaign(before, after, f'{case} cold restore')
+            day, minute = struct.unpack_from('>IH', after, 720)
+            wallet, gross, net = struct.unpack_from('>III', after, 512)
+            stage = 'home' if home else 'pending'
+            print(f'{hz} Hz: {case} {stage} cold restore {code} ({len(code)} characters), '
+                  f'{day} {minute // 60}:{minute % 60:02}, £{gross} gross, £{net} net, '
+                  f'£{wallet} wallet, RNG {after[886:890].hex()} OK', flush=True)
+            if onward:
+                code, before = onward
 
 
 if __name__ == '__main__':
@@ -765,6 +818,6 @@ if __name__ == '__main__':
     parser.add_argument('--rom', type=Path, default=gx.ROM)
     parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
     parser.add_argument('--review-only', action='store_true',
-                        help='check the two-track timeline through escape, before police and sale')
+                        help='check the two-track timeline through escape and stop at Fahndung')
     args = parser.parse_args()
     run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz, args.review_only)

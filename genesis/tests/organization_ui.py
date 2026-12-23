@@ -6,6 +6,7 @@ import struct
 
 import cartridge as gx
 from crown import addresses, ram
+from information_ui import CampaignClock, Panel
 from longplay import console, taps
 from lookout import hud
 
@@ -74,30 +75,57 @@ def leave_planner(game, glyphs):
     taps(game, 'B')  # leave on Frank's empty track
 
 
-def organize(name, game, rows, before, glyphs):
-    # Check blocked entry, rejected offers and cancellation on the restored
-    # campaign. Confirming a driver is the only change before playing.
+def check_mission(game, car, driver):
+    # 68000 Mission: 44-byte plan, eight tracks, four people, car, crew.
+    address, = addresses(gx.SYMBOLS, 'mission')
+    m = ram(game, address & 65535, 374)
+    data = gx.campaign(game)
+    gx.check(struct.unpack_from('>I', m)[0] == 509000 and m[12:15] == bytes([2, 0, 0])
+             and m[372] == 1, 'expected a prepared two-person kiosk job')
+    gx.check(struct.unpack_from('>I5HBB', m, 348) == (509000, 9801, driver, 0, 0, driver, car, 0),
+             'selected crew, driver or car')
+    gx.check(m[4:8] == data[270:274] and m[40:44] == data[886:890], 'live tools or RNG')
+    start = 947 + 5 * (car - 1)
+    gx.check(m[342:346] + m[338:339] == data[start:start+5] and m[346] == 2,
+             'getaway car condition, paint or seats')
+    for slot, person in enumerate((9801, driver)):
+        gx.check(struct.unpack_from('>I', m, 44 + 20*slot)[0] == person and
+                 m[204 + 30*slot + 15] == data[280 + 4*(person-9801)], 'track or sympathy')
+
+
+def organize(name, game, rows, before, glyphs, title):
+    # No car blocks entry. All exits from an entered organization cost one
+    # AddVTime, including leaving the crew menu without an eligible driver.
+    clock = CampaignClock(game)
     inputs = {'sold': 'AA', 'shop': 'A2ABDAAB', 'trade': 'A2B'}
     taps(game, inputs.get(name, 'A2SABSB'))
-    gx.same_campaign(before, gx.campaign(game), f'{name}: cancelled organization')
+    charges = [r for r in rows if r[:2] == [name, 'charge']]
+    if name != 'sold':
+        clock.advance(443)
+        gx.check((clock.day, clock.minute, clock.rng) ==
+                 (int(charges[0][5]), int(charges[0][6]), int(charges[0][9], 16)),
+                 f'{name}: SDL exit time/RNG')
+    else:
+        gx.check(not charges, 'sold: SDL unexpectedly charged for failed entry')
+    clock.verify(game, f'{name}: cancelled organization')
     if name not in ('shop', 'trade'):
-        return
+        return gx.password(game), bytes(clock.data), None
     org = next(r[2:] for r in rows if r[:2] == [name, 'org'] and r[4] == '5')
     car, driver, share = map(int, (org[4], org[5], org[8]))
-    taps(game, 'A2DAAS')
-    expected = bytearray(before)
-    expected[281 + 4*(driver-9801)] |= 16  # MARKET_CREW
-    gx.same_campaign(expected, gx.campaign(game), f'{name}: selected Frank')
-    # The temporary kiosk GameState should use the actual car condition,
-    # driver's share agreement and tools that the agency just confirmed.
-    address, = addresses(gx.SYMBOLS, 'game')
-    state = ram(game, address & 65535, 42)
-    gx.check((state[26], state[24]) == (car, before[947+5*(car-1)]), f'{name}: getaway car')
-    gx.check(struct.unpack_from('>HB', state, 38) == (driver, share), f'{name}: driver/share')
-    gx.check(state[30:38] == before[270:278], f'{name}: equipment')
+    taps(game, 'A2DAA')
+    panel = Panel(title)
+    panel.capture(game, f'{name}: agency share')
+    panel.text(160, 193, 'Matt', panel.paper, 6)
+    panel.text(250, 193, f'{share}%', panel.gold, 6)
+    clock.verify(game, f'{name}: unconfirmed selection')
+    taps(game, 'S')
+    clock.data[281 + 4*(driver-9801)] |= 16  # MARKET_CREW
+    clock.verify(game, f'{name}: selected Frank')
+    check_mission(game, car, driver)
     leave_planner(game, glyphs)
-    gx.same_campaign(expected, gx.campaign(game), f'{name}: leaving editor')
-    return gx.password(game), expected
+    clock.advance(443)
+    clock.verify(game, f'{name}: leaving editor')
+    return gx.password(game), bytes(clock.data), (car, driver)
 
 
 def run(hz):
@@ -120,18 +148,28 @@ def run(hz):
             gx.same_campaign(before, gx.campaign(game), f'{name}: cold resume')
             gx.check(code == gx.password(game), f'{name}: unstable password')
             print(f'{hz} Hz: {name} matched SDL and restored {len(code)} characters: {code}', flush=True)
-            selected = organize(name, game, rows, before, glyphs)
+            saved, expected, crew = organize(name, game, rows, before, glyphs, title)
+            gx.check((saved == code) == (name == 'sold'), f'{name}: exit password')
             taps(game, 'B')
             gx.check(game.screen() == title, f'{name}: did not return through hotel')
-        if selected:
-            code, before = selected
-            with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
-                gx.enter(game, code)
-                gx.same_campaign(before, gx.campaign(game), f'{name}: crew on restore')
+        with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+            gx.enter(game, saved)
+            gx.same_campaign(expected, gx.campaign(game), f'{name}: cold exit restore')
+            if crew:
+                clock = CampaignClock(game)
                 taps(game, 'A2S')
+                check_mission(game, *crew)
+                clock.verify(game, f'{name}: crew recall')
                 leave_planner(game, glyphs)
-                gx.check(code == gx.password(game), f'{name}: reusing the crew changed the save')
-                print(f'{hz} Hz: {name} reopened with Frank: {code}', flush=True)
+                clock.advance(443)
+                clock.verify(game, f'{name}: leaving recalled crew')
+                recalled = gx.password(game)
+                gx.check(recalled != saved, f'{name}: missing recall charge')
+                taps(game, 'B')
+                gx.check(game.screen() == title, f'{name}: title after recall')
+                gx.enter(game, recalled)
+                clock.verify(game, f'{name}: restored recall charge')
+                print(f'{hz} Hz: {name} reopened with Frank: {recalled}', flush=True)
 
 
 if __name__ == '__main__':

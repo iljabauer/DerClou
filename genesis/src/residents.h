@@ -16,6 +16,7 @@ unsigned residentsHere(const Campaign *c, unsigned location, uint16_t *out, unsi
 // Returns 0 and changes nothing for an unsupported person/location pair.
 int residentsPlace(Campaign *c, uint16_t person, unsigned location);
 void residentsAdvance(Campaign *c); // once after campaignAdvance updates the clock
+void residentsMove(Campaign *c, const uint8_t offsets[2]); // pre-drawn offsets from Matt
 
 // tcPersonIsHere before each standard action menu, including after stopping
 // a wait. Returns the current count. Do not call between consecutive hours.

@@ -278,21 +278,19 @@ class Profiler(cart.Console):
         plan.text(30, 1, 'Am Auto')
         self.finish('record')
 
-        # cartridge.playback checks all ten action ends. Its return value
-        # excludes the Start press and the final wait for the result panel.
+        # Check all ten action ends. Measure after the A confirmation edge;
+        # exclude both Start presses and the wait for Fahndung.
         elapsed = cart.playback(self, route)
-        self.finish('enter PLAY', keep=elapsed + cart.RESULT_FRAMES)
+        self.finish('review + commit', keep=elapsed + cart.RESULT_FRAMES)
         self.finish('replay', keep=cart.RESULT_FRAMES)
-        check(self.hud_text(0, 1, 16) == 'KIOSK / ERGEBNIS' and self.hud_text(4, 23, 3) == '190',
-              'expected £190 on the kiosk result screen')
         plan.totals(0, 130, 0, 84)
         plan.totals(1, 0, 0, 0)
-        self.finish('result')
-        self.tap('a', wait=45)
-        check(self.screen() != title, 'kiosk result skipped the police report')
-        self.tap('b', wait=45)
-        check(self.screen() == title, 'police did not return to title')
-        self.finish('return')
+        self.finish('settlement')
+        # Read the rendered inquiry, then check the unsold loot and history
+        # at the hotel after Briggs's call, before answering the sailor.
+        pending, _ = kiosk_ui.london(self, title, 'register')
+        check(pending == cart.PENDING, 'normal playback changed the pre-sailor password')
+        self.finish('report -> hotel')
         # Include both tracks, the safe and police settlement in the samples.
         kiosk_code, _ = kiosk_ui.both_job(self, title, world, glyphs)
         self.finish('Kiosk safe')

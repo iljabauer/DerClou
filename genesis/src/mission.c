@@ -127,7 +127,7 @@ static int retain(Mission *m, Campaign *c, const Job *j)
     return keptDocument;
 }
 
-static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceReport *r)
+static int resolve(const Mission *m, Campaign *c, Job *j, PoliceReport *r)
 {
     const CampaignBuilding *b = campaignBuilding(c, m->crew.building);
     uint32_t year = c->day / 365;
@@ -135,7 +135,7 @@ static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceRepo
     PoliceJob police = {.crew = &j->crew, .building = j->building, .car = &m->car,
                         .startArea = j->start->id, .driver = -1, .carId = m->crew.car,
                         .carAge = age > 255 ? 255 : (uint8_t)age, .buildingStrike = b->strike,
-                        .jobOffers = c->contacts.jobOffers, .profidisk = 1,
+                        .jobOffers = c->contacts.jobOffers, .profidisk = 1, .moveResidents = 1,
                         .gloves = marketHas(&c->shop.owned, 9506), .mask = marketHas(&c->shop.owned, 9508)};
     for (unsigned i = 0; i < m->plan.burglars; ++i)
     {
@@ -145,7 +145,17 @@ static int resolve(const Mission *m, const Campaign *c, const Job *j, PoliceRepo
         if (m->crew.people[i] == m->crew.driver && p->ability[0]) police.driver = p->ability[0];
     }
     police.teamMood = j->lookout.mood;
-    return campaignForced(c) ? policeEscape(r, &police) : policeResolve(r, &police);
+    int escape = policeEscape(r, &police);
+    if (escape == POLICE_INVALID || campaignForced(c)) return escape;
+    // PlayStory completes the room after plPlayer (including the chase)
+    // and before tcInitFahndung. The two resident draws belong here.
+    const NarrativeScene *room = narrativeLocation(LONDON_ROOM);
+    c->rng = j->plan.rng;
+    narrativeRecord(&c->history, room->id);
+    campaignAdvance(c, room->minutes);
+    j->plan.rng = c->rng;
+    if (escape == POLICE_ESCAPED) policeInvestigate(r, &police);
+    return escape;
 }
 
 static int matches(const Mission *m, const Campaign *c, const Job *j)
@@ -176,7 +186,7 @@ void missionLeave(Campaign *c)
     if (c->phase == CAMPAIGN_LONDON) campaignAdvance(c, 443);
 }
 
-uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
+uint8_t missionFinish(Mission *m, Campaign *c, Job *j, PoliceReport *r)
 {
     if (!r || !matches(m, c, j) || (m->ready != MISSION_LIVE && !campaignForced(c)) ||
         (j->crew.result != CREW_FINISHED && j->crew.result != CREW_CAUGHT)) return LONDON_NONE;
@@ -206,7 +216,14 @@ uint8_t missionFinish(Mission *m, Campaign *c, const Job *j, PoliceReport *r)
     for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
         c->contacts.people[i].flags &= (uint8_t)~MARKET_CREW;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
-        c->contacts.people[m->crew.people[i] - MARKET_MATT].flags |= MARKET_CREW;
+    {
+        MarketContact *contact = &c->contacts.people[m->crew.people[i] - MARKET_MATT];
+        contact->flags |= MARKET_CREW;
+        // C2 stores aggregate capability only. D3's campaignLearn replaces
+        // this first-job adapter with persistent individual abilities.
+        if (escape == POLICE_ESCAPED && !c->burglaries)
+            contact->capability = marketTrain(&m->people[i], &j->practice[i]);
+    }
     uint8_t states[MARKET_CARS];
     for (unsigned i = 0; i < MARKET_CARS; ++i) states[i] = c->cars[i].state;
     return campaignFinish(c, id, m->crew.car, m->crew.driver, r, states);

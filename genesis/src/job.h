@@ -51,6 +51,7 @@ typedef struct
     Lookout lookout;
     uint8_t warnings; // bit per burglar on the most recent tick
     CrewFatigue fatigue;
+    MarketPractice practice[CREW_BURGLARS];
     uint8_t motion; // last tick's walking actors; retained for emergency flight
 } Job;
 

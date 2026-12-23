@@ -24,15 +24,19 @@ typedef struct
     uint8_t spots[CREW_BURGLARS];      // Search.SpotTouchCount
     int16_t driver; // Ability_Autos (0..255, -1 for no relation)
     uint8_t carId, carAge, buildingStrike, teamMood, jobOffers;
-    uint8_t gloves, mask, profidisk;
+    uint8_t gloves, mask, profidisk, moveResidents;
 } PoliceJob;
 
 typedef struct
 {
     // Raw components can exceed 255 (especially on spotlight contact).
     uint32_t trail[POLICE_TRAILS];
-    uint8_t knownToPolice, status, confessed, panic, known;
+    uint8_t knownToPolice, status, confessed, panic, known, hours, previous;
 } PoliceEvidence;
+
+// At most 27 delays between sheets, six hours per suspect, four per car.
+enum { POLICE_CLOCKS = CREW_BURGLARS * (POLICE_TRAILS + 6) - 1 + 4 };
+typedef struct { uint8_t minutes, moves[2]; } PoliceClock;
 
 typedef struct
 {
@@ -40,6 +44,9 @@ typedef struct
     uint32_t headStart;         // metres, 0 if no car sequence
     uint16_t flags, speed, policeSpeed, minutes, traitor;
     uint8_t escape, caught, carFound, carStrike;
+    uint8_t pursuit, carHours, protectedCar, effectiveStrike, oldStrike;
+    uint8_t timed, clocks;
+    PoliceClock clock[POLICE_CLOCKS]; // replay these draws without charging the RNG twice
     PoliceEvidence people[CREW_BURGLARS];
 } PoliceReport;
 
@@ -50,6 +57,8 @@ typedef struct
 int policeResolve(PoliceReport *report, const PoliceJob *job);
 // Tower and Starford story handlers stop before the investigation.
 int policeEscape(PoliceReport *report, const PoliceJob *job);
+// Only after a successful policeEscape and the originating room's Done.
+void policeInvestigate(PoliceReport *report, const PoliceJob *job);
 
 // After atCar + cash on the quiet solo kiosk route, pass replay.actor.ticks
 // including the terminal tick. Uses the Phase 2 loadout and SDL random trace.

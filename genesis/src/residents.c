@@ -98,14 +98,21 @@ int residentsPlace(Campaign *c, uint16_t person, unsigned location)
 
 void residentsAdvance(Campaign *c)
 {
+    uint8_t moves[2];
+    for (unsigned i = 0; i < 2; ++i) moves[i] = 1 + gameDraw(&c->rng, MARKET_PEOPLE - 1);
+    residentsMove(c, moves);
+}
+
+void residentsMove(Campaign *c, const uint8_t offsets[2])
+{
     // gp_app.c: tcMovePersons(2, time) reuses the scaled time on the
     // second iteration only if the first draw found a roaming person
     // with preferences. It does not reroll absent people or repeats.
     unsigned time = c->minute;
     for (unsigned draw = 0; draw < 2; ++draw)
     {
-        unsigned i = 1 + gameDraw(&c->rng, MARKET_PEOPLE - 1);
-        if (!campaignResident(c, MARKET_MATT + i) || !likes[i]) continue;
+        unsigned i = offsets[draw];
+        if (i >= MARKET_PEOPLE || !campaignResident(c, MARKET_MATT + i) || !likes[i]) continue;
         time = time * likes[i] / 1441;
         insert(c, firstPlace[i] + time);
     }

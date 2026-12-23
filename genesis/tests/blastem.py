@@ -36,11 +36,10 @@ from cartridge import check
 
 WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
-# Keep the older B6 street fixture separate from the live Victoria run.
+# Historical street fixture. The live route uses cart.PENDING
+# and cart.REGISTER, with a cold boot between the inquiry and the sale.
 KIOSK_PASSWORD = ('GJAHCH5HBRFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRC'
                   'BPY5VUSX3GKSE4EKBPNQL6TV4XGHRPVLTM2GSDKQGUK2RAYJ')
-VICTORIA_PASSWORD = ('GJAG5FMH5MFAKAANSDEBKATA4KTKUUPRAADKYUP4QCSLSUW46JAVQUT6KM25D6A'
-                     'PASLKQACZTAY62ZXLFAUCYSVGYG5BLQLJ6N4JVKQZ4ASPWJXPLZKE6HSP9')
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -150,20 +149,13 @@ def campaign(game, title, saved):
     cart.select_kiosk(game)
     route = cart.read_route()
     cart.record(game, route)
-    cart.fast_playback(game, route)
-    game.tap('a', wait=40)
-    check(game.screen() != title, 'skipped police')
-    if game.hz == 60:
-        game.tap(*(['a'] * 9), 'down', *(['a'] * 4), wait=40)
-    else:
-        game.tap('start', 'down', *(['a'] * 4), wait=40)
-    game.tap('start', wait=45)
-    cart.register_result(cart.campaign(game))
-    code = cart.password(game)
+    cart.cancel_review(game, route)
+    cart.fast_playback(game, route, release=True)
+    code = cart.register_pending(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
-    print(f'{game.hz} Hz: undo, commit, x32 £190 escape at tick 215, '
-          'Justin, Maloya £120 at 15:33 and title OK', flush=True)
+    print(f'{game.hz} Hz: undo, cancel review, x32 £190 escape at tick 215, '
+          'Justin released, sailor pending at 14:48 and title OK', flush=True)
     return code
 
 
@@ -181,6 +173,9 @@ def exercise(game, phase, saved, safe):
         return password_ui.fixture(game, title, phase)
     if phase == 'reenter':
         return cart.enter(game, saved, typo=True)
+    if phase == 'sale':
+        cart.enter(game, saved)
+        return cart.sell_register(game, title)
     if phase == 'safe':
         game.compact = True
         cart.enter(game, saved)
@@ -192,14 +187,15 @@ def exercise(game, phase, saved, safe):
         from phone_ui import rehire
         cart.enter(game, saved, typo=True)
         rehire(game)
-        code = cart.password(game)
+        cart.arrival(game, 973, 0x547aa54a, day=712897, money=107)
+        code = cart.checkpoint(game, cart.HIRED, 'Justin')
         game.tap('b', wait=45)
         check(game.screen() == title, 'phone did not return to title')
         return code
     if phase == 'survey':
         cart.enter(game, saved)
         cart.survey_emma(game)
-        return cart.password(game)
+        return cart.checkpoint(game, cart.SURVEYED, 'survey')
     if phase == 'restore':
         game.fast_steps = True
         return cart.second_job(game, saved, title, prepared=True)
@@ -233,14 +229,16 @@ def exercise(game, phase, saved, safe):
         game.compact = True
         cart.open_kiosk(game, backtrack=True)
         game.tap('b', wait=40)
-        code = cart.password(game)
+        cart.arrival(game, 1306, 0x10a75839, money=12)
+        code = cart.checkpoint(game, 'GAEJLQYB3FABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAWPAGGJAPASLK'
+                              'QACWTBM2SYEJN96CUCQSU5LL4L3ELKMUSUC8GEVDVVTKV2VU', 'cancel')
         game.tap('b', wait=40)
         check(game.screen() == title, 'leaving empty kiosk plan did not return through hotel')
         return code
     if phase == 'prepare':
         game.compact = True
         cart.prepare_kiosk(game)
-        return cart.password(game)
+        return cart.checkpoint(game, cart.PREPARED, 'prepared')
     game.tap('c', 'a', 'start', 'b', 'c', wait=30)
     check(game.screen() == title, 'invalid password / cancel')
     cart.pub(game, title, style)
@@ -323,11 +321,11 @@ def main():
         cold_restore(phase)
     prepared = cold_restore('prepare')
     cold_restore('safe', prepared)
-    kiosk = cold_restore('record', prepared)
-    check(kiosk == VICTORIA_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
+    pending = cold_restore('record', prepared)
+    kiosk = cold_restore('sale', pending)
     hired = cold_restore('recruit', kiosk)
     surveyed = cold_restore('survey', hired)
-    play('restore', surveyed)
+    cold_restore('restore', surveyed)
     for phase in ('wait', 'streets', 'observe', 'day'):
         cold_restore(phase, KIOSK_PASSWORD)
     for phase in ('watling', 'inside', 'info', 'shop', 'baker'):

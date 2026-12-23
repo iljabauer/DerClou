@@ -6,15 +6,18 @@ from unittest.mock import patch
 import cartridge as gx
 import longplay
 from cartridge import check
+from crown import addresses, ram
+from information_ui import CampaignClock, Panel
+from kiosk_ui import FOUR, leave_organization as leave
 from longplay import taps
 from profile_rom import HEAP_END, STACK, Profiler, layout
 
 # B8 Victoria -> Justin by phone -> two street visits to Tante Emma.
 EMMA = ('GJAGV6FBVKFAKAAPN2VAJAAAAAABMB6AALWAFAAAEAAAAACAAAACQFNHVFSDPRSC'
         'WYBKF2AS99BKM2S372FYTPBFXLFAE6TZTAFQ6PW34NY5MXLNPDXXA5KKVD4KHB6DV')
-# organize.c:fullCrew, synthetic four-seat Morris with two eligible drivers.
-FOUR = ('GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8'
-        'UFHA7LMF3WQU4YVS8APF')
+# Same recruits, exchanging the Morris for a two-seat Topolino or three-seat Fiat 634 N.
+TWO = 'GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44AC6AE5QC2TBV5S5F2E7JKPK8UFHA7LMF3WQU4YVS8A89'
+THREE = 'GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADUMSE5QC2TBV5S5F2E7JKPK8UFHA7LMF3WQU4YVS8A3K'
 
 
 def editor(game):
@@ -50,6 +53,123 @@ class Monitor(Profiler):
               f'queued DMA {dma} units / {entries} entries')
 
 
+def crew(game, roster, car):
+    # Mission.crew follows JobPlan, eight tracks, four people and MarketCar.
+    address, = addresses(gx.SYMBOLS, 'mission')
+    mission = ram(game, address & 65535, 374)
+    expected = (509000, *roster, *((0,) * (4-len(roster))), 9840, car, 0)
+    check(struct.unpack_from('>I5HBB', mission, 348) == expected and
+          mission[12] == mission[346] == len(roster) and mission[372] == 1,
+          f'wrong roster, driver, car or capacity for {roster}')
+    data = gx.campaign(game)
+    check(tuple(9801+i for i in range(58) if data[281+4*i] & 16) == roster, 'crew membership')
+
+
+def matt_share(data, roster):
+    # marketShare: C rounds signed divisions toward zero, including both adjustments.
+    def adjust(value, factor, weight):
+        percent = int(weight * (factor - 128) / 127)
+        return min(90, max(1, value + int(value * percent / 100)))
+
+    people, = addresses(gx.SYMBOLS, 'marketPeople')
+    rom = gx.ROM.read_bytes()
+    matt, = struct.unpack_from('>H', data, 278)
+    total = 0
+    for person in roster[1:]:
+        i = person - 9801
+        skill, known = struct.unpack_from('>HB', data, 278 + 4*i)
+        share = (100 // len(roster)) * (skill * 100 // matt) // 92
+        share = adjust(share, rom[people + 30*i + 17], 20)
+        total += adjust(share, 255 - known, 10)
+    return max(1, 100-total)
+
+
+def report(game, title, roster, clock):
+    # Quiet one-second jobs: car strike rises by 40 from 50 (Fiat/Morris)
+    # or 120 (Fiat 634 N). Only Justin or Richard leaves a wait trail.
+    strike, delay, share = {2: (90, 9, 61), 3: (160, 0, 10), 4: (90, 9, 1)}[len(roster)]
+    panel = Panel(title)
+    panel.capture(game, 'Fahndung')
+    panel.text(158, 145, 'Zeit (s) 1', panel.gold, 6)
+    top, pitch = {2: (158, 10), 3: (157, 9), 4: (156, 8)}[len(roster)]
+    panel.text(202, top, '0', panel.gold, 6)
+    panel.text(46, top+pitch, 'Matts Anteil (%)', panel.paper, 6)
+    panel.text(202, top+pitch, str(share), panel.gold, 6)
+    panel.text(202, top+2*pitch, str(strike), panel.gold, 6)
+    address, = [a & 65535 for a in addresses(gx.SYMBOLS, 'report') if a & 0xff0000 == 0xff0000]
+    data = ram(game, address, 198 + 36*len(roster))
+    check(struct.unpack_from('>I', data)[0] == 1, 'elapsed seconds')
+    check(data[22:26] == bytes([2, 0, 0, strike]), 'escape, arrest, seizure or strike')
+    after = gx.campaign(game)
+    for i, person in enumerate(roster):
+        # Only the last burglar waited. Verify the trail and sympathy in track order.
+        offset = 198 + 36*i
+        trail = (19 if person == 9845 else 24) if person == roster[-1] else 0
+        check(struct.unpack_from('>7IB', data, offset) == (0, trail, 0, 0, 0, 0, 0, trail//3),
+              f'{person}: evidence or suspicion')
+        check(after[280+4*(person-9801)] == data[offset+32], f'{person}: learned sympathy')
+        panel.text(202, top+(3+i)*pitch, str(trail//3), panel.gold, 6)
+    minutes, = struct.unpack_from('>H', data, 18)
+    day, minute = struct.unpack_from('>IH', after, 720)
+    check(minutes == delay and (day-clock.day)*1440 + minute-clock.minute == 10 + 47 + delay,
+          'departure and inquiry duration')
+    check(matt_share(after, roster) == share, 'crew share calculation')
+    check(after[861:866] == bytes([share, 1, 0, 0, 0]) and
+          after[730:732] == bytes([0, 1]) and not any(after[524:720]), 'share or kiosk settlement')
+    check(all(after[281+4*(p-9801)] & 25 == 1 for p in roster[1:]), 'crew release')
+
+
+def commit(game, title, plan, roster):
+    clock = CampaignClock(game)
+    draft = editor(game)
+    taps(game, 'SS')
+    check('kein Zur' in game.hud_text(3, 1, 38), 'missing commitment question')
+    taps(game, 'BS')
+    clock.verify(game, 'review and cancelled confirmation')
+    check(editor(game) == draft and not plan.ticks(), 'confirmation changed draft')
+    game.tap('a', wait=7)
+    clock.advance(27153)
+    clock.verify(game, 'commit before playback')
+    game.frames(150, 'b')
+    plan.expect(4)
+    flags, calls, _, _, status = struct.unpack_from('=5H', game.ram, plan.clock + 8)
+    check(status & 255 == 1 and not flags and not calls, 'quiet playback completion')
+    for slot in range(len(roster)):
+        check(struct.unpack_from('>HH', plan.actor(slot), 28) == (44+20*slot, 174), 'car position')
+        plan.totals(slot, 0, 3 if slot == len(roster)-1 else 0, 0)
+    report(game, title, roster, clock)
+
+
+def smaller(hz, code, car, roster):
+    from kiosk_ui import Kiosk, hud_font
+
+    with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, code)
+        before = gx.campaign(game)
+        # Select one person too many. Start must refuse and focus the car.
+        taps(game, 'A2DADA' + 'DAA'*(len(roster)-1) + 'S')
+        check(editor(game) == ((), b''), 'over capacity entered planner')
+        gx.same_campaign(before, gx.campaign(game), 'refused launch')
+        taps(game, 'D'*len(roster) + 'ACS')
+        crew(game, roster, car)
+        plan = Kiosk(game, game.symbols['world'], hud_font(gx.ROM, gx.SYMBOLS))
+        for _ in roster[1:]:
+            plan.route('CA', 0)
+        plan.wait(3)
+        expected = leave(game, 'CX')
+        saved = gx.password(game)
+        taps(game, 'B')
+        check(game.screen() == title, 'seat test: return to title')
+        gx.enter(game, saved)
+        gx.same_campaign(expected, gx.campaign(game), 'charged crew restore')
+        taps(game, 'A2S')
+        crew(game, roster, car)
+        plan.expect(3)
+        check(editor(game) == (roster, bytes([2, 0, 3])), 'lost last track')
+        commit(game, title, plan, roster)
+        print(f'{hz} Hz: {len(roster)} seats, denied overflow, recalled Justin, inquiry OK', flush=True)
+
+
 def four(hz):
     from kiosk_ui import Kiosk, hud_font
 
@@ -60,20 +180,23 @@ def four(hz):
         taps(game, 'A2DADADAADAAS')  # Justin drives, Frank and Richard help
         plan = Kiosk(game, game.symbols['world'], hud_font(gx.ROM, gx.SYMBOLS))
         check(editor(game) == (roster, b''), 'initial four-seat roster')
+        crew(game, roster, 17)
         before = gx.campaign(game)
         for name in ('Matt Stuvysunt', 'Frank Maloya', 'Justin White', 'Richard Doil'):
             plan.text(11, 0, name)
             plan.wait(3)
             if name != 'Richard Doil':
                 plan.route('CA', 0)
-        taps(game, 'CX')
+        gx.same_campaign(before, gx.campaign(game), 'record four waits')
+        charged = leave(game, 'CX')
         check(editor(game) == (roster, wait * 4), 'four saved tracks')
-        gx.same_campaign(before, gx.campaign(game), 'four-seat draft exit')
         selected = gx.password(game)
         taps(game, 'B')
         check(game.screen() == title, 'four-seat title')
         gx.enter(game, selected)
+        gx.same_campaign(charged, gx.campaign(game), 'four-seat charged restore')
         taps(game, 'A2S')  # ambiguous driver in the password; session restores Justin
+        crew(game, roster, 17)
         plan.expect(3)
         plan.text(11, 0, 'Richard Doil')
         check(editor(game) == (roster, wait * 4), 'lost four-seat tracks')
@@ -81,8 +204,9 @@ def four(hz):
             plan.route('CA', 3)
             plan.text(11, 0, name)
             plan.route('B', 0)
-        taps(game, 'B')  # leave on Justin's empty track
-        check(gx.password(game) == selected, 'actions entered the opening password')
+        leave(game, 'B')  # leave on Justin's empty track
+        partial = gx.password(game)
+        check(partial != selected, 'missing second exit charge')
         taps(game, 'A2S')
         plan.expect(0)
         plan.text(11, 0, 'Justin White')
@@ -96,16 +220,22 @@ def four(hz):
         plan.route('B', 0)
         plan.text(11, 0, 'Justin White')
         check(editor(game) == (roster, wait), 'review changed fourth track')
-        plan.escape(4, [(44, 174), (64, 174), (84, 174), (104, 174)], loot=0)
-        for slot in range(4):
-            plan.totals(slot, 0, 3 if slot == 3 else 0, 0)
+        commit(game, title, plan, roster)
+        taps(game, 'ASS')
+        data = gx.arrival(game, 208, 0xe30a528a, day=712898, money=18)
+        check(data[861:866] == bytes([1, 1, 1, 0, 0]), 'four-person settlement after two exits')
+        print(f'{hz} Hz: four-seat draft settlement: {gx.password(game)}', flush=True)
         game.report()
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         gx.enter(game, selected)
+        gx.same_campaign(charged, gx.campaign(game), 'cold crew restore')
         taps(game, 'A2S')
         check(editor(game) == ((), b''), 'cold checkpoint guessed an ambiguous driver')
         taps(game, 'ADADAADAAS')  # Start put the cursor on the missing driver
         check(editor(game) == (roster, b'') and game.ticks() == 0, 'cold four-seat restore')
+        crew(game, roster, 17)
+        leave(game, 'CX')
+        check(gx.password(game) == partial, 'fourth track entered the campaign password')
         print(f'{hz} Hz: four kiosk tracks, driver on track 3, fourth alone at escape, cold re-selection OK')
 
 
@@ -113,17 +243,21 @@ def four(hz):
 def run(hz):
     from password_ui import V2_LATE
 
+    smaller(hz, TWO, 15, (9801, 9840))
+    smaller(hz, THREE, 26, (9801, 9814, 9840))
     four(hz)
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, EMMA)
         before = gx.campaign(game)
         taps(game, 'A6S')  # choose the Fiat and Justin
         check(editor(game) == ((9801, 9840), b''), 'initial roster')
-        taps(game, 'R3CACDACX')
+        taps(game, 'R3CACDA')
+        gx.same_campaign(before, gx.campaign(game), 'two tracks before exit')
+        charged = leave(game, 'CX')
         both = editor(game)
         check(both[1] == bytes([1, 0, 3, 2, 2, 0, 3]), 'Matt and Justin streams')
-        gx.same_campaign(before, gx.campaign(game), 'leaving the planner')
-        check(gx.password(game) == EMMA, 'draft changed password')
+        resumed = gx.password(game)
+        check(resumed != EMMA, 'missing exit charge')
         taps(game, 'B')
         check(game.screen() == title, 'return to title')
         gx.enter(game, V2_LATE)
@@ -132,7 +266,8 @@ def run(hz):
         taps(game, 'B')
         check(editor(game) == both, 'cancelled replacement wrote tracks')
         taps(game, 'B')
-        gx.enter(game, EMMA)
+        gx.enter(game, resumed)
+        gx.same_campaign(charged, gx.campaign(game), 'restore charged Tante Emma')
         taps(game, 'AAS')  # previous car and driver, no re-selection
         check(editor(game) == both and game.ticks() == 3 and
               'Justin' in game.hud_text(0, 11, 17), 'wrong resumed selection')
@@ -146,15 +281,17 @@ def run(hz):
         taps(game, 'B')
         check(game.ticks() == 10 and editor(game) == edited and
               'Justin' in game.hud_text(0, 11, 17), 'review changed editor')
-        taps(game, 'CXAAS')
+        leave(game, 'CX')
+        taps(game, 'AAS')
         check(editor(game) == edited and game.ticks() == 10, 'resumed wait')
         taps(game, 'B')
         check(editor(game) == both, 'undo adjusted wait')
         taps(game, 'CY')
         check('verwerfen?' in game.hud_text(2, 1, 38), 'missing discard confirmation')
-        taps(game, 'BX')
+        leave(game, 'BX')
         check(editor(game) == both, 'cancelled discard wrote tracks')
-        taps(game, 'AASCYA')
+        taps(game, 'AAS')
+        leave(game, 'CYA')
         taps(game, 'A6S')
         check(editor(game)[1] == b'' and game.ticks() == 0, 'confirmed discard failed')
         # Alternate steps so every input needs a new four-byte GO record.
@@ -164,8 +301,8 @@ def run(hz):
         check(editor(game)[1] == expected, f'full track: {len(editor(game)[1])} bytes')
         taps(game, 'R')
         check('Plan voll' in game.hud_text(2, 1, 38), 'overflow not refused')
-        taps(game, 'CX')
-        check(gx.password(game) == EMMA, 'full editor entered password')
+        full = leave(game, 'CX')
+        full_code = gx.password(game)
         taps(game, 'AAS')
         for _ in range(160):
             if game.ticks() == 2016:
@@ -188,7 +325,8 @@ def run(hz):
             game.frames(8)
         check(game.ticks() == 2016 and editor(game)[1] == expected, 'resume editing after review')
         game.frames(20)
-        taps(game, 'CXB')
+        leave(game, 'CX')
+        taps(game, 'B')
         check(game.screen() == title, 'full draft did not leave for title')
         gx.enter(game, V2_LATE)
         taps(game, 'AA')
@@ -201,6 +339,19 @@ def run(hz):
         taps(game, 'BCX')
         check(game.ticks() == 3 and gx.password(game) == saved, 'Tower draft after review')
         game.report()
+    with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        # Same five organization exits with no planner visits or draft data.
+        gx.enter(game, EMMA)
+        leave(game, 'AB')
+        check(gx.password(game) == resumed, 'two tracks entered password')
+        for _ in range(4):
+            leave(game, 'AB')
+        check(gx.password(game) == full_code, 'full editor entered password')
+        taps(game, 'B')
+        gx.enter(game, full_code)
+        gx.same_campaign(full, gx.campaign(game), 'charged full draft checkpoint')
+        taps(game, 'A6S')
+        check(editor(game) == ((9801, 9840), b'') and not game.ticks(), 'cold Emma draft')
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         check(editor(game) == ((), b''), 'draft present on cold boot')
         gx.enter(game, saved)

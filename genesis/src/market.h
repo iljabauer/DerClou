@@ -98,6 +98,8 @@ typedef struct {
     MarketContact people[MARKET_PEOPLE];
     uint8_t jobOffers, popularity;
 } MarketContacts;
+typedef struct { uint8_t uses[7]; } MarketPractice;
+uint16_t marketTrain(MarketPerson *p, const MarketPractice *practice);
 void marketInitContacts(MarketContacts *contacts);
 MarketContact *marketContact(MarketContacts *contacts, uint16_t id);
 void marketMeet(MarketContacts *contacts, uint16_t id); // one DynamicTalk greeting

@@ -31,6 +31,6 @@ void missionLeave(Campaign *campaign);
 int missionHasLoot(const Job *job);
 // Call once for either nonzero playDraft result. LONDON_NONE means ending or
 // invalid/stale input. Tower returns Southampton (63) for the next forced job.
-uint8_t missionFinish(Mission *m, Campaign *campaign, const Job *job, PoliceReport *report);
+uint8_t missionFinish(Mission *m, Campaign *campaign, Job *job, PoliceReport *report);
 
 #endif

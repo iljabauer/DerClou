@@ -38,23 +38,28 @@ def run(core, rom, symbols, hz):
 
     class Listener(gx.Console):
         sample_end = None
+        last_button = None
 
         def read_long(self, offset):
             high, low = struct.unpack_from('=2H', self.ram, offset)
             return high * 65536 + low
 
         def frames(self, count, button=None):
+            if count and button:
+                self.last_button = button
             for _ in range(count):
                 super().frames(1, button)
                 track = scores.get(self.read_long(song))
                 if track and (not changes or changes[-1][0] != track):
+                    if track == 'BRUCH1':
+                        gx.check(self.last_button == 'a', 'burglary music before A confirmation')
                     changes.append((track, self.ticks()))
                 # pending.data advances as the 68000 fills the Z80 ring.
                 length, = struct.unpack_from('=H', self.ram, pending + 4)
                 end = self.read_long(pending) + length
                 if length and end != self.sample_end:
                     start = max(address for address in pcm if address < end)
-                    effects.append(pcm[start])
+                    effects.append((pcm[start], self.ticks()))
                 self.sample_end = end if length else None
 
     with patch.object(gx, 'Console', Listener):
@@ -64,14 +69,22 @@ def run(core, rom, symbols, hz):
     replays = [i for i, name in enumerate(names) if name == 'BRUCH2']
     gx.check(len(replays) == 10, 'expected ten crew replays before Starford')
     kiosk, *pairs = replays
-    gx.check(changes[kiosk + 1] == ('OK', 215) and kiosk < names.index('MALOYA') < pairs[0],
-             'expected kiosk success at tick 215 followed by Maloya')
+    # The first chapter and Briggs's call lead home with the cash unsold.
+    # Only the later walk past the sailor takes Matt to Maloya.
+    gx.check(names[kiosk+1:kiosk+6] == ['OK', 'FAHNDUNG', 'HOTEL', 'STREET1', 'MALOYA']
+             and kiosk < names.index('MALOYA') < pairs[0], 'wrong kiosk report or dealer sequence')
     print(f'{hz} Hz: BRUCH2 at', [changes[i][1] for i in replays])
-    for i, duration in zip(replays, (214, 172, 243, 383, 153, 80, 156, 175, 358, 2119)):
-        gx.check(names[i-2:i] == ['HOTEL', 'BRUCH1'], f'wrong opening at {i}')
+    durations = (214, 172, 243, 383, 153, 80, 156, 175, 358, 2119)
+    for i, duration in zip(replays, durations):
+        gx.check(names[i-2] == 'HOTEL' and changes[i-1] == ('BRUCH1', 0),
+                 f'expected hotel music through review, then BRUCH1 at commitment: {changes[i-2:i]}')
         # A VBlank can fall during a tick or after two ticks at x32.
         tick = changes[i][1]
         gx.check(abs(tick - (duration // 5 + 1)) <= 1, f'BRUCH2 at {tick} for {duration}')
+        # Tower skips the ordinary investigation and returns to Southampton.
+        following = 'SOUTH' if i == replays[-1] else 'FAHNDUNG'
+        result = [('OK', duration + 1), (following, duration + 1)]
+        gx.check(changes[i+1:i+3] == result, f'expected {result}, got {changes[i+1:i+3]}')
     gx.check('SABIEN' in names[pairs[3]:pairs[4]] and 'SOUTH' in names[pairs[7]:pairs[8]],
              'missing Sabien or Southampton score')
     # Cycling targets in the hotel no longer plays the facade music. Only
@@ -79,9 +92,13 @@ def run(core, rom, symbols, hz):
     for i, score in enumerate(('SND25', 'SND23', 'SND28'), 3):
         gx.check(score in names[pairs[i-1]:pairs[i]], f'missing {score} before job {i+2}')
     gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'], 'wrong Starford or ending score')
-    print(f'{hz} Hz: PCM', ' '.join(effects))
-    gx.check(effects.count('CAR') >= 9 and effects.count('BLAST') == 1,
-             'missing chase or Jaguar explosion')
+    print(f'{hz} Hz: PCM', ' '.join(cue for cue, _ in effects))
+    work = [cue for cue, _ in effects if cue in ('TOOL', 'DOOR', 'TILL', 'LOOT', 'CAR')]
+    gx.check(work[:6] == ['TOOL', 'DOOR', 'TOOL', 'TILL', 'LOOT', 'CAR'],
+             f'wrong kiosk work and chase effects: {work[:6]}')
+    chases = [tick for cue, tick in effects if cue == 'CAR']
+    gx.check(chases == [duration + 1 for duration in durations[:-1]], f'wrong chase ticks: {chases}')
+    gx.check([tick for cue, tick in effects if cue == 'BLAST'] == [359], 'wrong Jaguar explosion')
 
     # Visit the other five Profi facades by taxi from the V1 walk checkpoint.
     with patch.object(gx, 'Console', Listener), longplay.console(core, rom, symbols, hz) as (game, title):

@@ -14,6 +14,8 @@
 #define NARRATIVE_BRIGGS    24117248UL
 #define NARRATIVE_SEARCH    24641536UL
 #define NARRATIVE_FIRST_JOB 24903680UL
+#define NARRATIVE_SAILOR    25165824UL
+#define NARRATIVE_CALL      25427968UL
 #define NARRATIVE_NEW_GAME  45350912UL
 #define NARRATIVE_END        3932160UL
 
@@ -93,6 +95,8 @@ typedef struct {
 // events, negative to abort. Stage effects until DONE if allowing cancellation.
 typedef int (*NarrativeSink)(void *context, const NarrativeEvent *event);
 int narrativePanel(void *context, const NarrativeEvent *event); // handles SAY/CHOICE only
+// Start skips speech in this exchange. Choices always wait for A.
+int narrativeBrief(const NarrativeEvent *event, uint8_t *skip);
 // Runs one story.c Done handler; returns the next scene ID, or 0 on cancel,
 // invalid response or unsupported handler. Null facts = all zero. Null sink = panel.
 uint32_t narrativePlay(uint32_t id, const NarrativeFacts *facts, NarrativeSink sink, void *context);
