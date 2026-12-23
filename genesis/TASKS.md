@@ -31,7 +31,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   controller on port 1, explain the requirement in German and update prompts
   and the controller guide. Test a rejected three-button pad and a successful
   six-button start through the intro, title and first conversation.
-- [ ] **A3 — Make all speech readable (D44).** Inventory the clips in the
+- [x] **A3 — Make all speech readable (D44).** Inventory the clips in the
   checkout. Check the 22 intro cues, Victoria narration and any other voiced
   scenes against the displayed German text. Supply missing lines.
   Check timing, legibility, page changes, skip and return with speech muted.

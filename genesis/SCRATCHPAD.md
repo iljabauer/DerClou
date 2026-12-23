@@ -2,6 +2,28 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## A3 — Reading the opening without audio — 2026-12-23
+
+- Inventoried 148 WAVs. `subtitles.py` matched all 126 non-intro names
+  to the linked German story text, checking line widths and normalized
+  source wording. The host narrative and followup readers exercise both
+  books. Individual scene reachability is separate from text coverage.
+- The German ANIMs contain 25 caption intervals for the 22 SDL WAV cues,
+  including two parts of `INTRO_22` and three of `INTRO_11`. Reviewed
+  the source lettering. Ten brief captions now stay bright through their
+  fades. Only rows 174–192 change (80 frames total); reel timing stays
+  the same. The shortest bright hold doubled from 0.70 to 1.40 seconds.
+- `subtitles.py --hz 50` and `--hz 60` in GX with audio discarded matched
+  all 25 source masks, durations, order, A/B/Start skips and full exit.
+  Five Victoria pages matched the complete `ST_30_OLD` text forward and
+  backward, including 40 seconds idle, station choice and B to title.
+  `desktop/intro.py` passed both rates. This checks source captions and
+  script, not a verbatim transcription of the performances or TV overscan.
+- Indexed A3 ROM `c1b45dbc1dca30a24d2a0c1839ed5631bb7ae05dc6c9896a583ccf0ccb511d79`;
+  the GX opening checks also passed with the archived PCM changes applied
+  (`a6ace112694f27325bad2031743b130ce3cb0400bc29d447f43fce5b3d44c72b`).
+  Next: A4, remove voice playback and measure the remaining cartridge.
+
 ## A2 — Six-button requirement — 2026-12-23
 
 - Header peripheral `6`. Before the intro and at every input read, a

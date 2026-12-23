@@ -92,6 +92,31 @@ def tiles(image):
             yield bytes(image[x:x + 320 * 8:40])
 
 
+def caption_frames(path):
+    # In the three dialogue reels the captions are part of the animation.
+    # Six of the twelve frames of a short reaction can be almost black.
+    # Hold the original full-brightness lettering through those fades,
+    # keeping the picture above it and the exact reel timing.
+    band = slice(174 * 320, 193 * 320)
+    pending = []
+    for colors, image in frames(path):
+        if any(image[band]):
+            # The decoder reuses both buffers for subsequent ANIM deltas.
+            pending.append(image.copy())
+            continue
+        if pending:
+            if len(pending) < 18:
+                lettering = pending[len(pending) // 2][band]
+                for picture in pending:
+                    picture[band] = lettering
+            for picture in pending:
+                yield colors, picture
+            pending.clear()
+        yield colors, image
+    if pending:
+        raise ValueError(f'Caption has no trailing blank in {path}')
+
+
 def title_art(output, frame, colors):
     # Center the finished logo from the second reel above the menu.
     image = [[(0, 0, 0)] * 320 for _ in range(144)]
@@ -169,7 +194,8 @@ def generate(output):
         for index, (name, delay) in enumerate(REELS):
             unique = {}
             sequence = []
-            for colors, image in frames(DATA / 'INTROPIX' / (name + '.ANM')):
+            decode = frames if index < 2 else caption_frames
+            for colors, image in decode(DATA / 'INTROPIX' / (name + '.ANM')):
                 sequence.append([unique.setdefault(tile, len(unique)) for tile in tiles(image)])
             pixels = [unpack_tile(tile) for tile in unique]
             if index == 1:

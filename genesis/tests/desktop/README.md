@@ -10,6 +10,12 @@ order, frame delays, skip after each cue and normal exit. The two later CD
 offsets for `INTRO_11` leave its WAV playing. The probe checks scheduling;
 the emulator tests cover the cartridge audio path.
 
+Run `python3 -B genesis/tests/subtitles.py --hz 60` and repeat at `--hz 50`
+for silent playback in GX. The test compares the 25 caption masks in
+`INTROPIX` to the cartridge frames, checks reading time and skips, and
+typesets `ST_30_OLD` independently to compare all five Victoria pages.
+The short captions stay bright through their original fade frames.
+
 ## Kiosk editor and playback
 
 Run `python3 -B genesis/tests/desktop/kiosk.py` with the SDL dependencies
