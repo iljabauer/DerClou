@@ -148,7 +148,10 @@ static void record(enum Route route)
     if (route == HANDOFF)
     {
         walk(PAD_RIGHT, 13); walk(PAD_UP, 33);
-        command(1, -4); command(1, 0); command(1, 0); // three one-second waits
+        // Match Justin's single three-second SDL wait, including its boundary.
+        tap(PAD_C); tap(PAD_DOWN);
+        for (int i = 0; i < 4; ++i) tap(PAD_LEFT); // one second
+        tap(PAD_Z); tap(PAD_UP); tap(PAD_UP); act();
         act();
         walk(PAD_DOWN, 33); walk(PAD_LEFT, 13);
     }
@@ -198,6 +201,15 @@ int main(int argc, char **argv)
     controlled.randomBelow = draw;
     frame = length = 0;
     hold(0, 60); // let the active track seek before Start
+    tap(PAD_START);
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        tap(PAD_Z); hold(0, 20); // end of this track
+        tap(PAD_X); hold(0, 20); // rewind to its last action
+        tap(PAD_A); // follow the other actor
+    }
+    tap(PAD_B); hold(0, 20); // restore the resumed draft before launching
+    tap(PAD_START);
     hold(PAD_START, 1);
     assert(playDraft(&controlled, &m.crew, hz, &world) == 1 && !plannerCrew());
     snapshot(&world); // terminal tick returns before draw

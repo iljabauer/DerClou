@@ -367,6 +367,9 @@ def adventure(game, title, world, glyphs):
     plan.route('R23U5AU32R5A2', 149)
     plan.action(6, 9, TILL, CASH)
     plan.pins((100, 100))
+    game.tap('start')
+    plan.text(1, 0, 'VORSCHAU')
+    plan.pins((44, 174))
     game.tap('start', wait=game.hz * 5 // 6)
     plan.text(1, 0, 'EINBRUCH')
     plan.pins((48, 174))  # Matt moved two steps, Justin stayed put
@@ -385,6 +388,10 @@ def adventure(game, title, world, glyphs):
     gx.password(game)
     taps(game, 'A2S')  # the hotel remembers Justin and the only car
     plan.expect(0)
+    plan.text(11, 0, 'Justin White')
+    plan.route('SAZ', 140)  # review the retained Matt track from the empty partner
+    plan.text(1, 3, 'Spurende')
+    plan.route('B', 0)
     plan.text(11, 0, 'Justin White')
     plan.route('CA', 140)
     plan.action(5, 30, TILL, 9510)
@@ -471,7 +478,53 @@ def london(game, title, case):
     return code, state
 
 
-def register_job(game, title, world, glyphs):
+def review(plan):
+    """Review Matt's register route alongside a single 214-tick wait."""
+    game = plan.game
+    before = gx.campaign(game)
+    plan.route('CDL3ZU11R', 0)  # 180 + 11 seconds + 1 tick
+    plan.text(20, 2, '71    + 1/3 Sek.')
+    plan.text(20, 3, '214   Ticks')
+    plan.route('A', 214)
+    plan.action(2, 214, 0, slot=1)
+    game.frames(game.hz, 'start')
+    game.frames(12)
+    plan.expect(0)
+    plan.text(1, 0, 'VORSCHAU')
+    plan.text(11, 0, 'Justin White')
+    plan.text(20, 2, 'Dauer 214')
+    plan.text(1, 3, 'Wartet')
+    plan.route('AY2', 28)
+    plan.text(11, 0, 'Matt Stuvysunt')
+    plan.text(20, 2, 'Dauer 45')
+    plan.text(14, 3, 'Brecheisen')
+    plan.pins((90, 164))
+    plan.route('D2LU', 30)
+    plan.route('Z', 214)
+    plan.text(1, 3, 'Spurende')
+    plan.text(8, 1, '190')
+    taps(game, 'X3', wait=55)
+    plan.expect(149)
+    state = plan.actor(0), plan.actor(1)
+    plan.route('L', 148)
+    plan.text(8, 1, '0  ')
+    plan.text(14, 3, 'Geld')
+    plan.route('R', 149)
+    plan.text(8, 1, '190')
+    check(state == (plan.actor(0), plan.actor(1)), 'seek changed a burglar at tick 149')
+    plan.route('A', 149)
+    plan.text(11, 0, 'Justin White')
+    plan.text(1, 3, 'Wartet')
+    plan.route('CA', 0)
+    plan.route('B', 214)
+    plan.text(1, 0, 'PLANUNG')
+    plan.text(11, 0, 'Justin White')
+    plan.route('B', 0)  # undo only the wait to restore the SDL REGISTER plan
+    gx.same_campaign(before, gx.campaign(game), 'review and undo')
+    print(f'{game.hz} Hz: 214-tick wait, both tracks, pins, till at 148/149, resume and undo OK', flush=True)
+
+
+def register_plan(game, world, glyphs):
     plan = open_door(game, world, glyphs)
     plan.route('U32R5A', 140)
     plan.action(5, 30, TILL, 9510)
@@ -479,9 +532,14 @@ def register_job(game, title, world, glyphs):
     plan.route('L5D37L23', 214)
     plan.route('CA', 0)  # desktop REGISTER switches but leaves Justin idle
     plan.text(11, 0, 'Justin White')
+    review(plan)
     plan.escape(215, [(44, 174), (64, 174)])
     plan.totals(0, 130, 0, 84)
     plan.totals(1, 0, 0, 0)
+
+
+def register_job(game, title, world, glyphs):
+    register_plan(game, world, glyphs)
     return london(game, title, 'register')
 
 
@@ -669,9 +727,14 @@ def hud_font(rom, symbols):
     return rom.read_bytes()[font:font + 98 * 7]
 
 
-def run(core, rom, symbols, hz):
+def run(core, rom, symbols, hz, review_only=False):
     world = world_offset(symbols)
     glyphs = hud_font(rom, symbols)
+    if review_only:
+        with console(core, rom, symbols, hz) as (game, _):
+            register_plan(game, world, glyphs)
+            print(f'{hz} Hz: register playback, escape at tick 215 OK')
+        return
     with console(core, rom, symbols, hz) as (game, title):
         bag_recovery(game, title, world, glyphs)
         tools(game, title, world, glyphs)
@@ -701,5 +764,7 @@ if __name__ == '__main__':
     parser.add_argument('--core', type=Path, default=gx.CORE)
     parser.add_argument('--rom', type=Path, default=gx.ROM)
     parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
+    parser.add_argument('--review-only', action='store_true',
+                        help='check the two-track timeline through escape, before police and sale')
     args = parser.parse_args()
-    run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
+    run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz, args.review_only)

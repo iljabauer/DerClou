@@ -51,9 +51,9 @@ unsigned short nextFrame(void)
 {
     if (idle) { --idle; return held = 0; }
     // '.' leaves enough frames to seek through a full 8064-tick wait track.
-    static const char buttons[] = "LRUDABCXYS.!";
+    static const char buttons[] = "LRUDABCXYZS.!";
     static const unsigned short codes[] = {
-        PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_B, PAD_C, PAD_X, PAD_Y, PAD_START, 0, 0
+        PAD_LEFT, PAD_RIGHT, PAD_UP, PAD_DOWN, PAD_A, PAD_B, PAD_C, PAD_X, PAD_Y, PAD_Z, PAD_START, 0, 0
     };
     const char *next = strchr(buttons, *keys);
     if (!next || !*next) fprintf(stderr, "Unexpected input: %s / %s\n", rows[0], rows[2]);
@@ -146,7 +146,7 @@ static void largest(void)
     strcpy(input + EDITOR_BYTES, "CDACX");
     run(&pair, input, 0);
     assert(full && world.crew.ticks == EDITOR_BYTES);
-    run(&pair, ".CX", 0);
+    run(&pair, ".SZ.X.A.B.CX", 0); // seek the last two waits, switch and resume editing
     assert(world.crew.ticks == EDITOR_BYTES);
     run(&pair, ".CAB", 0);
     assert(world.selected == 1 && world.tracks[0].size == EDITOR_BYTES);
@@ -156,9 +156,11 @@ static void largest(void)
     assert(world.crew.ticks == EDITOR_BYTES - 3);
     run(&pair, ".CYA", 0);
     assert(!plannerCrew());
-    run(&pair, "CDACX", 0);
-    run(&pair, ".S.", 1);
-    assert(!plannerCrew() && world.crew.ticks == 4 && world.tracks[0].size == 3);
+    run(&pair, "CDZURACX", 0);
+    run(&pair, ".SZAB.CX", 0);
+    assert(plannerCrew() && world.crew.ticks == 7 && !world.selected);
+    run(&pair, ".SS.", 1);
+    assert(!plannerCrew() && world.crew.ticks == 8 && world.tracks[0].size == 3);
     run(&pair, "CYA", 0);
     assert(!world.crew.ticks && !plannerCrew());
     // Regular kiosk: leave after forcing the door. Re-enter with
@@ -169,7 +171,7 @@ static void largest(void)
     assert(world.crew.ticks == 73);
     run(&pair, "." TEN("U") TEN("U") TEN("U") "UURRRRRA.A.CX", 0);
     assert(world.crew.ticks == 149 && jobLoot(&world, 0) == 190);
-    run(&pair, ".LLLLL" TEN("D") TEN("D") TEN("D") "DDDDDDD" TEN("L") TEN("L") "LLLS!", 1);
+    run(&pair, ".LLLLL" TEN("D") TEN("D") TEN("D") "DDDDDDD" TEN("L") TEN("L") "LLLSS!", 1);
     #undef TEN
     assert(!plannerCrew() && world.crew.ticks == 215 && jobAtCar(&world) && jobLoot(&world, 0) == 190);
 }
@@ -188,7 +190,7 @@ static void kioskCrew(void)
     crew.people[3] = 9845;
     run(&crew, ".CAB", 0); // exit on Matt's empty track
     assert(!world.selected && world.tracks[3].size == 3);
-    run(&crew, "S.", 1); // only the fourth person waits
+    run(&crew, "SAAAZS.", 1); // review the fourth person's wait before playback
     assert(!plannerCrew() && world.crew.ticks == 4 && jobAtCar(&world));
     for (unsigned i = 0; i < 4; ++i)
         assert(world.crew.actors[i].waitTicks == (i == 3 ? 3 : 0));
@@ -222,7 +224,7 @@ static void finale(void)
     assert(replace && plannerCrew()->building == CAMPAIGN_TOWER);
     run(last, "ACACX", 0);
     assert(replace && world.crew.ticks == 3);
-    run(last, ".CX", 0);
+    run(last, ".SAYB.CX", 0); // inspect a mandatory track, then return to Matt
     assert(!replace && !world.selected && world.crew.ticks == 3);
     for (unsigned i = 1; i < 4; ++i)
         assert(world.tracks[i].size && world.tracks[i].data == patrolFind(CAMPAIGN_STARFORD)->script[i-1].data);

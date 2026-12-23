@@ -81,7 +81,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **C3 — Retain one session draft (D2, D18).** Resume with compatible
   car and crew, confirm replacement or discard, and verify no draft survives
   a power cycle or enters a password. Measure the largest supported track.
-- [ ] **C4 — Add timeline review and precise waits (D26, D27).** Start opens
+- [x] **C4 — Add timeline review and precise waits (D26, D27).** Start opens
   review. Seek both tracks, return to editing and adjust waits by seconds
   and ticks. Compare preview state after seeking with replay from the start.
 - [ ] **C5 — Make commitment explicit and final (D17, D18, D28).** Verify

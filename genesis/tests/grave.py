@@ -454,7 +454,7 @@ def heist(game, symbols, panel):
     check(struct.unpack_from('>I', gx.ram_bytes(game, 'mission', 4))[0] == 509006, 'mission')
     plan(game)
     check(not inventory(gx.campaign(game)), 'preview paid out')
-    game.tap('start')
+    game.tap('start', 'start')
     for _ in range(200):
         game.frames(16, 'c')
         if gx.campaign(game)[862] == 2 or gx.campaign(game)[865]:

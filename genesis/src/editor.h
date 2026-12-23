@@ -45,4 +45,9 @@ int editorBacktrack(Editor *editor, unsigned slot, uint32_t ticks);
 // Streams alias the editor/ROM: do not edit during replay. Refresh after edits.
 unsigned editorTracks(const Editor *editor, CrewTrack *out);
 
+// Inspect a bound burglar stream without consuming it. Return the nominal
+// start of the action at tick (zero-based), or the track length and type 0
+// at/past the end. Includes fixed ROM tracks.
+uint32_t editorActionAt(const CrewTrack *track, uint32_t tick, CrewAction *action);
+
 #endif

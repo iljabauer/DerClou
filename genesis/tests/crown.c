@@ -158,7 +158,7 @@ unsigned short nextFrame(void)
         if (step < sizeof steps / sizeof *steps) taps(steps[step++].route);
         else
         {
-            hold(PAD_START, 1);
+            tap(PAD_START); hold(PAD_START, 1);
             hold(PAD_C, (5604 * hz + 95) / 96);
         }
     }

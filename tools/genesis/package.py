@@ -65,7 +65,11 @@ pages. B goes back. Press A on the purchase list to buy.
 In the full planner, X/Y cycle nearby targets. A records the suggested
 action. Z lists actions, tools and loot for the selected target. Use the
 D-pad to browse, A to confirm and B to cancel. C opens crew commands,
-B undoes and Start replays. Face up at X 90, Y 86 to open the kiosk safe.
+B undoes. Choose Warten, then Z to adjust a wait by seconds (Up/Down)
+or ticks (Right/Left). Face up at X 90, Y 86 to open the kiosk safe.
+Start opens review. A switches tracks, X/Y jump between actions, C and Z
+go to the beginning and end. Left/Right move one tick, Up/Down one second.
+B returns to editing. Start plays the plan from the beginning.
 The first dealer buys cash. Take the cigars to a dealer in London.
 On the street, use A or Start to take the selected exit. Press X to
 look around or Y to talk. In your room press Z to phone a contact.

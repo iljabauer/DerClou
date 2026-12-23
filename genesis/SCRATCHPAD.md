@@ -2,6 +2,31 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## C4 — Timeline review and precise waits — 2026-12-23
+
+- Start opens **Vorschau** at tick zero. A switches tracks, X/Y jump by
+  action, Left/Right move by tick, Up/Down by second. C rewinds and Z
+  jumps to the selected track's end. B resumes editing the original
+  burglar. Under **Warten**, Z adjusts a preset in ticks or seconds.
+  Justin's nine-tick handoff wait now matches the single SDL action.
+- Host ASan/UBSan: 944 preview frames matched replay from zero, including
+  seeks, stalled radio, capture, fixed partners and the 65,535-tick limit.
+  All seven Profi SDL plans matched after draft resume, review and editing
+  at both rates. The C2 draw exceptions remain. GX and BlastEm at 50/60 Hz
+  checked Justin's single 214-tick wait, both tracks and Matt's £0 → £190
+  at ticks 148 → 149 in both seek directions. GX also checked held Start,
+  four-person review, the full draft, Starford and return to title.
+- ROM `72d2a5aecb86b460a3a3ef6b4660f4a63a4b47e4762f535d4449c582502a4052`:
+  2,613,528 linked, 2,621,440 padded, 1,580,776 free before padding.
+  Static RAM 30,568 bytes. Review reuses the editor and live job, with no
+  new VRAM. Draft and Starford samples: 19,848 minimum free heap and
+  2,262/2,560 estimated peak stack. The broader C2 London profile left
+  just 76 bytes at 60 Hz and 102 at 50 Hz. Recheck before release.
+- Limitation: changing the followed floor or rewinding rebuilds the preview.
+  Returning to Matt's 5,804-tick Starford edit took about 55 seconds in GX.
+  No physical console checks. Next: C5, explicit confirmation, one charge
+  and irreversible consequences. A second Start still launches playback.
+
 ## C3 — Resume one session draft — 2026-12-23
 
 - **C, X** keeps a plan. Reopen with the same building, crew, driver and

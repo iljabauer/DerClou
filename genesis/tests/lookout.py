@@ -53,7 +53,7 @@ def encouragement(game, title, world, glyphs):
     # Campaign.contacts.people[4] is Herbert Briggs (9805); Known is
     # the byte after his two-byte capability.
     check(gx.campaign(game)[296] == 120, 'unexpected initial Briggs sympathy')
-    taps(game, 'SU')
+    taps(game, 'S2U')
     paused = plan.ticks()
     sequence = ram(game, world + 828, 4)
     game.frames(game.hz)
@@ -101,16 +101,18 @@ def run(core, rom, symbols, hz):
         plan.wait(180)
         taps(game, 'CAB')  # leave on an empty partner track
         plan = Finale(game, world, False)
-        hud(game.screen(), glyphs, 11, 0, 'Herbert Briggs')
-        plan.route('CLA', 180)  # Matt's wait survived the exit on Briggs
-        hud(game.screen(), glyphs, 11, 0, 'Matt Stuvysunt')
-        plan.route('CUAA', 0)  # confirm clearing Matt's track
+        taps(game, 'SA3Z')  # resume on Briggs, cycle through the crew to Matt
+        plan.expect(180)
+        taps(game, 'B')
+        plan.expect(0)
+        taps(game, 'CYA')  # explicitly discard before recording the next plan
+        plan = Finale(game, world, False)
         # Briggs waits too, changing the order of the lookout draws on this seed.
         plan.wait(2250)
         taps(game, 'CA')
         plan.wait(1620)
         check_rng(plan, 0)
-        game.tap('start', wait=20)
+        game.tap('start', 'start', wait=20)
 
         def advance(tick):
             for _ in range(1500):
@@ -170,7 +172,7 @@ def run(core, rom, symbols, hz):
         game.tap('a', wait=90)
         check_rng(plan, 0x762f7a49, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
-        print(f'{hz} Hz: Tower draft resumed and cleared, Matt warning, mood 158 to 121, '
+        print(f'{hz} Hz: resumed review, discard, Matt warning, mood 158 to 121, '
               'siren, emergency flight at 2175 and Starford OK')
 
 

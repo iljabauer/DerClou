@@ -402,11 +402,12 @@ def open_kiosk(game, *, backtrack=False):
 
 
 def start_playback(game):
-    game.frames(2, 'start')
-    for _ in range(10):
-        if not game.ticks():
-            break
-        game.frames(1)
+    # Keep review and its release outside the measured playback interval.
+    game.tap('start', wait=12)
+    game.expect(START, 'review at zero')
+    # Review has already reset the world. The second frame of a held
+    # Start belongs to the playback clock, so count from the press edge.
+    game.frames(1, 'start')
     game.expect(START, 'start playback')
 
 
@@ -684,7 +685,7 @@ def second_job(game, code, title, expected=None, *, prepared=False):
                           ('left', 10), ('down', 14), ('left', 19)]:
         game.tap(*([button] * count))
     game.tap('b', 'left', wait=100)  # undo and re-record from RAM
-    game.tap('start')
+    game.tap('start', 'start')
     game.frames(260, 'c')
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)

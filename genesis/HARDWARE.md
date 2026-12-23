@@ -40,9 +40,15 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Check for £190 at 01:11. Press B to undo the last step, then Left
    to put it back. Press C, A to select Justin, then C, A to return to
    Matt. Check the pins and both tracks.
-3. Press Start and hold C. Release C while opening the door to check the
+3. Switch to Justin with `CA`. Enter `CDL3ZU11RA` for a 214-tick wait.
+   Hold Start for a second. Expect **Vorschau** at zero. Release, then
+   `AY2` shows Matt's 45-tick crowbar action. Press Z, then X three
+   times, letting the floor settle after each press. Expect £190 at
+   tick 149, £0 one tick left and £190 one tick right. Press B to
+   return to Justin and B again to undo only the wait. Switch to Matt.
+   Press Start twice and hold C. Release C while opening the door to check the
    return to normal speed. Press B to return to editing with the plan
-   intact. Replay with Start. Time normal playback from the start to
+   intact. Press Start twice. Time normal playback from the second press to
    the result: about 72 seconds in either region (215 ticks). Expect £190,
    71 seconds and a successful escape. Listen for tool, door, till, loot and car sounds.
    Power off and play through to the kiosk again.
@@ -99,7 +105,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
    `FSMC AB5G SAAA J2JA AAAA UP4S LSUT 4W4X C3L3 U4L5 L6JJ CSPS GTFL 6Z2Q W3BE DCN6 5999 9UEQ JTEJ AGLC JBZC GEYT 4A9J UAFE YAWS H9AX AH92 ZKG2 6RUV K5FK CC2T J7GR HX7B 7AUL`.
    Choose the Tower plan and use C → Warten to give Matt four 3-minute waits
    and one 30-second wait. Switch to Herbert Briggs and give him three
-   3-minute waits. Start the job and hold C. Expect Matt's warning while
+   3-minute waits. Press Start twice and hold C. Expect Matt's warning while
    watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
    flight dialogue at 12:05. Listen for the siren. A continues to the
    Starford briefing. See [the emulator route](tests/lookout.py).
@@ -114,7 +120,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
    `GJAE WPHJ 2QFA KAAP NUNC 2AAA AAAA XDUS AWAA ASAA AAAJ AAAA K3GJ 5WV6 NK8A EBKF 2AS6 AAXM 2SMR HLDR DDFZ DTE6 UBPX JL6V E2JT EFXE PLYP LFRA 5KWU QD2P C`
    and restore it on the other console.
 8. Restore the Southampton checkpoint from step 6. Give Matt one 30-second
-   wait. Start playback and press Up. Check **Funken an alle** and a frozen
+   wait. Press Start twice and then Up. Check **Funken an alle** and a frozen
    clock. B cancels without adding a call. Press Up, Down, A, then Up,
    Right, Down twice, A to send the Gludo remark to Herbert Briggs. If both
    calls went out before 00:05, expect two calls and mood 158 → 140 at
@@ -140,7 +146,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Press Z, Right, A to take £90, then A for the cigars.
     Down ×7, Right ×5, A twice takes the register cash. Verify £380.
     Left ×5, Down ×37, Left ×23 returns Matt to the car. C, A selects
-    Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
+    Justin. Press C, Down, Left ×3, A for a one-minute wait. Press Start twice and
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
     A, Start, Down, A ×4, Start answers the sailor, sells the cash and enters
     London. Restore `GJAG PWBW VRFA KAAN SDEB KATA 4KTK UUPR AADK YUP4 QCSL SUW4 6JAV QXC4 LAJS FJRS BWCB KF2B FBUC ZTAY 6CUF WU3V X7VK ZLAW FRLP BTE6 UPML 3EDT 7KL7 TWTK E6HS ZQ`

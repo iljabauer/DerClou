@@ -43,19 +43,6 @@ def saved_actions(path):
     return sorted(actions)
 
 
-def normalized(actions):
-    # The pad enters Justin's nine ticks of waiting as three one-second
-    # waits. Merge only contiguous waits on the same actor's track.
-    tracks = defaultdict(list)
-    for tick, actor, kind, ticks, target, param in actions:
-        track = tracks[actor]
-        if kind == 2 and track and track[-1][2] == 2 and track[-1][0] + track[-1][3] == tick:
-            start, _, _, prev, _, _ = track.pop()
-            tick, ticks = start, prev + ticks
-        track.append((tick, actor, kind, ticks, target, param))
-    return sorted(action for track in tracks.values() for action in track)
-
-
 def numbers(lines, key):
     return [tuple(map(int, row.split()[1:])) for row in lines if row.startswith(key + ' ')]
 
@@ -97,7 +84,8 @@ def compare_host(directory, lines, exe):
         if p.returncode:
             raise RuntimeError(f'{route} host failed: see {log}')
         host = log.read_text().splitlines()
-        match(f'{log} actions vs job.pln', actions, normalized(numbers(host, 'action')))
+        # Fine adjustment lets the pad enter even the nine-tick wait as one record.
+        match(f'{log} actions vs job.pln', actions, sorted(numbers(host, 'action')))
         match(f'{log} state vs SDL', states, numbers(host, 'state'))
         match(f'{log} finish vs SDL', [finish], numbers(host, 'finish'))
         # SDL checks a waiting actor's lookout inline; Genesis does so after

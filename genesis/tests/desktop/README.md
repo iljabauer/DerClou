@@ -97,8 +97,16 @@ use Z, Right, A to take the cash first, then A for the cigars.
 **B** undoes a single step or a complete action, leaving the editor on an
 empty track. **C** opens crew commands. Up/Down selects a command and
 Left/Right changes the partner, wait or loot type. **Schliessen** applies
-to the selected target only. **Start** currently replays the plan. Look
-for cyan burglar pins and violet guard pins in both modes.
+to the selected target only. Under **Warten**, press Z to adjust by whole
+seconds (Up/Down) or one-third-second ticks (Right/Left). A records the
+wait and B/C cancels. The limit is 65,535 ticks per wait.
+
+**Start** opens **Vorschau** at zero. A selects a track, X/Y seek by
+action, C rewinds and Z jumps to that track's end. Move Left/Right one
+tick or Up/Down one second. The recorded action times stay visible even
+when a radio stall delays playback. B resumes editing the original
+burglar. Press Start again to replay from zero. Look for cyan burglar
+pins and violet guard pins in all three modes.
 
 After building the ROM, run:
 
@@ -108,9 +116,10 @@ python3 -B genesis/tests/desktop/kiosk.py --compare-host
 
 This checks the seven original saved plans against the full planner
 with controlled draws at 50 and 60 Hz. The pad route leaves with **C**,
-**X**, rebuilds the mission and resumes the draft before replay. Each rate covers
+**X**, rebuilds the mission, reviews both tracks and returns to editing
+before replay. Each rate covers
 84 actions, 1,504 paired actor snapshots and 14 tool uses. In `handoff`,
-Justin's three-second wait is entered as three one-second waits.
+Justin's three-second wait is a single nine-tick action.
 The comparator checks all 3,552 shared draws. SDL also rolls twice per
 tool use for danger and duration (D-3). On 162 ticks each of `safe` and
 `axe`, the port processes the second burglar's fatigue before Matt's

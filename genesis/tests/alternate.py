@@ -279,7 +279,7 @@ def flight(game, title, world):
     gx.enter(game, STARFORD)
     plan = longplay.Finale(game, world, True)
     plan.wait(180)
-    game.tap('start')
+    game.tap('start', 'start')
     matt = game.screen()
     game.tap('a', wait=25)
     # Compare only the name in the first HUD row; ignore clock and scenery.
@@ -289,7 +289,7 @@ def flight(game, title, world):
     check(name(game.screen()) != name(matt), 'partner view did not change')
     game.tap('b', wait=55)
     plan.expect(180)
-    game.tap('start', wait=25)
+    game.tap('start', 'start', wait=25)
     game.tap('start', wait=25)
     tick = plan.ticks()
     game.frames(game.hz)

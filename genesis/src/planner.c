@@ -28,8 +28,8 @@ const CampaignCrew *plannerCrew(void)
     return draft.crew.building ? &draft.crew : 0;
 }
 
-enum { READY, SEEK, STUCK, PLAY };
-enum { NO_MENU, COMMAND_MENU, CHOICE_MENU, ESCAPE_MENU, RADIO_MENU, DISCARD_MENU, CLEAR_MENU };
+enum { READY, SEEK, STUCK, REVIEW, PLAY };
+enum { NO_MENU, COMMAND_MENU, CHOICE_MENU, ESCAPE_MENU, RADIO_MENU, DISCARD_MENU, CLEAR_MENU, WAIT_MENU };
 enum { SWITCH, WAIT, SEND, RECEIVE, CLOSE, DROP, CLEAR, COMMANDS };
 static const uint16_t waits[] = {1, 3, 15, 30, 90, 180, 540};
 static const char *const durations[] = {"1/3 Sek.", "1 Sek.", "5 Sek.", "10 Sek.", "30 Sek.", "1 Min.", "3 Min."};
@@ -40,10 +40,10 @@ typedef struct
     Job *job;
     const char *message;
     CrewAction suggested, choice;
-    uint32_t musicTick;
-    uint16_t phase;
+    uint32_t musicTick, cursor, actionStart;
+    uint16_t phase, waitTicks, adjusted;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
-    uint8_t actionIndex, actionCount;
+    uint8_t actionIndex, actionCount, releaseDirection;
     uint8_t warningFrames, speaker, exhausted, pendingFatigue;
 } Planner;
 
@@ -96,19 +96,19 @@ static void ready(Planner *p)
     if (!jobSuggest(p->job, p->slot, &p->suggested)) p->suggested.type = 0;
 }
 
-static int restart(Planner *p, int replay)
+static int restart(Planner *p, int mode)
 {
     JobPlan plan = *p->config;
     bind(p);
     plan.tracks = p->job->tracks;
-    if (!replay)
+    if (mode != PLAY)
     {
         plan.rng = 0;
         plan.randomBelow = 0;
     }
     if (!jobInit(p->job, &plan)) return 0;
     p->job->selected = p->slot;
-    if (replay)
+    if (mode == PLAY)
     {
         p->mode = PLAY;
         p->editSlot = p->slot;
@@ -121,6 +121,7 @@ static int restart(Planner *p, int replay)
         p->musicTick = final ? 0 : longest / 5 + 1;
         audioPlay(final ? MUSIC_FINAL : MUSIC_BRUCH1);
     }
+    else if (mode == REVIEW) p->mode = REVIEW;
     else if (!editable(p, p->slot)) p->mode = STUCK;
     else if (p->job->tracks[p->slot].size) p->mode = SEEK;
     else ready(p);
@@ -129,6 +130,74 @@ static int restart(Planner *p, int replay)
     p->pendingFatigue = 0;
     p->phase = 0;
     p->message = 0;
+    return 1;
+}
+
+// A fixed lead is bound directly in bind(), outside the editor pool.
+static uint32_t trackTicks(Planner *p, unsigned slot)
+{
+    if (slot || editable(p, 0)) return editor.actors[slot].ticks;
+    return editorActionAt(p->job->tracks, UINT32_MAX, &p->suggested);
+}
+
+// Review scrolls the recorded actions, even if a missed signal or an
+// early arrest prevents the simulated team from completing the plan.
+// The simulation always uses the selected burglar's floor from tick zero.
+static int review(Planner *p, unsigned keys)
+{
+    Job *j = p->job;
+    unsigned slot = p->slot;
+    uint32_t tick = p->cursor;
+    if (p->mode != REVIEW)
+    {
+        p->editSlot = slot;
+        tick = 0;
+    }
+    else if (keys & (PAD_B | PAD_START))
+    {
+        p->slot = p->editSlot;
+        return restart(p, keys & PAD_B ? READY : PLAY);
+    }
+    else if (keys & PAD_A) p->slot = cycle(slot, editor.burglars, 0);
+    else if (keys & PAD_C) tick = 0;
+    else if (keys & PAD_Z) tick = trackTicks(p, slot);
+    else if (keys & PAD_X)
+    {
+        tick = p->actionStart;
+        if (tick && tick == p->cursor)
+            tick = editorActionAt(j->tracks + slot, tick - 1, &p->choice);
+    }
+    else if (keys & PAD_Y)
+    {
+        if (p->choice.type) tick = p->actionStart + p->choice.ticks;
+    }
+    else if (keys & (PAD_LEFT | PAD_UP))
+    {
+        unsigned step = keys & PAD_LEFT ? 1 : 3;
+        tick = tick > step ? tick - step : 0;
+    }
+    else if (keys & (PAD_RIGHT | PAD_DOWN))
+    {
+        unsigned step = keys & PAD_RIGHT ? 1 : 3;
+        if (tick <= UINT32_MAX - step) tick += step;
+    }
+    int reset = p->mode != REVIEW || slot != p->slot;
+    if ((reset || tick < j->crew.ticks) && !restart(p, REVIEW)) return 0;
+    for (unsigned n = 0; n < 16 && j->crew.ticks < tick; ++n)
+        if (jobTick(j) != CREW_RUNNING) break;
+    if (j->crew.result != CREW_RUNNING && tick > j->crew.ticks)
+    {
+        uint32_t limit = j->crew.ticks;
+        for (unsigned i = 0; i < editor.burglars; ++i)
+        {
+            uint32_t end = trackTicks(p, i);
+            if (end > limit) limit = end;
+        }
+        if (tick > limit) tick = limit;
+    }
+    if (reset || tick < p->actionStart || (p->choice.type && tick - p->actionStart >= p->choice.ticks))
+        p->actionStart = editorActionAt(j->tracks + p->slot, tick, &p->choice);
+    p->cursor = tick;
     return 1;
 }
 
@@ -308,9 +377,18 @@ static int command(Planner *p, unsigned keys)
     else if (keys & (PAD_LEFT | PAD_RIGHT))
     {
         if (p->command == SWITCH) p->other = partner(p, p->other, left, 1);
-        if (p->command == WAIT) p->wait = (uint8_t)cycle(p->wait, sizeof waits / sizeof *waits, left);
+        if (p->command == WAIT)
+        {
+            p->wait = (uint8_t)cycle(p->wait, sizeof waits / sizeof *waits, left);
+            p->waitTicks = waits[p->wait];
+        }
         if (p->command == DROP && p->choice.type) cycleLoot(p, left);
         if (p->command == SEND || p->command == RECEIVE) p->peer = partner(p, p->peer, left, 0);
+    }
+    else if (p->command == WAIT && p->mode == READY && (keys & PAD_Z))
+    {
+        p->menu = WAIT_MENU;
+        p->adjusted = p->waitTicks;
     }
     else if (keys & PAD_A)
     {
@@ -319,17 +397,17 @@ static int command(Planner *p, unsigned keys)
         {
             if (p->other == p->slot) return 1;
             p->slot = p->other;
-            return restart(p, 0);
+            return restart(p, READY);
         }
         if (p->command == CLEAR && editable(p, p->slot))
         {
             if (plannerCrew() && editor.actors[p->slot].size) { p->menu = CLEAR_MENU; return 1; }
             editorBacktrack(&editor, p->slot, 0);
-            return restart(p, 0);
+            return restart(p, READY);
         }
         if (p->mode != READY) return 1;
         CrewAction a;
-        if (p->command == WAIT) a = (CrewAction){CREW_WAIT, waits[p->wait], 0, 0};
+        if (p->command == WAIT) a = (CrewAction){CREW_WAIT, p->waitTicks, 0, 0};
         else if (p->command == SEND || p->command == RECEIVE)
         {
             if (p->peer == p->slot || !p->job->lookout.radio)
@@ -346,6 +424,25 @@ static int command(Planner *p, unsigned keys)
         record(p, a);
     }
     return 1;
+}
+
+static void adjustWait(Planner *p, unsigned keys)
+{
+    if (keys & (PAD_B | PAD_C)) p->menu = COMMAND_MENU;
+    else if (keys & PAD_A)
+    {
+        p->waitTicks = p->adjusted;
+        p->menu = NO_MENU;
+        record(p, (CrewAction){CREW_WAIT, p->waitTicks, 0, 0});
+    }
+    else
+    {
+        unsigned step = keys & (PAD_LEFT | PAD_RIGHT) ? 1 : 3;
+        if (keys & (PAD_LEFT | PAD_DOWN))
+            p->adjusted = p->adjusted > step ? p->adjusted - step : 1;
+        else if (keys & (PAD_RIGHT | PAD_UP))
+            p->adjusted = p->adjusted <= UINT16_MAX - step ? p->adjusted + step : UINT16_MAX;
+    }
 }
 
 static void number(unsigned short x, unsigned short y, uint32_t value)
@@ -400,8 +497,9 @@ static void actionLine(const Planner *p)
     const Job *j = p->job;
     const CrewActor *actor = &j->crew.actors[p->slot];
     int preview = p->mode == READY;
-    const CrewAction *a = preview ? &p->suggested : &actor->action;
-    if (!preview && actor->ended) { label(1, 3, "Spur beendet", PAPER); return; }
+    int timeline = p->mode == REVIEW;
+    const CrewAction *a = timeline ? &p->choice : preview ? &p->suggested : &actor->action;
+    if (!preview && !timeline && actor->ended) { label(1, 3, "Spur beendet", PAPER); return; }
     if (!a->type)
     {
         if (preview) hudHint(1, 3, "A:", "Keine Aktion in Reichweite");
@@ -410,7 +508,7 @@ static void actionLine(const Planner *p)
     }
     if (a->type == CREW_SIGNAL || a->type == CREW_WAIT_SIGNAL)
     {
-        label(1, 3, a->type == CREW_SIGNAL ? "Funkt an" : actor->elapsed ? "Signal von" : "Wartet auf Funk von", GOLD);
+        label(1, 3, a->type == CREW_SIGNAL ? "Funkt an" : !timeline && actor->elapsed ? "Signal von" : "Wartet auf Funk von", GOLD);
         for (unsigned i = 0; i < editor.burglars; ++i)
             if (j->tracks[i].id == a->target) shortName(21, 3, j->plan.people[i]->name);
         return; // A missed signal has no finite countdown.
@@ -451,7 +549,50 @@ static void actionLine(const Planner *p)
         label(1, 3, verb, GOLD);
         if (detail) shortName(14, 3, detail);
     }
-    timeLabel(3, (a->ticks - (preview ? 0 : actor->elapsed) + 2UL) / 3, preview);
+    if (!timeline) timeLabel(3, (a->ticks - (preview ? 0 : actor->elapsed) + 2UL) / 3, preview);
+}
+
+static void timeline(const Planner *p)
+{
+    const Crew *crew = &p->job->crew;
+    label(1, 2, "Plan ab", GOLD);
+    number(9, 2, p->actionStart);
+    if (p->choice.type)
+    {
+        label(20, 2, "Dauer", GOLD);
+        number(26, 2, p->choice.ticks);
+        label(32, 2, "Ticks", PAPER);
+        actionLine(p);
+    }
+    else label(1, 3, p->actionStart ? "Spurende" : "Leere Spur", PAPER);
+    label(1, 4, "Ziel", GOLD);
+    number(6, 4, p->cursor);
+    label(17, 4, "Ist", GOLD);
+    number(21, 4, crew->ticks);
+    if (crew->result == CREW_CAUGHT) label(31, 4, "Gefasst!", GOLD);
+    else if (crew->result == CREW_FINISHED) label(31, 4, "Ende", PAPER);
+    else if (crew->ticks < p->cursor) label(31, 4, "Suche...", PAPER);
+    hudHint(1, 5, "<>", " Tick");
+    hudHint(19, 5, "^v", " Sek.");
+    hudHint(28, 5, "X/Y", " Aktion");
+    hudHint(1, 6, "A", " Spur");
+    hudHint(12, 6, "C", " Anfang");
+    hudHint(25, 6, "Z", " Spurende");
+    hudHint(1, 7, "B", " Bearbeiten");
+    hudHint(22, 7, "S", " Einbruch");
+}
+
+static void waitDuration(const Planner *p)
+{
+    uint16_t ticks = p->menu == WAIT_MENU ? p->adjusted : p->waitTicks;
+    if (ticks == waits[p->wait]) label(20, 2, durations[p->wait], PAPER);
+    else
+    {
+        number(20, 2, ticks / 3);
+        label(26, 2, ticks % 3 == 2 ? "+ 2/3 Sek." : ticks % 3 ? "+ 1/3 Sek." : "Sek.", PAPER);
+    }
+    number(20, 3, ticks);
+    label(26, 3, "Ticks", PAPER);
 }
 
 static const char *commandHint(const Planner *p)
@@ -461,7 +602,6 @@ static const char *commandHint(const Planner *p)
     switch (p->command)
     {
         case SWITCH: return p->other == p->slot ? "Keine weitere freie Spur" : "Einbrecher w" AE "hlen";
-        case WAIT: return "Dauer w" AE "hlen";
         case SEND: case RECEIVE:
             if (p->peer == p->slot || !p->job->lookout.radio) return "Partner und Funkger" AE "t n" OE "tig";
             return p->command == SEND ? "Empf" AE "nger w" AE "hlen" : "Sender w" AE "hlen";
@@ -581,7 +721,7 @@ static void draw(const Planner *p, int fast)
     int playing = p->mode == PLAY;
     plannerDraw(j, p->slot);
     panelClear();
-    hudTitle(1, playing ? "Einbruch" : "Planung");
+    hudTitle(1, playing ? "Einbruch" : p->mode == REVIEW ? "Vorschau" : "Planung");
     shortName(11, 0, j->plan.people[p->slot]->name);
     if (j->crew.ticks < 100 * 60 * 3) label(29, 0, "Zeit", GOLD);
     timeLabel(0, j->crew.ticks / 3, 0);
@@ -594,7 +734,8 @@ static void draw(const Planner *p, int fast)
             label(20, 1, "Alarm!", GOLD);
         if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
     }
-    if (p->menu == RADIO_MENU) radioMenu(p);
+    if (p->mode == REVIEW) timeline(p);
+    else if (p->menu == RADIO_MENU) radioMenu(p);
     else if (p->menu == DISCARD_MENU || p->menu == CLEAR_MENU)
     {
         int all = p->menu == DISCARD_MENU;
@@ -610,10 +751,21 @@ static void draw(const Planner *p, int fast)
         hudRule(4);
     }
     else if (p->menu == CHOICE_MENU) actionMenu(p);
+    else if (p->menu == WAIT_MENU)
+    {
+        label(3, 2, "Warten", GOLD);
+        waitDuration(p);
+        hudSelect(2);
+        label(3, 3, "Genaue Dauer", GOLD);
+        hudRule(4);
+        hudHint(1, 5, "<>", " -/+ Tick");
+        hudHint(24, 5, "^v", " +/- Sek.");
+        label(1, 7, "3 Ticks = 1 Sekunde", PAPER);
+    }
     else if (p->menu)
     {
         label(3, 2, options[p->command], GOLD);
-        if (p->command == WAIT) label(20, 2, durations[p->wait], PAPER);
+        if (p->command == WAIT) waitDuration(p);
         if (p->command <= RECEIVE && p->command != WAIT)
         {
             unsigned i = p->command == SWITCH ? p->other : p->peer;
@@ -625,7 +777,12 @@ static void draw(const Planner *p, int fast)
         hudSelect(2);
         hudHint(1, 3, "^v", " Befehl w" AE "hlen");
         hudRule(4);
-        if (p->command == DROP && p->choice.type) hudHint(1, 5, "<>", " Beute w" AE "hlen");
+        if (p->command == WAIT && p->mode == READY)
+        {
+            hudHint(1, 5, "<>", " Vorgabe");
+            hudHint(22, 5, "Z", " Feinabstimmung");
+        }
+        else if (p->command == DROP && p->choice.type) hudHint(1, 5, "<>", " Beute w" AE "hlen");
         else if (p->command <= RECEIVE) hudHint(1, 5, "<> ", commandHint(p));
         else label(1, 5, commandHint(p), PAPER);
         if (plannerCrew())
@@ -710,7 +867,7 @@ static void draw(const Planner *p, int fast)
             }
             hudHint(1, 6, "B", editor.actors[p->slot].size ? "R" UE "ckg" AE "ngig" : "Ende");
             hudHint(14, 6, "C", "Befehle");
-            hudHint(25, 6, "S", "Einbruch");
+            hudHint(25, 6, "S", "Vorschau");
         }
     }
     if (p->menu)
@@ -800,9 +957,9 @@ static int replaceDraft(const Job *world)
 
 static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
 {
-    Planner p = {.config = configuration, .job = world, .wait = 1, .slot = draft.slot};
+    Planner p = {.config = configuration, .job = world, .wait = 1, .waitTicks = waits[1], .slot = draft.slot};
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
-    if (!restart(&p, 0)) return 0;
+    if (!restart(&p, READY)) return 0;
     audioPlay(MUSIC_HOTEL);
     unsigned held = padRead(), repeat = 0;
     uint32_t lastDraw = 0;
@@ -811,9 +968,17 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
     {
         unsigned keys = nextFrame(), pressed = keys & ~held;
         unsigned dir = direction(keys);
+        if (!dir) p.releaseDirection = 0;
+        if (p.releaseDirection) dir = 0;
         if (!dir || dir != direction(held)) repeat = 0;
         held = keys;
-        if (p.menu == CHOICE_MENU)
+        if (p.mode == REVIEW)
+        {
+            if (!pressed && (world->crew.ticks == p.cursor || world->crew.result != CREW_RUNNING)) continue;
+            if (!review(&p, pressed)) return 0;
+            if (p.mode != REVIEW && dir) p.releaseDirection = 1;
+        }
+        else if (p.menu == CHOICE_MENU)
         {
             if (!pressed) continue;
             chooseAction(&p, pressed);
@@ -846,8 +1011,13 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
             else
             {
                 editorBacktrack(&editor, p.slot, 0);
-                if (!restart(&p, 0)) return 0;
+                if (!restart(&p, READY)) return 0;
             }
+        }
+        else if (p.menu == WAIT_MENU)
+        {
+            if (!pressed) continue;
+            adjustWait(&p, pressed);
         }
         else if (p.menu)
         {
@@ -868,7 +1038,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
                 if (plannerCrew()) draft.slot = p.slot;
                 return 0;
             }
-            if (!restart(&p, 0)) return 0;
+            if (!restart(&p, READY)) return 0;
         }
         else if (p.mode == PLAY && (pressed & PAD_START)) p.menu = ESCAPE_MENU;
         else if (p.mode == PLAY && (pressed & PAD_UP) && world->lookout.radio)
@@ -917,7 +1087,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
                     if (atCar && (missionHasLoot(world) ||
                         (world->building->id == GAME_KIOSK && editor.used))) return 1;
                     p.slot = p.editSlot;
-                    if (!restart(&p, 0)) return 0;
+                    if (!restart(&p, READY)) return 0;
                     audioPlay(MUSIC_HOTEL);
                     p.message = atCar ? "Keine Beute!" : "Nicht alle am Auto!";
                     break;
@@ -939,7 +1109,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world)
         }
         else if (pressed & PAD_START)
         {
-            if (!restart(&p, 1)) return 0;
+            if (!review(&p, PAD_START)) return 0;
         }
         else if (pressed & PAD_C)
         {

@@ -112,7 +112,7 @@ static void adventure(int extras)
 
 static void finish(const JobPlan *plan, unsigned ticks, int fast, unsigned cash, unsigned cigars)
 {
-    hold(PAD_START, 1);
+    tap(PAD_START); hold(PAD_START, 1);
     unsigned speed = fast ? 96 : 3;
     hold(fast ? PAD_C : 0, (ticks * rate + speed - 1) / speed);
     assert(playPlan(plan, rate, &world) == 1 && frame == length && cursor == count);
@@ -140,7 +140,7 @@ static void standard(unsigned hz, int edit)
         check(0, 15, 0, "Am Auto");
         tap(PAD_B); // undo the entire wait
         check(0, 0, 0, "Am Auto");
-        tap(PAD_START); hold(PAD_C, 16); hold(0, 2);
+        tap(PAD_START); tap(PAD_START); hold(PAD_C, 16); hold(0, 2);
         check(0, 0, 0, "Keine Beute!");
     }
     else
@@ -168,7 +168,7 @@ static void standard(unsigned hz, int edit)
     if (edit)
     {
         // Matt is home but Justin stopped at the door. Repair only his track.
-        hold(PAD_START, 1); hold(PAD_C, (215 * hz + 95) / 96); hold(0, 16);
+        tap(PAD_START); hold(PAD_START, 1); hold(PAD_C, (215 * hz + 95) / 96); hold(0, 16);
         check(0, 214, 190, "Nicht alle am Auto");
         command(0, 0);
         check(1, 18, 0, "Brecheisen einsetzen");
@@ -296,15 +296,21 @@ static void helpers(unsigned hz, unsigned size)
         command(0, 0);
         check(i, 0, 0, marketPerson(ids[i])->name);
     }
-    // The last track alone has content. Start must accept an empty haul.
+    // The last track alone has content. Review it from Matt's empty track.
     command(1, 0);
     check(size - 1, 3, 0, "Am Auto");
     command(0, 0);
     check(0, 0, 0, "Matt Stuvysunt");
+    tap(PAD_START);
+    check(0, 0, 0, "Leere Spur");
+    for (unsigned i = 1; i < size; ++i) tap(PAD_A);
+    check(size - 1, 0, 0, "Dauer 3");
+    tap(PAD_Z);
+    check(size - 1, 3, 0, "Spurende");
     hold(PAD_START, 1);
     hold(PAD_C, (4 * hz + 95) / 96);
     assert(playPlan(&session.plan, hz, &world) == 1 && frame == length && cursor == count);
-    assert(world.crew.ticks == 4 && jobAtCar(&world) && !missionHasLoot(&world));
+    assert(!world.selected && world.crew.ticks == 4 && jobAtCar(&world) && !missionHasLoot(&world));
     for (unsigned i = 0; i < size; ++i)
         assert(world.tracks[i].id == ids[i] && world.crew.actors[i].waitTicks == (i+1 == size ? 3u : 0u));
 }

@@ -26,6 +26,21 @@ static uint16_t readAction(const uint8_t *p, uint16_t left, CrewAction *a)
     return n;
 }
 
+uint32_t editorActionAt(const CrewTrack *track, uint32_t tick, CrewAction *action)
+{
+    uint32_t start = 0;
+    for (uint16_t pos = 0; pos < track->size; )
+    {
+        uint16_t n = readAction(track->data + pos, track->size - pos, action);
+        if (!n) break;
+        if (tick - start < action->ticks) return start;
+        start += action->ticks;
+        pos += n;
+    }
+    *action = (CrewAction){0};
+    return start;
+}
+
 static unsigned peer(const Editor *e, uint32_t id)
 {
     for (unsigned i = 0; i < e->burglars; ++i)

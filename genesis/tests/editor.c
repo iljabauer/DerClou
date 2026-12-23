@@ -61,6 +61,14 @@ static void commands(void)
     assert(!editorBacktrack(&e, 0, 42) && !editorBacktrack(&e, 0, 38));
     assert(!editorBacktrack(&e, 0, 7) && e.actors[0].ticks == 41);
     assert(editorTracks(&e, tracks) == 3);
+    CrewAction a;
+    assert(editorActionAt(tracks, 0, &a) == 0 && a.type == CREW_OPEN && a.ticks == 6);
+    assert(editorActionAt(tracks, 5, &a) == 0 && a.target == 20032);
+    assert(editorActionAt(tracks, 6, &a) == 6 && a.type == CREW_TAKE && a.param == 9602);
+    assert(editorActionAt(tracks, 40, &a) == 39 && a.type == CREW_GO && a.ticks == 2);
+    assert(editorActionAt(tracks, 41, &a) == 41 && !a.type);
+    assert(editorActionAt(tracks + 1, 0, &a) == 0 && a.type == CREW_WAIT_SIGNAL);
+    assert(editorActionAt(tracks + 2, 1, &a) == 1 && a.type == CREW_TAKE && a.target == 9701);
     Crew crew;
     CrewJob job = {.burglars = 3, .tracks = tracks, .maxVolume = 255};
     assert(crewInit(&crew, &job));
@@ -154,6 +162,9 @@ static void starford(void)
     add(0, CREW_WAIT, 3076, 0, 0);
     add(0, CREW_SIGNAL, 15, 9805, 0);
     assert(editorTracks(&e, tracks) == 4);
+    CrewAction action;
+    for (unsigned i = 1; i < 4; ++i)
+        assert(editorActionAt(tracks + i, UINT32_MAX, &action) == e.actors[i].ticks && !action.type);
     assert(tracks[3].x == 591 && tracks[3].y == 57 && tracks[3].area == 508044);
     for (unsigned i = 1; i < 4; ++i) assert(tracks[i].data == starfordTracks[i].data);
     for (unsigned i = 4; i < 7; ++i) tracks[i] = starfordTracks[i];
@@ -183,6 +194,16 @@ static void capacity(void)
     assert(editorUndo(&e, 0) && e.actors[0].ticks == 65535);
     while (editorFree(&e) >= 11) add(2, CREW_USE, 45, 20032, 9510);
     assert(editorBacktrack(&e, 2, 45) && e.actors[2].size == 11);
+
+    assert(editorInit(&e, 509000, roster, 2));
+    while (editorFree(&e) >= 3) add(1, CREW_WAIT, UINT16_MAX, 0, 0);
+    assert(editorTracks(&e, tracks) == 2);
+    CrewAction a;
+    uint32_t end = (EDITOR_BYTES / 3UL) * UINT16_MAX;
+    assert(!editorActionAt(tracks, UINT32_MAX, &a) && !a.type);
+    assert(editorActionAt(tracks + 1, end - 1, &a) == end - UINT16_MAX);
+    assert(a.type == CREW_WAIT && a.ticks == UINT16_MAX);
+    assert(editorActionAt(tracks + 1, UINT32_MAX, &a) == end && !a.type);
 }
 
 int main(void)

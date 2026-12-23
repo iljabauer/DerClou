@@ -10,12 +10,56 @@
 static Job world;
 static char panel[8][41];
 static unsigned hz, frame, selected, replayStart, playing, patrols, draws;
-static unsigned short pad[6000];
+// The wait ceiling test needs 21,845 taps and releases plus menu input.
+static unsigned short pad[44000];
 static unsigned length;
 
 typedef struct { unsigned frame, slot, tick, loot; const char *status; unsigned row; } Check;
 static Check checks[32];
 static unsigned count, cursor;
+
+// Keep a second Job only in this host test. Restart from the recorded
+// streams at every preview draw, including intermediate frames of a seek.
+static unsigned reviews;
+static void comparePreview(void)
+{
+    static Job ref;
+    const Crew *crew = &world.crew;
+    assert(!world.plan.rng && !world.plan.randomBelow && !world.scheduler.fatigue);
+    assert(jobInit(&ref, &world.plan));
+    ref.selected = selected;
+    while (ref.crew.ticks < crew->ticks)
+    {
+        assert(ref.crew.result == CREW_RUNNING);
+        jobTick(&ref);
+    }
+    assert(ref.crew.result == crew->result && ref.crew.calls == crew->calls);
+    assert(ref.crew.flags == crew->flags && ref.crew.changes == crew->changes);
+    assert(ref.crew.alarmSecond == crew->alarmSecond && ref.crew.alarmMinutes == crew->alarmMinutes);
+    assert(ref.skipped == world.skipped && jobLoot(&ref, 0) == jobLoot(&world, 0));
+    assert(!memcmp(ref.states, world.states, world.scheduler.objectCount));
+    const BuildingFloor *last = buildingFloor(world.building, world.building->floorCount - 1);
+    assert(!memcmp(ref.owner, world.owner, last->firstLink + last->linkCount - world.start->firstLink));
+    for (unsigned i = 0; i < world.scheduler.clockCount; ++i)
+        assert(ref.clocks[i].remaining == world.clocks[i].remaining);
+    for (unsigned i = 0; i < JOB_BAGS; ++i)
+    {
+        const JobBag *a = &world.bags[i], *b = &ref.bags[i];
+        assert(a->area == b->area && a->x == b->x && a->y == b->y);
+        assert(a->loot == b->loot && a->busy == b->busy);
+    }
+    for (unsigned i = 0; i < world.plan.burglars + world.plan.guards; ++i)
+    {
+        const CrewActor *a = &crew->actors[i], *b = &ref.crew.actors[i];
+        assert(a->area == b->area && a->x == b->x && a->y == b->y && a->facing == b->facing);
+        assert(a->action.type == b->action.type && a->action.ticks == b->action.ticks);
+        assert(a->action.target == b->action.target && a->action.param == b->action.param);
+        assert(a->elapsed == b->elapsed && a->next == b->next && a->ended == b->ended);
+        assert(a->noise == b->noise && a->sending == b->sending && a->guardState == b->guardState);
+        assert(a->walkTicks == b->walkTicks && a->waitTicks == b->waitTicks && a->workTicks == b->workTicks);
+    }
+    ++reviews;
+}
 
 void plannerDraw(const Job *j, unsigned short slot)
 {
@@ -36,6 +80,7 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     assert(color == GOLD || color == PAPER);
     while (*text)
     {
+        if (panel[y][x] != ' ') fprintf(stderr, "Frame %u: overlap at %u,%u: %s in %s\n", frame, x, y, text, panel[y]);
         assert(panel[y][x] == ' ' && (unsigned char)*text - 32u < PANEL_FONT_COUNT);
         panel[y][x++] = *text++;
     }
@@ -48,7 +93,12 @@ void panelShow(void)
         if (!playing) { replayStart = frame; assert(!world.crew.ticks); }
         playing = 1;
     }
-    else { assert(strstr(panel[0], "Planung")); playing = 0; }
+    else
+    {
+        playing = 0;
+        if (strstr(panel[0], "Vorschau")) comparePreview();
+        else assert(strstr(panel[0], "Planung"));
+    }
 }
 
 unsigned short padRead(void) { return PAD_A; } // held when entering the screen
@@ -60,7 +110,11 @@ unsigned short nextFrame(void)
         Check c = checks[cursor++];
         if (c.slot != CREW_BURGLARS)
             assert(selected == c.slot && world.crew.ticks == c.tick && jobLoot(&world, 0) == c.loot);
-        if (c.status) assert(strstr(panel[c.row], c.status));
+        if (c.status && !strstr(panel[c.row], c.status))
+        {
+            fprintf(stderr, "Frame %u: missing %s in %s\n", frame, c.status, panel[c.row]);
+            assert(0);
+        }
     }
     assert(frame < length);
     return pad[frame++];
@@ -156,7 +210,7 @@ static void kiosk(unsigned rate, int fast)
     check(0, 149, 190, NULL);
     if (fast)
     {
-        tap(PAD_START); // no escape from the register
+        tap(PAD_START); tap(PAD_START); // no escape from the register
         hold(PAD_C, 105);
         hold(0, 15);
         check(0, 149, 190, "Nicht alle am Auto");
@@ -166,7 +220,7 @@ static void kiosk(unsigned rate, int fast)
     walk(PAD_LEFT, 23);
     check(0, 214, 190, NULL);
     shown(0, "Zeit 01:11");
-    hold(PAD_START, 1);
+    tap(PAD_START); hold(PAD_START, 1);
     unsigned speed = fast ? 96 : 3;
     unsigned frames = (215 * hz + speed - 1) / speed;
     unsigned work = (31 * hz + speed - 1) / speed;
@@ -281,7 +335,17 @@ static void desktopKiosk(unsigned rate)
         plan.tools = i == 4 ? TOOL(9503) | TOOL(9504) : i == 6 ? 0 : TOOL(9510);
         begin(rate);
         route(cases[i].keys);
-        hold(PAD_START, 1);
+        // Rebuild both tracks at their ends and one tick before each end.
+        // comparePreview checks every intermediate draw against tick-zero replay.
+        tap(PAD_START);
+        for (unsigned slot = 0; slot < 2; ++slot)
+        {
+            tap(PAD_Z); hold(0, 20);
+            tap(PAD_LEFT); hold(0, 20);
+            tap(PAD_A);
+        }
+        tap(PAD_B); hold(0, 20);
+        tap(PAD_START); hold(PAD_START, 1);
         hold(PAD_C, (cases[i].ticks * rate + 95) / 96);
         run(&plan, 1);
         assert(frame == length && world.crew.ticks == cases[i].ticks && patrols);
@@ -298,6 +362,107 @@ static void desktopKiosk(unsigned rate)
     printf("Planner %u Hz: X/Y targets, Z actions and seven Profi kiosk routes passed\n", rate);
 }
 
+static void timeline(unsigned rate)
+{
+    const CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9840}};
+    JobPlan plan = {.building = 509000, .tools = TOOL(9510), .tracks = cast,
+                    .burglars = 2, .randomBelow = roll};
+    begin(rate);
+    tap(PAD_START);
+    shown(3, "Leere Spur");
+    hold(PAD_RIGHT | PAD_B, 1); hold(PAD_RIGHT, rate); hold(0, 1);
+    check(0, 0, 0, NULL); // no undo, exit or unintended movement
+    route("R23U5AU32R5A2L5D37L23CA");
+    route("CDL3ZU11R"); // 180 + 11 seconds + 1 tick = 214
+    shown(2, "71    + 1/3 Sek.");
+    shown(3, "214   Ticks");
+    shown(7, "3 Ticks = 1 Sekunde");
+    route("A");
+    check(1, 214, 190, NULL);
+    hold(PAD_START, rate); hold(0, 1);
+    shown(0, "Vorschau");
+    check(1, 0, 0, "Dauer 214");
+    shown(3, "Wartet");
+    route("A");
+    check(0, 0, 0, "Dauer 23");
+    shown(3, "rechts");
+    route("Y2");
+    check(0, 28, 0, "Dauer 45");
+    shown(3, "Brecheisen");
+    route("D2LU");
+    check(0, 30, 0, "Plan ab 28");
+    route("X"); // from mid-action to its start
+    check(0, 28, 0, NULL);
+    route("X");
+    check(0, 23, 0, "Dauer 5");
+    route("Z"); hold(0, 15);
+    check(0, 214, 190, NULL);
+    shown(3, "Spurende");
+    route("R");
+    check(0, 215, 190, NULL);
+    shown(4, "Ende");
+    route("LX3"); hold(0, 12);
+    check(0, 149, 190, NULL);
+    route("L"); hold(0, 12);
+    check(0, 148, 0, NULL);
+    shown(3, "Nimmt");
+    shown(3, "Geld");
+    route("R");
+    check(0, 149, 190, NULL);
+    route("A");
+    check(1, 149, 190, "Dauer 214");
+    route("CZ"); // cancel a long seek by returning to the editor
+    shown(4, "Suche...");
+    route("AB");
+    check(1, 214, 190, NULL);
+    shown(0, "Planung");
+    route("BCDZLRA"); // undo, trim/re-extend one tick and record again
+    check(1, 214, 190, NULL);
+    tap(PAD_START); route("AZ"); hold(0, 15);
+    tap(PAD_START); hold(PAD_C, 160);
+    run(&plan, 1);
+    assert(world.crew.ticks == 215 && world.selected == 1 && jobLoot(&world, 0) == 190);
+    assert(world.tracks[1].size == 3 && world.crew.actors[1].waitTicks == 214);
+    assert(patrols && playing);
+
+    begin(rate);
+    route("CDZD2"); // clamp below one tick
+    shown(3, "1     Ticks");
+    route("LR"); // minus and plus one tick
+    shown(3, "2     Ticks");
+    route("B");
+    shown(2, "1 Sek."); // cancel discards adjustment
+    route("R");
+    shown(2, "5 Sek.");
+    route("L3ZUDU");
+    shown(3, "543   Ticks");
+    route("CB");
+    check(0, 0, 0, NULL);
+    route("B");
+    run(&plan, 0);
+    assert(!playing && !patrols);
+}
+
+static void longestWait(unsigned rate)
+{
+    JobPlan plan = {.building = 509000};
+    begin(rate);
+    route("CZU21845"); // one second plus 21,845 more, beyond the 16-bit limit
+    shown(3, "65535 Ticks");
+    route("R");
+    shown(3, "65535 Ticks");
+    route("DL");
+    shown(3, "65531 Ticks");
+    route("URU");
+    shown(3, "65535 Ticks");
+    route("A");
+    tap(PAD_START);
+    check(0, 0, 0, "Dauer 65535");
+    tap(PAD_B); tap(PAD_B); tap(PAD_B); // edit, undo, leave
+    run(&plan, 0);
+    assert(!world.crew.ticks && !playing && !patrols);
+}
+
 static void radio(void)
 {
     static const uint8_t script[] = {CREW_WAIT, 0, 60};
@@ -312,6 +477,14 @@ static void radio(void)
     check(0, 1, 0, "Signal fehlt"); // no sender yet, menu must remain usable
     shown(3, "Wartet auf Funk");
     shown(3, "Ken Addison");
+    tap(PAD_START); route("D2");
+    check(0, 6, 0, NULL); // simulation can stall beyond the nominal length
+    route("A2Z"); hold(0, 3);
+    check(2, 60, 0, NULL);
+    route("X");
+    check(2, 0, 0, "Dauer 60");
+    route("B");
+    check(0, 1, 0, "Signal fehlt");
     tap(PAD_C); tap(PAD_A);
     check(1, 0, 0, NULL);
     tap(PAD_C); tap(PAD_DOWN); tap(PAD_DOWN); tap(PAD_LEFT); tap(PAD_A);
@@ -321,7 +494,7 @@ static void radio(void)
     walk(PAD_RIGHT, 2);
     tap(PAD_C); tap(PAD_DOWN); tap(PAD_RIGHT); tap(PAD_A); // 5 seconds
     check(0, 19, 0, NULL);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     hold(0, 19); // first simulated tick: Matt waits for Ken
     shown(3, "Wartet auf Funk");
     hold(PAD_C, 10);
@@ -369,12 +542,12 @@ static void playbackControls(unsigned rate)
     JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2};
     begin(rate);
     walk(PAD_RIGHT, 2);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     tap(PAD_A);
     check(1, 0, 0, NULL);
     tap(PAD_B); // back to Matt, never edit the fixed partner
     check(0, 2, 0, NULL);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     hold(PAD_A, rate); // single edge; clock continues
     check(1, 3, 0, NULL);
     tap(PAD_UP); // no radio; Start must still open the flight prompt
@@ -400,7 +573,7 @@ static void encouragement(unsigned rate)
     JobPlan plan = {.building = 509000, .tools = TOOL(9527), .tracks = cast,
                     .burglars = 3, .randomBelow = roll};
     begin(rate);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     shown(7, "Funken  0");
     tap(PAD_UP);
     shown(1, "Funken an alle");
@@ -416,7 +589,7 @@ static void encouragement(unsigned rate)
     shown(7, "Funken  0");
     tap(PAD_UP); tap(PAD_A);
     shown(7, "Funken  1");
-    tap(PAD_B); tap(PAD_START); // replay clears encouragement
+    tap(PAD_B); tap(PAD_START); tap(PAD_START); // replay clears encouragement
     shown(7, "Funken  0");
     tap(PAD_A);
     hold(0, rate - 3);
@@ -446,7 +619,7 @@ static void encouragement(unsigned rate)
 
     plan.burglars = 2;
     begin(rate);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     tap(PAD_UP); tap(PAD_RIGHT);
     shown(1, "Funken an Ken Addison");
     tap(PAD_B); tap(PAD_A); // follow Ken instead
@@ -482,7 +655,7 @@ static void exhaustion(unsigned rate)
     JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2,
                     .randomBelow = effort};
     begin(rate);
-    hold(PAD_START, 1);
+    tap(PAD_START); hold(PAD_START, 1);
     hold(PAD_C, (1911 * rate + 95) / 96 - 1);
     check(0, 1910, 0, "Blick:");
     hold(PAD_C, 1);
@@ -509,7 +682,7 @@ static void moraleFlight(unsigned rate)
     JobPlan plan = {.building = 509000, .people = {&matt}, .randomBelow = roll};
     begin(rate);
     walk(PAD_RIGHT, 18);
-    tap(PAD_START);
+    tap(PAD_START); tap(PAD_START);
     shown(7, "Stimmung  39");
     hold(PAD_C, rate);
     shown(1, "Verdammt, alles");
@@ -532,6 +705,11 @@ static void caught(void)
     begin(50);
     tap(PAD_C); tap(PAD_A); // wait; this guard notices a door in the wrong state
     check(0, 2, 0, "Plan gescheitert");
+    tap(PAD_START); route("Z");
+    check(0, 2, 0, NULL);
+    shown(4, "Gefasst!");
+    route("C");
+    check(0, 0, 0, NULL);
     tap(PAD_START);
     hold(PAD_C, 5);
     run(&plan, -1);
@@ -540,6 +718,10 @@ static void caught(void)
 
 int main(void)
 {
+    timeline(50);
+    timeline(60);
+    longestWait(50);
+    longestWait(60);
     targets(50);
     targets(60);
     desktopKiosk(50);
@@ -559,5 +741,6 @@ int main(void)
     moraleFlight(60);
     longWait();
     caught();
+    printf("Timeline: %u preview frames matched replay from tick zero\n", reviews);
     puts("Planner: PAL/NTSC replay, exhaustion, radio, capture and temporary crew plans passed");
 }

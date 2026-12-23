@@ -209,7 +209,7 @@ def start_job(game, number, job):
              f'job {number}: missing surveys at {job.building}')
     taps(game, 'A' + job.target + 'SA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
-    game.tap('start')
+    game.tap('start', 'start')  # review, then live playback
     # Busy floors can take several VBlanks to draw at x32. Wait until
     # settlement updates the burglary count before pressing through the report.
     for _ in range(100):
@@ -306,7 +306,7 @@ class Finale:
         self.expect(tick)
 
     def replay(self, tick, calls, expected_flags, positions):
-        self.game.tap('start', wait=30)
+        self.game.tap('start', 'start', wait=30)
         for _ in range(1500):
             self.game.frames(16, 'c')
             if self.ticks() >= tick:

@@ -87,9 +87,19 @@ In the planner, use the D-pad to record steps. **X/Y** cycle through
 nearby targets. **A** records the suggested action. **Z** lists actions,
 tools and loot for the selected target. Browse with the D-pad, confirm
 with **A** or cancel with **B**. **C** opens commands to switch burglars,
-wait, close an object, drop loot or clear a track. **Start** plays the
-plan. **B** undoes one step or action. On an empty track it leaves the
+wait, close an object, drop loot or clear a track. **B** undoes one
+step or action. On an empty track it leaves the
 planner and keeps the other tracks.
+
+For **Warten**, choose a preset with Left/Right. Press **Z** for fine
+adjustment. Up adds a second and Down subtracts one. Right adds a third
+of a second and Left subtracts one. Confirm the wait with **A**.
+
+Press **Start** for **Vorschau**. **A** changes burglar, **X/Y** jump
+between actions, Left/Right step one tick and Up/Down move one second
+back or forward. **C** rewinds to zero and **Z** jumps to the end of the
+selected track. **B** returns to editing. Press **Start** again to play
+the plan from the beginning.
 
 Press **C**, then **X** to leave with a draft. Return to the same building
 with the same car, driver, crew and equipment to continue. **C**, then

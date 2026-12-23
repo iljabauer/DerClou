@@ -87,6 +87,15 @@ def four(hz):
         plan.expect(0)
         plan.text(11, 0, 'Justin White')
         check(editor(game) == (roster, wait), 'fourth track lost')
+        plan.route('S', 0)
+        plan.text(1, 3, 'Leere Spur')
+        plan.route('A', 0)
+        plan.text(11, 0, 'Richard Doil')
+        plan.text(20, 2, 'Dauer 3')
+        plan.route('Z', 3)
+        plan.route('B', 0)
+        plan.text(11, 0, 'Justin White')
+        check(editor(game) == (roster, wait), 'review changed fourth track')
         plan.escape(4, [(44, 174), (64, 174), (84, 174), (104, 174)], loot=0)
         for slot in range(4):
             plan.totals(slot, 0, 3 if slot == 3 else 0, 0)
@@ -127,6 +136,20 @@ def run(hz):
         taps(game, 'AAS')  # previous car and driver, no re-selection
         check(editor(game) == both and game.ticks() == 3 and
               'Justin' in game.hud_text(0, 11, 17), 'wrong resumed selection')
+        taps(game, 'CDZURA')  # append seven ticks to Justin
+        edited = editor(game)
+        check(edited[1] == both[1] + bytes([2, 0, 7]), 'fine wait changed previous draft')
+        taps(game, 'SY')
+        check(game.ticks() == 3 and 'Dauer 7' in game.hud_text(2, 1, 38), 'second wait missing')
+        taps(game, 'AZ')
+        check(game.ticks() == 3 and 'Spurende' in game.hud_text(3, 1, 38), 'Matt timeline')
+        taps(game, 'B')
+        check(game.ticks() == 10 and editor(game) == edited and
+              'Justin' in game.hud_text(0, 11, 17), 'review changed editor')
+        taps(game, 'CXAAS')
+        check(editor(game) == edited and game.ticks() == 10, 'resumed wait')
+        taps(game, 'B')
+        check(editor(game) == both, 'undo adjusted wait')
         taps(game, 'CY')
         check('verwerfen?' in game.hud_text(2, 1, 38), 'missing discard confirmation')
         taps(game, 'BX')
@@ -150,6 +173,21 @@ def run(hz):
             game.frames(8)
         check(game.ticks() == 2016 and editor(game)[1] == expected, 'full resume')
         game.frames(20)
+        taps(game, 'SZ')
+        for _ in range(160):
+            if game.ticks() == 2016:
+                break
+            game.frames(8)
+        game.frames(20)
+        check(game.ticks() == 2016 and editor(game)[1] == expected and
+              'Spurende' in game.hud_text(3, 1, 38), 'full timeline')
+        taps(game, 'CB')
+        for _ in range(160):
+            if game.ticks() == 2016:
+                break
+            game.frames(8)
+        check(game.ticks() == 2016 and editor(game)[1] == expected, 'resume editing after review')
+        game.frames(20)
         taps(game, 'CXB')
         check(game.screen() == title, 'full draft did not leave for title')
         gx.enter(game, V2_LATE)
@@ -158,6 +196,10 @@ def run(hz):
         taps(game, 'CDACX')
         check(editor(game)[1] == bytes([2, 0, 3]), 'Tower wait')
         saved = gx.password(game)
+        taps(game, 'ASZA')
+        check(game.ticks() == 3 and 'Leere Spur' in game.hud_text(3, 1, 38), 'Tower partner')
+        taps(game, 'BCX')
+        check(game.ticks() == 3 and gx.password(game) == saved, 'Tower draft after review')
         game.report()
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         check(editor(game) == ((), b''), 'draft present on cold boot')

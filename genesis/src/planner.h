@@ -9,7 +9,11 @@ extern void plannerDraw(const Job *job, unsigned short selected);
 
 // X/Y select the previous/next nearby target. A records the suggestion,
 // Z lists actions, B undoes and C opens crew commands. In either menu,
-// A confirms and B/C cancels. During replay with a radio, Up pauses for calls:
+// A confirms and B/C cancels. Wait: Left/Right preset, Z for fine adjustment
+// (Up/Down seconds, Left/Right ticks). Start reviews the plan: A switches tracks,
+// X/Y seek by action, Left/Right by tick, Up/Down by second, C goes to
+// zero, Z to the track end. B resumes editing; Start begins playback.
+// During replay with a radio, Up pauses for calls:
 // Left/Right recipient, Up/Down message, A sends, B/C/Start cancels.
 // Each call to playPlan starts a new temporary plan.
 // hz = 50 or 60. Nonempty configuration tracks are read-only. Keep the
