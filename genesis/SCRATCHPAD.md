@@ -2,6 +2,21 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Speech in Genesis Plus GX — 2026-12-23
+
+- `voice.py` on `d2ae6419` at 50/60 Hz checked all 22 intro keys, title
+  cleanup, backtracking and skips. The solo preview played `ST_28_OLD_0`
+  through the automatic page turn and finished `ST_29_OLD_0` on the last
+  picture. `cues.py` observed 70 distinct keys at 50 Hz and 74 at 60 Hz
+  across the solo preview and Sabien route, including the Jaguar explosion
+  during `ST_17_OLD_1`. The 50 Hz route skips the call after the kiosk.
+  These are samples of the branches, not a playthrough of every recording.
+- `voice_output.py` compared the mixed GX output to `ST_30_OLD.WAV` using
+  20 ms RMS windows in six-second passages at 1, 16 and 31 seconds. The
+  correlations were 0.913/0.917/0.850 PAL and 0.910/0.902/0.811 NTSC.
+  Over 30 seconds the offset changed by +60 ms PAL and −180 ms NTSC.
+  Next: run both emulators, desktop comparisons and the archive rebuild.
+
 ## After accepting Briggs's job — 2026-12-23
 
 - The campaign now shows and plays `AFTER_MEETING_BRIGGS` before committing

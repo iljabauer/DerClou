@@ -123,6 +123,21 @@ def intro(v, title):
 
 
 def ending(v, title):
+    # Let the 9 + 6 second panels advance without input. The first WAV
+    # must play to its natural end across the automatic page turn.
+    v.press('right')
+    v.press('down')
+    v.press('a', 'ST_28_OLD_0')
+    v.finish()
+    for _ in range(v.game.hz):
+        v.step()
+        if v.key:
+            break
+    check(v.key == 'ST_29_OLD_0', 'missing final picture narration')
+    v.finish()
+    v.press('b')
+    check(v.game.screen() == title, 'timed ending did not return to title')
+
     for skip in ('b', 'start'):
         v.press('right')
         v.press('down')
