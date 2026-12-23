@@ -7,7 +7,7 @@ project="$PWD/build/genesis/project"
 # Drop stale staged modules and objects when upgrading a save-enabled build.
 rm -rf "$project/src" "$project/out"
 mkdir -p "$project/src/boot" "$project/inc" "$project/res"
-cp genesis/src/*.c genesis/src/*.h "$project/src/"
+cp genesis/src/*.c genesis/src/*.h genesis/src/*.s80 "$project/src/"
 cp genesis/src/boot/rom_head.c "$project/src/boot/"
 python3 -B tools/genesis/convert_art.py "$project/inc/art.h"
 python3 -B tools/genesis/convert_intro.py "$project/inc"

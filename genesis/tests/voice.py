@@ -2,7 +2,7 @@
 """Check live speech selection and duration in Genesis Plus GX, without RAM edits.
 
 Run python3 -B genesis/tests/voice.py --hz 60 and repeat with --hz 50.
-This observes the cartridge decoder. Audio output needs a separate check.
+This observes the cartridge playback commands. Audio output needs a separate check.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from crown import addresses
 from longplay import console
 
 
-CLIP = struct.Struct('>III')  # 68000 pointers to key and compressed data, DAC sample count
+CLIP = struct.Struct('>III')  # 68000 pointers to key and PCM, DAC sample count
 
 
 class Voice:
@@ -49,14 +49,12 @@ class Voice:
               (pointer - self.base) % CLIP.size == 0, f'invalid voiceClip {pointer:#x}')
         name, data, length = CLIP.unpack_from(self.image, pointer)
         end = self.image.find(b'\0', name)
-        # Four 2-bit codes at 4 kHz expand to six DAC samples per packed
-        # byte. The last byte can contain a partial group.
-        size = (length + 5) // 6
-        check(0 < name < end and 0 < data < data + size <= len(self.image),
+        size = (length + 255) & ~255
+        check(0 < name < end and 0 < data < data + size <= len(self.image) and not data % 256,
               f'invalid VoiceClip record at {pointer:#x}')
         self.key = self.image[name:end].decode('ascii')
         self.starts.append((self.frame, self.key))
-        self.duration = length * self.game.hz / 6000
+        self.duration = size * self.game.hz / 14700
 
     def press(self, button, expected=None):
         # Check starts during the redraw as well as the settled page. A new
@@ -123,28 +121,23 @@ def intro(v, title):
 
 
 def ending(v, title):
-    # Let the 9 + 6 second panels advance without input. The first WAV
-    # must play to its natural end across the automatic page turn.
+    # Let the 9 + 6 second panels advance without input. No ending speech.
     v.press('right')
     v.press('down')
-    v.press('a', 'ST_28_OLD_0')
-    v.finish()
-    for _ in range(v.game.hz):
+    v.press('a')
+    for _ in range(16 * v.game.hz):
         v.step()
-        if v.key:
-            break
-    check(v.key == 'ST_29_OLD_0', 'missing final picture narration')
-    v.finish()
+        check(v.key is None, 'unexpected epilogue speech')
     v.press('b')
     check(v.game.screen() == title, 'timed ending did not return to title')
 
     for skip in ('b', 'start'):
         v.press('right')
         v.press('down')
-        v.press('a', 'ST_28_OLD_0')
+        v.press('a')
         if skip == 'start':
-            v.press('a')  # skipping ahead ends the shared two-page recording
-            v.press('a', 'ST_29_OLD_0')
+            v.press('a')
+            v.press('a')
             v.press('start')
             gx.PanelStyle(title).footer(v.game.screen(), 'credits')
         v.press('b')
@@ -170,36 +163,21 @@ def opening(v, title):
     v.press('a')
     v.press('a')  # London
 
-    # Holland Street, hotel, Goldberg, call home and walk to Fat Man's.
-    # Ben has no recordings; both narrator lines span several travel pages.
-    hotel = [None] * 7 + ['MILLIONAIRE', 'THANKS_FOR_KEY', 'ST_31_OLD_0',
-                          'ST_31_OLD_0', 'ST_31_MATT_0'] + ['ST_31_OLD_1'] * 3 + [None] * 5
-    check(len(hotel) == len(gx.HOTEL), 'hotel route changed')
-    for button, key in zip(gx.HOTEL, hotel):
-        v.press(button, key)
+    # The hotel, call home and pub must now stay text-only.
+    for button in gx.HOTEL:
+        v.press(button)
 
-    # Briggs's three speeches lack WAVs. Back out of Matt's first reply,
-    # replay it to completion, then interrupt the second with the next page.
-    v.press('a')
-    v.press('a')
-    v.press('a', 'BRIGGS_MATT_1')
-    v.press('b')
-    v.press('a', 'BRIGGS_MATT_1')
-    v.finish()
-    v.press('a')
-    v.press('a')
-    v.press('a', 'BRIGGS_MATT_2')
-    v.press('a')
-    v.press('a')
-    v.press('a')
+    # Back out of Matt's first reply, then continue to Briggs's offer.
+    for button in 'aaab' + 'a' * 7:
+        v.press(button)
     gx.PanelStyle(title).selection(v.game.screen(), 'Briggs choice', 80)
     v.press('a')
     v.press('a')
     last = v.game.screen()
-    v.press('a', 'AFTER_MEETING_BRIGGS')
+    v.press('a')
     v.press('b')
     check(v.game.screen() == last, 'B after accepting did not restore Briggs')
-    v.press('a', 'AFTER_MEETING_BRIGGS')
+    v.press('a')
     v.press('a')
     v.press('b')
     check(v.game.screen() == title, 'organization did not return to title')
@@ -211,7 +189,7 @@ def run(core, rom, symbols, hz):
         intro(voice, title)
         ending(voice, title)
         opening(voice, title)
-        print(f'{hz} Hz: 22 intro cues, skips, epilogue, Victoria, hotel and pub speech OK')
+        print(f'{hz} Hz: 22 intro cues, skips, Victoria and text-only hotel, pub and epilogue OK')
 
 
 if __name__ == '__main__':

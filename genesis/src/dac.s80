@@ -1,0 +1,94 @@
+; Z80 DAC player. The 68000 owns the YM2612 address latch and leaves it
+; at $2a. SGDK's default DMA and controller bus protection must stay on.
+; Mailbox shared with effects.c. All positions are in Z80 RAM.
+writePos    equ $100
+readPos     equ $101
+request     equ $102
+finished    equ $103
+bank        equ $104
+page        equ $105
+pages       equ $106
+pal         equ $108
+ring        equ $200
+
+            org 0
+            di
+            ld hl,ring
+            ld c,0
+idle
+            ld a,(request)
+            cp c
+            jr nz,start
+; Original ~6 kHz effect ring. Speech is only requested in scenes without
+; effects. Keep the read cursor in HL across speech.
+effect
+            ld a,(writePos)
+            cp l
+            jr z,idle
+            ld a,(hl)
+            ld ($4001),a
+            inc l
+            ld a,l
+            ld (readPos),a
+            ld b,37
+waitEffect
+            djnz waitEffect
+            jr effect
+
+start
+            exx
+restart
+            ld a,(request)
+            ld c,a
+            ld de,(pages)       ; little endian, zero pages cancels
+            ld a,d
+            or e
+            jr z,done
+            ld a,(page)
+            ld h,a
+            ld l,0
+            ld a,(bank)
+selectBank
+            ld (current),a
+            ld b,9              ; shift bits 15..23, low bit first
+shift
+            ld ($6000),a
+            srl a
+            djnz shift
+sample
+            ld a,(hl)           ; one cartridge read per sample
+            ld ($4001),a
+            ld a,(request)
+            cp c
+            jr nz,restart
+; PAL and NTSC clocks differ. Allow 236/238 T-states respectively before
+; ROM wait states, bus arbitration, page advances and bank switches.
+            ld a,(pal)
+            or a
+            jr nz,delay         ; PAL: 12 T
+            ld a,0              ; NTSC: 7 + 7 T
+delay
+            nop
+            ld b,11
+waitVoice
+            djnz waitVoice
+            inc l
+            jp nz,sample
+            dec de
+            ld a,d
+            or e
+            jr z,done
+            inc h
+            jp nz,sample
+            ld h,$80            ; next 32 KiB ROM window
+            ld a,(current)
+            inc a
+            jr selectBank
+done
+            ld a,c
+            ld (finished),a
+            exx
+            ld c,a
+            jr idle
+current     db 0
+            block $100-$

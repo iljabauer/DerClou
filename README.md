@@ -5,6 +5,9 @@ Based on V0.8 (2019-11-26) of http://sourceforge.net/projects/cosp
 
 ## Genesis / Mega Drive
 
+See [what changes from the German Profi desktop game](genesis/DIFFERENCES.md)
+for gameplay differences, missing features, cartridge shortcuts and test results.
+
 Build the German cartridge from the repository root with Python 3.9+ and
 Docker:
 
@@ -24,10 +27,9 @@ Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
-The cartridge plays the original German recordings in the intro, story and
-endings. Speech is compressed to fit 4 MiB. Matt's narration can span several
-pages: **A** advances the text and leaving the last page stops the recording.
-Lines without a recording stay text-only. In the campaign, advance through
+The cartridge plays the German intro and Matt's arrival at Victoria Station
+as 8-bit, 14.7 kHz PCM. **A** advances the text and leaving the last page
+stops the recording. Later dialogue and endings are text-only. Advance through
 Matt's comment after accepting Briggs's job to open organization.
 
 On a purchase list, **Start** previews the selected item. Finish Mary's

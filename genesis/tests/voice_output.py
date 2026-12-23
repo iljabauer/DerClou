@@ -5,6 +5,7 @@ import argparse
 from array import array
 import ctypes as C
 import math
+import operator
 import sys
 import wave
 
@@ -29,12 +30,29 @@ def correlation(a, b):
     return sum((u - x) * (v - y) for u, v in zip(a, b)) / math.sqrt(power) if power else 0
 
 
+def treble(samples):
+    # Compare energy at 3.5–6.3 kHz, well above the old speech cutoff.
+    # Windowed bandpass on 22,050 Hz samples; evaluate every fourth output
+    # since we only need RMS, not a listenable waveform.
+    low, high = (2 * math.pi * f / 22050 for f in (3500, 6300))
+    taps = [(math.sin(high*i) - math.sin(low*i)) / i * (1 + math.cos(math.pi*i/16))
+            if i else 2*(high-low) for i in range(-15, 16)]
+    data = [0] * 15 + list(samples) + [0] * 15
+    result = []
+    for i in range(0, len(samples) - 440, 441):
+        positions = range(i, i + 441, 4)
+        filtered = (sum(map(operator.mul, taps, data[j:j+31])) for j in positions)
+        result.append(math.sqrt(sum(x*x for x in filtered) / len(positions)))
+    return result
+
+
 def run(hz):
     with wave.open(str(gx.TESTS.parents[1] / 'gamedata/AUDIO/ST_30_OLD.WAV')) as src:
         samples = array('h', src.readframes(src.getnframes()))
         if sys.byteorder == 'big':
             samples.byteswap()
         original = envelope(samples, src.getframerate())
+        high = treble(samples)
 
     stereo = array('h')
 
@@ -51,6 +69,7 @@ def run(hz):
     # GX's libretro port mixes at 44.1 kHz. Leave the station score and
     # animation running for the whole line, with no controller input.
     actual = envelope(stereo[::2], 44100)
+    mixed_high = treble([(a+b)/2 for a, b in zip(stereo[::4], stereo[2::4])])
     gx.check(len(actual) > 2000, 'missing GX audio')
     # Match the first, middle and last phrases separately. The Z80 clock,
     # time spent servicing the FM registers and bus contention affect speed.
@@ -59,10 +78,13 @@ def run(hz):
         reference = original[start:start + 300]
         match, offset = max((correlation(reference, actual[i:i+300]), i - start)
                             for i in range(start - 50, start + 51))
-        print(f'{hz} Hz, {start // 50}s: envelope r={match:.3f}, offset {20 * offset} ms')
-        gx.check(match > 0.7, 'GX mix does not follow the original narration')
+        pos = start + offset
+        detail = correlation(high[start:start+300], mixed_high[pos:pos+300])
+        print(f'{hz} Hz, {start // 50}s: envelope r={match:.3f}, '
+              f'treble r={detail:.3f}, offset {20 * offset} ms')
+        gx.check(match > 0.85 and detail > 0.75, 'GX mix lost speech timing or high frequencies')
         offsets.append(offset)
-    gx.check(abs(offsets[-1] - offsets[0]) <= 15, 'over 1% drift over 30 seconds')
+    gx.check(abs(offsets[-1] - offsets[0]) <= 5, 'over 100 ms drift over 30 seconds')
 
 
 if __name__ == '__main__':

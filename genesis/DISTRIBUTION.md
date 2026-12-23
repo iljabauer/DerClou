@@ -159,9 +159,9 @@ and overscan separately on a television.
 
 ## Outstanding release checks
 
-The `d2ae6419` cartridge still includes the runtime components listed above.
+The `a900a88b` cartridge still includes the runtime components listed above.
 Include the German recordings in the rights review: the ROM now contains
-compressed audio from 145 WAV files and the developer ZIP includes the originals.
+8-bit PCM from 23 WAV files and the developer ZIP includes the originals.
 Repeat the local [rebuild check](#rebuild-check), indexed file comparison
 and `INSTALL.txt` digest verification for every new image or archive.
 See [the work log](SCRATCHPAD.md) for the

@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
-"""Convert the CD speech privately and compare the C stream to the WAVs."""
+"""Check the cartridge's aligned PCM pages against the original WAVs after building."""
 
 import array
 import math
 import operator
-import os
-from pathlib import Path
 import statistics
-import subprocess
 import sys
 import wave
 
-ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT / 'build/genesis/voice-codec'
+import cartridge as gx
+from voice import CLIP, addresses
 
 
 def source(path):
@@ -29,47 +26,45 @@ def source(path):
 
 
 def quality(path, pcm, output):
-    # Independent reference: five-sample moving average at the nearest
-    # source frame to each DAC time (22050:6000 = 147:40). Compare shape
-    # separately from loudness because gain and peak limiting vary by clip.
-    positions = ((i * 147 + 20) // 40 for i in range(len(output)))
-    ref = [sum(pcm[max(0, j - 2):j + 3]) for j in positions]
+    # Independent linear reference at each 14.7 kHz sample time.
+    dc = sum(pcm) // len(pcm)
+    ref = [pcm[3*i//2] + pcm[(3*i+1)//2] - 2*dc for i in range(len(output))]
     signal = [x - 128 for x in output]
     energy = sum(map(operator.mul, signal, signal))
     rms = math.sqrt(energy / len(signal))
     assert 16 < rms < 30, (path, rms)
-    assert output[0] == 128 and abs(signal[-1]) <= 8, path
+    assert output[0] == output[-1] == 128, path
     correlation = sum(map(operator.mul, ref, signal)) / math.sqrt(
         energy * sum(map(operator.mul, ref, ref)))
-    assert correlation > 0.70, (path, correlation)
+    assert correlation > 0.92, (path, correlation)
     return rms, correlation
 
 
 def main():
-    BUILD.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, '-B', ROOT / 'tools/genesis/convert_voice.py',
-                    'voice_data.h'], cwd=BUILD, check=True)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra',
-                    '-Werror', '-I', BUILD, Path(__file__).resolve().with_suffix('.c'),
-                    '-o', 'codec'], cwd=BUILD, check=True)
-    stream = subprocess.check_output([BUILD / 'codec'], cwd=BUILD)
-    paths = {p.stem: p for p in (ROOT / 'gamedata/AUDIO').glob('*.WAV')
-             if p.stem not in {'MATT_STAYS_HOLY', 'POLI_MATT_3', 'POLI_MATT_4'}}
-    assert len(paths) == 145
+    image = gx.ROM.read_bytes()
+    table, = addresses(gx.SYMBOLS, 'voiceClips')
+    keys = [f'INTRO_{i:02}' for i in range(2, 24)] + ['ST_30_OLD']
+    names = {line.split()[2].split('.')[0] for line in gx.SYMBOLS.read_text().splitlines()
+             if ' voice_' in line}
+    assert names == {'voice_' + key for key in keys}
     levels, scores = [], []
     pos = 0
-    for key in sorted(paths):
-        pcm = source(paths[key])
-        length = round(len(pcm) * 6000 / 22050)
-        rms, corr = quality(paths[key], pcm, stream[pos:pos + length])
+    for i, key in enumerate(keys):
+        path = gx.TESTS.parents[1] / 'gamedata/AUDIO' / (key + '.WAV')
+        pcm = source(path)
+        name, start, length = CLIP.unpack_from(image, table + i * CLIP.size)
+        assert image[name:image.index(b'\0', name)].decode() == key
+        assert length == round(len(pcm) * 2 / 3)
+        size = (length + 255) & ~255
+        assert start % 256 == 0 and start + size <= len(image) <= 0x400000
+        assert image[start + length:start + size] == bytes([128]) * (size - length)
+        rms, corr = quality(path, pcm, image[start:start + length])
         pos += length
         levels.append(rms)
         scores.append(corr)
-    assert pos == len(stream)
-    assert statistics.mean(scores) > 0.92
-    print(f'{len(paths)} clips, {pos:,} DAC samples, RMS {min(levels):.1f}–{max(levels):.1f}, '
+    assert statistics.mean(scores) > 0.98
+    print(f'{len(keys)} clips, {pos:,} DAC samples, RMS {min(levels):.1f}–{max(levels):.1f}, '
           f'source correlation {statistics.mean(scores):.3f} (min {min(scores):.3f})')
-    print('Capacities 0–176, interpolation, EOF, stop and replacement OK')
 
 
 if __name__ == '__main__':

@@ -36,10 +36,10 @@ cores. Check the image on the flash cartridge against the ROM hash.
    with all steps intact. Power off, then repeat the shortcut. Expect an empty plan.
 4. Take the [Goldberg route](SCRATCHPAD.md#current-build--2026-12-22).
    At Victoria, let Matt speak for a few seconds. Advance two pages while
-   listening for repeats or gaps. In the pub listen for Matt's two replies;
-   Briggs's lines have no recordings. Accept the job, press B during Matt's
-   closing narration and confirm the last Briggs page returns. Press A to
-   replay Matt's line and A again to organize. Recruit Justin, then finish the job
+   listening for repeats or gaps. Check that the music returns to normal
+   volume after the last page. The hotel and pub should be text-only.
+   Accept the job, press B on Matt's closing comment and confirm the last
+   Briggs page returns. Press A twice to organize. Recruit Justin, then finish the job
    and sell to Maloya. Press Start to enter London, then C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
@@ -55,8 +55,7 @@ cores. Check the image on the flash cartridge against the ROM hash.
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
    restart and B exit. From the title press Right, Down, A for **Abspann
-   ansehen**. Listen for uninterrupted narration across the automatic
-   page turn and a new voice cue with the final picture. Check ending
+   ansehen**. Check the automatic page turn and music without speech. Check ending
    fades, credits, both notices and return to title.
 6. Enter the [Southampton password](tests/crown.py) at the title:
    `DSMC AB5G VYBZ JCSP SGTF L23B EDCN 6599 99UE QJTE JAGL CJBZ CGEY T4A9 JUAF EYAW JB96 34ZS EM`.

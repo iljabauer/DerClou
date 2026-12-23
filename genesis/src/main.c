@@ -154,16 +154,8 @@ static void showPage(const Page *page)
 
 static void openingVoice(u16 previous, u16 page)
 {
-    for (u16 i = 0; i < sizeof(openingVoices) / sizeof(*openingVoices); ++i)
-    {
-        u16 first = openingVoices[i].first, end = openingVoices[i].end;
-        if (page < first || page >= end) continue;
-        // B can return to the start, or re-enter a Say on its last page.
-        if (page == first || previous < first || previous >= end)
-            voicePlay(openingVoices[i].key);
-        return;
-    }
-    voiceStop();
+    if (page < ARRIVAL || page >= STATION) voiceStop();
+    else if (page == ARRIVAL || previous >= STATION) voicePlay("ST_30_OLD");
 }
 
 static u16 navigate(u16 page, u16 pressed, bool shortcut)

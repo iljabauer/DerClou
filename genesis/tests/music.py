@@ -39,6 +39,9 @@ def build():
                     Path(__file__).resolve().with_suffix('.c'), src / 'sound/fmopl.c',
                     '-lm', '-o', 'desktop'], cwd=BUILD, check=True)
     (BUILD / 'genesis.h').write_text('/* SGDK stubs in music_driver.c */\n')
+    (BUILD / 'voice_data.h').write_text(
+        'static const VoiceClip voiceClips[] = {{"short", (void*)0x123400, 256}, '
+        '{"long", (void*)0x2fed00, 0x81234}};\n')
     with (BUILD / 'effects_data.h').open('w', encoding='ascii') as out:
         convert_effects.generate(out)
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', BUILD,
