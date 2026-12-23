@@ -75,11 +75,12 @@ def normalize(samples):
         if v > knee:
             v = knee + headroom * (v - knee) // (v - knee + headroom)
         samples[i] = -v if x < 0 else v
-    # Short ramps to DAC centre, including clips starting right on a word.
-    ramp = min(24, len(samples) // 2)
-    for i in range(ramp):
-        samples[i] = samples[i] * i // ramp
-        samples[-1-i] = samples[-1-i] * i // ramp
+    # 6 ms attack, 16 ms quadratic release. BYE ends mid-sound, so leave
+    # time for the adaptive step size to decay as the waveform fades.
+    for i in range(min(24, len(samples))):
+        samples[i] = samples[i] * i // 24
+    for i in range(min(64, len(samples))):
+        samples[-1-i] = samples[-1-i] * i * i // 4096
 
 
 def steps():

@@ -2,6 +2,18 @@
 
 [Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
 
+## Speech decoder regression — 2026-12-23
+
+- `python3 -B genesis/tests/voice_codec.py` compared all 9,250,543 decoded
+  samples with scalar interpolation across capacities 0–176, including
+  partial groups, restart, replacement, cancellation and natural completion.
+  The mean waveform correlation with the smoothed WAV reference was 0.941.
+  This measures signal similarity, not intelligibility. A 16 ms release
+  brings clipped endings such as `BYE` back towards DAC centre.
+- The private and SGDK input headers matched byte for byte. The converter
+  allows 1,546,828 bytes for the final tables and packed data. Next: check
+  the screen and audio together on both regional builds.
+
 ## Spoken dialogue and epilogues — 2026-12-23
 
 - The opening uses generated page ranges. The walking trip maps 13 keys
