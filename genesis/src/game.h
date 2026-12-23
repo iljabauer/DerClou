@@ -63,6 +63,7 @@ typedef struct
 } GameState;
 
 void gameNew(GameState *game);
+int gameFromLondon(GameState *game, Opening *opening, const struct Campaign *campaign);
 int gameValid(const GameState *game);
 int gameAdvance(GameState *game, unsigned short minutes);
 unsigned short gameTripMoney(unsigned char trip);

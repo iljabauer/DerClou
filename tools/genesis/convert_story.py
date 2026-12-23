@@ -98,6 +98,7 @@ def speaker(key):
     if key in ('ABT', 'EVIL_MATT_ABT'):
         return 9848, None
     if 'MATT' in key or key in ('Bye', 'AEHHH', 'MILLIONAIRE', 'THE_KEY_PLEASE',
+                                'NO_PLAN', 'NO_CAR_FOR_PLAN', 'LOVELY_TAXI',
                                 'THANKS_FOR_KEY', 'DANNER_2', 'DANNER_3', 'SO_EIN_SCH'):
         return 9801, None
     if key.startswith('HOTEL_ANT') or key in ('I_LL_FETCH_THE_KEY', 'YOU_HAVE_NO_MONEY', 'A_LETTER_FOR_YOU'):
@@ -125,19 +126,24 @@ def offer_layout(key, lines):
     return text.replace('########', '%ld').replace('#####', '%ld'), 0
 
 
-def write_dialogue(out):
-    story = sections('STORY_0D')
-    if len(story) != 118:
-        raise ValueError('Unexpected STORY_0D section count')
-    # Cross-file calls from Gludo, prison and the credits interrupt.
+def extra_sections():
+    # Cross-file calls from London, Gludo, prison and the credits interrupt.
     business = sections('BUSINESD')
-    extras = {'BUSINESS_BYE': business['Bye'],
+    extras = {'BUSINESS_BYE': business['Bye'], 'LOVELY_TAXI': business['LOVELY_TAXI'],
               'THE_END_PRISON': sections('STORY_1D')['THE_END_PRISON']}
     for key in SHOP:
         extras[key] = business[key]
     credits = sections('THECLOUD')
-    for key in ('A_LETTER_FOR_YOU', 'SOME_CREDITS', 'SO_EIN_SCH'):
+    for key in ('A_LETTER_FOR_YOU', 'SOME_CREDITS', 'SO_EIN_SCH', 'NO_PLAN', 'NO_CAR_FOR_PLAN'):
         extras[key] = credits[key]
+    return extras
+
+
+def write_dialogue(out):
+    story = sections('STORY_0D')
+    if len(story) != 118:
+        raise ValueError('Unexpected STORY_0D section count')
+    extras = extra_sections()
     names = sections('TCMAINOD')
     main = dict(records('TCMAIN.DAT'))
     size = answers = 0

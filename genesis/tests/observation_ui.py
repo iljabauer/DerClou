@@ -4,7 +4,7 @@ import struct
 
 import cartridge as gx
 from cartridge import check
-from information_ui import CampaignClock
+from information_ui import CampaignClock, home_from_emma
 from longplay import taps
 from password_ui import Panel
 
@@ -47,7 +47,7 @@ def restore(game, title, offset=732, *, cold_restore=False):
 def london(game, saved, title, *, cold_restore=False):
     panel = Panel(title)
     gx.enter(game, saved)
-    taps(game, 'D2ASADA4D4A', wait=25)  # hotel, first taxi, Tante Emma
+    taps(game, 'DAADA4D4A', wait=25)  # hotel, first taxi, Tante Emma
     expected = CampaignClock(game)
     taps(game, 'U2A', wait=25)  # Beobachten
     panel.capture(game, 'Tante Emma')
@@ -59,12 +59,11 @@ def london(game, saved, title, *, cold_restore=False):
     taps(game, 'BA')  # end watch; acknowledge the summary
     early = state(game)
     check(early == (712897, 951, 10, 2, 1, 0), f'early stop: {early}')
-    check(struct.unpack_from('>I', gx.campaign(game), 886)[0] == 0x0ae00434,
+    check(struct.unpack_from('>I', gx.campaign(game), 886)[0] == 0xe65fb4c4,
           'wrong draw count after stopping observation')
     watch(expected, 732, 950, early=True)
     expected.verify(game, 'stopped observation')
-    taps(game, 'B')
-    expected.verify(game, 'return to hotel after observation')
+    home_from_emma(game, 'UA')
     code = restore(game, title, cold_restore=cold_restore)
     print(f'{game.hz} Hz: Bobby at 15:50, stopped at 15:51: {early}, {code}', flush=True)
     return code
@@ -72,8 +71,15 @@ def london(game, saved, title, *, cold_restore=False):
 
 def full_day(game, saved, title, *, cold_restore=False):
     gx.enter(game, saved)
+    # Wait until 14:01 tomorrow so the 48-minute trip still leaves time
+    # for the 15:14 search patrol before Bobby's 15:50 routine.
+    taps(game, 'DA')
+    game.tap(*(['c'] * 23), wait=18)
+    taps(game, 'ADA4D4A', wait=25)
     expected = CampaignClock(game)
-    taps(game, 'AC')  # hotel target list; C on Tante Emma
+    check((expected.day, expected.minute, expected.rng) == (712898, 889, 0x7c8a7f3d),
+          'wrong arrival for full-day observation')
+    taps(game, 'U2A', wait=25)
     panel = Panel(title)
     panel.capture(game, 'patrol before the first event')
     panel.text(40, 169, '15:14', panel.gold, 6)
@@ -84,15 +90,16 @@ def full_day(game, saved, title, *, cold_restore=False):
     panel.text(82, 177, 'Eine Patrouille fährt vorbei...', panel.paper, 6)
     game.tap('c', wait=150)
     end = state(game)
-    check(end == (712898, 950, 255, 221, 1, 0), f'full day: {end}')
+    check(end == (712899, 950, 255, 254, 1, 0), f'full day: {end}')
     # Three draws per minute to Bobby and on watch, plus one at the match.
-    check(struct.unpack_from('>I', gx.campaign(game), 886)[0] == 0x68421589,
+    check(struct.unpack_from('>I', gx.campaign(game), 886)[0] == 0x934e7b84,
           'wrong draw count after full-day observation')
     watch(expected, 732, 950)
     expected.verify(game, 'full-day observation')
     gx.portrait(game, game.screen())
-    taps(game, 'AAB')  # Matt's full-day message, report, back to hotel
+    taps(game, 'AA')  # Matt's full-day message, report, back to the facade
     expected.verify(game, 'reading the full-day report')
+    home_from_emma(game, 'UA')
     code = restore(game, title, cold_restore=cold_restore)
     print(f'{game.hz} Hz: 24 hours after the first event: {end}, {code}', flush=True)
     return code
@@ -100,7 +107,7 @@ def full_day(game, saved, title, *, cold_restore=False):
 
 def interior(game, saved, title):
     gx.enter(game, saved)
-    taps(game, 'D2ASADA4D4AADA', wait=25)
+    taps(game, 'DAADA4D4AADA', wait=25)
     unknown = game.screen()
     check(state(game) == (712897, 954, 0, 0, 0, 0), 'entering Tante Emma granted knowledge')
     expected = CampaignClock(game)
@@ -123,7 +130,8 @@ def interior(game, saved, title):
     taps(game, 'UA')
     end = state(game)
     check(end == (712897, 1071, 128, 5, 1, 0), f'LOOK changed investigation: {end}')
-    taps(game, 'BB')
+    home_from_emma(game, 'DA')
+    taps(game, 'B')
     check(game.screen() == title, 'interior did not return to title')
     print(f'{game.hz} Hz: interior LOOK at 0 and 128 knowledge, 19 minutes each', flush=True)
 

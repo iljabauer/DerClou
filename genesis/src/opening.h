@@ -14,6 +14,7 @@ typedef struct
     unsigned char dealer, rate; // Cash sale: location and rate out of 255.
     unsigned char sailor;
     unsigned long rng; // Gameplay state until London takes over.
+    const struct Campaign *live; // London remains in RAM while the kiosk runs.
 } Opening;
 
 static inline void openingVisit(Opening *o, unsigned location)

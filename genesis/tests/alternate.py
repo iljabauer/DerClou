@@ -12,6 +12,7 @@ import cartridge as gx
 import longplay
 from cartridge import check
 from longplay import taps
+from password_ui import Panel
 from sabien import restore, scenes
 
 
@@ -31,6 +32,11 @@ def panel(game):
     return b''.join(frame[(320*y+80)*size:(320*y+312)*size] for y in range(160, 204))
 
 
+def exits(game):
+    # Compare street menus without the clock or animated scenery.
+    return game.screen()[-320*65*game.pixel_size:]
+
+
 def finish(game, title, pages, state, clock, label):
     seen = set()
     for i in range(pages):
@@ -48,13 +54,27 @@ def finish(game, title, pages, state, clock, label):
 
 
 def badge(game, title):
-    # Refused at reception, decline the police loan, take Danner's £20,
-    # pay £10 for the room, call home, then go to Fat Man's.
-    detour = 'A7A2DA4DA4DAD3AUA3DAUA7DAU2A12U2A'
     for accept in (False, True):
-        taps(game, detour)
+        taps(game, 'A9DA4DA4')  # refused at reception, Dan's free ticket
+        gx.arrival(game, 606, 0x2df7eeb0)
+        taps(game, 'DAD3AUA3')  # Watling Street → police, leave without the loan
+        data = gx.arrival(game, 661, 0x67c3934b)
+        check(data[860] == 1 and data[875] == 4, 'did not take the police badge')
+        taps(game, 'DAUA6')  # Cars & Vans, Danner's £20
+        gx.arrival(game, 725, 0x7f71ad2a, money=23)
+        taps(game, 'DAU2A10')  # taxi to Holland, pay £10, call home
+        gx.arrival(game, 789, 0xf9ec6309, money=13)
+        taps(game, 'AU2A7')  # walk to Fat Man's, read up to Briggs's offer
+        data = gx.arrival(game, 807, 0x5cddbd88, money=13)
+        counts = struct.unpack_from('>131H', data)
+        check((counts[6], counts[53], counts[58]) == (3, 4, 2),
+              'wrong taxi, Holland or reception count before answering Briggs')
         if accept:
-            taps(game, 'A19A2BA4S')
+            taps(game, 'A7')  # accept and finish the conversation at the pub
+            gx.arrival(game, 840, 0x5cd2f9e8, money=28)
+            taps(game, 'A9B')  # Holland → lobby → room, letter, checkpoint
+            gx.arrival(game, 902, 0x9a9e2e30, money=28)
+            taps(game, 'A3BA4S')
             game.expect(gx.EDIT, gx.START, 'organize after the Danner visit')
             route = gx.read_route()
             for button, end in route:
@@ -62,57 +82,90 @@ def badge(game, title):
                 game.expect(gx.EDIT, end, 'kiosk with badge')
             gx.fast_playback(game, route)
             taps(game, 'ASDA4S')  # deny Gludo, sell to Maloya and enter London
+            gx.arrival(game, 1073, 0xd2a9d2e1, day=712897, money=128)
         else:
-            taps(game, 'A9DA5DA5')  # monastery and ring
+            taps(game, 'DA5DA5')  # refuse, take the ring, resume on Holland Street
+            data = gx.arrival(game, 558, 0x544f4a13, day=712880, money=13)
+            check(not data[730] and struct.unpack_from('>I', data, 524+34*4)[0] == 320,
+                  'expected the ring without a kiosk plan')
+            taps(game, 'A4D2A')  # enter the hotel, admit knowing where the ring is
+            reply = panel(game)
+            taps(game, 'B')
+            check(panel(game) == reply and gx.campaign(game)[880] == 3,
+                  'B undid the answer to Pooly')
+            taps(game, 'A7B')  # finish Pooly's reply and Ben's letter, return to checkpoint
+            gx.arrival(game, 605, 0x0d33d768, day=712880, money=13)
         code = restore(game, title)
-        scenes(game, 55, 59, 60)  # free taxi, Danner and Gludo
+        scenes(game, 55, 59, 60, 61, 62, 83, 113)  # Dan through Briggs, Pooly and the letter
         data = gx.campaign(game)
         check(data[860] == 1, 'lost police badge')
         counts = struct.unpack_from('>131H', data)
-        check((counts[6], counts[53], counts[58]) == (3, 4, 2),
-              'wrong taxi, Holland or reception count after detour')
-        check(data[873:880] == bytes([2, 0, 4, 1, 2, 1, 0] if accept else [2, 0, 4, 1, 0, 2, 2]),
-              'lost reception, police, Danner, sailor or pub choice')
-        check(struct.unpack_from('>III', data, 512) == ((120, 159, 98) if accept else (13, 0, 0)),
+        check((counts[6], counts[50], counts[53], counts[58]) == (3, 1, 5, 2),
+              'wrong taxi, lobby, Holland or reception count after detour')
+        expected = [2, 0, 4, 1, 2, 1, 0, 0, 0, 0, 0, 1] if accept else [2, 0, 4, 1, 0, 2, 2, 3, 0, 0, 0, 0]
+        check(data[873:885] == bytes(expected), 'lost badge route answers or dealer')
+        check(struct.unpack_from('>III', data, 512) == ((128, 172, 106) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
+        # A second walk through Holland and reception cannot repeat the call or letter.
+        taps(game, 'DAAAAB')
+        restore(game, title)
+        after = gx.campaign(game)
+        scenes(game, 83, 113)
+        check(after[860] == 1 and after[873:885] == data[873:885], 'lost badge detour on return')
+        check(after[512:720] == data[512:720], 'hotel return changed money or loot')
+        check(struct.unpack_from('>H', after, 724)[0] == (1094 if accept else 626),
+              'wrong time after the second hotel visit')
         taps(game, 'B')
         check(game.screen() == title, 'badge route did not return to title')
         print(f'{game.hz} Hz: badge, Danner and {"kiosk" if accept else "ring"} restored: {code}', flush=True)
 
 
 def dealers(game, title):
-    # Check the actual return menu on foot. Exclude the clock and scenery.
-    def exits():
-        return game.screen()[-320*65*game.pixel_size:]
-
     gx.enter(game, BAKER)
-    taps(game, 'D2ASA')
-    holland = exits()
+    taps(game, 'DAA')
+    holland = exits(game)
     taps(game, 'D3AA')
     scenes(game, 74)
-    check(exits() == holland, 'Maloya did not send Matt back to Holland Street')
-    taps(game, 'DAUA')  # take the taxi and select "...doch nicht!"
-    check(exits() == holland and struct.unpack_from('>H', gx.campaign(game), 724)[0] == 632,
-          'taxi cancellation after dealer refusal lost the departure point or time')
-    taps(game, 'BB')
+    check(exits(game) == holland, 'Maloya did not send Matt back to Holland Street')
+    taps(game, 'B')
+    check(exits(game) == holland, 'B left Holland Street')
+    # Both "...doch nicht!" and B show LOVELY_TAXI before the 20-minute charge.
+    speech = Panel(title)
+    for cancel, minute in (('UA', 612), ('B', 640)):
+        taps(game, 'DA')
+        before = gx.campaign(game)
+        check(struct.unpack_from('>H', before, 724)[0] == minute, 'wrong taxi pickup time')
+        taps(game, cancel)
+        speech.capture(game, 'LOVELY_TAXI')
+        for i, line in enumerate(('Entschuldigen Sie, aber ich wollte nur',
+                                  'mal ein Taxi von innen sehen.', 'Wiedersehen.')):
+            speech.text(80, 160 + 11*i, line, speech.paper, 6)
+        gx.same_campaign(before, gx.campaign(game), 'taxi cancellation dialogue')
+        taps(game, 'A')
+        check(exits(game) == holland and struct.unpack_from('>H', gx.campaign(game), 724)[0] == minute + 20,
+              'taxi cancellation after dealer refusal lost the departure point or time')
+    taps(game, 'AABB')  # lobby → room → hotel menu → title
     check(game.screen() == title, 'walking route did not return to title')
 
     gx.enter(game, BAKER)
     before = gx.campaign(game)
-    taps(game, 'DADDAAB')  # after job five Maloya sends Matt back to Holland Street
+    taps(game, 'DAAD3AA')  # after job five Maloya sends Matt back to Holland Street
     scenes(game, 74)
     data = gx.campaign(game)
-    check(data[512:720] == before[512:720] and struct.unpack_from('>H', data, 724)[0] == 586,
+    check(data[512:720] == before[512:720] and struct.unpack_from('>H', data, 724)[0] == 604,
           'frightened Maloya traded or charged the wrong time')
-    taps(game, 'DAL3A17')  # Gludo burns the office, dealers will now trade
+    taps(game, 'DAU4AD3A17')  # Watling Street → police; Gludo burns the office
     scenes(game, 72)
-    taps(game, 'UADDADA7BB')
+    taps(game, 'DARUAD3A')  # taxi to Holland Street, enter Maloya's
+    taps(game, 'DADA7B')  # Handel → request offers → accept all three
     data = gx.campaign(game)
-    check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 620,
+    check(not any(data[524:720]) and struct.unpack_from('>H', data, 724)[0] == 700,
           'unsold goods or wrong time after visiting Maloya')
-    check(struct.unpack_from('>III', data, 512) == (394, 620, 382),
+    check(struct.unpack_from('>III', data, 512) == (395, 623, 383),
           'unexpected balance or stolen totals after three sales')
+    taps(game, 'UAAAB')  # leave dealer, walk back through reception
+    check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 725, 'dealer return time')
     restore(game, title)
     check(gx.campaign(game)[512:720] == data[512:720], 'sale lost on restore')
     taps(game, 'B')
@@ -122,20 +175,29 @@ def dealers(game, title):
 
 def dart(game, title):
     gx.enter(game, BAKER)
-    longplay.checkpoint(game, 5, longplay.JOBS[2]._replace(money=129))  # V1 sale
+    # V1 predates the extra journeys in the new campaign.
+    longplay.checkpoint(game, 5, longplay.JOBS[2]._replace(day=712899, minute=565, money=129))
     check(not gx.campaign(game)[860], 'expected Matt without a police badge')
-    taps(game, 'D2AL3A17')  # London visit: Gludo burns the office
+    taps(game, 'DAADAU4AD3A17')  # taxi to Watling Street, Gludo burns the office
     scenes(game, 72)
-    taps(game, 'AR3A9')  # Walrus raid, first name, then Grull in prison
+    watling = exits(game)
+    taps(game, 'UA4B')  # cancel before giving a name; the walk still costs eight minutes
+    data = gx.campaign(game)
+    check(exits(game) == watling and struct.unpack_from('>H', data, 724)[0] == 632,
+          'cancelling the raid lost Watling Street or refunded the walk')
+    check(struct.unpack_from('>2H', data, 81*2) == (0, 0) and not any(data[881:883]),
+          'cancelled raid was committed')
+    taps(game, 'UA5B3A')  # confirm the first name, dismiss replies, meet Grull in prison
     scenes(game, 81)
     choice = panel(game)
     taps(game, 'D')
     check(panel(game) != choice, 'missing Dart choice')
     taps(game, 'U')
     check(panel(game) == choice, 'could not reselect the Dimensionsbrecher')
-    taps(game, 'A2')  # ask for it and accept Grull's reply
-    finish(game, title, 8, (5, 5, 0, 4), (712899, 632), 'Dart and monastery')
+    taps(game, 'AB')  # confirm, then dismiss Grull's reply
+    finish(game, title, 8, (5, 5, 0, 4), (712899, 674), 'Dart and monastery')
     scenes(game, 82)
+    check(gx.campaign(game)[881:883] == bytes([1, 1]), 'B undid the raid or Dart answer')
 
 
 def family(game, title):
@@ -149,8 +211,9 @@ def family(game, title):
     taps(game, 'D')
     check(panel(game) != first, 'missing second confession answer')
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
-    finish(game, title, 2, (9, 9, 1, 5), (712901, 605), 'Sabien and family')
+    finish(game, title, 2, (9, 9, 1, 5), (712902, 605), 'Sabien and family')
     scenes(game, 104)
+    check(gx.campaign(game)[883] == 2, 'lost retirement answer')
     check(not gx.campaign(game)[872], 'retirement continued to Southampton')
 
 

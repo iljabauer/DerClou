@@ -9,6 +9,7 @@ from unittest.mock import patch
 import cartridge as gx
 import longplay
 import sabien
+from alternate import WALK
 
 
 def run(core, rom, symbols, hz):
@@ -72,12 +73,29 @@ def run(core, rom, symbols, hz):
         gx.check(abs(tick - (duration // 5 + 1)) <= 1, f'BRUCH2 at {tick} for {duration}')
     gx.check('SABIEN' in names[pairs[3]:pairs[4]] and 'SOUTH' in names[pairs[7]:pairs[8]],
              'missing Sabien or Southampton score')
-    gx.check({'SND21', 'SND22', 'SND23', 'SND25', 'SND26', 'SND27', 'SND28'} <= set(names),
-             'missing Profi street score')
+    # Cycling targets in the hotel no longer plays the facade music. Only
+    # Baker Street, Madame Tussaud and Downing Street are on this route.
+    for i, score in enumerate(('SND25', 'SND23', 'SND28'), 3):
+        gx.check(score in names[pairs[i-1]:pairs[i]], f'missing {score} before job {i+2}')
     gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'], 'wrong Starford or ending score')
     print(f'{hz} Hz: PCM', ' '.join(effects))
     gx.check(effects.count('CAR') >= 9 and effects.count('BLAST') == 1,
              'missing chase or Jaguar explosion')
+
+    # Visit the other five Profi facades by taxi from the V1 walk checkpoint.
+    with patch.object(gx, 'Console', Listener), longplay.console(core, rom, symbols, hz) as (game, title):
+        gx.enter(game, WALK)
+        longplay.taps(game, 'DAADA')  # hotel room → Holland Street → taxi
+        for route, score in (('DA', 'SND21'),     # Bulstrode
+                             ('DAD3A', 'SND24'),  # Buckingham Palace
+                             ('DAD3A', 'SND22'),  # Tate Gallery
+                             ('DARDA', 'SND27'),  # Westminster Abbey
+                             ('DAD2A', 'SND26')):  # Postzug
+            longplay.taps(game, route)
+            gx.check(scores.get(game.read_long(song)) == score, f'missing facade score {score}')
+        longplay.taps(game, 'AAAABB')  # Victoria Station → Holland → hotel → title
+        gx.check(game.screen() == title, 'Profi music trip did not return to title')
+    print(f'{hz} Hz: all eight Profi facade scores OK')
 
 
 if __name__ == '__main__':

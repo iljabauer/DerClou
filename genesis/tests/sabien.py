@@ -48,11 +48,11 @@ def london(game, title):
 
         # Same loot and crew as longplay, different dates and follow-ups.
         if number == 6:
-            job = job._replace(pages=7, day=712901, minute=275)  # dinner and tombola
+            job = job._replace(pages=7, day=712902, minute=275)  # dinner and tombola
         elif number == 7:
-            job = job._replace(pages=3, day=712901, minute=485)  # Sabien calls
+            job = job._replace(pages=3, day=712903, minute=892)  # Sabien calls
         elif number == 8:
-            job = job._replace(day=712901, minute=1022)
+            job = job._replace(day=712904, minute=194)
         elif number == 9:
             taps(game, 'A20')  # police report through to ST_18_MATT_0
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
@@ -62,30 +62,39 @@ def london(game, title):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=29, day=713528, minute=440)  # first answer, Southampton
-        taps(game, f'A{job.pages}')
-        longplay.checkpoint(game, number, job)
+            job = job._replace(pages=29, day=713528, minute=622)  # first answer, Southampton
+        longplay.finish_job(game, number, job)
 
         if number == 5:
             # London visits: Lisson Grove, hotel dream, Rosenblatt at Victoria,
             # then the Walrus. Visiting the police first would trigger the raid.
-            taps(game, 'D2ALA10')
-            taps(game, 'A12')
+            taps(game, 'DAADAA')  # taxi to Lisson Grove
+            taps(game, 'A10')  # enter Sabien's flat and finish the visit
+            taps(game, 'DAR4UAAA')  # taxi back to Holland, enter the hotel room
+            taps(game, 'A10')
             game.tap('a', wait=115)  # advance residents overnight during the dream
-            taps(game, 'AL4A3')
-            taps(game, 'AR3A5')
+            taps(game, 'AUA3')  # walk from Holland to Victoria and meet Rosenblatt
+            taps(game, 'ADAU2AUA5')  # Holland → taxi to Watling → Walrus
+            taps(game, 'ADAD2AAAB')  # Watling → taxi home
             scenes(game, 84, 85, 87, 88, 90)
         elif number == 6:
             scenes(game, 91, 92)
             check(gx.campaign(game)[867] == 1, 'missing tombola present')
+            taps(game, 'ADAU2AAA')  # dinner ends at the Walrus; taxi home
+            taps(game, 'A8')  # rainy evening in the hotel room
+            game.frames(130)
+            scenes(game, 95)
+            taps(game, 'B')
         elif number == 7:
             scenes(game, 97)
-            taps(game, 'D2ALA2')  # reunion at Lisson Grove before job eight
+            taps(game, 'DAADARA3')  # taxi to Lisson Grove, reunion inside
             scenes(game, 98)
+            taps(game, 'DAR3UAAAB')
         elif number == 8:
             check(not gx.campaign(game)[868], 'inLove set before the walk')
-            taps(game, 'D2ALA2')  # walk with Sabien
+            taps(game, 'DAADARA2')  # this time the walk starts on arrival
             check(gx.campaign(game)[868] == 1, 'walk did not set inLove')
+            taps(game, 'DAR3UAAAB')
         code = restore(game, title)
         if number == 8:
             scenes(game, 85, 87, 88, 90, 91, 92, 97, 98, 100)

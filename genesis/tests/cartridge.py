@@ -197,10 +197,11 @@ class Console:
               f'{label}: expected mode {mode} {expected}, got mode {self.mode()} {actual}')
 
 
-HOTEL = ['a'] * 4 + ['down'] + ['a'] * 12 + ['up', 'up', 'a']
-# Full campaign: arrival, Goldberg, Briggs's offer and Matt's closing narration.
-TO_BRIGGS_ACCEPTANCE = ['a'] * 7 + HOTEL + ['a'] * 13
-TO_ORGANIZATION = TO_BRIGGS_ACCEPTANCE + ['a'] * 6  # Ben's letter and the credits
+HOTEL = ['a'] * 4 + ['down'] + ['a'] * 10 + ['up', 'up', 'a']
+BRIGGS_CHOICE = ['a'] * 7 + HOTEL + ['a'] * 6
+# Accept, read both sheets, leave the pub and walk through reception.
+TO_ROOM = BRIGGS_CHOICE + ['a'] * 16
+TO_ORGANIZATION = TO_ROOM + ['b', 'a']
 UNLOCK = ('c', 'right', 'a', 'left', 'a', 'up') * 3
 
 
@@ -276,66 +277,114 @@ def portrait(game, frame):
     return face
 
 
+def arrival(game, minute, rng, *, day=712878, money=3):
+    data = campaign(game)
+    result = (*struct.unpack_from('>IH', data, 720), struct.unpack_from('>I', data, 886)[0],
+              struct.unpack_from('>I', data, 512)[0])
+    check(result == (day, minute, rng, money), f'wrong arrival at minute {minute}: {result}')
+    return data
+
+
+def taxi(game, title):
+    from longplay import taps
+    taps(game, 'A7DA4')
+    arrival(game, 580, 0x1b70d24f)
+    taps(game, 'BA')
+    arrival(game, 600, 0x71af46c7)
+    # Second taxi, Holland, pub before Mami. No second ticket or offer.
+    taps(game, 'DADA')
+    arrival(game, 640, 0x05824da8)
+    taps(game, 'U2A')
+    data = campaign(game)
+    check(not data[878] and struct.unpack_from('>H', data, 724)[0] == 648, 'early Briggs')
+    taps(game, 'A2DB')
+    before = campaign(game)
+    check(not before[873], 'highlight committed at reception')
+    taps(game, 'A3DA9B')
+    check(campaign(game)[873:875] == bytes([1, 2]), 'Goldberg after cancelled reply')
+    taps(game, 'B')
+    check(game.screen() == title, 'taxi route did not return to title')
+
+
+def train(game, title):
+    from longplay import taps
+    from password_ui import Panel
+    taps(game, 'A7UADAABA')  # Postzug on foot; stop after the scheduled train
+    data = arrival(game, 616, 0xaee2cc19)
+    check(data[824:828] == bytes([16, 9, 1, 0]) and not data[840 + 75//8] & (1 << (75 % 8)),
+          'Postzug observation or taxi membership')
+    taps(game, 'UA5DA9B')  # Victoria, Holland, Goldberg, then hotel menu
+    before = arrival(game, 689, 0x86b794a8)
+    taps(game, 'A')
+    panel = Panel(title)
+    panel.capture(game, 'planning before Briggs')
+    panel.text(80, 160, 'Ohne Fluchtauto wird der Einbruch', panel.paper, 6)
+    taps(game, 'AB')
+    same_campaign(before, campaign(game), 'planning without a car')
+    check(game.screen() == title, 'Postzug route did not return to title')
+
+
 def pub(game, title, style):
-    game.tap(*(['a'] * 7))  # Victoria Station, enter London
+    game.tap(*(['a'] * 7), wait=25)
     london = game.screen()
-    check(london != title, 'London did not open')
+    station = arrival(game, 550, 0x7b13a768)
     style.selection(london, 'London', 32)
-    game.tap('b', 'a')
-    # Background animation is time dependent. Compare the menu only via
-    # the subsequent route: Holland St, hotel, Goldberg, Mami, pub.
+    game.tap('b', wait=25)
+    same_campaign(station, campaign(game), 'B at Victoria')
     # SDL Say sequence: Matt 7, Ben 70, Matt 7, Ben 70, then narrator 125
     # on either side of Matt's "Hallo Mami.". Check actual cartridge pixels.
     faces = {}
     for i, button in enumerate(HOTEL):
         game.tap(button, wait=25)
-        if i in (1, 2, 4, 5, 9, 11, 13):
+        if i in (1, 2, 4, 5, 8, 9, 10):
             frame = game.screen()
             faces[i] = portrait(game, frame)
             if i == 1:
                 style.selection(frame, 'hotel dialogue', 80)
-    check(faces[1] == faces[4] == faces[11] and faces[2] == faces[5] and faces[9] == faces[13]
+    check(faces[1] == faces[4] == faces[9] and faces[2] == faces[5] and faces[8] == faces[10]
           and len(set(faces.values())) == 3, 'wrong speaker at reception or during the call home')
-    briggs = game.screen()
-    check(briggs != title and briggs != london, 'station did not lead to pub')
-    game.tap('b', 'a', *HOTEL, wait=25)
-    check(game.screen() == briggs, 'station backtracking')
-    game.tap(*(['a'] * 9))
+    offer = arrival(game, 627, 0xeb461e0c)
+    game.tap(*(['a'] * 6), wait=25)
     choice = game.screen()
     style.selection(choice, 'Briggs choice', 80)
-    game.tap('down', 'a')
-    refusal = game.screen()
-    check(refusal != choice, 'decline did not change page')
-    game.tap('b', 'up')
-    check(game.screen() == choice, 'back from decline')
-    game.tap('down', 'a')
-    check(game.screen() == refusal, 'could not repeat decline')
-    game.tap('a', wait=40)
-    check(game.screen() != title, 'monastery branch skipped')
-    game.tap(*(['a'] * 5), wait=25)
+    game.tap('down', 'b', 'a', wait=25)
+    same_campaign(offer, campaign(game), 'cancelling Briggs reply')
+    check(game.screen()[-320*80*game.pixel_size:] == choice[-320*80*game.pixel_size:], 'back before reply')
+    game.tap('down', 'a', 'b', wait=25)
+    check(campaign(game)[878] == 2, 'B undid the refusal')
+    game.tap('a', 'a', wait=55)
+    arrival(game, 1420, 0xa184465d)
+    game.tap(*(['a'] * 4), wait=25)
     style.dense(game.screen(), 7)
     game.tap('a', wait=25)
     style.dense(game.screen(), 8)
     game.tap('a', wait=25)
+    arrival(game, 13, 0x95d81019, day=712879)
     check(game.screen() == title, 'monastery ending did not return to title')
-    game.tap(*(['a'] * 7), *HOTEL, *(['a'] * 9), 'down', 'a', wait=25)
-    game.tap(*(['a'] * 4), 'down', *(['a'] * 5), wait=35)
-    check(game.screen() != title, 'ring branch did not enter campaign')
+    game.tap(*BRIGGS_CHOICE, 'down', 'a', 'a', wait=25)
+    game.tap('a', wait=55)
+    game.tap('a', 'a', 'down', *(['a'] * 5), wait=25)
+    data = arrival(game, 558, 0xb096f6e9, day=712879)
+    check(struct.unpack_from('>I', data, 524+34*4)[0] == 320 and not data[730], 'ring or kiosk')
+    game.tap(*(['a'] * 12), 'b', wait=25)
+    data = arrival(game, 605, 0x39960d45, day=712879)
+    check(data[878:881] == bytes([2, 2, 1]), 'missing refusal or Pooly reply')
     game.tap('b', wait=45)
     check(game.screen() == title, 'ring branch did not return from hotel')
 
 
 def open_kiosk(game, *, backtrack=False):
     if backtrack:
-        game.tap(*TO_BRIGGS_ACCEPTANCE[:-2], wait=25)
-        last = game.screen()
-        game.tap('a', wait=35)
-        check(game.screen() != last, 'missing Matt narration after accepting')
-        game.tap('b', wait=35)
-        check(game.screen() == last, 'back from Matt did not restore Briggs')
-        game.tap(*TO_BRIGGS_ACCEPTANCE[-2:], *(['a'] * 6), wait=25)
+        game.tap(*BRIGGS_CHOICE, 'a', 'b', wait=25)
+        check(campaign(game)[878] == 1, 'B undid the agreement')
+        game.tap(*(['a'] * 6), wait=25)
+        data = arrival(game, 660, 0xe3de1667, money=18)
+        check(data[728:732] == bytes([255, 5, 1, 0]), 'missing Briggs kiosk')
+        game.tap(*(['a'] * 9), wait=25)
     else:
-        game.tap(*TO_ORGANIZATION, wait=25)
+        game.tap(*TO_ROOM, wait=25)
+    arrival(game, 722, 0xa2b5c4aa, money=18)
+    game.tap('b', 'a', wait=25)
     game.tap('a', 'a', 'b', 'a', 'a', 'a', 'a', 'start', wait=25)
     game.expect(EDIT, START, 'buy crowbar, recruit driver, select Fiat')
 
@@ -519,7 +568,7 @@ def same_campaign(before, after, label):
 
 def kiosk_history(data):
     counts = struct.unpack_from('>131H', data)
-    check(counts[53] == 2 and not counts[6] and not counts[55], 'invented taxi or street history')
+    check(counts[53] == 3 and not counts[6] and not counts[55], 'invented taxi or street history')
     check(data[873:885] == bytes([1, 2, 0, 0, 2, 1, 0, 0, 0, 0, 0, 1]),
           'Goldberg, sailor, Briggs or Maloya choice missing')
     check(any(data[886:890]), 'missing gameplay RNG')
@@ -602,9 +651,9 @@ def adventure(game, route, title):
         game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>III', data, 512) == (110, 159, 98) and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 901), 'Maloya visit at 15:01')
-    check(struct.unpack_from('>I', data, 886)[0] == 0xc47d9c2f, 'wrong kiosk handoff draw count')
+    check(struct.unpack_from('>III', data, 512) == (121, 176, 109) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 898), 'Maloya visit at 14:58')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x93514b76, 'wrong kiosk handoff draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
     code = password(game)
@@ -614,18 +663,25 @@ def adventure(game, route, title):
     return code
 
 
-def second_job(game, code, title, expected=None, *, recruited=False):
+def survey_emma(game):
+    from longplay import taps
+    taps(game, 'DAADA4D4AUABABU2AR2UAAABU')
+
+
+def second_job(game, code, title, expected=None, *, prepared=False):
     # Load the continuing campaign. Two survey visits remove the knowledge
     # penalty; choose the Fiat and Justin, then give her 30s at the car.
-    enter(game, code, typo=not recruited)
+    enter(game, code, typo=not prepared)
     if expected is not None:
         same_campaign(expected, campaign(game), 'kiosk cold restore')
-    if not recruited:
+    if not prepared:
         from phone_ui import rehire
         rehire(game)
+        survey_emma(game)
     check(campaign(game)[437] == 14, 'missing Justin after recruitment')
-    game.tap('a', 'a', 'b', 'a', 'b', 'start',
-             'a', 'a', 'a', 'a', 'start', wait=55)
+    from longplay import taps
+    check(campaign(game)[732:736] == bytes([255, 10, 1, 0]), 'missed Tante Emma surveys')
+    taps(game, 'A6S')
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
     for button, count in [('right', 19), ('up', 4), ('a', 1), ('up', 2),
                           ('right', 10), ('up', 9), ('a', 2), ('down', 1),
@@ -637,8 +693,8 @@ def second_job(game, code, title, expected=None, *, recruited=False):
     game.frames(60)
     game.tap(*(['a'] * 7), wait=55)
     data = campaign(game)
-    check(struct.unpack_from('>IH', data, 720) == (712897, 1104), 'second job date/time')
-    check(struct.unpack_from('>I', data, 886)[0] == 0xb7e834a8, 'wrong second job draw count')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1183), 'second job date/time')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x5635d3fb, 'wrong second job draw count')
     check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
     check(data[732:736] == bytes([255, 10, 0, 1]), 'survey or job incomplete')
@@ -803,6 +859,8 @@ def exercise(game, saved):
     extras(game, title, style)
     print(f'{game.hz} Hz: locked paths, password edits, partial and wrong sequences, '
           '18 presses, intro, atlas and extras OK', flush=True)
+    taxi(game, title)
+    train(game, title)
     pub(game, title, style)
     route = read_route()
     open_kiosk(game, backtrack=True)

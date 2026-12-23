@@ -1,8 +1,6 @@
 #include "agency.h"
-#include "chapters.h"
 #include "information.h"
 #include "panel.h"
-#include "residents.h"
 #include "travel.h"
 
 enum { PAGE = 5, CONFIRM = PAD_A | PAD_START };
@@ -388,37 +386,6 @@ void agencyVisit(Campaign *c, unsigned short location)
         travelScene(location);
         if (location == LONDON_TOOLS) toolsShop(c);
         else parking(c);
-    }
-}
-
-void agencyTrade(Campaign *c)
-{
-    if (!c || c->phase != CAMPAIGN_LONDON || c->ending) return;
-    enum { TOOLS, CARS, DEALERS, COUNT = DEALERS + MARKET_DEALERS };
-    int cursor = TOOLS;
-    travelScene(LONDON_WATLING);
-    for (;;)
-    {
-        heading(c, "LONDON / HANDEL", cursor, COUNT);
-        entry(TOOLS, cursor, "Werkzeuge");
-        entry(CARS, cursor, "Autos");
-        for (int i = 0; i < MARKET_DEALERS; ++i)
-            entry(DEALERS + i, cursor, marketPerson(marketDealers[i].person)->name);
-        label(3, 7, cursor >= DEALERS ? "Beute anbieten" : "Kaufen und verkaufen", PAPER);
-        unsigned key = readKey("A Besuchen    B Zur" UE "ck");
-        if (key & PAD_B) return;
-        if (!(key & CONFIRM)) { cursor = navigate(cursor, COUNT, key); continue; }
-        unsigned short location = cursor == TOOLS ? LONDON_TOOLS : cursor == CARS ? LONDON_PARKING :
-                                  marketDealers[cursor - DEALERS].location;
-        // The hotel shortcut must respect the same dealer refusals as walking.
-        if (cursor < DEALERS || chaptersArrive(c, location) == location)
-        {
-            residentsShop(c, location, 1);
-            agencyVisit(c, location);
-            residentsShop(c, location, 0);
-            narrativeRecord(&c->history, londonSceneId(location));
-        }
-        travelScene(LONDON_WATLING);
     }
 }
 

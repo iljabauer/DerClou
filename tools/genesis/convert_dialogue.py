@@ -243,19 +243,6 @@ def generate(header):
         pixels = draw(font, *args)
         entries.append(emit_page(header, f'page_{len(entries)}', pixels, speaker, patterns))
 
-    def speech(key, final='Weiter'):
-        speaker = 'OLD_MATT' if key == 'ST_30_OLD' else 'MATT' if key.startswith('BRIGGS_MATT') else 'BRIGGS'
-        heading = {'OLD_MATT': 'LONDON / VICTORIA STATION', 'MATT': 'MATT STUVYSUNT',
-                   'BRIGGS': 'HERBERT BRIGGS'}[speaker]
-        if speaker == 'OLD_MATT':
-            # Keep the closing invitation on its own line as in STORY_0D.
-            lines = textwrap.wrap(' '.join(sections[key][:-1]), width=38) + [sections[key][-1]]
-        else:
-            lines = textwrap.wrap(' '.join(sections[key]), width=38)
-        for i in range(0, len(lines), 4):
-            action = final if i + 4 >= len(lines) else 'Weiter'
-            page(speaker, heading, lines[i:i+4], f'A/START {action}  B Zurück')
-
     menu = ['Neues Spiel starten', 'Intro ansehen']
     for footer in (TITLE_KEYS, EXTRA_KEYS):
         for option in range(len(menu)):
@@ -263,25 +250,15 @@ def generate(header):
     title_count = len(entries)
     header.write(f'#define UNLOCKED_MENU {len(menu)}\n')
     header.write(f'#define ARRIVAL {len(entries)}\n')
-    speech('ST_30_OLD')
+    # Keep the closing invitation on its own line as in STORY_0D.
+    arrival = sections['ST_30_OLD']
+    lines = textwrap.wrap(' '.join(arrival[:-1]), width=38) + [arrival[-1]]
+    for i in range(0, len(lines), 4):
+        page('OLD_MATT', 'LONDON / VICTORIA STATION', lines[i:i+4], 'A/START Weiter  B Zurück')
     header.write(f'#define STATION {len(entries)}\n')
     for option in range(2):
         page('MATT', 'BAHNHOF / VICTORIA STATION', ['London erkunden', 'Zurück zum Hauptmenü'],
              CHOICE_KEYS, option)
-    header.write(f'#define PUB {len(entries)}\n')
-    for key in ('BRIGGS_1', 'MATT_1', 'BRIGGS_2', 'MATT_2', 'BRIGGS_3'):
-        speech('BRIGGS_' + key)
-
-    header.write(f'#define CHOICE {len(entries)}\n')
-    choices = [line[1:] for line in sections['BRIGGS_MATT_3'] if line.startswith('*')]
-    if len(choices) != 2:
-        raise ValueError('Expected two responses to Briggs')
-    for option in range(2):
-        page('MATT', 'MATT STUVYSUNT', choices, CHOICE_KEYS, option)
-    header.write(f'#define ACCEPT {len(entries)}\n')
-    speech('BRIGGS_BRIGGS_4', final='Auftrag starten')
-    header.write(f'#define DECLINE {len(entries)}\n')
-    speech('BRIGGS_BRIGGS_5')
 
     stills = []
     for name, heading, keys in [('intro_hint', '', 'A/B/START Zum Titel'),

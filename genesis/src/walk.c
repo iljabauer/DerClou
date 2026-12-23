@@ -6,6 +6,7 @@
 #include "information.h"
 #include "investigate.h"
 #include "observation_ui.h"
+#include "opening_events.h"
 #include "panel.h"
 #include "residents.h"
 #include "travel.h"
@@ -56,10 +57,13 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
     {
         uint32_t id = londonBuildingId(here);
         const CampaignBuilding *info = campaignBuilding(c, id);
-        if (info && !info->completed && id != CAMPAIGN_TOWER && campaignTaxi(c, here == 23 ? 22 : here))
+        // Victoria's third exit goes straight to the Postzug, before the
+        // first burglary unlocks it as a taxi destination.
+        if (info && !info->completed && id != CAMPAIGN_TOWER &&
+            (here == LONDON_TRAIN || campaignTaxi(c, here == 23 ? 22 : here)))
         {
             items[n++] = OBSERVE;
-            if (id != 509107UL) items[n++] = SURVEY;
+            if (id != 509107UL && (here != LONDON_TRAIN || campaignTaxi(c, here))) items[n++] = SURVEY;
         }
     }
     return n;
@@ -219,18 +223,20 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
         }
     }
     if (hours) return waitKey(hours, notices);
-    const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr  B Hotel" : "A W" AE "hlen  B Hotel";
-    if (here == LONDON_TAXI) keys = "A Fahren  B Hotel";
+    const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr" : "A W" AE "hlen";
+    if (here == LONDON_ROOM) keys = "A OK  C 1h/mehr  <> Info  B Hotel";
+    else if (here == LONDON_TAXI)
+        keys = count > PAGE ? "A Fahren  <> Seite  B Doch nicht" : "A Fahren  B Doch nicht";
     else if (canReadInfo(here, count))
-        keys = loc->actions & LONDON_WAIT ? "A OK  C 1h/mehr  <> Info  B Hotel" : "A OK  <> Info  B Hotel";
+        keys = loc->actions & LONDON_WAIT ? "A OK  C 1h/mehr  <> Info" : "A OK  <> Info";
     return prompt(keys, ~0u);
 }
 
-void walkLondon(Campaign *c)
+void walkLondon(Campaign *c, unsigned short here)
 {
-    unsigned here = LONDON_ROOM, previous = LONDON_NONE, taxiCursor = 0;
+    unsigned pickup = LONDON_NONE, taxiCursor = 0;
     uint8_t items[sizeof taxiOrder + 1];
-    while (c && here != LONDON_NONE && !c->ending && c->phase == CAMPAIGN_LONDON && !campaignPending(c))
+    while (c && here < LONDON_COUNT && !c->ending && c->phase == CAMPAIGN_LONDON && !campaignPending(c))
     {
         const LondonLocation *loc = londonLocation(here);
         unsigned count = choices(c, here, items);
@@ -253,8 +259,11 @@ void walkLondon(Campaign *c)
             unsigned key = menu(c, here, items, count, cursor, wait.hours, notices, actions);
             if (key & PAD_B)
             {
-                residentsShop(c, here, 0);
-                return;
+                if (here == LONDON_ROOM) return;
+                if (here != LONDON_TAXI) continue;
+                // DoneTaxi: B and "...doch nicht!" take the same timed exit.
+                cursor = count - 1;
+                key = PAD_A;
             }
             if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
             else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
@@ -302,15 +311,23 @@ void walkLondon(Campaign *c)
                 {
                     if (here == LONDON_TAXI)
                     {
-                        if (to == CANCEL_TAXI) to = previous;
+                        if (to == CANCEL_TAXI)
+                        {
+                            narrativeRead("LOVELY_TAXI");
+                            to = pickup;
+                        }
                         else taxiCursor = cursor;
                     }
                     else if (!openDoor(c, here, to)) continue;
                     residentsShop(c, here, 0);
                     narrativeRecord(&c->history, londonSceneId(here));
                     campaignAdvance(c, loc->minutes);
-                    previous = here;
-                    here = chaptersArrive(c, to);
+                    unsigned next = c->burglaries ? chaptersArrive(c, to) : openingArrive(c, to);
+                    // A cancelled arrival can't bypass a locked scene or
+                    // open the hotel menu. The journey is already paid for.
+                    if (next == LONDON_NONE) next = here == LONDON_TAXI ? pickup : here;
+                    if (next == LONDON_TAXI) pickup = here;
+                    here = next;
                     break;
                 }
             }

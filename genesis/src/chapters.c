@@ -151,20 +151,35 @@ int chaptersResume(Campaign *c, const GameState *game)
     uint8_t share = game->share;
     if (policeKioskResult(&report, game, &share) != POLICE_ESCAPED || report.caught) return 0;
 
-    if (!arrivalToPub(c, game)) return 0;
     const Opening *o = game->opening;
-    Arrival a = {c, o};
-    static const uint32_t story[] = {NARRATIVE_BRIGGS, 31457280UL, 46399488UL};
-    for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
-        if (!narrativePlay(story[i], 0, opening, &a)) return 0;
-    c->choices.briggs = 1;
+    if (o && o->live)
+    {
+        if (o->live != c) return 0;
+        c->rng = o->rng;
+        for (unsigned i = 0; i < LONDON_COUNT; ++i)
+            for (unsigned n = 0; n < o->visits[i]; ++n)
+                narrativeRecord(&c->history, londonSceneId(i));
+    }
+    else
+    {
+        if (!arrivalToPub(c, game)) return 0;
+        Arrival a = {c, o};
+        static const uint32_t story[] = {NARRATIVE_BRIGGS, 31457280UL, 46399488UL};
+        for (unsigned i = 0; i < sizeof(story) / sizeof(*story); ++i)
+            if (!narrativePlay(story[i], 0, opening, &a)) return 0;
+        c->choices.briggs = 1;
+    }
 
     c->shop.owned = (MarketInventory){game->tools, game->cars};
     c->shop.stock = (MarketInventory){o->stockTools, o->stockCars};
     c->wallet.money = o->balance;
     if (o->visits[LONDON_TOOLS]) marketContact(&c->contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
     for (unsigned i = 0; i < sizeof(o->hired) / sizeof(*o->hired); ++i)
-        if (o->hired[i] && !marketRecruit(&c->contacts, o->hired[i], 1)) return 0;
+    {
+        if (!o->hired[i]) continue;
+        MarketContact *hire = marketContact(&c->contacts, o->hired[i]);
+        if (!hire || (!(hire->flags & MARKET_JOIN) && !marketRecruit(&c->contacts, o->hired[i], 1))) return 0;
+    }
     if (!(marketContact(&c->contacts, game->driver)->flags & MARKET_JOIN)) return 0;
     marketContact(&c->contacts, game->driver)->flags |= MARKET_CREW;
     learned(c, MARKET_MATT);
@@ -189,6 +204,7 @@ int chaptersResume(Campaign *c, const GameState *game)
 typedef struct {
     uint32_t rng;
     int choice;
+    uint8_t committed;
     uint8_t guests[(MARKET_PEOPLE + 7) / 8];
 } Visit;
 
@@ -226,7 +242,14 @@ static int display(void *context, const NarrativeEvent *e)
     if (e->kind == NARRATIVE_PRESENT && e->value == CAMPAIGN_TOWER) travelScene(47);
     replayStoryEffect(e);
     int answer = narrativePanel(0, e);
-    if (e->kind == NARRATIVE_CHOICE) visit->choice = answer;
+    if (e->kind == NARRATIVE_CHOICE && answer >= 0)
+    {
+        visit->choice = answer;
+        visit->committed = 1;
+    }
+    // At the first page of a reply B can dismiss the text, but cannot
+    // undo the confirmed answer or an already committed job transition.
+    if (e->kind == NARRATIVE_SAY && answer < 0 && visit && visit->committed) return 0;
     return answer;
 }
 
@@ -297,7 +320,6 @@ static unsigned short interrupt(Campaign *c, unsigned short location, const Foll
     // Stage the selection until the player accepts the scene. B must
     // leave a pending interrupt replayable with the same probability.
     Visit *visit = view->context;
-    *visit = (Visit){.rng = c->rng};
     *scene = narrativeInterrupt(&c->history, place->id, location, probability, &visit->rng);
     if (!*scene)
     {
@@ -320,16 +342,10 @@ static unsigned short interrupt(Campaign *c, unsigned short location, const Foll
 
 unsigned short chaptersArrive(Campaign *c, unsigned short location)
 {
-    if (!c || c->ending || c->phase != CAMPAIGN_LONDON || campaignPending(c) ||
-        location >= LONDON_COUNT) return LONDON_NONE;
-    Visit visit = {0};
-    FollowupView view = {display, &visit, guest};
-    // PlayStory disables further interrupts until the returned scene finishes.
-    // Lisson Grove and Sabien's flat have distinct menus on the walking route.
-    uint32_t scene;
-    location = interrupt(c, location, &view, &scene);
-    if (location == LONDON_ROOM) hotel(c);
-    return location;
+    if (!c || c->phase != CAMPAIGN_LONDON || campaignPending(c)) return LONDON_NONE;
+    // PlayStory re-enables interrupts after the story scene's Done.
+    // Resolve its successor too (e.g. the Walrus raid sends Matt to Dart).
+    return chaptersNext(c, location);
 }
 
 unsigned short chaptersNext(Campaign *c, unsigned short location)
@@ -348,19 +364,17 @@ unsigned short chaptersNext(Campaign *c, unsigned short location)
     // three still takes place at Victoria; select there in normal PC order.
     uint32_t pending = campaignPending(c);
     if (pending) location = narrativeScene(pending)->at;
-    // The travel menu stops at Lisson Grove. Its GO exit is Sabien's flat;
-    // enter only for a real visit or reunion, and only after the taxi unlock.
-    if (c->phase == CAMPAIGN_LONDON && (location == LISSON || location == SABIEN))
-    {
-        if (!campaignTaxi(c, LISSON)) return LONDON_NONE;
-        if (narrativeEligible(&c->history, 32243712UL, SABIEN) ||
-            narrativeEligible(&c->history, 38273024UL, SABIEN)) location = SABIEN;
-    }
+    if (c->phase == CAMPAIGN_LONDON && (location == LISSON || location == SABIEN) &&
+        !campaignTaxi(c, LISSON)) return LONDON_NONE;
     // Resolve only actual interrupts at this stop and their direct returns.
     // The caller decides which optional London locations to visit next.
     while (!c->ending && c->phase <= CAMPAIGN_FLIGHT)
     {
         if (c->phase == CAMPAIGN_FLIGHT) location = flightStop(c);
+        // Once the milestone commits there is no pending password to
+        // resume. Finish any compulsory continuation at the real stop.
+        visit = (Visit){.rng = c->rng,
+                        .committed = pending && !campaignPending(c) && c->phase == CAMPAIGN_LONDON};
         uint32_t scene;
         unsigned next = interrupt(c, location, &view, &scene);
         if (next == LONDON_NONE) return LONDON_NONE;

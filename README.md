@@ -50,8 +50,15 @@ exercise, an example plan and an ending preview.
 The German Profi cartridge uses subtitles and dialogue panels for speech.
 Music and effects play on the console. **A**, **B** or **Start** skips
 the intro. At Victoria Station, **A** or **Start** advances a page and
-**B** goes back. Advance through Matt's comment after accepting Briggs's
-job to open organization.
+**B** goes back. Enter London, walk to **Holland Street** and choose the
+**Ugley Dog Hotel**. Claim a reservation under **Mark Goldberg**. After
+the call home, return to Holland Street and enter **Fat Man's** to meet
+Briggs. **B** lets you reconsider a highlighted answer. **A** or **Start**
+confirms it for the rest of the game.
+
+If you accept, read both records and Matt's comment. Walk back through
+Holland Street and reception to your room. After the letter and credits,
+press **B** for the hotel menu and choose **Objekt planen**.
 
 On a purchase list, **Start** previews the selected item. Finish Mary's
 explanation with **A** to see a tool's requirements and base times. Marc
@@ -81,8 +88,11 @@ The register holds another £190. The first dealer buys cash; sell the
 cigars in London. A crowbar opens all three locks. An axe and hammer let
 you do the door and register and take you straight to the full planner.
 
-After the kiosk, choose **London besuchen** at the hotel. Press **Start**
-to explore on foot or by taxi, or **A** for a short visit. Where the
+Choose **London erkunden** at the hotel to resume street travel.
+Press **A** or **Start** to take the selected exit. Closed doors cost
+no time. **B** in a taxi cancels the ride and still costs 20 minutes.
+To return, walk or ride to Holland Street, enter the hotel, then go to
+your room. **B** there opens the hotel menu. Where the
 street menu offers waiting, tap **C** for an hour or hold it for up to
 16 hours. Release it to stop. If someone arrives, release **C** and press
 it again to keep waiting, or press **B** to stop. Where shown, press
@@ -106,7 +116,7 @@ description; a file reveals their statistics and skills. In **Beute**, press
 a record. During crew
 playback with a radio, press **Up** to pause and choose a message.
 
-See the [controls and opening route](genesis/SCRATCHPAD.md#current-build--2026-12-22),
+See the [controls and opening route](genesis/HARDWARE.md#six-button-route),
 [port status](genesis/PLAN.md) and [distribution review](genesis/DISTRIBUTION.md).
 The local review packages are unpublished.
 

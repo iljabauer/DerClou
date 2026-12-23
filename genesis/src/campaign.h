@@ -36,7 +36,7 @@ typedef struct {
 
 // Live campaign, no pointers. Passwords store changes relative to the
 // scripted hotel checkpoint. Use shop, contacts, wallet and loot with market.c.
-typedef struct {
+typedef struct Campaign {
     NarrativeHistory history;
     MarketShop shop;
     MarketContacts contacts;

@@ -21,6 +21,7 @@ import cartridge as gx
 
 class Job(NamedTuple):
     building: int
+    taxi: str        # from a fresh taxi list, or from Cars & Vans for job nine
     target: str      # from the first unlocked building
     justin: str      # walk to the car
     matt: str        # enter, take, return
@@ -32,31 +33,35 @@ class Job(NamedTuple):
     loot: int
     retained: int    # cumulative value of this loot ID
 
+    def building_state(self, data):
+        index = self.building - (509081 if self.building >= 509101 else 509000)
+        return tuple(data[728 + 4 * index:732 + 4 * index])
+
 
 # Two surveys each. Keep the crowbar and Fiat; the agent's advance after job
 # eight pays for the mandatory Jaguar without a single further dealer visit.
 JOBS = (
     # Pink Villa
-    Job(509004, 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712897, 1305, 62, 110, 9608, 20),
+    Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
+        7, 712898, 54, 62, 121, 9608, 20),
     # Seniorenheim
-    Job(509005, 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712899, 83, 62, 110, 9602, 439),
+    Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
+        7, 712899, 374, 62, 121, 9602, 439),
     # 221 B Baker Street
-    Job(509101, 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712899, 565, 62, 110, 9611, 10),
+    Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
+        5, 712900, 565, 62, 121, 9611, 10),
     # Madame Tussaud
-    Job(509102, 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712899, 760, 63, 110, 9602, 440),
+    Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
+        1, 712900, 845, 63, 121, 9602, 440),
     # Downing Street 10
-    Job(509104, 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 712899, 971, 63, 110, 9600, 50),
+    Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
+        1, 712900, 1130, 63, 121, 9600, 50),
     # Victoria & Albert Museum
-    Job(509016, 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 712899, 1177, 63, 15110, 9607, 1000),
+    Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
+        5, 712900, 1420, 63, 15121, 9607, 1000),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
-    Job(509003, 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        37, 713524, 733, 25, 4760, 9606, 150),
+    Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
+        38, 713529, 827, 25, 4771, 9606, 150),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -73,6 +78,8 @@ def taps(game, route, wait=55):
 
 def streets(game, code, title, *, trip='both'):
     """Run both trips in GX or one per BlastEm process to fit its frame budget."""
+    from information_ui import home_from_emma
+
     def clock(minute, rng):
         data = gx.campaign(game)
         now = struct.unpack_from('>IH', data, 720)
@@ -86,28 +93,33 @@ def streets(game, code, title, *, trip='both'):
     # B closes Handel without leaving the shop.
     if trip != 'survey':
         gx.enter(game, code)
-        press('D2ASADA4RD2AD2A')  # first taxi includes Dan's free ticket
-        clock(957, 0xe9d786ac)
+        press('DAADA4RD2AD2A')  # first taxi includes Dan's free ticket
+        clock(957, 0x844f01b8)
         press('CDAB')
-        clock(966, 0x46ea3d54)
+        clock(966, 0x40c483eb)
         press('UABB')
-        clock(973, 0xdc6c5986)
+        clock(973, 0xa8d9c11b)  # B stays on Watling Street
+        press('DARUAAABB')  # taxi → Holland → hotel → title
+        clock(1012, 0x8e22a6f1)
         gx.check(game.screen() == title, 'tool shop route did not return to title')
         if trip == 'shop':
             print(f'{game.hz} Hz: Watling Street taxi and tool shop OK', flush=True)
             return
 
     gx.enter(game, code)
-    press('D2ASADA4D4A')
-    clock(949, 0x03153ef5)
+    press('DAADA4D4A')
+    clock(949, 0x253d73f8)
     press('UABDAA')  # survey, enter, leave
-    clock(1021, 0xdc6c5986)
+    clock(1021, 0xa8d9c11b)
     press('C2')  # past the 18:00 closing time
     closed = game.screen()[-320*80*game.pixel_size:]
     press('A')
-    clock(1141, 0x5bba3fef)
+    clock(1141, 0xf9266640)
     gx.check(game.screen().endswith(closed), 'Tante Emma let Matt in after closing')
     press('B')
+    gx.check(game.screen().endswith(closed), 'B left the closed shop facade')
+    home_from_emma(game, 'DA')
+    clock(1177, 0x28d3a30e)
     before = gx.campaign(game)
     gx.check(struct.unpack_from('>H', before, 55 * 2)[0] == 1, 'missing free ticket')
     survey = gx.password(game)
@@ -117,7 +129,7 @@ def streets(game, code, title, *, trip='both'):
     if trip == 'survey':  # BlastEm checks the entire campaign in a fresh process.
         return survey
     gx.enter(game, survey)
-    clock(1141, 0x5bba3fef)
+    clock(1177, 0x28d3a30e)
     gx.check(gx.campaign(game) == before, 'street checkpoint changed on restore')
     gx.check(gx.campaign(game)[732:736] == bytes([128, 5, 1, 0]), 'lost street survey')
     press('B')
@@ -128,12 +140,11 @@ def streets(game, code, title, *, trip='both'):
 
 def checkpoint(game, number, job):
     data = gx.campaign(game)
-    index = job.building - (509081 if job.building >= 509101 else 509000)
     phase = 3 if number == 9 else 0  # CAMPAIGN_TOWER_JOB / CAMPAIGN_LONDON
     state = (struct.unpack_from('>IH', data, 720), tuple(data[861:866]),
              struct.unpack_from('>I', data, 512)[0],
              struct.unpack_from('>I', data, 524 + 4 * (job.loot - 9600))[0],
-             tuple(data[728 + 4 * index:732 + 4 * index]))
+             job.building_state(data))
     expected = ((job.day, job.minute), (job.share, number, number, phase, 0),
                 job.money, job.retained, (255, 10, 0, 1))
     gx.check(state == expected,
@@ -143,9 +154,24 @@ def checkpoint(game, number, job):
 def buy_jaguar(game):
     # Job nine resets the clock to 09:00. Check both charges before the flight.
     from information_ui import CampaignClock
+    taps(game, 'U5AU')  # Cars & Vans; parking is open 08:00–19:00
+    before = gx.campaign(game)
+    day, minute = struct.unpack_from('>IH', before, 720)
+    hours = 0
+    if not 480 <= minute <= 1140:
+        closed = game.screen()[-320*65*game.pixel_size:]
+        taps(game, 'A')
+        gx.same_campaign(before, gx.campaign(game), 'closed parking lot')
+        gx.check(game.screen().endswith(closed), 'entered parking lot after closing')
+        hours = ((480 - minute) % 1440 + 59) // 60
+        taps(game, f'C{hours}')
+    taps(game, 'A')  # parking
     state = CampaignClock(game)
+    days, arrival = divmod(minute + 60 * hours + 5, 1440)
+    gx.check((state.day, state.minute) == (day + days, arrival),
+             'wrong opening time or trip to the parking lot')
     data = state.data
-    taps(game, 'DADAARD3A')  # Marc → buy → Jaguar XK 1950
+    taps(game, 'UAARD3A')  # Handel → buy → Jaguar XK 1950
     state.verify(game, 'Jaguar before confirmation')
     taps(game, 'DA')
     state.advance(7)
@@ -156,19 +182,32 @@ def buy_jaguar(game):
     money, = struct.unpack_from('>I', data, 512)
     struct.pack_into('>I', data, 512, money - 10350)
     state.verify(game, 'Jaguar purchase')
-    taps(game, 'ADABU')  # receipt → goodbye → hotel
+    taps(game, 'ADA')  # receipt → goodbye
     state.advance(9)
-    visits, = struct.unpack_from('>H', data, 48 * 2)  # Autoh_parking
-    struct.pack_into('>H', data, 48 * 2, visits + 1)
     state.verify(game, 'return from Marc')
+    taps(game, 'DA')  # parking → Cars & Vans
+    visits, = struct.unpack_from('>H', data, 48 * 2)  # Autoh_parking
+    after = gx.campaign(game)
+    gx.check(struct.unpack_from('>H', after, 48 * 2)[0] == visits + 1 and
+             struct.unpack_from('>H', after, 724)[0] == state.minute + 13, 'return to Cars & Vans')
+    taps(game, 'DA')  # taxi
 
 
 def start_job(game, number, job):
     from phone_ui import rehire
     rehire(game)
+    taps(game, 'DAADA')  # room → Holland Street → taxi
     if number == 9:
         buy_jaguar(game)
-    taps(game, 'A' + job.target + 'ABABSA4S')
+    taps(game, job.taxi + 'AUABABU2A')  # two one-hour visits, then hail a taxi
+    taps(game, 'R4UAA')  # last page → Holland Street → lobby
+    if number == 7 and not gx.campaign(game)[867]:
+        taps(game, 'A3')  # angry Briggs and the present if we missed the tombola
+        gx.check(gx.campaign(game)[867], 'missing hotel present')
+    taps(game, 'ABU')  # room → hotel
+    gx.check(job.building_state(gx.campaign(game)) == (255, 10, 1, 0),
+             f'job {number}: missing surveys at {job.building}')
+    taps(game, 'A' + job.target + 'SA4S')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     game.tap('start')
     # Busy floors can take several VBlanks to draw at x32. Wait until
@@ -182,12 +221,22 @@ def start_job(game, number, job):
     game.frames(60)
 
 
+def finish_job(game, number, job):
+    taps(game, f'A{job.pages}')
+    if number == 3:
+        taps(game, 'AAAB')  # Victoria Station → Holland Street → lobby → room
+    elif number == 4:
+        taps(game, 'ADAU2AAAB')  # police station → Watling Street → taxi home
+    elif number == 5:
+        game.frames(100)  # advance residents overnight during Beautiful Morning
+    checkpoint(game, number, job)
+
+
 def continuing_jobs(game, codes, title):
     gx.enter(game, codes[-1])
     for number, job in enumerate(JOBS, 3):
         start_job(game, number, job)
-        game.tap(*(['a'] * job.pages), wait=55)
-        checkpoint(game, number, job)
+        finish_job(game, number, job)
         before = gx.campaign(game)
         codes.append(gx.password(game))
         game.tap('b', wait=55)

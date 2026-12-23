@@ -1,4 +1,5 @@
 #include "game.h"
+#include "campaign.h"
 #include "crew.h"
 #include "market.h"
 
@@ -111,6 +112,33 @@ static int acceptOffer(GameState *game)
     return 1;
 }
 
+// Only the two-person kiosk editor still uses GameState. Keep the actual
+// London history and trades in the Campaign, including detours before Briggs.
+static void fromLondon(GameState *game, const Campaign *c)
+{
+    gameNew(game);
+    meet(game, 0);
+    acceptOffer(game);
+    game->day = c->day;
+    game->minute = c->minute;
+    game->money = c->wallet.money;
+    game->tools = c->shop.owned.tools;
+    game->cars = c->shop.owned.cars;
+    game->carState = c->cars[GAME_FIAT - MARKET_CAR].state;
+    game->exactlyness = c->buildings[0].exactlyness;
+    game->strike = c->buildings[0].strike;
+}
+
+int gameFromLondon(GameState *game, Opening *opening, const Campaign *c)
+{
+    if (!game || !opening || !c || !c->rng || c->choices.briggs != 1 || c->ending ||
+        c->burglaries || !c->buildings[0].has || c->buildings[0].exactlyness <= 127) return 0;
+    fromLondon(game, c);
+    *opening = (Opening){.live = c, .rng = c->rng};
+    game->opening = opening;
+    return 1;
+}
+
 int gameKioskTools(GameU32 tools)
 {
     MarketInventory items = {tools, 0};
@@ -135,6 +163,12 @@ static int validOrganization(const GameState *game)
     // tcCheckOrganisation permits going without equipment. The editor
     // checks the actual tools for each lock, and the quick plan needs a bar.
     if (!marketHas(&owned, GAME_FIAT)) return 0;
+    if (game->opening && game->opening->live)
+    {
+        const MarketShop *shop = &game->opening->live->shop;
+        return !(game->tools & ~(shop->stock.tools | shop->owned.tools)) &&
+               !(game->cars & ~(shop->stock.cars | shop->owned.cars));
+    }
     if ((game->tools & marketInitial.owned.tools) != marketInitial.owned.tools) return 0;
     if (game->tools & ~(marketInitial.owned.tools | marketInitial.stock.tools)) return 0;
     if (game->cars & ~(marketInitial.stock.cars | ((GameU32)1 << (GAME_FIAT - MARKET_CAR)))) return 0;
@@ -252,14 +286,20 @@ int gameValid(const GameState *game)
     if (!validReplay(&game->replay, game->ticks, game->replay.cash) ||
         (game->replay.count && !(game->events & GAME_ESCAPED))) return 0;
     GameState expected;
-    gameNew(&expected);
-    if ((game->events & GAME_MET_BRIGGS) && !meet(&expected, game->trip)) return 0;
-    if (game->trip != expected.trip) return 0;
-    if (game->events & GAME_ACCEPTED)
+    // travel() accepts uninitialized output storage before meeting Briggs.
+    if ((game->events & GAME_ACCEPTED) && game->opening && game->opening->live)
+        fromLondon(&expected, game->opening->live);
+    else
     {
-        if (!(expected.events & GAME_MET_BRIGGS)) return 0;
-        acceptOffer(&expected);
+        gameNew(&expected);
+        if ((game->events & GAME_MET_BRIGGS) && !meet(&expected, game->trip)) return 0;
+        if (game->events & GAME_ACCEPTED)
+        {
+            if (!(expected.events & GAME_MET_BRIGGS)) return 0;
+            acceptOffer(&expected);
+        }
     }
+    if (game->trip != expected.trip) return 0;
     if (game->events & GAME_ORGANIZED)
     {
         if (!(expected.events & GAME_ACCEPTED) || !validOrganization(game)) return 0;

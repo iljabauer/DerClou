@@ -4,7 +4,8 @@
 #include "followup.h"
 #include "information.h"
 #include "mission.h"
-#include "observation_ui.h"
+#include "opening_events.h"
+#include "organize.h"
 #include "planner.h"
 #include "replay_effects.h"
 #include "password.h"
@@ -76,6 +77,15 @@ static void notice(const char *text)
     choose("A Weiter", PAD_A | PAD_B | PAD_START);
 }
 
+// A completed chapter may leave Matt at Victoria, the police station or
+// another London stop. Start with that menu; chaptersNext handled arrival.
+static void journey(u16 location)
+{
+    u16 stop = chaptersNext(&campaign, location);
+    if (stop != LONDON_NONE && stop != LONDON_ROOM && campaign.phase == CAMPAIGN_LONDON)
+        walkLondon(&campaign, stop);
+}
+
 static void runMission(const CampaignCrew *crew)
 {
     if (!missionPrepare(&mission, &campaign, crew) || !floorBegin(crew->building))
@@ -109,7 +119,7 @@ static void runMission(const CampaignCrew *crew)
     digits(27, 4, report.people[0].knownToPolice);
     label(2, 6, report.carFound ? "Wagen beschlagnahmt!" : "Flucht gelungen.", GOLD);
     choose("A Weiter", PAD_A | PAD_B | PAD_START);
-    if (location != LONDON_NONE) chaptersNext(&campaign, location);
+    if (location != LONDON_NONE) journey(location);
 }
 
 // Cycle only destinations unlocked by story events. The grave's taxi stop is
@@ -138,7 +148,6 @@ static void buildings(void)
         unsigned index = 0;
         while (buildingAt(index) != b) ++index;
         const CampaignBuilding *info = campaignBuilding(&campaign, b->id);
-        travelScene(b->location);
         panelClear();
         // Some facades have addresses longer than the entire text plane.
         const char *address = londonName(b->location);
@@ -154,8 +163,8 @@ static void buildings(void)
         digits(26, 4, info->exactlyness);
         label(2, 5, "Polizei (Sek.)", PAPER);
         digits(26, 5, b->policeSeconds);
-        label(2, 7, "C: Objekt beobachten", GOLD);
-        u16 pressed = choose("<>  A Besichtigen  START Plan  B Hotel", 0xffff);
+        label(2, 7, "Beobachten vor Ort in London", GOLD);
+        u16 pressed = choose("A Planen  <> Objekt  B Hotel", 0xffff);
         if (pressed & PAD_B) return;
         if (pressed & (PAD_LEFT | PAD_RIGHT))
         {
@@ -163,60 +172,15 @@ static void buildings(void)
             if (next != b) audioClick(FALSE, TRUE);
             b = next;
         }
-        else if (pressed & PAD_A)
+        else if (pressed & (PAD_A | PAD_START))
         {
-            investigate(b->id);
-            // Condense a visit to one observation session in the cartridge UI.
-            if (campaignInvestigate(&campaign, b->id, 128, 5)) campaignAdvance(&campaign, 60);
-        }
-        else if (pressed & PAD_C) observationVisit(&campaign, b->id);
-        else if (pressed & PAD_START)
-        {
-            if (!info->has || info->exactlyness < 128) notice("Zuerst das Objekt besichtigen!");
+            if (!info->has || info->exactlyness < 128) notice("Zuerst vor Ort beobachten!");
             else
             {
                 CampaignCrew crew = {0};
                 if (agencyCrew(&campaign, b->id, &crew)) runMission(&crew);
                 return;
             }
-        }
-    }
-}
-
-static void visit(void)
-{
-    static const u8 stops[] = {LONDON_ROOM, LONDON_HOLLAND, LONDON_PUB, LONDON_WALRUS,
-        LONDON_CARS, LONDON_STATION, LONDON_POLICE, 62, 61};
-    u16 cursor = 0;
-    for (;;)
-    {
-        u16 nr = stops[cursor];
-        travelScene(nr);
-        panelClear();
-        label(1, 0, "LONDON / BESUCH", GOLD);
-        label(2, 2, "<", PAPER);
-        label(4, 2, londonName(nr), GOLD);
-        label(37, 2, ">", PAPER);
-        label(2, 3, "Besuch: 10 Min.    Warten: 1 Stunde", PAPER);
-        label(2, 5, "Start: London vom Hotel aus erkunden", PAPER);
-        u16 key = choose("A Besuch  C 1h  START Erkunden  B Hotel", 0xffff);
-        if (key & PAD_B) return;
-        if (key & (PAD_LEFT | PAD_RIGHT))
-        {
-            cursor = (cursor + (key & PAD_LEFT ? sizeof(stops)-1 : 1)) % sizeof(stops);
-            audioClick(FALSE, TRUE);
-        }
-        else if (key & (PAD_A | PAD_C))
-        {
-            campaignAdvance(&campaign, key & PAD_C ? 60 : 10);
-            u16 stop = chaptersNext(&campaign, nr);
-            if (stop != LONDON_NONE) narrativeRecord(&campaign.history, londonSceneId(stop));
-            return;
-        }
-        else if (key & PAD_START)
-        {
-            walkLondon(&campaign);
-            return;
         }
     }
 }
@@ -239,9 +203,19 @@ static void showCrew(const CampaignCrew *crew)
     choose("A Zur" UE "ck", PAD_A | PAD_B | PAD_START);
 }
 
+// The kiosk still has a separate two-person editor until C1/C2.
+static int kiosk(void)
+{
+    static Opening opening;
+    static GameState game;
+    if (!gameFromLondon(&game, &opening, &campaign) || !organize(&game)) return 0;
+    streetStop();
+    return playKiosk(&game, &world) && chaptersResume(&campaign, &game);
+}
+
 static void careerResume(void)
 {
-    static const char *const options[] = {"Objekt suchen und planen", "Einkauf und Hehler", "London besuchen",
+    static const char *const options[] = {"Objekt planen", "London erkunden",
                                          "Information (1 Min.)", "Passwort anzeigen"};
     static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
                                         "Information", "Passwort anzeigen"};
@@ -254,7 +228,7 @@ static void careerResume(void)
         const CampaignCrew *forced = campaignForced(&campaign);
         int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
         int atTower = forced && forced->building == CAMPAIGN_TOWER;
-        u16 count = interrupted ? 2 : atTower ? 6 : 5;
+        u16 count = interrupted ? 2 : atTower ? 6 : forced ? 5 : 4;
         if (row >= count) row = 0;
         travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
@@ -301,10 +275,17 @@ static void careerResume(void)
                 else if (atTower && row == 3) chaptersTowerSurvey(&campaign, 1);
                 else showCrew(forced);
             }
-            else if (interrupted) chaptersNext(&campaign, LONDON_ROOM);
-            else if (!row) buildings();
-            else if (row == 1) agencyTrade(&campaign);
-            else visit();
+            else if (interrupted) journey(LONDON_ROOM);
+            else if (!row)
+            {
+                if (!campaign.burglaries && !openingPlan(&campaign)) continue;
+                if (!campaign.burglaries && campaign.choices.briggs == 1)
+                {
+                    if (!kiosk()) break;
+                }
+                else buildings();
+            }
+            else walkLondon(&campaign, LONDON_ROOM);
         }
     }
     if (campaign.ending == CAMPAIGN_ALONE || campaign.ending == CAMPAIGN_WITH_SABIEN)
@@ -320,15 +301,9 @@ int careerPassword(TitleUnlock *unlock)
     return 1;
 }
 
-void careerStart(GameState *game)
+void careerNew(void)
 {
-    // Reuse the same work RAM for the tutorial and all subsequent buildings.
-    if (playKiosk(game, &world) && chaptersResume(&campaign, game)) careerResume();
-}
-
-void careerDecline(const GameState *pub)
-{
-    travelScene(LONDON_PUB);
-    if (chaptersDecline(&campaign, pub)) careerResume();
-    streetStop();
+    campaignInit(&campaign);
+    walkLondon(&campaign, openingArrive(&campaign, LONDON_STATION));
+    careerResume();
 }

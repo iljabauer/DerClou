@@ -288,6 +288,7 @@ static void interrupts(void)
     uint32_t rng = 0xde0fcc84UL; // after selecting the scene
     gameDraw(&rng, 57);
     gameDraw(&rng, 57);
+    for (unsigned i = 0; i < 52; ++i) gameDraw(&rng, 255); // hotel after the present
     assert(c.present && c.rng == rng);
 
     campaignInit(&c);
@@ -438,7 +439,9 @@ static void job(Campaign *c, uint32_t id, unsigned number)
         checkpoint(c);
         at = LONDON_ROOM; // career menu retry, including job 3 at Victoria
     }
-    chaptersNext(c, at);
+    unsigned stop = chaptersNext(c, at);
+    if (number == 3) assert(stop == LONDON_STATION);
+    if (number == 4) assert(stop == LONDON_POLICE);
     assert(!campaignPending(c) && c->milestone == number && !narrativeCount(&c->history, NARRATIVE_SEARCH));
     assert(narrativeCount(&c->history, pending) == 1);
     if (!c->ending) checkpoint(c);
@@ -612,8 +615,44 @@ static void forced(Campaign *c, int romance)
     assert(shown == before && c->ending == (romance ? CAMPAIGN_WITH_SABIEN : CAMPAIGN_ALONE));
 }
 
+static void liveKiosk(void)
+{
+    Campaign c;
+    GameState game;
+    Opening route;
+    campaignInit(&c);
+    assert(!gameFromLondon(&game, &route, &c));
+    assert(campaignCheckpoint(&c, 0, 0, CAMPAIGN_LONDON, 0, 1));
+    c.choices = (CampaignChoices){.briggs = 1, .hotel = 1, .name = 2};
+    c.minute = 722;
+    c.rng = 0xa2b5c4aaUL;
+    c.wallet.money = 18;
+    marketSet(&c.shop.owned, GAME_FIAT, 1);
+    assert(marketBuy(&c.shop, &c.wallet.money, GAME_CROWBAR, 0) == MARKET_OK);
+    assert(marketRecruit(&c.contacts, 9840, 1));
+    narrativeRecord(&c.history, londonSceneId(LONDON_PUB));
+    for (unsigned i = 0; i < 3; ++i) narrativeRecord(&c.history, londonSceneId(LONDON_HOLLAND));
+    assert(gameFromLondon(&game, &route, &c) && gameValid(&game));
+    assert(game.money == 12 && game.minute == 722 && game.tools == c.shop.owned.tools);
+    route.hired[0] = 9840;
+    route.sailor = 2;
+    route.balance = game.money;
+    route.stockTools = c.shop.stock.tools;
+    route.stockCars = c.shop.stock.cars;
+    assert(gameOrganize(&game, 12, game.tools, game.cars, 9840, 53, 97));
+    assert(gameFinish(&game, 190, 215) && gameClear(&game, 62, 262));
+    assert(chaptersResume(&c, &game));
+    assert(c.contacts.jobOffers == 1 && c.loot[2] == 190);
+    assert(narrativeCount(&c.history, NARRATIVE_BRIGGS) == 1);
+    assert(narrativeCount(&c.history, londonSceneId(LONDON_HOLLAND)) == 3);
+    assert(narrativeCount(&c.history, londonSceneId(LONDON_PUB)) == 1);
+    assert(!narrativeCount(&c.history, londonSceneId(LONDON_TOOLS)));
+    checkpoint(&c);
+}
+
 int main(void)
 {
+    liveKiosk();
     Campaign c;
     GameState game = importKiosk(&c);
     legacy();
@@ -631,7 +670,8 @@ int main(void)
     forced(&solo, 0);
 
     // Without Gludo's badge, decline Dart's offer before meeting Sabien.
-    chaptersNext(&c, 61);
+    assert(chaptersNext(&c, 61) == 61 && !narrativeCount(&c.history, 32243712UL));
+    chaptersNext(&c, 62);
     chaptersNext(&c, 3);
     chaptersNext(&c, 58);
     choice = 1;
@@ -644,7 +684,7 @@ int main(void)
     chaptersNext(&c, 7);
     assert(campaignBuilding(&c, CAMPAIGN_TOWER)->exactlyness == 175);
     job(&c, 509013, 7);
-    chaptersNext(&c, 61);
+    chaptersNext(&c, 62);
     job(&c, 509017, 8);
     chaptersNext(&c, 61);
     assert(c.inLove && pictures[165] == 1);

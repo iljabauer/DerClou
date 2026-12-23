@@ -45,6 +45,10 @@ if __name__ == '__main__':
     run('observation', 'observation', 'observation_data', 'campaign', 'market', 'narrative')
     run('narrative', 'narrative', 'market')
     run('campaign', 'campaign', 'market', 'narrative')
+    run('opening_events', 'opening_events', 'information', 'campaign', 'market', 'narrative',
+        'password', 'london', 'buildings', 'observation', 'observation_data')
+    subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/desktop/b8.py',
+                    '--portable', BUILD / 'check-opening_events'], cwd=ROOT, check=True)
     run('passwords', 'password', 'campaign', 'market', 'narrative')
     run('information', 'information', 'password', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('agency', 'agency', 'information', 'campaign', 'market', 'narrative', 'london', 'buildings')
@@ -57,7 +61,7 @@ if __name__ == '__main__':
             'campaign', 'market', 'narrative', 'password', 'london', 'buildings',
             flags=[f'-DIS_PAL_SYSTEM={pal}'])
         for test in ('walk', 'phone'):
-            run(test, 'walk', 'garage_ui', 'garage', 'conversation', 'talk_text', 'agency', 'information', 'chapters', 'game',
+            run(test, 'walk', 'opening_events', 'garage_ui', 'garage', 'conversation', 'talk_text', 'agency', 'information', 'chapters', 'game',
                 'market', 'london', 'narrative', 'campaign', 'followup', 'police', 'buildings', 'password',
                 *observation, flags=[f'-DIS_PAL_SYSTEM={pal}'])
     run('travel', 'game', 'market', 'london', 'travel')

@@ -127,7 +127,7 @@ cover complete repairs, cancellation, insufficient funds, a simultaneous
 click and timeout, and exactly enough money to buy back a car.
 
 `python3 -B genesis/tests/garage_ui.py` uses pad input in Genesis Plus GX.
-The kiosk checkpoint has £110. After the same work it has £78; after a
+The B6 kiosk checkpoint has £110. After the same work it has £78; after a
 cold restore and sale it has £515. Both regions check Marc's Start preview,
 the new paint and a refused purchase. A preview uses a copy of the RNG.
 Requesting a firm offer from Mary consumes the desktop divisor draws
@@ -146,6 +146,41 @@ durations, actions, successor order and entry at midnight, 23:59 and both
 sides of each opening and closing boundary within the day. Repeated boundary
 times count separately. This isolates `StdHandle(GO)` from taxi destination
 selection, story interrupts and the cartridge interface.
+
+### Victoria Station and Briggs
+
+`python3 -B genesis/tests/desktop/b8.py` replays [19 German Profi games](b8.json)
+from Victoria with the original `PlayStory`, `StdHandle`, taxi, story and
+organization handlers. It scripts the desktop menus, skips presentation
+delays and runs with dummy SDL audio and video. Three cases load supplied
+two-person plans. The baseline reproduces all 20 pre-planning departures
+in `pc_story.json`. One walk uses native libc randomness. The other cases
+use the portable sequence for story scans, resident moves and observation,
+with a separate stream for incidental draws.
+
+`check.py` compares 878 rows from 15 of those routes against the cartridge
+opening code compiled for the host. Checks include speech keys, portraits,
+money, clock, draws, keys to the room, taxi membership, contacts and scene
+counts. The shopping and baseline comparisons stop at organization entry.
+The host drives the departure logic explicitly. `cartridge.py` and
+`blastem.py` exercise the linked street menus with six-button input.
+
+| Goldberg route | Time | Gameplay RNG |
+|---|---|---|
+| Victoria after narration | 09:10 | `7b13a768` |
+| Reception | 09:38 | `aa24cbd7` |
+| Room after Mami | 10:09 | `22e9a8ef` |
+| Briggs before reply | 10:27 | `eb461e0c` |
+| Pub after accepting, £18 | 11:00 | `e3de1667` |
+| Room after Pooly and credits | 12:02 | `a2b5c4aa` |
+| Refusal, monastery ending next day | 00:13 | `95d81019` |
+| Refusal, Holland Street with ring next day | 09:18 | `b096f6e9` |
+
+The cartridge uses a fixed order for taxi destinations because passwords
+store membership. Cancelling returns to the pickup after the normal
+20-minute charge. A completed destination scan consumes 52 draws. An
+interrupt replaces the location; the location gets no normal departure
+charge or visit until Matt actually leaves it.
 
 ## Residents and waiting
 
@@ -201,7 +236,7 @@ also checks 43,776 cartridge quotes against `tcGetPersOffer` and 10,752
 refusals against `CalcValue`. See `build/genesis/desktop/phone/` for logs.
 
 `python3 -B genesis/tests/phone_ui.py` checks the displayed directory and
-dialogue in GX. With the kiosk checkpoint, Justin is busy at 15:05.
+dialogue in GX. With the B6 kiosk checkpoint, Justin is busy at 15:05.
 Declining at 15:09 changes sympathy from 24 to 20. Accepting at 15:13
 unlocks the driver. Briggs is absent at 15:17; no line draw is consumed.
 The test cold-restores all four calls and selects the Fiat and Justin.
@@ -325,13 +360,14 @@ printed separately and do not by themselves fail the comparison.
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
-saved random state. From B5 onward both routes call Justin before every
-ordinary job after the kiosk. Redialling on busy lines brings the solo
-route to nine attempts and Sabien's to eleven. Both use Justin's original
-18 steps at Old Curiosity. The extra 15-tick wait from B2–B4 now leads
-to a radio alarm in the host replay. The solo route reaches the quiet
-Tower on day 713524 at 12:13 and takes 37 A
-presses after Old Curiosity, including the Southampton choices.
+saved random state. Both B8 routes call Justin before every ordinary job
+after the kiosk. One busy line before Tante Emma brings both routes to
+nine attempts. Matt surveys each target twice on site and returns to the hotel
+before planning. Both routes use Justin's original 18 steps at Old Curiosity.
+The solo route reaches the quiet Tower on day 713529 at 13:47 after 38 A
+presses from the Old Curiosity police report, including the Southampton
+choices. Sabien's route reaches the Tower on day 713528 at 10:22. At both
+50 and 60 Hz only the nine job clocks changed from the earlier fixture.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
 with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical

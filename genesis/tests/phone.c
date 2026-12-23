@@ -55,7 +55,7 @@ void panelShow(void)
         fprintf(stderr, "Expected '%s' in '%s' (%s)\n", script->text, rows[script->row], rows[0]);
         assert(0);
     }
-    if (strstr(rows[9], "B Hotel"))
+    if (strstr(rows[9], "<> Info"))
         assert(!!strstr(rows[7], "Z Telefon") == (here == LONDON_ROOM));
     if (strstr(rows[9], "A Weiter"))
     {
@@ -89,7 +89,7 @@ static void play(Campaign *c, const Press *keys)
     script = keys;
     current = c;
     held = 0;
-    walkLondon(c);
+    walkLondon(c, LONDON_ROOM);
     assert(!phone && !script->key && residentsValid(c));
 }
 
@@ -205,8 +205,9 @@ static void location(void)
     for (unsigned i = 0; i < LONDON_COUNT; ++i)
         assert(!!(londonLocation(i)->actions & LONDON_PHONE) == (i == LONDON_ROOM));
     play(&c, (Press[]){{PAD_DOWN, 7, "Z Telefon"}, {PAD_A, 3, "> Ugley Dog Hotel"},
-                       {PAD_Z, 7, "Y Reden"}, {PAD_B, 7, "Y Reden"}, {0}});
-    assert(here == LONDON_HOTEL && c.minute == 902);
+                       {PAD_Z, 7, "Y Reden"}, {PAD_B, 7, "Y Reden"},
+                       {PAD_A, 2, "> Hotelzimmer"}, CLOSE});
+    assert(here == LONDON_ROOM && c.minute == 905);
     c.phase = CAMPAIGN_FLIGHT;
     assert(!(campaignActions(&c, londonLocation(LONDON_ROOM)->actions) & LONDON_PHONE));
     play(&c, (Press[]){{0}});

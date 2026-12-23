@@ -15,4 +15,7 @@ uint32_t informationEstimate(int32_t base, uint8_t knowledge, uint8_t draw);
 void informationShop(uint16_t id, uint32_t rng);
 void informationPreviewFor(const Campaign *c, uint16_t id);
 
+// Scripted Present: show one car or building, even before transfer.
+void informationPresent(const Campaign *c, uint32_t id);
+
 #endif

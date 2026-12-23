@@ -25,6 +25,7 @@ MALOYA = (9814, 0)  # Holland Street
 DOIL = (9845, 4)    # pub host
 PUB = (9840, 4)     # Justin White
 WALRUS = (9840, 49)
+RECEPTION = (9844, 48)
 
 
 def placements(header):
@@ -70,7 +71,7 @@ def visit(game, title, ordered, *, overnight=False):
     # rolls. The wait draws (9812,9853), (9840,9834), (9840,9858). Only
     # Justin roams from these pairs after the first job. See desktop/residents.py
     # for his 720/721 boundary and overnight change of preference.
-    taps(game, 'D2ASA')
+    taps(game, 'DAA')
     expect(game, start-8, 0xa1418b21, ordered(MALOYA), 'Holland Street')
     taps(game, 'U2A')
     regular = ordered(DOIL, MALOYA)
@@ -114,9 +115,21 @@ def visit(game, title, ordered, *, overnight=False):
         game.frames(35)
         expect(game, 780, 0xfce076ce, ordered(DOIL, WALRUS, MALOYA), 'released C')
 
-    saved = gx.campaign(game)
+    pub = gx.campaign(game)
     game.tap('b', wait=55)
-    gx.same_campaign(saved, gx.campaign(game), 'pub to hotel')
+    gx.same_campaign(pub, gx.campaign(game), 'B stays in the pub')
+    # The first draw on the way home moves Luthmilla to the Walrus by
+    # day or to the grave at night. Hosts move to the front on arrival.
+    moved = ((9842, 23 if overnight else 49), DOIL, PUB if overnight else WALRUS)
+    left = now if overnight else 780
+    taps(game, 'A')
+    expect(game, left+15, 0x21218107, ordered(MALOYA, *moved), 'Holland from pub')
+    taps(game, 'A')
+    lobby = ordered(RECEPTION, MALOYA, *moved)
+    expect(game, left+23, 0xfb38fa2c, lobby, 'hotel lobby')
+    taps(game, 'AB')
+    expect(game, left+26, 0xd6c0f1cd, lobby, 'room to checkpoint')
+    saved = gx.campaign(game)
     code = gx.password(game)
     game.tap('b', wait=55)
     check(game.screen() == title, 'hotel did not return to title')
@@ -129,7 +142,7 @@ def run(core, rom, symbols, hz):
         initial = gx.campaign(game)
         day = visit(game, title, ordered)
         night = visit(game, title, ordered, overnight=True)
-    for label, (code, saved) in [('13:00 Walrus', day), ('00:30 pub', night)]:
+    for label, (code, saved) in [('13:26 hotel', day), ('00:56 hotel', night)]:
         with console(core, rom, symbols, hz) as (game, title):
             gx.same_campaign(initial, gx.campaign(game), 'cold boot')
             gx.enter(game, code)
@@ -137,7 +150,7 @@ def run(core, rom, symbols, hz):
             game.tap('b', wait=55)
             check(game.screen() == title, 'restored hotel did not return to title')
     print(f'{hz} Hz: Justin at noon, continue to 13:00 departure, 23:30 Walrus to '
-          f'00:30 pub, stop, placements, RNG and both V3 cold restores OK')
+          '00:30 pub, stop, placements, RNG and 13:26 / 00:56 hotel cold restores OK')
 
 
 if __name__ == '__main__':

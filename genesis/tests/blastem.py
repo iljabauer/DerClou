@@ -37,11 +37,13 @@ from cartridge import check
 
 WORK = cart.BUILD / 'blastem'
 CORE = WORK / 'src' / f'blastem_libretro.{cart.SUFFIX}'
-# V3 Justin/Maloya checkpoints captured in Genesis Plus GX.
+# Keep the older B6 street fixture separate from the live Victoria run.
 KIOSK_PASSWORD = ('GJAHCH5HBRFAKAANSDNBECE2E2W43HBJFJKLPQEAKZBJ5WV6NK8AEBKF2ALUAFRC'
                   'BPY5VUSX3GKSE4EKBPNQL6TV4XGHRPVLTM2GSDKQGUK2RAYJ')
-SAFE_PASSWORD = ('GJAFZ4QF2GFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBUCWS'
-                 'BM2SMPJG3MWSXKTZCUCZJBCMGYWDZXW67GN8CPKUYU8HWUQD2ZL')
+VICTORIA_PASSWORD = ('GJAGKXCU5YFAKAANSDNBKATGBGFGKGY32LBLCLVMTACP2EHVFSDPRSBALKQACWSB'
+                     'M2SMQ4N6X63LBY47EPLNP2WQR4EMLB544N9CPLCYVGHWUQD2WT')
+SAFE_PASSWORD = ('GJAEUW83RJFAKAANSDNBKATGBGFGKGY32LBLCLVMTACPZ4MKJBCAXB8AEBKF2BFBUCWS'
+                 'BM2SMP2385AVJC86QVFUFPMETEQPX3CLW244K7WFKGNDWUQD26H')
 # libblastem.c poll_input: RetroPad B/A/R and Y/X/L drive A/B/C and X/Y/Z.
 BUTTONS = dict(cart.BUTTONS, a=0, b=8, c=11, x=1, y=9, z=10)
 
@@ -193,15 +195,15 @@ def campaign(game, title):
         game.tap('start', 'down', *(['a'] * 4), wait=40)
     game.tap('start', wait=45)
     data = cart.campaign(game)
-    check(struct.unpack_from('>III', data, 512) == (110, 159, 98) and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 901), 'Maloya visit at 15:01')
+    check(struct.unpack_from('>III', data, 512) == (121, 176, 109) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 898), 'Maloya visit at 14:58')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     cart.kiosk_history(data)
     code = cart.password(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: undo, retry at tick 150, x32 £190 escape at tick 215, '
-          'Justin, Maloya £110 at 15:01 and title OK', flush=True)
+          'Justin, Maloya £121 at 14:58 and title OK', flush=True)
     return code
 
 
@@ -232,9 +234,13 @@ def exercise(game, phase, saved, safe):
         game.tap('b', wait=45)
         check(game.screen() == title, 'phone did not return to title')
         return code
+    if phase == 'survey':
+        cart.enter(game, saved)
+        cart.survey_emma(game)
+        return cart.password(game)
     if phase == 'restore':
         game.fast_steps = True
-        return cart.second_job(game, saved, title, recruited=True)
+        return cart.second_job(game, saved, title, prepared=True)
     if phase == 'watling':
         return longplay.streets(game, saved, title, trip='shop')
     if phase == 'streets':
@@ -245,6 +251,8 @@ def exercise(game, phase, saved, safe):
         return observation_ui.full_day(game, saved, title, cold_restore=True)
     if phase == 'inside':
         return observation_ui.interior(game, saved, title)
+    if phase in ('info', 'shop'):
+        game.compact = True  # allow for taxi rides and walking back to the hotel
     if phase == 'info':
         return information_ui.london(game, saved, title)
     if phase == 'shop':
@@ -255,6 +263,10 @@ def exercise(game, phase, saved, safe):
         return information_ui.baker_street(game, saved, title)
     if phase == 'record':
         return campaign(game, title)
+    if phase == 'taxi':
+        return cart.taxi(game, title)
+    if phase == 'train':
+        return cart.train(game, title)
     if phase == 'cancel':
         cart.open_kiosk(game, backtrack=True)
         game.tap('b', wait=40)
@@ -336,18 +348,19 @@ def main():
         print(f'BlastEm: {phase}, {len(code)} characters, exact cold restore OK', flush=True)
         return code
 
-    for phase in ('pad3', 'pad6', 'pub', 'cancel', 'legacy-safe', 'legacy-streets', 'legacy-kiosk'):
+    for phase in ('pad3', 'pad6', 'taxi', 'train', 'pub', 'cancel', 'legacy-safe', 'legacy-streets', 'legacy-kiosk'):
         play(phase)
     for phase in ('fresh', 'late', 'safe'):
         cold_restore(phase)
     kiosk = cold_restore('record')
-    check(kiosk == KIOSK_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
+    check(kiosk == VICTORIA_PASSWORD, f'kiosk password differs from Genesis Plus GX: {kiosk}')
     hired = cold_restore('recruit', kiosk)
-    play('restore', hired)
+    surveyed = cold_restore('survey', hired)
+    play('restore', surveyed)
     for phase in ('wait', 'streets', 'observe', 'day'):
-        cold_restore(phase, kiosk)
+        cold_restore(phase, KIOSK_PASSWORD)
     for phase in ('watling', 'inside', 'info', 'shop', 'baker'):
-        play(phase, kiosk)
+        play(phase, KIOSK_PASSWORD)
     print('BlastEm: kiosk, second job and street checkpoints matched across PAL and NTSC')
 
 

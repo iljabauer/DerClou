@@ -2,6 +2,33 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## B8 — From Victoria to Briggs on foot or by taxi — 2026-12-23
+
+- Start a real campaign at Victoria. The [Goldberg walk](tests/desktop/README.md#victoria-station-and-briggs)
+  reaches Briggs at 10:27, then the room at 12:02 with £18. B can revisit
+  dialogue before confirming. Refusal leads to the monastery or the ring.
+  At the hotel choose **London erkunden**. B outside the room stays put;
+  cancelling a taxi returns to the pickup after the 20-minute ride. The
+  taxi menu uses fixed story order because saves only record membership.
+- `validate.py -j 8` and `sha256sum -c` passed (`validation-3rw0utvd`).
+  German Profi SDL: 19 games, 4,370 rows, all 20 reference departures.
+  Host opening: 878 matching rows across 15 routes. GX and BlastEm at
+  50/60 Hz checked both answers, cancellation, early pub and train access,
+  closed doors, paid journeys, the kiosk and Tante Emma. The register
+  route now gives £121 at 14:58 (114 characters). Street regressions also
+  retain the earlier £110 code. BlastEm reboots after recruiting and
+  surveying to keep each run below 4,000 frames.
+- GX completed both endings and the alternate routes. Only the nine
+  clocks changed in the solo capture; SDL replay matched all nine jobs.
+  ROM `71bf53245212b082cbf906ae58a9465baa16c20324535b432c817995cb609947`:
+  2,652,516 linked, 2,752,512 padded, 1,541,788 free before padding.
+  Work RAM 31,572 static, 18,844 minimum free heap. Estimated stack
+  2,362/2,560 bytes in both regions. Recheck that margin after changes.
+  No new VRAM allocations or physical console checks.
+- Next: C1. The separate kiosk preparation and settlement still use a
+  temporary `gameFromLondon` bridge. Replace the shop and fixed crew
+  with normal organization. The one-hour surveys remain until D-1.
+
 ## B7 — Information and crew skills — 2026-12-23
 
 - **Bekannte** shows LOOKD descriptions until Matt has the contact's file.

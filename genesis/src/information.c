@@ -437,6 +437,19 @@ void informationPerson(const Campaign *c, uint16_t person)
     if (marketPerson(person)) details(c, PEOPLE, person - MARKET_MATT, c->rng, 0);
 }
 
+void informationPresent(const Campaign *c, uint32_t id)
+{
+    if (id >= MARKET_CAR && id < MARKET_CAR + MARKET_CARS)
+        details(c, CARS, id - MARKET_CAR, c->rng, 0);
+    else for (unsigned i = 0; i < buildingCount(); ++i)
+        if (buildingAt(i)->id == id)
+        {
+            uint32_t preview = c->rng;
+            building(c, i, &preview);
+            return;
+        }
+}
+
 static void preview(const Campaign *c, uint16_t id, uint32_t rng)
 {
     MarketCar vehicle;

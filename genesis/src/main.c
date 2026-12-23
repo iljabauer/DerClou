@@ -1,21 +1,16 @@
 #include "investigate.h"
-#include "narrative.h"
-#include "london.h"
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
 #include "career.h"
 #include "intro.h"
 #include "ending.h"
-#include "organize.h"
 #include "panel.h"
-#include "streets.h"
 #include "starford.h"
-#include "travel.h"
 #include "title.h"
 
-typedef enum { NONE, BRIGGS, MATT, OLD_MATT } Speaker;
-typedef enum { TITLE_SCREEN, BAHNHOF, FAT_MANS } Location;
+typedef enum { NONE, MATT, OLD_MATT } Speaker;
+typedef enum { TITLE_SCREEN, BAHNHOF } Location;
 typedef struct
 {
     const u16 *tiles;
@@ -33,7 +28,7 @@ enum
     MATT_TILE = PORTRAIT + 8 * 9,
     PANEL_TILE = MATT_TILE + 8 * 9,
     PAGE_COUNT = sizeof(pages) / sizeof(pages[0]),
-    NEW_GAME = 0, WATCH_INTRO, REPLAY_INTRO = PAGE_COUNT, KIOSK_JOB
+    NEW_GAME = 0, WATCH_INTRO, REPLAY_INTRO = PAGE_COUNT, ENTER_LONDON
 };
 
 static TitleUnlock unlock;
@@ -42,11 +37,11 @@ _Static_assert(UNLOCKED_MENU == WATCH_INTRO + 1 && ARRIVAL == 2 * UNLOCKED_MENU,
 // SGDK's default 64x32 planes leave the first 0xC000 bytes for patterns.
 _Static_assert((PANEL_TILE + 2 * PANEL_TILES + FONT_LEN) * 32 <= 0xC000, "VRAM full");
 _Static_assert((PORTRAIT + 2 * MENU_TILES + FONT_LEN) * 32 <= 0xC000, "Menu VRAM full");
-_Static_assert(sizeof(station_tiles) <= 720 * 32 && sizeof(scene_tiles) <= 720 * 32, "Scene too large");
+_Static_assert(sizeof(station_tiles) <= 720 * 32, "Scene too large");
 
 static Location location(u16 page)
 {
-    return page < ARRIVAL ? TITLE_SCREEN : page < PUB ? BAHNHOF : FAT_MANS;
+    return page < ARRIVAL ? TITLE_SCREEN : BAHNHOF;
 }
 
 static void initScene(Location scene)
@@ -60,13 +55,11 @@ static void initScene(Location scene)
         VDP_fillTileMapRectInc(BG_B, BACKDROP, 0, 0, 40, 18);
         return;
     }
-    bool station = scene == BAHNHOF;
-    PAL_setColors(0, station ? station_palette : scene_palette, 32, CPU);
-    VDP_loadTileData((const u32 *)(station ? station_tiles : scene_tiles), BACKDROP,
-                     (station ? sizeof(station_tiles) : sizeof(scene_tiles)) / 32, DMA);
-    VDP_loadTileData((const u32 *)(station ? old_matt_tiles : briggs_tiles), PORTRAIT, 8 * 9, DMA);
+    PAL_setColors(0, station_palette, 32, CPU);
+    VDP_loadTileData((const u32 *)station_tiles, BACKDROP, sizeof(station_tiles) / 32, DMA);
+    VDP_loadTileData((const u32 *)old_matt_tiles, PORTRAIT, 8 * 9, DMA);
     VDP_loadTileData((const u32 *)matt_tiles, MATT_TILE, 8 * 9, DMA);
-    VDP_setTileMapDataRectEx(BG_B, station ? station_map : scene_map, BACKDROP, 0, 0, 40, 18, 40, CPU);
+    VDP_setTileMapDataRectEx(BG_B, station_map, BACKDROP, 0, 0, 40, 18, 40, CPU);
 }
 
 static void animateStation(void)
@@ -128,8 +121,7 @@ static void drawPage(const Page *page, u16 bank, u16 rows, bool immediate)
     {
         bool matt = page->speaker == MATT;
         u16 tile = matt ? MATT_TILE : PORTRAIT;
-        const u16 *palette = page->speaker == OLD_MATT ? old_matt_palette : briggs_palette;
-        PAL_setPalette(PAL2, matt ? matt_palette : palette, DMA_QUEUE);
+        PAL_setPalette(PAL2, matt ? matt_palette : old_matt_palette, DMA_QUEUE);
         for (u16 y = 0; y < 9; ++y)
             for (u16 x = 1; x <= 8; ++x)
                 map[y * 40 + x] = TILE_ATTR_FULL(PAL2, 0, 0, 0, tile++);
@@ -167,33 +159,19 @@ static u16 navigate(u16 page, u16 pressed)
         if (confirm) return page == NEW_GAME ? ARRIVAL : REPLAY_INTRO;
         return page;
     }
-    bool choosing = page == CHOICE || page == CHOICE + 1;
     if (pressed & BUTTON_B)
     {
         if (page == ARRIVAL) return NEW_GAME;
-        if (page == PUB) return STATION;
         if (page == STATION + 1) return STATION - 1;
-        if (page == ACCEPT) return CHOICE;
-        if (page == DECLINE) return CHOICE + 1;
-        if (choosing) return CHOICE - 1;
-        return page ? page - 1 : 0;
+        return page - 1;
     }
     if (page == STATION || page == STATION + 1)
     {
         if (move) return page == STATION ? STATION + 1 : STATION;
-        if (confirm) return page == STATION ? PUB : NEW_GAME;
+        if (confirm) return page == STATION ? ENTER_LONDON : NEW_GAME;
         return page;
     }
-    if (choosing && move)
-        return page == CHOICE ? CHOICE + 1 : CHOICE;
-    if (confirm)
-    {
-        if (choosing) return page == CHOICE ? ACCEPT : DECLINE;
-        if (page + 1 == DECLINE) return KIOSK_JOB;
-        if (page + 1 == PAGE_COUNT) return NEW_GAME;
-        return page + 1;
-    }
-    return page;
+    return confirm ? page + 1 : page;
 }
 
 static void extras(void)
@@ -236,8 +214,6 @@ static void extras(void)
 
 int main(bool hardReset)
 {
-    static GameState game;
-    static Opening opening;
     u16 page = NEW_GAME;
     playIntro();
     initScene(TITLE_SCREEN);
@@ -293,43 +269,16 @@ int main(bool hardReset)
             }
             else
             {
-                if ((page < ARRIVAL && next >= ARRIVAL) || (page == PUB && next == STATION))
-                    gameNew(&game);
-                if (page == STATION && next == PUB)
+                if (next == ENTER_LONDON)
                 {
-                    game.opening = &opening;
-                    if (!travel(&game)) next = STATION;
-                    streetStop();
-                }
-                if (page + 1 == PAGE_COUNT && next == NEW_GAME)
-                    careerDecline(&game);
-                if (next == KIOSK_JOB)
-                {
-                    // Finish tcDoneMeetBriggs before committing the job.
-                    // B returns to Briggs's last page with the trip intact.
-                    travelScene(LONDON_PUB);
-                    if (narrativeRead("AFTER_MEETING_BRIGGS") < 0) next = page;
-                    streetStop();
-                }
-                if (next == KIOSK_JOB)
-                {
-                    // Enter the room before planning. The two interrupts
-                    // are included in the opening journey's time allowance.
-                    travelScene(LONDON_ROOM);
-                    if (gameAccept(&game) && narrativePlay(31457280UL, 0, 0, 0) &&
-                        narrativePlay(46399488UL, 0, 0, 0) && organize(&game))
-                    {
-                        streetStop();
-                        careerStart(&game);
-                    }
-                    streetStop();
+                    careerNew();
                     next = NEW_GAME;
                 }
                 Location scene = location(next);
                 if (scene != location(page) || next == page)
                 {
                     initScene(scene);
-                    audioPlay(scene == BAHNHOF ? MUSIC_STATION : scene == FAT_MANS ? MUSIC_PUB : MUSIC_TITLE);
+                    audioPlay(scene == BAHNHOF ? MUSIC_STATION : MUSIC_TITLE);
                 }
                 audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
             }

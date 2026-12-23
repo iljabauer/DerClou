@@ -264,7 +264,10 @@ static void resetTrades(Preparation *job, const GameState *game)
     // successful trades separately so extra shopping costs additional time.
     // Measured SDL route plus seven minutes for the driver's job interview.
     job->minutes = 152 + 7 - MARKET_TOOLS_MINUTES;
-    job->shop.stock = marketInitial.stock;
+    const Campaign *c = game->opening ? game->opening->live : 0;
+    // The pub-to-room journey, Pooly and the credits have already happened.
+    if (c) job->minutes -= 62;
+    job->shop.stock = c ? c->shop.stock : marketInitial.stock;
     job->shop.owned = (MarketInventory){game->tools, game->cars};
     job->money = game->money;
     job->rng = openingRng(game);
@@ -278,7 +281,8 @@ int organize(GameState *game)
     Preparation job;
     job.driver = 0;
     resetTrades(&job, game);
-    marketInitContacts(&job.contacts);
+    if (game->opening && game->opening->live) job.contacts = game->opening->live->contacts;
+    else marketInitContacts(&job.contacts);
     int cursor = TOOLS;
     int refused = 0;
     travelScene(LONDON_ROOM);

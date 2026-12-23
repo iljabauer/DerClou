@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "agency.h"
-#include "chapters.h"
 #include "panel.h"
+#include "residents.h"
 #include "travel.h"
 
 static int miguel;
@@ -17,14 +17,6 @@ static int goodTool, duplicate, poor, noTool, noCar, sellHere, goodCar, pickCar;
 static char toolOffer[41], carOffer[41], carValue[41], carAge[41];
 static unsigned previewPrice = 260, previewState = 40;
 extern unsigned short shownPortrait;
-
-// Chapter tests cover the actual destinations after Gludo's visits.
-static int afraid;
-unsigned short chaptersArrive(Campaign *c, unsigned short location)
-{
-    assert(c && marketDealer(location));
-    return afraid ? LONDON_HOLLAND : location;
-}
 
 void travelScene(unsigned short location) { assert(location < LONDON_COUNT); }
 void panelClear(void)
@@ -144,10 +136,14 @@ unsigned short nextFrame(void)
     }
 }
 
-static void trade(Campaign *c, const char *keys)
+// Isolate the business conversation. Street tests cover travel, refusals
+// at the door, and recording the scene on departure.
+static void trade(Campaign *c, unsigned location, const char *keys)
 {
     script = keys;
-    agencyTrade(c);
+    residentsShop(c, location, 1);
+    agencyVisit(c, location);
+    residentsShop(c, location, 0);
     assert(!*script);
 }
 
@@ -187,15 +183,15 @@ static void commerce(void)
     campaignInit(&c);
     c.wallet.money = 18;
     marketSet(&c.shop.owned, 15, 1);
-    trade(&c, "ADDD" "AA" "AA" "DAA" "BB"); // crowbar, duplicate, unaffordable battery
+    trade(&c, LONDON_TOOLS, "DDD" "AA" "AA" "DAA" "B"); // crowbar, duplicate, unaffordable battery
     assert(goodTool == 1 && duplicate == 1 && poor == 1);
     assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
     assert(c.rng == 0xe02e553eUL); // only two resident draws for the visit
-    trade(&c, "ACAAABB");
+    trade(&c, LONDON_TOOLS, "CAAAB");
     assert(strstr(toolOffer, "6 Pfund"));
     assert(c.wallet.money == 18 && !marketHas(&c.shop.owned, 9510));
     assert(c.rng == 0xf989d237UL); // two rolls from Mary's max macro, then two resident draws
-    trade(&c, "DA" "DAAA" "ADDD" "ADAA" "DA" "B"); // sell Fiat 1940, buy Fiat 1936
+    trade(&c, LONDON_PARKING, "DAAA" "ADDD" "ADAA" "DA"); // sell Fiat 1940, buy Fiat 1936
     assert(strstr(carValue, "1700 Pfund") && strstr(carAge, "13 Jahre") && strstr(carOffer, "421 Pfund"));
     assert(goodCar == 1);
     assert(c.wallet.money == 179 && marketHas(&c.shop.owned, 14) && marketHas(&c.shop.stock, 15));
@@ -212,31 +208,24 @@ static void dealerSales(void)
     c.rng = 0xf918a8b4UL;
     c.share = 53;
     campaignRetain(&c, 9602, 190);
-    Campaign before = c;
-    afraid = 1;
-    trade(&c, "DDAB");
-    assert(!narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)));
-    assert(!memcmp(&c, &before, sizeof c));
-    afraid = 0;
     // Each requested round draws once per category (even a refusal); exit moves residents.
-    trade(&c, "UA" "DAA" "BB"); // Parker refuses cash
+    trade(&c, LONDON_PARKER, "DAAB"); // Parker refuses cash
     assert(declined && c.loot[2] == 190 && c.rng == 0x0c1870b8UL);
-    trade(&c, "DDA" "DAAA" "BB"); // Maloya, preview and accept
-    assert(narrativeCount(&c.history, londonSceneId(LONDON_MALOYA)) == 1);
+    trade(&c, LONDON_MALOYA, "DAAAB"); // Maloya, preview and accept
     assert(!c.loot[2] && c.wallet.stolen == 165 && c.wallet.myStolen == 87 && result == 1);
     assert(c.wallet.money == 266 && !empty && c.rng == 0x761dc0deUL);
     campaignRetain(&c, 9633, 255);
     campaignRetain(&c, 9603, 255);
-    trade(&c, "DDDA" "DA" "AAAA" "BB"); // Pooly: common and named jewels at one frozen rate
+    trade(&c, LONDON_POOLY, "DA" "AAAA" "B"); // Pooly: common and named jewels at one frozen rate
     assert(c.wallet.stolen == 165 + 2 * 211 && c.wallet.myStolen == 87 + 2 * 111);
     assert(!c.loot[33] && !c.loot[3] && c.rng == 0x84d44cbfUL);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 40);
     campaignRetain(&c, 9607, 100000);
-    trade(&c, "UA" "DAAA" "BB"); // Parker buys historical art
+    trade(&c, LONDON_PARKER, "DAAAB"); // Parker buys historical art
     assert(!c.loot[7] && c.wallet.money == 48915 && c.wallet.stolen == 91959 && c.wallet.myStolen == 48736);
     assert(c.rng == 0x02e9f4a2UL);
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
-    trade(&c, "DDA" "DA" "BB"); // Zero-value document alone: no offer, no empty fee.
+    trade(&c, LONDON_MALOYA, "DAB"); // Zero-value document alone: no offer, no empty fee.
     assert(!empty && c.rng == 0x318ec249UL);
     assert(c.downingDocument && campaignHotel(&c) == CAMPAIGN_PALACE_PLANS);
 }
@@ -252,35 +241,35 @@ static void dealers(void)
     c.wallet.money = 0;
     c.rng = 42;
     Campaign start = c;
-    trade(&c, "DDDA" "AA" "DAA" "DAA" "UA" "B"); // Pooly, specialties and two empty requests
+    trade(&c, LONDON_POOLY, "AA" "DAA" "DAA" "UA"); // Pooly, specialties and two empty requests
     assert(empty == 2 && c.minute == 765 && c.rng == 0x55ea99b6UL);
     assert(marketContact(&c.contacts, MARKET_POOLY)->flags & MARKET_KNOWS);
     campaignRetain(&start, 9602, 255);
     c = start;
-    trade(&c, "DDA" "AA" "UA" "B"); // Maloya, specialties then goodbye
+    trade(&c, LONDON_MALOYA, "AA" "UA"); // Maloya, specialties then goodbye
     assert(c.minute == 731 && c.rng == 0xa90a34acUL && c.loot[2] == 255);
     c = start;
-    trade(&c, "DDA" "DAADA" "DAAA" "BB"); // decline £207, accept £246
+    trade(&c, LONDON_MALOYA, "DAADA" "DAAA" "B"); // decline £207, accept £246
     assert(c.minute == 731 && c.rng == 0xd970c3c0UL && !c.loot[2]);
     assert(c.wallet.money == 91 && c.wallet.stolen == 246 && c.wallet.myStolen == 91);
     assert(marketContact(&c.contacts, MARKET_MALOYA)->known == 31);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 29);
     assert(marketContact(&c.contacts, MARKET_PARKER)->known == 59);
     c = start;
-    trade(&c, "DDA" "DAB" "DAAB" "BB"); // cancel on the price, then on the answer
+    trade(&c, LONDON_MALOYA, "DAB" "DAAB" "B"); // cancel on the price, then on the answer
     assert(c.minute == 731 && c.rng == 0xd970c3c0UL && c.loot[2] == 255);
     assert(!c.wallet.money && !c.wallet.stolen && marketContact(&c.contacts, MARKET_MALOYA)->known == 30);
     c = start;
     campaignRetain(&c, 9604, 255);
     campaignRetain(&c, 9610, 1234);
     int before = declined;
-    trade(&c, "UA" "AA" "DA" "AA" "BB"); // Parker refuses cash and both delicacies
+    trade(&c, LONDON_PARKER, "AA" "DA" "AA" "B"); // Parker refuses cash and both delicacies
     assert(declined == before + 2 && c.loot[2] && c.loot[4] && c.loot[10]);
     assert(c.minute == 731 && c.rng == 0xd970c3c0UL);
     c.loot[2] = 0;
     c.rng = 42;
     campaignRetain(&c, 9605, 255);
-    trade(&c, "DDDA" "DA" "AAAAAA" "BB"); // one rate for both, then sympathy affects statue
+    trade(&c, LONDON_POOLY, "DA" "AAAAAA" "B"); // one rate for both, then sympathy affects statue
     assert(c.minute == 742 && c.rng == 0xd970c3c0UL && !c.loot[4] && !c.loot[5] && !c.loot[10]);
     assert(c.wallet.money == 205 && c.wallet.stolen == 559 && c.wallet.myStolen == 205);
     assert(marketContact(&c.contacts, MARKET_POOLY)->known == 42);
@@ -288,11 +277,11 @@ static void dealers(void)
     c.loot[2] = 0;
     campaignRetain(&c, CAMPAIGN_DOCUMENT, 0);
     campaignRetain(&c, 9608, 255);
-    trade(&c, "DDA" "DA" "AAAA" "BB"); // document included only with other goods of this type
+    trade(&c, LONDON_MALOYA, "DA" "AAAA" "B"); // document included only with other goods of this type
     assert(c.wallet.money == 67 && c.wallet.stolen == 180 && !c.loot[8] && !c.downingDocument);
     assert(c.minute == 731 && c.rng == 0x1c67af03UL && marketContact(&c.contacts, MARKET_MALOYA)->known == 41);
     c = start;
-    trade(&c, "DDA" "DAAA" "DAA" "BB"); // after a sale, an empty request costs its own 17 minutes
+    trade(&c, LONDON_MALOYA, "DAAA" "DAA" "B"); // after a sale, an empty request costs its own 17 minutes
     assert(c.wallet.money == 76 && c.wallet.stolen == 207 && !c.loot[2]);
     assert(empty == 3 && c.minute == 748 && c.rng == 0xe01ccbc4UL);
 }
@@ -481,7 +470,7 @@ static void teams(void)
     assert(abbey && crew.car == 26);
     c.phase = CAMPAIGN_FLIGHT;
     choose(&c, id, "", 0);
-    trade(&c, "");
+    trade(&c, LONDON_PARKING, "");
 }
 
 static int opening(void *context, const NarrativeEvent *event)
@@ -500,7 +489,7 @@ static void nine(void)
     Campaign c;
     campaignInit(&c);
     assert(narrativePlay(NARRATIVE_BRIGGS, 0, opening, &c));
-    trade(&c, "ADDDAABB");
+    trade(&c, LONDON_TOOLS, "DDDAAB");
     assert(c.wallet.money == 12 && marketHas(&c.shop.owned, 9510));
     const PoliceReport report = {.escape = POLICE_ESCAPED, .minutes = 90};
     for (int i = 0; i < 9; ++i)
@@ -512,7 +501,7 @@ static void nine(void)
         {
             assert(campaignScene(&c, 39321600UL, LONDON_ROOM, 0) == LONDON_ROOM);
             assert(c.wallet.money >= 15000);
-            trade(&c, "DAA" "RDDDA" "DAA" "DA" "B");
+            trade(&c, LONDON_PARKING, "A" "RDDDA" "DAA" "DA");
             assert(marketHas(&c.shop.owned, 10));
         }
         assert(marketRecruit(&c.contacts, 9840, 1));

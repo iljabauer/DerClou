@@ -31,9 +31,16 @@ class CampaignClock:
         self.day, self.minute = struct.unpack_from('>IH', self.data, 720)
         self.rng, = struct.unpack_from('>I', self.data, 886)
         # Keep oldest first so a move is a remove followed by an append.
-        person = values('places')[::2]  # (person, location) pairs indexed by token
+        pairs = values('places')
+        person = pairs[::2]  # (person, location) pairs indexed by token
+        self.tokens = {pair: i for i, pair in enumerate(zip(person, pairs[1::2]))}
         self.places = {person[t]: t for t in reversed(self.data[890:947]) if t}
         self.residents = int.from_bytes(self.data[851:859], 'little')  # low bit first
+
+    def place(self, person, location):
+        index = person - 9801  # MARKET_MATT
+        self.places.pop(index, None)
+        self.places[index] = self.tokens[index, location]
 
     def draw(self, limit):
         self.rng ^= (self.rng << 13) & 0xffffffff
@@ -58,6 +65,26 @@ class CampaignClock:
         struct.pack_into('>I', self.data, 886, self.rng)
         self.data[890:947] = bytes(reversed(self.places.values())).ljust(57, b'\0')
         gx.same_campaign(self.data, gx.campaign(game), label)
+
+
+def home_from_emma(game, taxi):
+    """From the facade, select the taxi, ride to Holland and walk to the room."""
+    expected = CampaignClock(game)
+    # Each departure records the scene. None of the four arrivals interrupts:
+    # after Dan's greeting narrativeInterrupt tests all 52 story scenes.
+    for scene, minutes in ((11, 5), (6, 20), (53, 8), (50, 3)):
+        visits, = struct.unpack_from('>H', expected.data, 2 * scene)
+        struct.pack_into('>H', expected.data, 2 * scene, visits + 1)
+        expected.advance(minutes)
+        for _ in range(52):
+            expected.draw(255)
+        # residentsMenu puts each host first on arrival, independent of the rolls.
+        if scene == 6:
+            expected.place(9814, 0)  # Maloya on Holland Street
+        elif scene == 53:
+            expected.place(9844, 48)  # hotel reception
+    taps(game, taxi + 'R2UAAAB', wait=20)
+    expected.verify(game, 'Tante Emma → taxi → Holland → hotel')
 
 
 def vehicle(panel, parking, name, x, y):
@@ -92,7 +119,7 @@ def inset(panel, sheet, left, top):
 
 def baker_street(game, saved, title):
     gx.enter(game, saved)
-    taps(game, 'D2ASADA4D3A', wait=25)
+    taps(game, 'DAADA4D3A', wait=25)
     # Baker Street: ten poses in a 40x35 rectangle. Sampling the live
     # display also catches a stopped VBlank clock or a stale plane.
     before = gx.campaign(game)
@@ -111,7 +138,8 @@ def baker_street(game, saved, title):
         game.frames(9)
     gx.check(len(frames) == 10, f'Baker Street: expected ten poses, got {len(frames)}')
     gx.same_campaign(before, gx.campaign(game), 'Baker Street animation')
-    taps(game, 'BB')
+    taps(game, 'DAR2UAAABB', wait=20)
+    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 994, 'Baker Street return')
     gx.check(game.screen() == title, 'Baker Street did not return to title')
     print(f'{game.hz} Hz: all ten Baker Street poses confined to the source rectangle', flush=True)
 
@@ -119,7 +147,7 @@ def baker_street(game, saved, title):
 def waiting(game, saved, title, *, cold_restore=False):
     gx.enter(game, saved)
     expected = CampaignClock(game)
-    taps(game, 'D2ASD')  # London besuchen → hotel room, second exit
+    taps(game, 'DAD')  # London erkunden → hotel room, second exit
     # Hold through the cap and Matt's warning. Releasing C must not
     # dismiss the dialogue, enter the selected door or start another hour.
     game.frames(20 * game.hz, 'c')
@@ -151,7 +179,7 @@ def waiting(game, saved, title, *, cold_restore=False):
 
 def shop(game, saved, title):
     gx.enter(game, saved)
-    taps(game, 'DAA')  # hotel → trade → Mary, first stocked tool is the lock pick
+    taps(game, 'DAADA4RD2AD2ADA', wait=20)  # Watling → Mary → Handel
     before = gx.campaign(game)
 
     def menu():
@@ -188,7 +216,8 @@ def shop(game, saved, title):
     gx.same_campaign(before, gx.campaign(game), 'hammer preview')
     taps(game, 'BA')
     gx.check(struct.unpack_from('>I', gx.campaign(game), 512)[0] == 108, 'wrong purchase after reading')
-    taps(game, 'ABDAA')  # acknowledge Mary, then choose Marc's stock
+    taps(game, 'ABUA', wait=20)  # acknowledge Mary, close Handel, leave the shop
+    taps(game, 'DAUAUAUAA', wait=20)  # taxi one up from Watling → Cars & Vans → parking → buy
     before, catalog = gx.campaign(game), menu()
     panel.capture(game, 'parking lot')
     parking = panel.pixels[:320*144]
@@ -229,7 +258,8 @@ def shop(game, saved, title):
             game.tap('b', wait=25)
         gx.check(game.screen() == stock, 'B lost while loading the truck')
     gx.check(gx.campaign(game) == before, 'truck preview changed the campaign')
-    taps(game, 'BBB')
+    taps(game, 'BDADARUAAABB', wait=20)  # leave stock, Cars & Vans, taxi to Holland, hotel
+    gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1064, 'parking lot return')
     gx.check(game.screen() == title, 'car shop did not return to title')
     print(f'{game.hz} Hz: Mary, lock pick requirements, hammer purchase, Jeep and truck OK', flush=True)
 
@@ -315,9 +345,10 @@ def london(game, saved, title):
     panel.text(52, 198, 'Holzkiste', panel.paper, 6)
     taps(game, 'B3', wait=25)
     expected.verify(game, 'browsing hotel information')
-    taps(game, 'UASADA4D4AUAB', wait=25)  # first taxi and street survey
+    taps(game, 'UAADA4D4AUAB', wait=25)  # first taxi and street survey
     building_record(game, title, 128, 5)
-    taps(game, 'BB', wait=25)
     gx.check(struct.unpack_from('>H', gx.campaign(game), 724)[0] == 1011, 'street information charge')
+    home_from_emma(game, 'U2A')
+    taps(game, 'B', wait=25)
     gx.check(game.screen() == title, 'information route did not return to title')
     print(f'{game.hz} Hz: hotel balance, contact privacy, abilities and street information OK', flush=True)

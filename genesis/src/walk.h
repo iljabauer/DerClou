@@ -3,8 +3,8 @@
 
 #include "campaign.h"
 
-// From the campaign hotel. B returns to the caller; completed moves, waits,
-// trades and surveys remain committed. Restore the hotel panel on return.
-void walkLondon(Campaign *c);
+// Start in the room or at the stop returned by a completed chapter.
+// Only B in the room opens the checkpoint. B in a taxi cancels the ride.
+void walkLondon(Campaign *c, unsigned short here);
 
 #endif

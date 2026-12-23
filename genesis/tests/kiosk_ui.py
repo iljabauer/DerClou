@@ -24,17 +24,18 @@ from password_ui import Panel
 CASH, CIGARS = 9602, 9610
 DOOR, SAFE, TILL, BAG = 20032, 20036, 20039, 9701
 SHARE = 62  # Matt's post-learning share with Justin
-# chaptersResume on the Goldberg route: arrival/hotel/Mami, Briggs/Pooly/credits,
-# burglary/search, then first job/Briggs call/sailor. The call also advances
-# 130 individual minutes. Each campaignAdvance makes two resident draws.
-RESIDENT_DRAWS = 2 * (3 + 3 + 2 + 3 + 130)
+# Live Goldberg route from Victoria through Briggs and back to room 3.
+OPENING_DRAWS = 539
+# chaptersResume: burglary/search, then first job/Briggs call/sailor.
+# The call also advances 130 individual minutes, two resident draws each.
+RESIDENT_DRAWS = 2 * (2 + 3 + 130)
 STANDARD_PASSWORD = (
-    'GJAGHCFKZTFAKAANSDNBECE2E2W43HBJFJKLPQEAKY9TAK8AEBKF2ALUAFRC'
-    'BPW86LHL6946TFVNPPJHRMKUDHKVH2VXKYFJL4N28UK2RAKS'
+    'GJAEKAC37KFAKAANSDNBKATGBGFGKGY32LBLCLVMTACPZLHMFLDKRSBALKQA'
+    'CWSBM2SMRDTEVFUFQ8V85LYKCJ65MUEXK2GGYURPCRXKGNDWUQD2RZ'
 )
 SAFE_PASSWORD = (
-    'GJAFZ4QF2GFAKAANSDNBECE2E2W43HBJFJKLPQEAKY7TJW8JU38AEBKF2BFBU'
-    'CWSBM2SMPJG3MWSXKTZCUCZJBCMGYWDZXW67GN8CPKUYU8HWUQD2ZL'
+    'GJAEUW83RJFAKAANSDNBKATGBGFGKGY32LBLCLVMTACPZ4MKJBCAXB8AEBKF2'
+    'BFBUCWSBM2SMP2385AVJC86QVFUFPMETEQPX3CLW244K7WFKGNDWUQD26H'
 )
 
 
@@ -45,11 +46,11 @@ class Outcome(NamedTuple):
     justin: int
     gross: int
     minute: int
-    kiosk_draws: int  # from a new game through police and any accepted quote
+    kiosk_draws: int  # from organization through police and any accepted quote
 
     @property
     def draws(self):
-        return self.kiosk_draws + RESIDENT_DRAWS
+        return OPENING_DRAWS + self.kiosk_draws + RESIDENT_DRAWS
 
     @property
     def payout(self):
@@ -58,15 +59,15 @@ class Outcome(NamedTuple):
 
 # Keep the desktop/kiosk.c takes separate from the seeded cartridge outcomes.
 OUTCOMES = {
-    'standard': Outcome(190,   0, 26, 15, 190, 894, 534),
-    'driver':   Outcome(190,   0,  0, 21, 190, 894, 377),
-    'register': Outcome(190,   0, 26,  0, 176, 886, 319),
-    'safe':     Outcome( 90, 100, 11, 20,  81, 897, 798),
-    'both':     Outcome(280, 100, 27, 10, 242, 886, 555),
-    'handoff':  Outcome(280, 100, 28, 17, 280, 904, 668),
-    'axe':      Outcome(190,   0,  7, 21, 189, 906, 893),
-    'cigars':   Outcome(  0, 100, 26, 13,   0, 909, 497),
-    'empty':    Outcome(  0,   0,  6,  0,   0, 878,  51),
+    'standard': Outcome(190,   0, 26, 15, 170, 885, 534),
+    'driver':   Outcome(190,   0,  0, 21, 165, 904, 376),
+    'register': Outcome(190,   0, 26,  0, 187, 894, 319),
+    'safe':     Outcome( 90, 100, 11, 20,  74, 898, 802),
+    'both':     Outcome(280, 100, 27, 10, 272, 893, 556),
+    'handoff':  Outcome(280, 100, 28, 17, 280, 908, 668),
+    'axe':      Outcome(190,   0,  7, 21, 175, 899, 894),
+    'cigars':   Outcome(  0, 100, 26, 13,   0, 893, 496),
+    'empty':    Outcome(  0,   0,  6,  0,   0, 882,  51),
 }
 
 
@@ -218,6 +219,8 @@ def bag_recovery(game, title, world, glyphs, route):
 
 def organize(game, purchases='A', *, preview=None):
     game.tap(*gx.TO_ORGANIZATION, wait=25)
+    rng, = struct.unpack_from('>I', gx.campaign(game), 886)
+    check(rng == rng_after(OPENING_DRAWS), f'expected {OPENING_DRAWS} draws at organization, got RNG {rng:#x}')
     if purchases:
         taps(game, 'A')
         if preview:

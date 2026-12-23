@@ -65,7 +65,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   Check Start previews and restore changed car condition and color.
 - [x] **B7 — Expand Information (D19, D43).** Check individual loot, contact
   access, lookout skill and varying building estimates on paged German screens.
-- [ ] **B8 — Use streets and taxis throughout (D11, D49).** After B3–B6,
+- [x] **B8 — Use streets and taxis throughout (D11, D49).** After B3–B6,
   remove direct visits and instant return. Walk from Victoria to Briggs,
   test the taxi, closed doors and story locks, and verify confirmed replies
   stand. Exercise both answers to Briggs without relying on title shortcuts.

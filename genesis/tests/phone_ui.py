@@ -15,7 +15,7 @@ def rehire(game):
     directory = [9801+i for i in range(1, 58) if data[281 + 4*i] & 2]
     gx.check(data[437] == 7 and 9840 in directory, 'Justin must be known, free and open to offers')
     index = directory.index(9840)
-    taps(game, 'D2AS')
+    taps(game, 'DA')
     for _ in range(8):
         state.advance(4)
         game.tap('z', wait=55)
@@ -37,7 +37,7 @@ def rehire(game):
     data[510] = (data[510] + 1) & 255
     data[511] = min(255, data[511] + 10)
     state.verify(game, 'phone recruitment')
-    taps(game, 'BU2')
+    taps(game, 'BU')
     state.verify(game, 'return to hotel')
 
 
@@ -67,7 +67,7 @@ def calls(hz):
         gx.enter(game, KIOSK_PASSWORD)
         state = CampaignClock(game)
         data = state.data
-        taps(game, 'D2AS')
+        taps(game, 'DA')
         size = 320*144*game.pixel_size
         room = game.screen()[:size]
         taps(game, 'Z')
@@ -111,7 +111,7 @@ def calls(hz):
         state.verify(game, 'Briggs absent: no line draw')
         speech('Ben Riggley', 'Tut mir leid, aber dort')
         gx.check(game.screen()[:size] == room, 'absent: room not restored')
-        taps(game, 'BU2')
+        taps(game, 'BU')
         state.verify(game, 'hotel after four calls')
         code = gx.password(game)
         taps(game, 'B')
@@ -119,12 +119,19 @@ def calls(hz):
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, code)
         state.verify(game, 'cold restore of sympathy, offers and roster')
-        taps(game, 'AABABSA4S')  # two surveys, Fiat and the only available driver
+        taps(game, 'DA' 'ADA4' 'D4A' 'UABAB')  # Dan, Tante Emma, two surveys
+        gx.check(gx.campaign(game)[732:736] == bytes([255, 10, 1, 0]), 'missing street surveys')
+        taps(game, 'U2A' 'R2UA' 'AABU')  # taxi to Holland Street, hotel, first row
+        home = CampaignClock(game)
+        gx.check((home.day, home.minute, home.rng) == (712897, 1121, 0x8d03d673),
+                 'hotel after Tante Emma at 18:41')
+        taps(game, 'ASA4S')  # plan with the Fiat and the only available driver
         after = gx.campaign(game)
         gx.check([9801+i for i in range(58) if after[281+4*i] & 16] == [9801, 9840],
                  'restored crew must be Matt and Justin')
         gx.check(after[510:512] == bytes([3, 90]), 'organization repeated the offer')
-    print(f'{hz} Hz: busy, answered, refused, accepted, absent, 15:17, cold restore and crew OK')
+    print(f'{hz} Hz: busy, answered, refused, accepted, absent, 15:17 cold restore, '
+          'street surveys, 18:41 hotel and crew OK')
     return code
 
 

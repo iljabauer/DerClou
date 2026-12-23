@@ -193,10 +193,6 @@ def main():
     parser.add_argument("output", type=Path)
     output = parser.parse_args().output
 
-    # TEXTS/PICT.LST and COLL.LST: picture 140 = collection 46 (PUB).
-    scene = crop_tiles(read_ilbm("PUB"), 0, 0, 320, 140)
-    arrays = convert("scene", scene, banks=2)
-
     # ANIMD.TXT, Victoria Station: four 99x36 frames at (98,73). Include
     # the surrounding pixels so the VDP can swap whole tiles at (96,72).
     station = read_ilbm("BAHNHOF")
@@ -207,13 +203,10 @@ def main():
         for dy in range(36):
             station[73 + dy][98:197] = animation[y + dy][x:x + 99]
         frames.extend(crop_tiles(station, 96, 72, 104, 40))
-    arrays.update(convert("station", crop_tiles(station, 0, 0, 320, 140) + frames, banks=2))
+    arrays = convert("station", crop_tiles(station, 0, 0, 320, 140) + frames, banks=2)
 
-    # TCMAIN.DAT person 9805 has PictID 56; MATT_PICTID is 7. Both use
-    # collection 99. gfxGetPicture uses list position, so Briggs is the
-    # first of the two rows labeled 56, not the one at x=248.
+    # Only Matt appears before the shared London renderer takes over.
     faces = read_ilbm("FACES1")
-    arrays.update(convert("briggs", crop_tiles(faces, 62, 0, 62, 67)))
     arrays.update(convert("matt", crop_tiles(faces, 0, 67, 62, 67)))
     arrays.update(convert("old_matt", crop_tiles(read_ilbm("FACES7"), 0, 67, 62, 67)))
 

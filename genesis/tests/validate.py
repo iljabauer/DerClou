@@ -84,6 +84,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-conversation', 'desktop/b4.py'))
         checks.append(pool.submit(test, 'desktop-phone', 'desktop/b5.py'))
         checks.append(pool.submit(test, 'desktop-business', 'desktop/b6.py'))
+        checks.append(pool.submit(test, 'desktop-victoria', 'desktop/b8.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py'))

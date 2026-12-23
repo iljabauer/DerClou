@@ -138,7 +138,7 @@ int campaignInvestigate(Campaign *c, uint32_t id, uint8_t exactlyness, uint8_t s
     int i = indexOf(id);
     if (i < 0 || i == PALACE || i == STARFORD || c->ending || c->buildings[i].completed) return 0;
     if (i == TOWER ? c->phase != CAMPAIGN_TOWER_JOB :
-        c->phase != CAMPAIGN_LONDON || !campaignTaxi(c, stops[i])) return 0;
+        c->phase != CAMPAIGN_LONDON || (stops[i] != LONDON_TRAIN && !campaignTaxi(c, stops[i]))) return 0;
     CampaignBuilding *b = &c->buildings[i];
     b->has = 1;
     b->exactlyness = add(b->exactlyness, exactlyness);

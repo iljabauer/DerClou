@@ -3,10 +3,6 @@
 
 #include "campaign.h"
 
-// London business menus. Transactions, acquaintances and visit time apply
-// immediately. Both menus use travelScene; restore the caller's scene on exit.
-void agencyTrade(Campaign *c);
-
 // BUSINESS_TALK at an entered shop. The caller handles GO and scene time.
 int agencyCanVisit(unsigned short location);
 void agencyVisit(Campaign *c, unsigned short location);

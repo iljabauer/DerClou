@@ -23,7 +23,7 @@ try:
     from convert_art import DATA, read_ilbm
     from convert_dialogue import story
     from convert_intro import frames, tiles, unpack_tile
-    from convert_story import SHOP, glyphs, sections
+    from convert_story import extra_sections, glyphs, sections
 finally:
     sys.path.pop(0)
 
@@ -64,13 +64,12 @@ def inventory(rom, symbols):
 
     # NarrativeText: three aligned 68000 pointers, portrait and choice count.
     # Prison is shared by both books and lives in the first table's extras.
-    for name, source, extras in (('texts', 'STORY_0D', 5 + len(SHOP)), ('book', 'STORY_1D', 0)):
+    for name, source in (('texts', 'STORY_0D'), ('book', 'STORY_1D')):
         base, = addresses(symbols, name)
         story = sections(source)
-        count = len(story) + extras
-        if extras:
-            story['THE_END_PRISON'] = sections('STORY_1D')['THE_END_PRISON']
-        for i in range(count):
+        if name == 'texts':
+            story.update(extra_sections())
+        for i in range(len(story)):
             key, _, text, _, choices = struct.unpack_from('>IIIBB', image, base + i * 14)
             key = string(key)
             if key.upper() not in expected or (name == 'book' and key == 'THE_END_PRISON'):

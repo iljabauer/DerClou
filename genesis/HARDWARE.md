@@ -21,6 +21,10 @@ Cold boot once with a three-button controller in port 1. Expect the
 German request for a six-button pad on Anschluss 1. A, B and Start
 must leave the message visible. Power off, connect a six-button pad
 and release Mode before switching on. Use that pad for all steps below.
+In short input sequences, U/D/L/R are directions, S means Start and a
+number repeats the preceding button. For steps 7, 9, 13, 14, 17 and 18
+use this earlier B6 checkpoint (£110 at 15:01):
+`GJAH CH5H BRFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KZBJ 5WV6 NK8A EBKF 2ALU AFRC BPY5 VUSX 3GKS E4EK BPNQ L6TV 4XGH RPVL TM2G SDKQ GUK2 RAYJ`.
 
 1. Use unbanked ROM mode with backup RAM disabled. Check cold
    boot, bells, title music, German text and both neo Software notice lines.
@@ -43,12 +47,16 @@ and release Mode before switching on. Use that pad for all steps below.
    bar, countdown and return to normal speed. B should return to the editor
    with all steps intact. Power off and play through to the kiosk again.
    Expect an empty plan.
-4. Take the [Goldberg route](SCRATCHPAD.md#current-build--2026-12-22).
+4. Take the [Goldberg route](tests/desktop/README.md#victoria-station-and-briggs).
    At Victoria, read all five pages, wait on a page and backtrack.
    Check for music gaps during page turns and text clipping on the TV.
-   Accept the job, press B on Matt's closing comment and confirm the last
-   Briggs page returns. Continue through the letter and credits. Buy the
-   crowbar, recruit Justin, select the Fiat and play the reference route
+   Walk to Holland Street, then the hotel. Choose the reservation and
+   Mark Goldberg. After the call, walk back to Holland and enter Fat Man's.
+   At Briggs's question, highlight refusal, press B and read the last
+   line again. Accept. Press B and verify the answer stands. Read both
+   records and Matt's comment. Walk back through Holland and reception
+   to your room. After the letter and credits check 12:02. Press B, A.
+   Buy the crowbar, recruit Justin, select the Fiat and play the reference route
    in the zoom editor.
    At the police report, press Start and verify the sailor still asks
    what Matt has with him. Choose the second reply and sell to Maloya.
@@ -56,13 +64,14 @@ and release Mode before switching on. Use that pad for all steps below.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
-   expect an error. B deletes it. Press Start and verify £110, one burglary,
-   the crowbar, Fiat and the same password. Hire Justin again (step 17).
+   expect an error. B deletes it. Correct it and press Start. Verify £121,
+   one burglary, the crowbar, Fiat and the same password. Hire Justin
+   again by telephone, redialling if busy.
    Survey Tante Emma, edit a plan,
    leave and re-enter the planner. Check that the new plan is empty. Repeat
    password entry on the other region's console. For the reference route
    the V3 password is
-   `GJAH CH5H BRFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KZBJ 5WV6 NK8A EBKF 2ALU AFRC BPY5 VUSX 3GKS E4EK BPNQ L6TV 4XGH RPVL TM2G SDKQ GUK2 RAYJ`.
+   `GJAG KXCU 5YFA KAAN SDNB KATG BGFG KGY3 2LBL CLVM TACP 2EHV FSDP RSBA LKQA CWSB M2SM Q4N6 X63L BY47 EPLN P2WQ R4EM LB54 4N9C PLCY VGHW UQD2 WT`.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
    same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
@@ -85,14 +94,15 @@ and release Mode before switching on. Use that pad for all steps below.
    watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
    flight dialogue at 12:05. Listen for the siren. A continues to the
    Starford briefing. See [the emulator route](tests/lookout.py).
-7. Restore the £110 checkpoint from step 4. Select **London besuchen** and
-   press Start. From the hotel room press A, Down, A for a taxi, advance
+7. Restore B6. Select **London erkunden** and press Start.
+   From the hotel room press A, Down, A for a taxi, advance
    Dan's three pages, then Down ×4, A for Tante Emma. Check 15:49.
    Press Up, A to survey, B to close the map, then Down, A, A to enter
    and leave. Check 17:01. Press C twice: at 19:01 expect **Geschlossen**.
    A should leave the menu and clock
-   unchanged. B returns to the hotel. Verify the password
-   `GJAF P5WR 9RFA KAAP NUJL AAAA AAAL DLSA WAAA SAAA AAJA AAAK 27J5 WV6N K8AE BKF2 AS6A AXM2 SMPJ LBT4 MLU8 TEMM TPZH L7GC EKBP KDLV DYPM 2GSD KWUQ D2PL`
+   unchanged. B stays outside. Take the taxi to Holland Street and
+   walk home (`DA R2UA AAB`). At 19:37 verify the password
+   `GJAE WPHJ 2QFA KAAP NUNC 2AAA AAAA XDUS AWAA ASAA AAAJ AAAA K3GJ 5WV6 NK8A EBKF 2AS6 AAXM 2SMR HLDR DDFZ DTE6 UBPX JL6V E2JT EFXE PLYP LFRA 5KWU QD2P C`
    and restore it on the other console.
 8. Restore the Southampton checkpoint from step 6. Give Matt one 30-second
    wait. Start playback and press Up. Check **Funken an alle** and a frozen
@@ -100,18 +110,19 @@ and release Mode before switching on. Use that pad for all steps below.
    Right, Down twice, A to send the Gludo remark to Herbert Briggs. If both
    calls went out before 00:05, expect two calls and mood 158 → 140 at
     00:05. Check the recipient, long message and bottom row for clipping.
-9. Restore step 4 and press A, C at the hotel to observe Tante Emma. Check
+9. Restore B6. Press `DA`, tap C 23 times in the room, then use
+   `ADA4 D4A U2A` to start observing Tante Emma at 14:49. Check
    the patrol at 15:14. A advances to Bobby at 15:50. Press C to finish,
-   A twice to close the reports and B to leave the target list. Expect
-   `GJAF WEEF NKFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LHPS 5WV6 NK8A EBKF 2AS9 95XL JAX6 JFYY WTKB HYUS E3XK MUZN VTNR HBET F7LV D2HH 5NX3 GLKH B6GP`.
+   A twice to close the reports and `UA R2UA AAB` to go home. Expect
+   `GJAE N3EN 9KFA KAAP NUNB AAAA AAAF J6WA FAAA EAAA AACA AAAC X7WG 7E9D CRSB ALKQ AEH9 98L8 EC5L 8SU3 M5TM KEEH LWTK TLFB GQGS PY5G E77J BT66 4PEV S8A8 Y`.
    Restore it after a cold boot.
-   Take the taxi as in step 7. Press A to enter and Down, A for **Umsehen**.
+   Take the taxi again (`DA ADA D4A`). Press A to enter and Down, A for **Umsehen**.
    Expect 83 objects and 19 targets. Left+A then A should return to the door.
-   A ×12 selects the £128 register. B, Up, A leaves at 17:09.
+   A ×12 selects the £128 register. B, Up, A leaves at 17:35.
 10. From the street press Left for **Information**. Up twice, A twice
-    opens the building record: knowledge 255, suspicion 221, police 700 s.
+    opens the building record: knowledge 255, suspicion 254, police 700 s.
     Check the £630 estimate after Right, Left, B, A. Press B three times to return
-    to the street at 17:10. Check that the selected exit has not changed.
+    to the street at 17:36. Check that the selected exit has not changed.
     In **Bekannte** compare Briggs's description with Justin's full file
     (**Autos 110**). Check **Aufpassen** and **Kampf** in crew selection.
 11. Repeat step 4 with the crowbar and Justin. At the kiosk press C, then
@@ -122,19 +133,19 @@ and release Mode before switching on. Use that pad for all steps below.
     Justin. Press C, Down, Left ×3, A for a one-minute wait. Start and
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
     A, Start, Down, A ×4, Start answers the sailor, sells the cash and enters
-    London. Restore `GJAF Z4QF 2GFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KY7T JW8J U38A EBKF 2BFB UCWS BM2S MPJG 3MWS XKTZ CUCZ JBCM GYWD ZXW6 7GN8 CPKU YU8H WUQD 2ZL`
+    London. Restore `GJAE UW83 RJFA KAAN SDNB KATG BGFG KGY3 2LBL CLVM TACP Z4MK JBCA XB8A EBKF 2BFB UCWS BM2S MP23 85AV JC86 QVFU FPME TEQP X3CL W244 K7WF KGND WUQD 26H`
     and check **Information → Beute → Einzelposten** for the £100 cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.
     Repeat with the axe and hammer, skipping the crowbar. Confirm that the
     full editor opens directly and Justin can use both tools.
-13. Restore step 4. Down, A twice opens Mary's purchase list. Start, A
+13. Restore B6. `DA ADA4 RD2A D2A DA` opens Mary's purchase list. Start, A
     twice should show the lock pick and **Schlösser 100**. Right shows
-    **Mauertor 00:20**. B twice, Down, A twice opens Marc's list. Start shows
+    **Mauertor 00:20**. `BB UA DA UA UA UA A` opens Marc's list. Start shows
     the £1,010 Jeep. B, Up, Start shows the Fiat truck. Turn pages, then
     press B. Check the parking lot for leftover tiles, the bottom row for
     clipping and the music for gaps. The balance should still be £110.
-14. Restore step 4 again. Down twice, A, Start opens street travel.
+14. Restore B6 again. Down, A opens street travel.
     Hold C through 16 hours, release it at Matt's warning and press A.
     Check 07:01, press B, C for
     `GJAG AUHT 25FA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA LDKJ 5WV6 NK8A EBKF 2ALU AFRC BPWQ R2UV 3KXX GXPF TJG6 6YQK TCNR EPLN Q85G X6DP GUK2 RA7W` and restore
@@ -144,21 +155,21 @@ and release Mode before switching on. Use that pad for all steps below.
 
 15. Load the [overnight test](tests/residents_ui.py) from V2:
     `EJAE AACB DQAA AAAE VQWC WEXG ZCAE 69AS GM6H L9AC AWU6 AJD9 SLSD 6EMW VNQH 3KW7 UWTB L2SY ELHK V36N JRJ8 5`.
-    Press Down twice, A, Start, A, Up twice, A. At Fat Man's, hold C
+    Press Down, A twice, Up twice, A. At Fat Man's, hold C
     from 21:30. Check that the arrival message at 00:30 stays up while
     holding C. Release C and press B once. Expect the pub menu at 00:30.
-    Press B and C to copy the V3 password. Restore it after power off.
+    Walk home (`A3B`). At 00:56 press C to copy the V3 password. Restore it after power off.
 16. Use the [Highgate checkpoint](tests/grave.py) from a successful burglary:
-    `GSBS HMDR ZMUF AKAA NSDE BECE DELE 2E2W 45G7 HBJF JKLP QEAK 3FJ5 WV6N KXAL U2FE ZAFE SLFB AH9U ZTBR K7EB PYHP C3QJ KY7R E427 FXJM QQLC ZEJU ETV4 XFRA 4APG UK2R A4C`.
-    At 19:33, press Down twice, A, Start, X, B, A, Down four times, A. At Fat Man's
+    `GSBS FDK9 NBJF AKAA PNUN AADE AAAA AXDU SAWA AASA AAAA JAAA AK3M 25WV 6NKX ALU2 FEZA FESL FBAH 9UZT BRK7 EBPU 3EQQ WG8G HT2U QKJG 5MUN VBCE SYXL YPLF RA4A PGUK 2RAT U`.
+    At 19:59, press `DA XB AD4A XB XB`. At Fat Man's
     use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**. Leave
-    **Umsehen** at 19:53. Press Y, choose Luthmilla, ask about Poland
+    **Umsehen** at 20:21. Press Y, choose Luthmilla, ask about Poland
     (**Polen**) and Bierut, and read both pages of the offer. Check B on
-    page two goes back one page. Leave with **Bis bald.** at 20:00.
-    Take the first exit three times to reach the room at 20:26. Check
+    page two goes back one page. Leave with **Bis bald.** at 20:28.
+    Take the first exit three times to reach the room at 20:54. Check
     the sale dialogue, £1,170 balance and empty inventory. Copy the
     password, reboot, return to the room and check for duplicate payment.
-17. From the 15:01 checkpoint in step 4, press Down twice, A, Start.
+17. From B6 at 15:01, press Down, A.
     Press Z in the room. Advance with A, check both pages with Right and
     Left, then choose Justin White. Check the busy message at 15:05.
     Redial immediately. At 15:09 ask about a job for two and accept 38%.
@@ -167,13 +178,14 @@ and release Mode before switching on. Use that pad for all steps below.
     surveys of Tante Emma. Repeat from 15:01, declining the first quote.
     Check that she is unavailable until you agree to a subsequent offer.
     Calling Herbert Briggs should give no answer.
-18. Restore step 4. Press Down twice, A, Start, A, Down, A four times,
+18. Restore B6. Press Down, A twice, Down, A four times,
     Right, Down, A, Down twice, A. Expect **Cars & Vans Werkstatt** at
     15:54. Press Up, A to service the Fiat. Choose body, tyres and engine
     in turn. Each should improve by one every half second; B stops work.
     Stop after three increments each and approve the £8 repaint. Pick
     **Blau**, then leave the service menu. Check £78 and 18:56. Return to
-    the hotel, copy the password, power off and restore. Sell to Marc
+    the hotel (`DA DA RUA AAB`), copy the password, power off and restore.
+    Wait 12 hours in the room. Enter the parking lot at 08:32 and sell to Marc
     for £437. Preview the Fiat with Start and check blue paint, £550,
     condition 83, body 73, tyres 93, engine 83 and conspicuousness 61.
 

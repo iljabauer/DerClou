@@ -205,7 +205,7 @@ class Profiler(cart.Console):
     def known_interior(self, code, title):
         # Restore the result of a full watch. No one-hour shortcut or RAM edits.
         cart.enter(self, code)
-        longplay.taps(self, 'D2ASADA4D4AADA', wait=25)
+        longplay.taps(self, 'DAADAD4AADA', wait=25)  # Dan has already greeted Matt
         check(self.hud_text(1, 1, 30) == 'Kenntnis 255/255    Objekte 83', 'incomplete floor')
         check(self.hud_text(3, 1, 9) == 'Ziel 1/19', 'missing interior targets')
         door = self.screen()
@@ -215,19 +215,20 @@ class Profiler(cart.Console):
         check(self.hud_text(3, 1, 10) == 'Ziel 13/19' and self.hud_text(4, 1, 5) == 'Kasse' and
               self.hud_text(5, 1, 17) == 'Beute: Geld  $128', 'register missing after full watch')
         longplay.taps(self, 'BUA')
-        check(observation_ui.state(self) == (712898, 1029, 255, 221, 1, 0), 'wrong state after LOOK')
-        information_ui.building_record(self, title, 255, 221)
-        longplay.taps(self, 'BB')
-        check(observation_ui.state(self)[1] == 1030 and self.screen() == title,
+        check(observation_ui.state(self) == (712899, 1055, 255, 254, 1, 0), 'wrong state after LOOK')
+        information_ui.building_record(self, title, 255, 254)
+        information_ui.home_from_emma(self, 'DA')
+        longplay.taps(self, 'B')
+        check(observation_ui.state(self)[1] == 1092 and self.screen() == title,
               'wrong clock or exit after full watch')
-        print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, street at 17:10', flush=True)
+        print(f'{self.hz} Hz: restored watch, 83 objects, target 13/19 £128, hotel at 18:12', flush=True)
 
     def pub(self, title):
         # Stop on the overnight arrival, decline Justin's first offer and
         # take the second. Exercise both profile pages on the street stack.
         residents_ui.type_code(self, residents_ui.Panel(title), residents_ui.NIGHT)
         self.tap('start', wait=85)
-        longplay.taps(self, 'D2ASAU2A')
+        longplay.taps(self, 'DAAU2A')
         self.frames(self.hz * 4, 'c')
         self.frames(30)
         longplay.taps(self, 'BYDA5DAAB')
@@ -239,6 +240,9 @@ class Profiler(cart.Console):
         check(data[436:438] == bytes([20, 14]) and data[510:512] == bytes([3, 90]),
               'Justin: expected a file, join and no more job question')
         check(struct.unpack_from('>IH', data, 720) == (712898, 45), 'Talk twice and Look: 15 minutes')
+        longplay.taps(self, 'A3B')
+        data = cart.campaign(self)
+        check(struct.unpack_from('>IH', data, 720) == (712898, 71), 'pub walk home: 26 minutes')
         code = cart.password(self)
         self.tap('b', wait=55)
         check(self.screen() == title, 'pub did not return to title')
@@ -313,22 +317,23 @@ class Profiler(cart.Console):
               'restart and exit; atlas target and building wrap both ways OK', flush=True)
         codes = [cart.adventure(self, route, title)]
         self.finish('adventure')
-        longplay.streets(self, codes[-1], title)
-        information_ui.baker_street(self, codes[-1], title)
-        information_ui.waiting(self, codes[-1], title)
+        from blastem import KIOSK_PASSWORD
+        longplay.streets(self, KIOSK_PASSWORD, title)
+        information_ui.baker_street(self, KIOSK_PASSWORD, title)
+        information_ui.waiting(self, KIOSK_PASSWORD, title)
         self.finish('London streets')
         pub_code = self.pub(title)
         self.finish('Look and Talk')
-        visits = [observation_ui.london(self, codes[-1], title),
-                  observation_ui.full_day(self, codes[-1], title)]
-        observation_ui.interior(self, codes[-1], title)
+        visits = [observation_ui.london(self, KIOSK_PASSWORD, title),
+                  observation_ui.full_day(self, KIOSK_PASSWORD, title)]
+        observation_ui.interior(self, KIOSK_PASSWORD, title)
         self.known_interior(visits[1], title)
         self.finish('Observation')
-        information_ui.london(self, codes[-1], title)
-        information_ui.shop(self, codes[-1], title)
+        information_ui.london(self, KIOSK_PASSWORD, title)
+        information_ui.shop(self, KIOSK_PASSWORD, title)
         self.finish('Information')
         import garage_ui
-        garage_ui.repair(self, title, codes[-1])
+        garage_ui.repair(self, title, KIOSK_PASSWORD)
         self.finish('Garage')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
