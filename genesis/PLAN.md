@@ -4,7 +4,8 @@ Goal: a native, three-button cartridge game for Genesis/Mega Drive. Use C and
 [SGDK](https://github.com/Stephane-D/SGDK), Python for offline conversion, and
 the SDL build as the gameplay reference. Work log: [scratchpad](SCRATCHPAD.md).
 
-**Current status:** On `c0424afc`, three-button campaigns from Victoria
+**Current status:** The `d2ae6419` cartridge includes 22 intro recordings
+and 123 German dialogue and narration clips. Three-button campaigns from Victoria
 Station to the solo and Sabien credits pass in Genesis Plus GX at 50 and
 60 Hz. The routes include passwords, nine London burglaries, the Tower and
 Starford's mandatory plan. Both Tower outcomes match the desktop replay
@@ -64,7 +65,7 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
    with the three-button controller in GX at 50 and 60 Hz. Repeat the
    software and local packaging checks below.
 
-## German voice port — cartridge exit criteria
+## German voice port — emulator checks passed
 
 1. Convert the supplied German recordings offline. Keep the unbanked 4 MiB
    limit. Check decoded samples, duration, cancellation and memory use,
@@ -90,7 +91,7 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
 3. If the ROM or package inputs change, run
    `python3 -B genesis/tests/validate.py --local-release` with the
    [local prerequisites](DISTRIBUTION.md#prepare-and-verify-offline). This
-   runs the [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-22),
+   runs the [software checks](SCRATCHPAD.md#cartridge-validation--2026-12-23),
    repeats the [desktop comparisons](tests/desktop/README.md) and rebuilds
    both packages. Verify all seven digests and identify the replacement
    image by its SHA-256 before hardware testing.
@@ -148,8 +149,10 @@ plan → burglary → escape (`src/story/story.c`, `src/planing/`).
   parameters). Compare timing and outcomes against the desktop game.
 - The demo converts HSC/BK scores offline and plays rows directly on the YM2612
   and PSG. Check cue selection, opening patterns, tempo and loop points against
-  a running PC scene. Keep written dialogue and play available German speech
-  from ROM. The cartridge intro uses tile updates and timed audio.
+   a running PC scene. The cartridge retains subtitles and streams the
+   German recordings from ROM. The 68000 decodes 2-bit adaptive DPCM at
+   4 kHz and interpolates to the roughly 6 kHz Z80 DAC rate. Speech shares
+   the DAC with effects. Check intelligibility on both console regions.
 
 ## Release checks
 

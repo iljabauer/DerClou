@@ -1,6 +1,6 @@
 # Genesis port scratchpad
 
-[Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-22)
+[Current cartridge, validation results and remaining checks](#cartridge-validation--2026-12-23)
 
 ## Speech in Genesis Plus GX — 2026-12-23
 
@@ -467,7 +467,7 @@
 - `alternate.py` also checked the Holland Street menu after Maloya's refusal
   and after cancelling the taxi. In both GX regions the clock reached 10:32.
   The separate hotel route paid out to £407 in hand, £641 total stolen and
-  £395 Matt's share. See [cartridge validation](#cartridge-validation--2026-12-22)
+  £395 Matt's share. See [cartridge validation](#cartridge-validation--2026-12-23)
   for package verification and outstanding checks.
 
 ## Live crew radio — 2026-12-22
@@ -669,12 +669,12 @@
   ring or £139 after the kiosk sale. The regular Dart, family, prison and
   emergency flight paths passed.
 
-## Cartridge validation — 2026-12-22
+## Cartridge validation — 2026-12-23
 
 `build/genesis/DerClou.bin` SHA-256
-`c0424afcb53b5de3022d94a19504c2acfade509362d509e217236312428d1ebe`,
-header checksum `630E`. SGDK 2.11 linked 2,614,296 bytes and padded to
-2,621,440. Local Linux arm64 tests, using the patched image:
+`d2ae6419af9c06a0c456867208f5d48b3715cb95ddee0a9a3c2862641cf1874c`,
+header checksum `6860`. SGDK 2.11 linked 4,165,604 bytes and padded to
+4,194,304 (28,700 free). Local Linux arm64 tests, using the patched image:
 
 - Run `python3 -B genesis/tests/validate.py --local-release -j 6` and check
   all seven digests in the [run's manifest](DISTRIBUTION.md#prepare-and-verify-offline).
@@ -683,6 +683,10 @@ header checksum `630E`. SGDK 2.11 linked 2,614,296 bytes and padded to
   `python3 -B genesis/tests/music.py` passed. The SDL panel test runs the
   portable cartridge logic. The separate [desktop comparisons](tests/desktop/README.md)
   use the original Profi SDL executable and data.
+- `voice_codec.py` checks all 145 packed recordings (25 minutes 42 seconds).
+  `desktop/intro.py` compares the original animation triggers with the
+  cartridge. For [GX speech and timing](#speech-in-genesis-plus-gx--2026-12-23),
+  run `voice.py` and `voice_output.py` with `--hz 50` and `--hz 60`.
 - In `genesis/tests/`, run `cartridge.py`, `profile_rom.py` and `blastem.py`
   with Python 3. Each covers both regions. Run `desktop/capture.py` with
   and without `--crown`, `cues.py`, `alternate.py`, `kiosk_ui.py`, `lookout.py` and
@@ -707,8 +711,9 @@ header checksum `630E`. SGDK 2.11 linked 2,614,296 bytes and padded to
   `tests/buildings.c` checks its restored pixels. The SDL lookout report
   depends on its random stream; use
   `desktop/lookout_trace.py --verify-port` to reproduce those draws.
-- GX frame-end samples: 29,670 bytes static work RAM, minimum free heap
-  20,746 bytes, estimated stack 2,220 NTSC / 2,216 PAL of 2,560 bytes.
+- GX frame-end samples: 29,880 bytes static work RAM (+210 with speech),
+  minimum free heap 20,536 bytes, estimated stack 2,216 of 2,560 bytes in
+  both regions.
   Peak queued DMA 4,088 units, 49 of 80 entries; excludes immediate transfers.
   VRAM is separate: the floor renderer reserves 1,225 atlas, 12 marker
   and 128 HUD patterns (43,680 bytes), plus SGDK tiles below `$C000`.
@@ -726,7 +731,10 @@ the desktop's passing residents and arrival notices. The information
 screens summarize the desktop details. Skill, fatigue, evidence and sale
 rules include approximations. Only the zoomed kiosk shortcut assumes a
 waiting driver in the campaign. The reduced
-FM arrangements omit some notes and use different patches; full speech is absent.
+FM arrangements omit some notes and use different patches. Voices have a
+1,750 Hz low-pass filter and 2-bit compression. Most characters other than
+Matt and his older narrator have no dialogue recordings. Listening tests
+for clarity and balance remain open.
 Next: [physical verification](HARDWARE.md), Apple Silicon launcher testing
 and [release-owner review](DISTRIBUTION.md#outstanding-release-checks).
 

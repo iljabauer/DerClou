@@ -19,7 +19,9 @@ cores. Check the image on the flash cartridge against the ROM hash.
 
 1. Use unbanked ROM mode with backup RAM disabled. Check cold
    boot, bells, title music, German text and both neo Software notice lines.
-   Replay the intro and use Start to skip. Check overscan on the bottom row.
+   Listen for voices over the score in the last three reels. Replay the
+   intro and press Start during speech. Check the title music returns to
+   normal volume and check overscan on the bottom row.
 2. With a three-button pad on port 1, use Down and A for the pub shortcut.
    Check both answers, then enter the kiosk. Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
@@ -32,8 +34,12 @@ cores. Check the image on the flash cartridge against the ROM hash.
    Repeat with Start+C. Release C while opening the door to check the progress
    bar, countdown and return to normal speed. B should return to the editor
    with all steps intact. Power off, then repeat the shortcut. Expect an empty plan.
-4. Take the [Goldberg route](SCRATCHPAD.md#current-build--2026-12-22),
-   accept the job, recruit Justin, then finish the job
+4. Take the [Goldberg route](SCRATCHPAD.md#current-build--2026-12-22).
+   At Victoria, let Matt speak for a few seconds. Advance two pages while
+   listening for repeats or gaps. In the pub listen for Matt's two replies;
+   Briggs's lines have no recordings. Accept the job, press B during Matt's
+   closing narration and confirm the last Briggs page returns. Press A to
+   replay Matt's line and A again to organize. Recruit Justin, then finish the job
    and sell to Maloya. Press Start to enter London, then C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
@@ -49,7 +55,9 @@ cores. Check the image on the flash cartridge against the ROM hash.
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
    restart and B exit. From the title press Right, Down, A for **Abspann
-   ansehen**. Check ending fades, credits, both notices and return to title.
+   ansehen**. Listen for uninterrupted narration across the automatic
+   page turn and a new voice cue with the final picture. Check ending
+   fades, credits, both notices and return to title.
 6. Enter the [Southampton password](tests/crown.py) at the title:
    `DSMC AB5G VYBZ JCSP SGTF L23B EDCN 6599 99UE QJTE JAGL CJBZ CGEY T4A9 JUAF EYAW JB96 34ZS EM`.
    Choose the Tower plan and use C → Warten to give Matt four 3-minute waits

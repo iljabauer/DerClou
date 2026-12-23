@@ -24,6 +24,12 @@ Choose **Neues Spiel starten** for the campaign or **Direkt zum Pub** to
 practice the kiosk. Press **C** at the hotel to see your password and at
 the title to enter it. Leaving a mission discards its plan.
 
+The cartridge plays the original German recordings in the intro, story and
+endings. Speech is compressed to fit 4 MiB. Matt's narration can span several
+pages: **A** advances the text and leaving the last page stops the recording.
+Lines without a recording stay text-only. In the campaign, advance through
+Matt's comment after accepting Briggs's job to open organization.
+
 On a purchase list, **Start** previews the selected item. Finish Mary's
 explanation with **A** to see a tool's requirements and base times. Marc
 shows the car, specifications and condition. **Left/Right** changes detail
