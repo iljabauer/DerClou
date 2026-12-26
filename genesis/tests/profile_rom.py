@@ -214,6 +214,12 @@ class Profiler(cart.Console):
         longplay.taps(self, 'A12')
         check(self.hud_text(3, 1, 10) == 'Ziel 13/19' and self.hud_text(4, 1, 5) == 'Kasse' and
               self.hud_text(5, 1, 17) == 'Beute: Geld  $128', 'register missing after full watch')
+        till = self.screen()
+        self.tap('z', wait=30)
+        check(self.hud_text(3, 1, 4) == 'Geld' and self.hud_text(4, 1, 9) == 'Wert $128',
+              'wrong interior contents')
+        self.tap('b', wait=30)
+        check(self.screen() == till, 'contents did not restore the register')
         longplay.taps(self, 'BUA')
         check(observation_ui.state(self) == (712899, 1055, 255, 254, 1, 0), 'wrong state after LOOK')
         information_ui.building_record(self, title, 255, 254)

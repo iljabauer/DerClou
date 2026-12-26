@@ -77,7 +77,7 @@ if __name__ == '__main__':
         'password', 'chapters', 'followup', 'opening_events', 'walk', 'garage_ui', 'garage',
         'conversation', *observation)
     run('buildings')
-    run('investigate', 'buildings')
+    run('investigate', 'buildings', 'market', 'patrols', 'crew')
     run('crew')
     run('lookout', 'crew', 'lookout')
     run('replay_effects', 'crew', 'job', 'buildings', 'market', 'campaign', 'narrative', 'followup')

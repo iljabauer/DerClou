@@ -152,7 +152,13 @@ Outside a target, choose **Beobachten** to follow patrols and events.
 the initial search still runs to the first scheduled event. **C** finishes
 the 24-hour watch. Ordinary jobs need at least 128 knowledge to plan.
 Buckingham Palace requires the plans from Downing Street. Inside,
-**Umsehen** shows what Matt has learned. Open **Information** at the hotel
+**Umsehen** shows what Matt has learned. Press **A** to cycle known
+objects or **Left+A** to go back. **Z** shows details; **Left/Right**
+pages through the contents and **B** returns to the map. **X** cycles
+alarm and power networks, **Y** toggles guard routes and **C** changes
+floors. Press **B** on the map to leave.
+
+Open **Information** at the hotel
 or with **Left/Right** on a single-page street menu. Known contacts have a
 description; a file reveals their statistics and skills. In **Beute**, press
 **A** for individual items. Building estimates can change when you reopen

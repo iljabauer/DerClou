@@ -103,7 +103,11 @@ use this earlier B6 checkpoint (£110 at 15:01):
    unlock the two additional title controls. Try incomplete and wrong
    codes first; C again cancels. Press Left to browse buildings. Pan, change floor and cycle
    targets with A and Left+A. Check wraparound in both directions, stale tiles
-   and sprite flicker. Right from the title
+   and sprite flicker. At the kiosk safe press Z. Check the £100 cigars,
+   Right for £90 cash, then B. Press Start seven times for the Villa.
+   Check X for the alarm and Y for patrols. Check both again upstairs
+   with C. At Kenwood, X cycles power, two alarms and off. Press B.
+   Right from the title
    opens Extras. Select the Starford example, hold C to accelerate, and check
    for three guards down, 17 calls and success at tick 6090. Check Start
    restart and B exit. From the title press Right, Down, A for **Abspann

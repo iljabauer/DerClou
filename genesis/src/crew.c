@@ -65,6 +65,15 @@ static uint16_t decode(const uint8_t *p, CrewAction *a)
     return size;
 }
 
+uint16_t crewRead(const CrewTrack *t, uint16_t pos, CrewAction *a)
+{
+    if (!t || !t->data || !a || pos >= t->size) return 0;
+    uint16_t size = actionSize(t->data[pos]);
+    if (!size || size > t->size - pos) return 0;
+    decode(t->data + pos, a);
+    return valid(a) ? size : 0;
+}
+
 static int findActor(const CrewJob *j, uint32_t id)
 {
     for (int i = 0; i < j->burglars + j->guards; ++i)
@@ -79,10 +88,9 @@ static int validTrack(const CrewJob *j, int slot)
     for (uint16_t pos = 0; pos < t->size; )
     {
         CrewAction a;
-        uint16_t size = actionSize(t->data[pos]);
-        if (!size || size > t->size - pos) return 0;
-        pos += decode(t->data + pos, &a);
-        if (!valid(&a)) return 0;
+        uint16_t size = crewRead(t, pos, &a);
+        if (!size) return 0;
+        pos += size;
         if (slot >= j->burglars)
         {
             if (a.type > CREW_WAIT && a.type < CREW_OPEN) return 0;

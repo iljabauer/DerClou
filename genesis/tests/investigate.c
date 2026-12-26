@@ -1,4 +1,4 @@
-// Host VDP/input double. Compile with buildings.c; include the survey once here.
+// Host VDP/input double. Compile via check.py; include the survey once here.
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -29,6 +29,7 @@ static uint16_t palette[64];
 static unsigned maps[2], spriteBytes;
 static struct Sprite { int x, y, tile, link; } cache[64], sat[64];
 static char panel[8][41];
+enum { END_INPUT = 2048 }; // 256 is Z on the six-button pad.
 static const unsigned *script;
 static void uploadSprites(unsigned count);
 static void checkMap(int plane, const uint16_t *map, int w, int h);
@@ -43,8 +44,9 @@ static void checkMap(int plane, const uint16_t *map, int w, int h)
         if (map[i])
         {
             unsigned tile = map[i] & 2047, ink = map[i] >> 13;
-            assert(tile >= ART && tile < CURSOR);
-            assert(plane == BG_A ? ink == 2 : ink == 0 || ink == 3);
+            if (map == overlay) assert(tile >= ART && tile < CURSOR && ink == 2);
+            else if (plane == BG_A) assert(tile >= TRACES && tile < FONT && ink == GOLD);
+            else assert(tile >= ART && tile < CURSOR && (ink == 0 || ink == 3));
         }
 }
 
@@ -85,8 +87,41 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 
 unsigned short nextFrame(void)
 {
-    assert(script && *script < 256);
+    assert(script && *script < END_INPUT);
     return *script++;
+}
+
+// Partial knowledge can only remove pins. An overlay replaces the targets
+// with at most one controller. Reserve the cursor even on off-center rows.
+static void surveyBudget(void)
+{
+    unsigned peak = 0, line = 0;
+    Survey s = {0};
+    for (unsigned b = 0; b < buildingCount(); ++b)
+        for (unsigned f = 0; f < buildingAt(b)->floorCount; ++f)
+        {
+            assert(openFloor(&s, b, f));
+            for (int x = 0; x < 640; x += 8)
+                for (int y = 0; y < 256; y += 8)
+                {
+                    s.left = camera(x, s.minX, s.maxX, COLS);
+                    s.top = camera(y, s.minY, s.maxY, ROWS);
+                    s.x = x;
+                    s.y = y;
+                    drawMarkers(&s);
+                    unsigned rows[168] = {0}, n = 1;
+                    for (int i = sat[0].link; i; i = sat[i].link)
+                    {
+                        ++n;
+                        for (int r = sat[i].y; r < sat[i].y + 8; ++r)
+                            if (r >= 0 && ++rows[r] + 1 > line) line = rows[r] + 1;
+                    }
+                    if (n > peak) peak = n;
+                }
+        }
+    assert(peak < MAX_MARKS && line <= 20);
+    printf("Survey: peak SAT %u, <=%u sprites / %u px per line including cursor\n",
+           peak, line, line * 8 + 8);
 }
 
 static void surveyAll(void)
@@ -152,33 +187,33 @@ static void run(unsigned long id, const unsigned *keys)
     script = keys;
     frames = 0;
     investigate(id);
-    assert(*script == 256 && !enabled);
+    assert(*script == END_INPUT && !enabled);
 }
 
 static void navigation(void)
 {
     const unsigned prev = PAD_LEFT | PAD_A;
     // Holding the chord must not pan or skip over the cash register.
-    run(0, (unsigned[]){0, prev, prev, PAD_LEFT, PAD_B, 256});
+    run(0, (unsigned[]){0, prev, prev, PAD_LEFT, PAD_B, END_INPUT});
     assert(frames == 2 && !strcmp(panel[4] + 1, "Kasse"));
     assert(strstr(panel[3] + 1, "Ziel 2/3") && strstr(panel[3] + 1, "Links+A"));
-    assert(strstr(panel[6] + 1, "Links+Start"));
-    run(0, (unsigned[]){0, PAD_LEFT, prev, PAD_LEFT, prev, PAD_LEFT, prev, PAD_B, 256});
+    assert(strstr(panel[7] + 12, "Links+Start"));
+    run(0, (unsigned[]){0, PAD_LEFT, prev, PAD_LEFT, prev, PAD_LEFT, prev, PAD_B, END_INPUT});
     assert(frames == 5 && strstr(panel[3] + 1, "Ziel 3/3"));
     // Pan down from the register onto the unmarked counter between targets.
-    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_B, 256});
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_B, END_INPUT});
     assert(!strcmp(panel[4] + 1, "Tresen") && strstr(panel[3] + 1, "Ziel -/3"));
     assert(strstr(panel[3] + 1, "Links+A") && !strstr(panel[6] + 1, "Start"));
-    run(509000, (unsigned[]){0, prev, PAD_DOWN, prev, PAD_B, 256});
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, prev, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 1/3"));
-    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_A, PAD_B, 256});
+    run(509000, (unsigned[]){0, prev, PAD_DOWN, PAD_A, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 2/3"));
     // Empty space south of the entrance has no object to cycle from.
-    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_B, 256});
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel -/3"));
-    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, prev, PAD_B, 256});
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, prev, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 3/3"));
-    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_A, PAD_B, 256});
+    run(509000, (unsigned[]){0, PAD_DOWN, 0, PAD_DOWN, PAD_A, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 1/3"));
 }
 
@@ -187,36 +222,36 @@ static void look(unsigned long id, unsigned knowledge, const unsigned *keys)
     script = keys;
     frames = 0;
     investigateInterior(id, knowledge);
-    assert(*script == 256 && !enabled);
+    assert(*script == END_INPUT && !enabled);
 }
 
 static void interior(void)
 {
     const unsigned prev = PAD_LEFT | PAD_A;
-    look(0, 0, (unsigned[]){256});
+    look(0, 0, (unsigned[]){END_INPUT});
     assert(!frames);
-    look(509999, 255, (unsigned[]){256});
+    look(509999, 255, (unsigned[]){END_INPUT});
     assert(!frames);
 
     // AUNTETA0: 83 objects. The first accessible door is #29. The
     // register is #77 in relation order, despite being drawn before doors.
-    look(509001, 89, (unsigned[]){0, PAD_A, PAD_RIGHT, prev, PAD_B, 256});
+    look(509001, 89, (unsigned[]){0, PAD_A, PAD_RIGHT, prev, PAD_B, END_INPUT});
     assert(!strcmp(panel[1] + 29, "28") && !strcmp(panel[4] + 1, cantLook[0]));
     assert(!panel[2][1] && !strcmp(panel[5] + 1, cantLook[1]));
-    look(509001, 128, (unsigned[]){0, PAD_START, PAD_A, 0, prev, PAD_B, 256});
+    look(509001, 128, (unsigned[]){0, PAD_START, PAD_A, 0, prev, PAD_B, END_INPUT});
     assert(frames == 3 && !strcmp(panel[0] + 4, "Tante Emma Laden"));
     assert(!strcmp(panel[1] + 29, "41") && strstr(panel[3] + 1, "Ziel 1/1 "));
     assert(!strcmp(panel[4] + 1, "Holzt" UE "r") && !panel[5][1]);
     assert(!strncmp(panel[2] + 29, "89 ", 3) && !strcmp(panel[2] + 36, "157"));
-    look(509001, 236, (unsigned[]){0, prev, PAD_B, 256});
+    look(509001, 236, (unsigned[]){0, prev, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 12/12 ") && strcmp(panel[4] + 1, "Kasse"));
-    look(509001, 237, (unsigned[]){0, prev, PAD_B, 256});
+    look(509001, 237, (unsigned[]){0, prev, PAD_B, END_INPUT});
     assert(strstr(panel[3] + 1, "Ziel 13/13 ") && !strcmp(panel[4] + 1, "Kasse"));
     assert(!strcmp(panel[5] + 15, "128"));
-    look(509001, 255, (unsigned[]){0, prev, 0, prev, PAD_B, 256});
+    look(509001, 255, (unsigned[]){0, prev, 0, prev, PAD_B, END_INPUT});
     assert(!strcmp(panel[1] + 29, "83") && strstr(panel[3] + 1, "Ziel 18/19 "));
     assert(!strcmp(panel[4] + 1, "Spiegel")); // Accessible, no symbol.
-    look(509019, 128, (unsigned[]){0, PAD_C, 0, PAD_C, PAD_B, 256});
+    look(509019, 128, (unsigned[]){0, PAD_C, 0, PAD_C, PAD_B, END_INPUT});
     assert(panel[0][36] == '3' && !strcmp(panel[1] + 29, "114"));
     assert(!panel[2][1] && !strcmp(panel[4] + 1, cantLook[0]));
 
@@ -298,6 +333,151 @@ static void interiorAll(void)
         }
     assert(objects == 7768 && targets == 1467);
     printf("LOOK: 256 knowledge levels on 38 floors, %u objects and %u accessible targets\n", objects, targets);
+}
+
+static unsigned painted(void)
+{
+    unsigned n = 0;
+    for (unsigned i = 0; i < ROWS * COLS; ++i) n += ground[i] != 0;
+    return n;
+}
+
+static void networks(void)
+{
+    // At 89 the first door is still unknown. No detail or overlay input
+    // should expose a target or patrol (including while on a blank cell).
+    look(509001, 89, (unsigned[]){0, PAD_Z, PAD_Y, PAD_X, PAD_B, END_INPUT});
+    assert(frames == 1 && !panel[6][1]);
+    look(509018, 0, (unsigned[]){0, PAD_X, PAD_Y, PAD_Z, PAD_B, END_INPUT});
+    assert(frames == 1 && !sat[0].link);
+    look(509000, 255, (unsigned[]){0, PAD_A, PAD_Z, PAD_RIGHT, PAD_LEFT, PAD_B, 0, PAD_B, END_INPUT});
+    assert(frames == 6 && !strcmp(panel[4] + 1, "Wertschrank"));
+
+    Survey s = {.interior = 1, .knowledge = 128};
+    assert(openFloor(&s, 7, 0) && s.known == 103 && s.networks == 1);
+    nextNetwork(&s);
+    drawSurvey(&s);
+    // Villa #6 has four links: #73 is visible, #200/201/203 are unknown.
+    assert(s.layer == ALARM_LINES && s.source == 5 && s.links == 1 && painted());
+    int start = s.left;
+    s.x = 630;
+    moveCursor(&s, 0);
+    drawSurvey(&s);
+    assert(s.left != start && s.source == 5 && s.links == 1);
+    nextNetwork(&s);
+    drawSurvey(&s);
+    assert(!s.layer && !painted());
+    s.knowledge = 255;
+    assert(openFloor(&s, 7, 0) && s.networks == 2);
+    nextNetwork(&s);
+    drawSurvey(&s);
+    assert(s.links == 4 && painted());
+    nextNetwork(&s);
+    drawSurvey(&s);
+    assert(s.source == 203 && s.links == 1);
+    assert(openFloor(&s, 7, 1));
+    drawSurvey(&s);
+    assert(!s.layer && !painted() && s.selected == 0);
+    nextNetwork(&s);
+    drawSurvey(&s);
+    assert(s.source == 1 && s.links == 5 && painted());
+
+    // The Tower's second floor starts with five power panels, then alarms.
+    assert(openFloor(&s, 18, 1));
+    for (unsigned i = 0; i < 8; ++i)
+    {
+        nextNetwork(&s);
+        drawSurvey(&s);
+        assert(s.layer == (i < 5 ? POWER_LINES : ALARM_LINES));
+        assert(s.links == (i == 3 ? 2 : 1) && painted());
+    }
+    // UK museum, 508502 is on start slot 5; do not draw a pin at (7,7).
+    assert(openFloor(&s, 13, 1) && s.floor->guardMask == 4);
+    s.x = 563;
+    s.y = 50;
+    setLayer(&s, ROUTES, -1);
+    drawSurvey(&s);
+    assert(sat[1].tile == CURSOR + 3 + GUARD && !sat[1].link);
+    assert(sat[1].x + s.left * 8 + 4 == 563 && sat[1].y + s.top * 8 + 4 == 50);
+    assert(painted());
+    puts("Maps: hidden links, floor changes, controller cycling, patrols and guard 508502 passed");
+}
+
+// Emit the actual viewport tiles for comparison with the SDL grdDraw log.
+// The two 20-row viewports overlap by eight rows, checked independently.
+static void traceRoutes(Survey *s)
+{
+    setLayer(s, ROUTES, -1);
+    for (s->top = 0; s->top <= 12; s->top += 12)
+        for (s->left = 0; s->left <= 40; s->left += 40)
+        {
+            drawLines(s);
+            for (int i = 0; i < ROWS * COLS; ++i)
+                if (ground[i])
+                {
+                    int mask = (ground[i] & 2047) - TRACES - 32;
+                    assert(mask > 0 && mask < 16);
+                    printf("cell %d %d %d\n", s->left + i % COLS, s->top + i / COLS, mask);
+                }
+        }
+}
+
+static void mapData(int trace)
+{
+    unsigned items = 0, edges = 0, panels = 0;
+    Survey s = {.interior = 1};
+    for (unsigned b = 0; b < buildingCount(); ++b)
+        for (unsigned f = 0; f < buildingAt(b)->floorCount; ++f)
+        {
+            s.knowledge = 128;
+            assert(openFloor(&s, b, f));
+            const BuildingFloor *floor = s.floor;
+            if (trace)
+            {
+                printf("floor %u\n", floor->id);
+                for (int i = 0; i < s.known; ++i)
+                    printf("visible %u\n", floor->base + buildingObject(floor, drawIndex(&s, i))->offset);
+            }
+            s.knowledge = 255;
+            assert(openFloor(&s, b, f));
+            for (int i = 0; i < s.known; ++i)
+            {
+                if (!targetAt(&s, i)) continue;
+                focus(&s, i);
+                const BuildingObject *o = buildingObject(floor, drawIndex(&s, i));
+                if (trace) printf("object %u %u\n", floor->base + o->offset, o->chained);
+                unsigned total;
+                s.page = 1;
+                do
+                {
+                    const BuildingLink *link = contents(&s, s.page, &total);
+                    drawSurvey(&s);
+                    if (!total) { assert(!strcmp(panel[3] + 1, "Keine Beute")); break; }
+                    assert(link && panel[3][1] && panel[4][7] && panel[5][9] && panel[5][27]);
+                    if (trace) printf("loot %u %s %s %s\n", link->target,
+                                      panel[4] + 7, panel[5] + 9, panel[5] + 27);
+                    ++items;
+                } while (++s.page <= total);
+                s.page = 0;
+                if (!controller(&s, i)) continue;
+                setLayer(&s, controller(&s, i), i);
+                drawSurvey(&s);
+                ++panels;
+                unsigned links = 0;
+                for (unsigned k = 0; k < floor->linkCount; ++k)
+                {
+                    const BuildingObject *target = linked(&s, o, k);
+                    if (!target) continue;
+                    if (trace) printf("link %u %u\n", floor->base + o->offset, floor->base + target->offset);
+                    ++links;
+                }
+                assert(s.links == links);
+                edges += links;
+            }
+            if (trace) traceRoutes(&s);
+        }
+    assert(items == 405 && edges == 341);
+    if (!trace) printf("Details: %u contents, %u control panels, %u outgoing links\n", items, panels, edges);
 }
 
 static void planning(void)
@@ -463,22 +643,26 @@ static void droppedBags(void)
     puts("Planning: bag drops, recovery, cached walking and floor changes passed");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--trace")) { mapData(1); return 0; }
+    surveyBudget();
     surveyAll();
     interior();
     interiorAll();
+    networks();
+    mapData(0);
     planning();
     droppedBags();
-    run(509999, (unsigned[]){256});
+    run(509999, (unsigned[]){END_INPUT});
     assert(!frames);
-    run(0, (unsigned[]){PAD_START, PAD_START, 0, PAD_START, 0, PAD_RIGHT, PAD_B, 256});
+    run(0, (unsigned[]){PAD_START, PAD_START, 0, PAD_START, 0, PAD_RIGHT, PAD_B, END_INPUT});
     assert(frames == 3 && !strcmp(panel[0] + 4, "Tante Emma Laden"));
-    run(0, (unsigned[]){0, PAD_LEFT | PAD_START, PAD_B, 256});
+    run(0, (unsigned[]){0, PAD_LEFT | PAD_START, PAD_B, END_INPUT});
     assert(!strcmp(panel[0] + 4, "Bulstrode Chemestry Ltd"));
-    run(509019, (unsigned[]){0, PAD_C, 0, PAD_C, 0, PAD_START, PAD_B, 256});
+    run(509019, (unsigned[]){0, PAD_C, 0, PAD_C, 0, PAD_START, PAD_B, END_INPUT});
     assert(frames == 3 && !strcmp(panel[0] + 4, "Starford Kaserne") && panel[0][36] == '3');
-    run(509000, (unsigned[]){0, PAD_A, 0, PAD_A, PAD_B, 256});
+    run(509000, (unsigned[]){0, PAD_A, 0, PAD_A, PAD_B, END_INPUT});
     assert(!strcmp(panel[4] + 1, "Kasse") && !strcmp(panel[5] + 15, "190"));
     navigation();
     puts("Investigation: navigation, input edges, floor selection and kiosk loot passed");

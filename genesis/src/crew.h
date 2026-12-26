@@ -42,6 +42,9 @@ typedef struct
     uint8_t combat;
 } CrewTrack;
 
+// Decode one action at a byte offset; return its size, or zero at end/error.
+uint16_t crewRead(const CrewTrack *track, uint16_t pos, CrewAction *action);
+
 typedef struct
 {
     uint32_t area;

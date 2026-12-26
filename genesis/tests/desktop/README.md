@@ -458,6 +458,26 @@ palette index zero. It checks that the surrounding room stays unchanged and
 that `gfxShow(173)` restores the original map and colors without a second
 arrival. This exercises the renderer with simulated VDP transfers.
 
+## Interior maps
+
+After `python3 -B genesis/tests/check.py`, run `python3 -B genesis/tests/desktop/maps.py`.
+The German Profi probe loads all 38 floors directly with dummy SDL video
+and sound. It traces `lsShowRaster` at knowledge 128 and calls
+`tcShowObjectData` for each accessible object at 255. It compares all
+1,467 objects in relation order, chained flags, 405 loot entries (IDs,
+values, weights and volumes) and 341 outgoing alarm and power links.
+It calls the original sheet initializers directly and skips the menus.
+
+The test captures the 33 starts and 1,031 line segments from `grdDraw`,
+aligns the half-size coordinates to the live guard pins, and compares
+all 3,490 occupied tiles including junctions and viewport seams. The
+cartridge clips links at the last known object even when SDL would expose
+a hidden endpoint. For controller and pixel checks run
+`python3 -B genesis/tests/maps_ui.py --hz 60 --tower` and repeat with `--hz 50`.
+This checks the secret atlas, then enters the forced Tower plan at zero
+knowledge. Check actor pins on both floors in the editor and live replay,
+and at the car when review rewinds to tick zero.
+
 ## Building observation
 
 After building the cartridge, run `python3 -B genesis/tests/desktop/observation.py`

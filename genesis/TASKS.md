@@ -97,7 +97,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **D-1 — Earn building knowledge (D21, D22).** Remove quick surveys,
   including the Tower. Verify a fresh target reaches planning eligibility
   through observation. Check the three-entry log, A/B/C and Palace exception.
-- [ ] **D-2 — Restore map details (D23, D40).** Check known-object limits,
+- [x] **D-2 — Restore map details (D23, D40).** Check known-object limits,
   contents, alarm and power links, patrol routes and pins on multiple floors.
 - [ ] **D-3 — Restore work risk and learning (D31, D35).** Compare tool time,
   injuries, combat and fatigue using controlled draws. Verify learned skills

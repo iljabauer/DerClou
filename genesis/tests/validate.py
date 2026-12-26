@@ -99,10 +99,12 @@ def validate(work, jobs, *, local_release=False):
                          'cues', 'observation_gx', 'organization_ui', 'kiosk_ui', 'draft_ui',
                          'settlement_ui', 'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
+            checks.append(pool.submit(test, f'maps-{hz}', 'maps_ui.py', '--hz', hz, '--tower'))
             for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
                 checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))
         for check in checks:
             check.result()
+    test('desktop-maps', 'desktop/maps.py')
 
     test('desktop-information', 'desktop/b7.py', '--panels', gx.BUILD / 'check-information')
     # compare.py shares a single desktop executable between the two routes.

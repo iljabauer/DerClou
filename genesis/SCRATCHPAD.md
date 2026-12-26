@@ -2,6 +2,30 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-2 — Interior maps and patrols — 2026-12-26
+
+- **Umsehen**: Z opens the selected object's contents. X cycles known
+  panels, Y toggles guard routes and C changes floor. Unknown endpoints
+  are omitted from both lines and counts, even when SDL would expose
+  them. Links and paths use eight-pixel tiles; pins use pixel positions.
+- The portable suite, ASan/UBSan map test and runtime check passed.
+  Selection was checked at all 256 knowledge levels on 38 floors.
+  The German Profi SDL probe loaded floors directly and matched 1,467
+  accessible objects, 405 loot entries, 341 connections, 33 patrol starts
+  and 3,490 occupied route tiles. It skips the desktop menus.
+- Genesis Plus GX, 50 and 60 Hz: checked the safe's two pages, Villa
+  alarms and patrols on both floors, Kenwood power and alarms, the exit
+  to title, and the 19-minute interior visits. The Tower showed six
+  pins downstairs and only Matt upstairs in planning and live play;
+  rewinding review restored all six at the car.
+- ROM `b415c7cc790664637aaf93e29db45eec07fc265b1fc6c3afacf67bb871231845`:
+  2,612,340 linked, 2,621,440 padded, 1,581,964 free before padding.
+  Static RAM 29,488 bytes. VRAM increased by 48 patterns (1,536 bytes).
+  Survey peak: 37 sprites, up to 13 sprites and 112 pixels per scanline.
+- Next: D-3, work risks and individual learning. The D-3 controlled
+  fight fixture needs its original duration when using D-1's new Crown
+  capture. No physical hardware checks yet.
+
 ## D-1 — Earned observation — 2026-12-23
 
 - Removed **Besichtigen (1h)**. **Beobachten** is the last street choice.

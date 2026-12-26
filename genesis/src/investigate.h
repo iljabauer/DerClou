@@ -5,6 +5,8 @@
 
 // Original building number, or zero to browse the full catalogue. The caller
 // restores its own scene and music after B; invalid IDs leave it untouched.
+// X cycles known networks/off, Y toggles this floor's patrols, C changes
+// floor. Z opens contents, Left/Right turn pages and B returns to the map.
 void investigate(unsigned long buildingId);
 
 // Interior LOOK: reveal the known fraction of each floor (0..255).

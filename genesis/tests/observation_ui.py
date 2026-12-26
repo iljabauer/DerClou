@@ -169,6 +169,8 @@ def interior(game, saved, title):
     gx.enter(game, saved)
     taps(game, 'DAADA4D4AADA', wait=25)
     unknown = game.screen()
+    game.tap('x', 'y', 'z', wait=30)
+    check(game.screen() == unknown, 'unknown interior exposed details or overlays')
     check(state(game) == (712897, 954, 0, 0, 0, 0), 'entering Tante Emma granted knowledge')
     expected = CampaignClock(game)
     taps(game, 'B')

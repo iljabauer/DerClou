@@ -163,6 +163,15 @@ require 128 knowledge. The assigned Tower plan opens at zero knowledge.
 A Tower visit charges both trips and the seven- and five-minute scene
 departures. See the [observation tests](tests/observation_gx.py).
 
+**Six-button update (D-2):** Interior maps now show individual contents,
+alarm and power connections, and patrol routes. Matt can inspect only
+accessible objects he knows about. The map omits links to unknown objects,
+including their contribution to the connection count. Lines use an
+eight-pixel grid. Guard and burglar pins keep their position within each
+tile. See the [map comparisons](tests/desktop/README.md#interior-maps).
+
+**Three-button baseline:**
+
 - **Beobachten** follows the original schedules. SDL's timed bubbles become
   a three-entry log that waits for input. A advances, B requests a stop,
   C completes the watch. The first search can still run to a scheduled
