@@ -28,11 +28,12 @@ launcher tries Libretro's nightly download if the local copy is missing.
 
 Choose **Neues Spiel starten** for the campaign or **Intro ansehen** to
 replay the intro. Reach the kiosk by accepting Briggs's offer. Press **C**
-at the hotel to see your password and at the title to enter it. Leaving a
-mission discards its plan.
+at the hotel to see your password and at the title to enter it. You can
+keep one draft until you commit, discard it or turn off the console.
 
-New [passwords](genesis/PASSWORDS.md) use version 3 and save everyone's
-location. Versions 1 and 2 still load, with people at their starting
+New [passwords](genesis/PASSWORDS.md) save everyone's location (V3),
+changed vehicles (V4) and learned skills (V5). Versions 1 and 2 still
+load, with people at their starting
 positions for that checkpoint. The next password screen shows an upgraded
 code. Keep the original if you still play an older ROM.
 
@@ -108,6 +109,11 @@ and reviewing carry no separate charge. During a burglary, **A** changes
 the view and holding **C** speeds up playback. You can't undo a live
 attempt. Press **Start** and confirm with **A** to flee, or press **B**
 to resume. Finishing away from the car can force an emergency escape.
+
+Watch the moving squares in the planner and during playback. A burglar
+inside a red and gold square can be photographed. A mask reduces the
+evidence. Cutting power disables the connected lights. Dashed white
+squares carry no photo risk.
 
 Press **C**, then **X** to leave with a draft. Return to the same building
 with the same car, driver, crew and equipment to continue. **C**, then

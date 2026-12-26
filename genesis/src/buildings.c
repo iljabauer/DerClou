@@ -3,7 +3,8 @@
 
 #define BUILDING_BYTES (sizeof(defs) + sizeof(floors) + sizeof(objects) + sizeof(items) + \
                         sizeof(rooms) + sizeof(links) + sizeof(cells) + sizeof(grid) + \
-                        sizeof(switches) + sizeof(blocks) + sizeof(quads) + sizeof(bits))
+                        sizeof(switches) + sizeof(blocks) + sizeof(quads) + sizeof(bits) + \
+                        sizeof(spots) + sizeof(points))
 _Static_assert(BUILDING_BYTES < 200UL * 1024, "Building ROM budget exceeded");
 
 uint32_t buildingRomBytes(void) { return BUILDING_BYTES; }
@@ -24,6 +25,16 @@ const BuildingDef *buildingFind(uint32_t id)
 const BuildingFloor *buildingFloor(const BuildingDef *building, unsigned index)
 {
     return building && index < building->floorCount ? &floors[building->firstFloor + index] : 0;
+}
+
+const BuildingSpot *buildingSpot(const BuildingDef *b, unsigned index)
+{
+    return b && index < b->spotCount ? &spots[b->firstSpot + index] : 0;
+}
+
+const BuildingPoint *buildingPoint(const BuildingSpot *s, unsigned index)
+{
+    return s && index < s->count ? &points[s->firstPoint + index] : 0;
 }
 
 const BuildingFloor *buildingArea(uint32_t id)

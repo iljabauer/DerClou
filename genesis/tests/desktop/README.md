@@ -47,6 +47,40 @@ Run `python3 -B genesis/tests/desktop/d3.py` to check the [German Profi
 work and training traces](d3.md). The 14 cases cover tool duration,
 injury, guard fights, fatigue, and two jobs with and without a panic reset.
 
+## Moving spotlights
+
+After building the ROM and running `genesis/tests/check.py`, run
+`python3 -B genesis/tests/desktop/spots.py`. The `TRACE_SPOTS` build of
+`play.c` reads the original Profi lamps with `lsGetSpotList`, runs
+`plPlayerAction` and stops `tcStartEvidence` after the seven raw trails per
+person. Logs: `build/genesis/spot-reference/<building>/mask-{0,1}.log`.
+`light` gives tick, Matt's coordinates before movement, one moving lamp's
+position and status (1 on, 2 off), then Matt and Justin's contact counts.
+`evidence` gives person ID, count and the seven values ending with photos.
+The unaffected burglar's random emergency walking minimum is range-checked.
+
+All 115 records and 220 points match. Profi resets the contact area to zero
+for 79 original-building records; these lamps can still be visible. The
+Natural Museum includes an empty path. Tate's first five paths reference
+an absent controller. That leaves 109 drawable paths, 31 with contact.
+
+| Route (knowledge 255) | Actor | Ticks of contact | Waiting evidence | Photo / with mask |
+|---|---|---|---:|---:|
+| Tate Gallery | Matt | 69, 72 | 346 | 255 / 170 |
+| Madame Tussaud | Justin | 312 through 327, every third tick | 6061 | 255 / 170 |
+
+`python3 -B genesis/tests/spot_ui.py` checks the linked big-endian paths,
+then drives both cases with and without a mask at 60/50 Hz in Genesis Plus
+GX. Synthetic post-kiosk passwords supply full knowledge, Justin, a Fiat,
+battery and electronics kit. Matt opens panel 540189 and switches all six
+Tussaud lights off and on. Justin finishes his plan under a lamp while
+it's off. The unfinished plans end at 77 and 327, including the final tick.
+GX compares the live RNG, electronics practice, light phases and contacts
+every tick with `check-spots --trace`, then compares the settled RNG and
+both complete trail arrays. SDL uses its own seeded platform draws.
+The same GX run verifies sprite links and rendered pixels during editing,
+timeline review, live playback and on both floors of the Tower route.
+
 ## Kiosk editor and playback
 
 Run `python3 -B genesis/tests/desktop/kiosk.py` with the SDL dependencies

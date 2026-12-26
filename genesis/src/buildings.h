@@ -18,7 +18,17 @@ typedef struct
     uint16_t carX, carY, policeSeconds, guardSeconds;
     uint8_t firstFloor, floorCount, location, escapeRoute, routeLength;
     uint8_t guardRate, guardStrength, maxVolume, radioGuarding, disk;
+    uint8_t firstSpot, spotCount;
 } BuildingDef;
+
+typedef struct
+{
+    uint32_t controller;
+    uint16_t firstPoint;
+    uint8_t floor, contact, size, seconds, count; // floor 255 = orphan; contact = Profi area matches
+} BuildingSpot;
+
+typedef struct { uint16_t x, y; } BuildingPoint;
 
 typedef struct
 {
@@ -58,6 +68,8 @@ typedef struct
 unsigned buildingCount(void);
 const BuildingDef *buildingAt(unsigned index);
 const BuildingDef *buildingFind(uint32_t id);
+const BuildingSpot *buildingSpot(const BuildingDef *building, unsigned index);
+const BuildingPoint *buildingPoint(const BuildingSpot *spot, unsigned index);
 const BuildingFloor *buildingFloor(const BuildingDef *building, unsigned index);
 const BuildingFloor *buildingArea(uint32_t id);
 const BuildingRoom *buildingRoom(const BuildingFloor *floor, unsigned index);

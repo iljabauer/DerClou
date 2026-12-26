@@ -98,7 +98,18 @@ static ubyte acknowledge(const char *text)
 
 #define Say(source, active, person, text) ((void)(person), acknowledge(text))
 #define inpDelay(ticks) ((void)0)
+#ifdef TRACE_SPOTS
+// Stop at the end of the calculation, before the interactive review.
+#define tcPersonLearns(id) do { \
+    printf("evidence %u %u", (unsigned)(id), Search.SpotTouchCount[i]); \
+    for (unsigned k = 0; k < 7; ++k) printf(" %d", MyEvidence[i][k]); \
+    puts(""); \
+    tcPersonLearns(id); \
+    if (i + 1 == guyCount) { RemoveList(spuren); RemoveList(guys); return 0; } \
+} while (0)
+#endif
 #include "scenes/evidence.c"
+#undef tcPersonLearns
 #include "gameplay/gp_app.c"
 #include "story/story.c"
 #undef inpDelay
@@ -114,6 +125,20 @@ static void positions(const char *label)
 static ubyte replay(void)
 {
     positions("start");
+#ifdef TRACE_SPOTS
+    LIST *spots = lsGetSpotList();
+    printf("dark %u\n", PD.isItDark);
+    for (struct Spot *s = (struct Spot *)LIST_HEAD(spots); NODE_SUCC(s); s = (struct Spot *)NODE_SUCC(s))
+    {
+        printf("spot %u %u %u %u %u", s->ul_CtrlObjId, s->ul_AreaId, s->us_Size, s->us_Speed, s->us_PosCount);
+        for (unsigned k = 0; k < s->us_PosCount; ++k)
+        {
+            struct SpotPosition *p = (struct SpotPosition *)GetNthNode(s->p_positions, k);
+            printf(" %u %u", p->us_XPos, p->us_YPos);
+        }
+        puts("");
+    }
+#endif
     uint32_t panel = 0;
     int crown = 0;
     while (!PD.ende)
@@ -126,7 +151,18 @@ static ubyte replay(void)
         uint32_t flags = Search.EscapeBits;
         uint32_t area = lsGetActivAreaID();
         unsigned patrols = PD.patrolCount;
+#ifdef TRACE_SPOTS
+        unsigned x = livGetXPos(Planing_Name[0]), y = livGetYPos(Planing_Name[0]);
+#endif
         plPlayerAction();
+#ifdef TRACE_SPOTS
+        if (!(PD.timer % 3))
+        {
+            struct Spot *s = (struct Spot *)GetNthNode(spots, PD.bldId == Building_Tate_Gallery ? 5 : 0);
+            printf("light %u %u %u %u %u %u %u %u\n", PD.timer, x, y, s->us_OldXPos, s->us_OldYPos,
+                   s->uch_Status, Search.SpotTouchCount[0], Search.SpotTouchCount[1]);
+        }
+#endif
         if (PD.patrolCount != patrols)
             printf("patrol %u %u %u %u\n", PD.timer, PD.patrolCount, PD.changeCount, PD.totalCount);
         if (Search.EscapeBits != flags) printf("flags %u %u\n", PD.timer, Search.EscapeBits);
@@ -196,12 +232,20 @@ static uint32_t scene(void)
         Organisation.GuyCount = 2;
         hasSet(matt, Organisation.CarID);
         hasSet(matt, Tool_Brecheisen);
+#ifdef TRACE_SPOTS
+        hasSet(matt, Tool_Batterie);
+        hasSet(matt, Tool_Elektroset);
+        if (getenv("SPOT_MASK")) hasSet(matt, Tool_Maske);
+#endif
         joined_bySet(matt, matt);
         joined_bySet(matt, Person_Justin_White);
         result = id == Building_Seniorenheim ? plPlayer(id, 200, tcKarateOpa) : plPlayer(id, 0, NULL);
     }
     printf("result %d %u %u %u %u\n", result, Search.EscapeBits, Search.TimeOfBurglary,
            Search.TimeOfAlarm, Search.CallCount);
+#ifdef TRACE_SPOTS
+    if (id == Building_Madame_Tussaud || id == Building_Tate_Gallery) tcStartEvidence();
+#endif
     hasAll(matt, OLF_NORMAL, Object_Loot);
     for (NODE *n = LIST_HEAD(ObjectList); NODE_SUCC(n); n = (NODE *)NODE_SUCC(n))
         printf("loot %u %u\n", OL_NR(n), hasGet(matt, OL_NR(n)));

@@ -15,6 +15,28 @@ Use `-j 1` for sequential tests. The printed log directory contains the
 individual reports and, on success, `SHA256SUMS` for the ROM, symbols and
 cores. Check the image on the flash cartridge against the ROM hash.
 
+## Planner spotlights
+
+Use the two unmasked synthetic passwords from `build/genesis/check-spots --trace`
+(`case 509106 0` and `case 509102 0` respectively). Release each button
+before the next press. S means Start, digits repeat
+the preceding press. Wait for previews to finish after actions.
+
+* Tate: `ALSA4S`, then `L44D7LDLD2L14`. Check the moving red/gold
+  square under Matt at 23 seconds. `CDRA` adds a wait. The square should
+  move left without leaving pixels on the panel. Undo with B, enter the
+  wait again and press Start to review. Press Start again and A to commit
+  and see the same movement in playback.
+* Madame Tussaud: `AL2SA4S`, then `R6U3RUR11U37A`. Check six red
+  outlines. Use A to cut the power, then A to restore it. Check the
+  stationary lights disappear and return, and the moving one changes
+  position. The red boundary includes the last dangerous pin coordinate.
+* Tower: use [Southampton](tests/crown.py). The dashed white squares
+  carry no photo risk in Profi. Check the small one near the left guard
+  steps upward after six seconds. Watch for missing pieces, flicker,
+  displaced pins and remnants after changing floor. Check the X/Y survey
+  overlays again after leaving the planner.
+
 ## Six-button route
 
 Cold boot once with a three-button controller in port 1. Expect the

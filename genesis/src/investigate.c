@@ -53,6 +53,9 @@ static const uint32_t traces[][8] = {SET(7), SET(9), SET(8)};
 #undef BAR
 #undef ARM
 _Static_assert(sizeof(traces) == (FONT - TRACES) * 32, "Wrong overlay atlas size");
+// Planner and survey are mutually exclusive. Borrow the survey line bank.
+_Static_assert(sizeof(dangerTiles) == 35 * 32 && sizeof(lightTiles) == sizeof(dangerTiles) &&
+               sizeof(dangerTiles) <= sizeof(traces), "Wrong beam atlas size");
 // Both floor ramps start at 3. Use PAL0[1..2] for the planner's selection.
 static const uint16_t floorInk[16] = {
     0x200,0x226,0x6ce,0x420,0x422,0x622,0x642,0x644,0x844,0x864,0x866,0xa66,0xa86,0xa88,0xc88,0xca8
@@ -83,6 +86,8 @@ static struct
     uint16_t x[FLOOR_ACTORS], y[FLOOR_ACTORS];
     uint16_t count, selected, burglars, pins;
     const JobBag *nextBags;
+    const Job *nextJob;
+    const BuildingPoint *lit[JOB_SPOTS];
     uint16_t bagX[JOB_BAGS], bagY[JOB_BAGS], bagCount;
     uint16_t watched[MAX_OBJECTS], watchCount;
 } plan;
@@ -478,9 +483,22 @@ static int drawMaps(Survey *s, int objectsChanged)
     return moved;
 }
 
+// For cached planner pins, reserve the cursor and every actor on every line
+// so an actor-only DMA can never overflow a crowded row. At 20 sprites the
+// 1-tile baseline costs 160px. The remaining 160 cover the cursor (+8)
+// and all wider beam pieces (worst alignment checked in tests/investigate).
+static uint8_t lineLoad[ROWS * 8 + 8]; // include the bottom pin's hidden tail
+
 static void pin(int *count, int x, int y, int icon)
 {
     if (x < 0 || x >= 320 || y < 0 || y >= 160 || *count >= MAX_MARKS) return;
+    if (plan.view.job && *count >= 1 + FLOOR_ACTORS)
+    {
+        for (int i = y - 4; i < y + 4; ++i)
+            if (i >= 0 && lineLoad[i] >= 20) return;
+        for (int i = y - 4; i < y + 4; ++i)
+            if (i >= 0) ++lineLoad[i];
+    }
     VDP_setSpriteFull(*count, x - 4, y - 4, SPRITE_SIZE(1, 1),
                       TILE_ATTR_FULL(GOLD, 0, 0, 0, CURSOR + 3 + icon), *count + 1);
     ++*count;
@@ -750,7 +768,7 @@ static void drawSurvey(Survey *s)
     panelShow();
 }
 
-static void initVideo(void)
+static void initVideo(const BuildingDef *job)
 {
 #ifndef INVESTIGATE_HOST
     streetStop();
@@ -771,7 +789,16 @@ static void initVideo(void)
     PAL_setColors(16 * PAPER + 3, roomInk, 13, CPU);
     VDP_loadTileData((const uint32_t *)surveyTiles, ART, CURSOR - ART, DMA);
     VDP_loadTileData(marks[0], CURSOR, TRACES - CURSOR, DMA);
-    VDP_loadTileData(traces[0], TRACES, FONT - TRACES, DMA);
+    if (!job) VDP_loadTileData(traces[0], TRACES, FONT - TRACES, DMA);
+    else if (job->spotCount)
+    {
+        // All drawable paths in a given Profi building share one style.
+        int danger = 0;
+        for (unsigned i = 0; i < job->spotCount; ++i)
+            if (buildingSpot(job, i)->contact) danger = buildingFloor(job, 0)->darkness;
+        const uint16_t *tiles = danger ? dangerTiles : lightTiles;
+        VDP_loadTileData((const uint32_t *)tiles, TRACES, sizeof(lightTiles) / 32, DMA);
+    }
 }
 
 int floorBegin(unsigned long buildingId)
@@ -784,8 +811,9 @@ int floorBegin(unsigned long buildingId)
             plan.view.floor = 0;
             plan.count = 0;
             plan.nextBags = 0;
+            plan.nextJob = 0;
             plan.bagCount = 0;
-            initVideo();
+            initVideo(plan.view.job);
             return 1;
         }
     return 0;
@@ -870,6 +898,60 @@ static int updateBags(const JobBag *bags, uint32_t area)
     return changed;
 }
 
+void floorSpots(const Job *job)
+{
+    plan.nextJob = job;
+}
+
+static int updateSpots(const Job *job)
+{
+    const Survey *s = &plan.view;
+    int changed = 0;
+    for (unsigned i = 0; i < s->job->spotCount; ++i)
+    {
+        const BuildingPoint *p = job && job->building == s->job &&
+            buildingSpot(s->job, i)->floor == s->level ? jobSpot(job, i) : 0;
+        if (p == plan.lit[i]) continue;
+        plan.lit[i] = p; // immutable ROM address, independent of job lifetime
+        changed = 1;
+    }
+    return changed;
+}
+
+static int drawSpots(const Survey *s, int next)
+{
+    for (unsigned i = 0; i < sizeof(lineLoad); ++i) lineLoad[i] = 1 + plan.count;
+    for (unsigned i = 0; i < s->job->spotCount; ++i)
+    {
+        const BuildingPoint *p = plan.lit[i];
+        if (!p) continue;
+        // Actor origins at p+3..p+size-7 trigger contact. Actor pins sit
+        // seven pixels farther right and down. Do not snap to map tiles.
+        int x = (int)p->x + 10 - 8*s->left, y = (int)p->y + 10 - 8*s->top;
+        int side = buildingSpot(s->job, i)->size - 9;
+        if (x >= 320 || y >= 160 || x + side <= 0 || y + side <= 0) continue;
+        int tile = TRACES + (side == 7 ? 0 : side == 23 ? 1 : 10);
+        for (int dy = 0; dy < side; dy += 24)
+            for (int dx = 0; dx < side; dx += 24)
+            {
+                int w = side == 7 ? 1 : dx ? 2 : 3;
+                int h = side == 7 ? 1 : dy ? 2 : 3;
+                int left = x + dx, top = y + dy;
+                // Low priority: the opaque high-priority panel clips at 160.
+                if (left < 320 && top < 160 && left + 8*w > 0 && top + 8*h > 0 && next < MAX_MARKS)
+                {
+                    VDP_setSpriteFull(next, left, top, SPRITE_SIZE(w, h),
+                                      TILE_ATTR_FULL(GOLD, 0, 0, 0, tile), next + 1);
+                    ++next;
+                    for (int r = top < 0 ? 0 : top; r < top + 8*h && r < (int)sizeof(lineLoad); ++r)
+                        ++lineLoad[r];
+                }
+                tile += w*h;
+            }
+    }
+    return next;
+}
+
 static void drawActors(int refreshPins)
 {
     // SAT 0: cursor; 1..8: selected, teammates, then guards. Skip unused
@@ -888,9 +970,9 @@ static void drawActors(int refreshPins)
     }
     if (refreshPins)
     {
-        // Bags precede scenery in the cached suffix. Follow plGetNextLoot's
+        // Beams, bags, then scenery in the cached suffix. Follow plGetNextLoot's
         // five-pixel offset so the drop peeks out below a stationary actor.
-        int next = firstPin;
+        int next = drawSpots(s, firstPin);
         for (unsigned i = 0; i < plan.bagCount; ++i)
             pin(&next, bound(plan.bagX[i] + 7, 639) - s->left * 8,
                 bound(plan.bagY[i] + 12, 255) - s->top * 8, CACHE);
@@ -908,12 +990,16 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
     Survey *s = &plan.view;
     const JobBag *bags = plan.nextBags;
     plan.nextBags = 0;
+    const Job *job = plan.nextJob;
+    plan.nextJob = 0;
     if (!s->job || !x || !y || count > FLOOR_ACTORS || burglars > count || selected >= count ||
         x[selected] >= 640 || y[selected] >= 256) return 0;
     int changedArea = !s->floor || s->floor->id != area;
     if (changedArea && !selectArea(area)) return 0;
     unsigned dirty = updateObjects(states);
     int bagsChanged = updateBags(bags, area);
+    int spotsChanged = updateSpots(job);
+    int refresh = dirty || bagsChanged || spotsChanged || count != plan.count;
     int actors = count != plan.count || selected != plan.selected || burglars != plan.burglars;
     for (unsigned i = 0; i < count; ++i)
     {
@@ -922,7 +1008,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
         plan.x[i] = x[i];
         plan.y[i] = y[i];
     }
-    if (!actors && !dirty && !changedArea && !bagsChanged) return 1;
+    if (!actors && !refresh && !changedArea) return 1;
     int first = !plan.count;
     plan.count = count;
     plan.selected = selected;
@@ -930,7 +1016,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
     s->x = bound(x[selected] + 7, 639);
     s->y = bound(y[selected] + 7, 255);
     int moved = drawMaps(s, dirty & OMIT_OBJECT);
-    drawActors(moved || dirty || bagsChanged);
+    drawActors(moved || refresh);
     if (first) VDP_setEnable(TRUE);
     return 1;
 }
@@ -938,6 +1024,7 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
 void floorEnd(void)
 {
     plan.view.job = 0;
+    plan.nextJob = 0;
     plan.nextBags = 0;
     VDP_setEnable(FALSE);
     VDP_clearSprites();
@@ -955,7 +1042,7 @@ static void survey(unsigned long buildingId, int interior, unsigned char knowled
     s.interior = interior;
     s.knowledge = knowledge;
     if (!openFloor(&s, index, 0)) return;
-    initVideo();
+    initVideo(0);
     audioPlay(MUSIC_INVEST);
     drawSurvey(&s);
     unsigned held = nextFrame(), repeat = 0;

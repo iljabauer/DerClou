@@ -145,6 +145,7 @@ static int resolve(const Mission *m, Campaign *c, Job *j, PoliceReport *r)
         const MarketPerson *p = &m->people[i];
         police.people[i] = p;
         police.killSeconds[i] = j->killSeconds[i];
+        police.spots[i] = j->spotTouches[i];
         if (m->crew.people[i] == m->crew.driver && p->ability[0]) police.driver = p->ability[0];
     }
     police.teamMood = j->lookout.mood;

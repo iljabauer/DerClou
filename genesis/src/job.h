@@ -23,7 +23,7 @@ typedef struct JobPlan
 } JobPlan;
 
 enum { JOB_OBJECTS = 768, JOB_LINKS = 144, JOB_ROOMS = 16, JOB_CLOCKS = 2,
-       JOB_FIRST_BAG = 9701, JOB_BAGS = 8 };
+       JOB_FIRST_BAG = 9701, JOB_BAGS = 8, JOB_SPOTS = 16 };
 
 typedef struct
 {
@@ -54,6 +54,8 @@ typedef struct
     uint8_t health[CREW_BURGLARS], injuries; // warning mask 29 ticks after damage
     MarketPractice practice[CREW_BURGLARS];
     uint8_t motion; // last tick's walking actors; retained for emergency flight
+    uint8_t spotTouches[CREW_BURGLARS]; // Search.SpotTouchCount wraps at 256
+    uint8_t spotPhase[JOB_SPOTS], spotFloor;
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.
@@ -67,6 +69,10 @@ uint32_t jobLoot(const Job *job, uint16_t loot); // combined carried value, 0 se
 // jobState includes CREW_WIRED/PANEL/MISSING.
 const uint8_t *jobFloorStates(const Job *job, const BuildingFloor *floor);
 uint16_t jobState(const Job *job, uint32_t target);
+// Current upper-left pixel, or null if unlit, absent or not yet displayed.
+// Match BuildingSpot.floor to the viewed floor. Only contact-enabled paths
+// are dangerous, at offsets 3..size-7 inclusive along both axes.
+const BuildingPoint *jobSpot(const Job *job, unsigned index);
 int jobCanMove(const Job *job, unsigned slot, unsigned direction);
 int jobInReach(const Job *job, unsigned slot, uint32_t target);
 // Duration for eligible work at the current position; zero if unavailable.

@@ -2,6 +2,31 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-4 — Moving spotlights — 2026-12-26
+
+- German Profi SDL and the portable simulation matched 115 paths in
+  12 buildings, 220 points, 268 one-second samples and eight evidence
+  rows. Only the unaffected burglar's random emergency walking minimum
+  used a range comparison (80–119). Five Tate paths lack a controller
+  and one Natural Museum path is empty. Of 109 drawable paths, 31 can
+  leave photo evidence. Profi clears the contact area for the others.
+- Genesis Plus GX, 50/60 Hz: synthetic checkpoints supplied knowledge
+  and equipment. Pad input drove editing, undo, review and playback.
+  At Tate, Matt was exposed at ticks 69 and 72. At Madame Tussaud the
+  lights went off at 197 and on at 311. Justin was exposed six times
+  through tick 327. Both masks reduced photo evidence from 255 to 170
+  without changing the random sequence. GX matched all seven trails
+  per person. Checked the visible outlines and both Tower floors.
+- Portable suite, runtime and ASan/UBSan map and spotlight tests passed.
+  ROM `eb6f5c75746b191671a137b9a110d3cd2daa84405271ce957a93803f331218fb`:
+  2,632,056 linked, 2,752,512 padded, 30,260 bytes static RAM. The 35
+  beam patterns reuse the survey slot. Peak 1,525/1,536 pattern slots
+  and 59 sprites; stress reached 20 sprites and 296 pixels on one line.
+  Pins can cover a beam, and scenery or bags may drop off a crowded line.
+  Physical flicker remains untested.
+- Next: D-5. The V3 Seniorenheim route starts with original skills;
+  check its own gains separately from the trained longplay.
+
 ## D-3 — Work risks and individual learning — 2026-12-26
 
 - Restored live work rolls, injury, fight damage, fatigue and practice

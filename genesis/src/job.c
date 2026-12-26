@@ -90,6 +90,60 @@ static uint32_t activeArea(const Job *j)
     return a->area;
 }
 
+// lsAddSpot starts every lamp on, even Starford's initially off 440221.
+// Keep the last displayed point while switched off or on another floor.
+enum { UNSEEN = 127, UNLIT = 128 };
+
+const BuildingPoint *jobSpot(const Job *j, unsigned index)
+{
+    const BuildingSpot *s = buildingSpot(j->building, index);
+    return s ? buildingPoint(s, j->spotPhase[index]) : 0;
+}
+
+static void showSpot(Job *j, unsigned i, const BuildingSpot *s, uint32_t second)
+{
+    if (s->count < 2 || second % s->seconds) return;
+    unsigned period = 2 * (s->count - 1);
+    unsigned step = (second / s->seconds) % period;
+    j->spotPhase[i] = (uint8_t)(step < s->count ? step : period - step);
+}
+
+static void spotFloor(Job *j)
+{
+    const BuildingFloor *f = area(j, activeArea(j));
+    if (!f) return;
+    unsigned floor = f->index - j->building->firstFloor;
+    if (j->spotFloor == floor) return;
+    j->spotFloor = (uint8_t)floor;
+    // lsBuildScrollWindow displays the first position on entering a floor.
+    for (unsigned i = 0; i < j->building->spotCount; ++i)
+        if (buildingSpot(j->building, i)->floor == floor && !(j->spotPhase[i] & UNLIT))
+            j->spotPhase[i] = 0;
+}
+
+static void spotTick(Job *j, uint32_t second)
+{
+    for (unsigned i = 0; i < j->building->spotCount; ++i)
+    {
+        const BuildingSpot *s = buildingSpot(j->building, i);
+        if (j->spotPhase[i] & UNLIT) continue;
+        if (s->floor == j->spotFloor) showSpot(j, i, s, second);
+        if (!s->contact || !j->start->darkness) continue;
+        const BuildingPoint *p = buildingPoint(s, j->spotPhase[i]);
+        if (!p) continue;
+        uint32_t id = buildingFloor(j->building, s->floor)->id;
+        // lsGuyInsideSpot samples living coordinates, including burglars
+        // whose track has ended. The far edge is size-6, strictly excluded.
+        for (unsigned k = 0; k < CREW_BURGLARS && k < j->plan.burglars; ++k)
+        {
+            const CrewActor *a = &j->crew.actors[k];
+            if (a->area == id && a->x > p->x + 2 && a->x < p->x + s->size - 6 &&
+                a->y > p->y + 2 && a->y < p->y + s->size - 6)
+                ++j->spotTouches[k];
+        }
+    }
+}
+
 static uint16_t inspect(void *ctx, uint32_t id)
 {
     return state(ctx, id, activeArea(ctx));
@@ -579,6 +633,18 @@ static void transferBag(Job *j, unsigned slot, unsigned index, int dropping)
 static int togglePanel(Job *j, const Target *t)
 {
     j->states[t->index] ^= BUILDING_OFF;
+    if (t->item == POWER)
+        for (unsigned i = 0; i < j->building->spotCount; ++i)
+        {
+            const BuildingSpot *s = buildingSpot(j->building, i);
+            if (s->controller != t->floor->base + t->object->offset) continue;
+            if (j->states[t->index] & BUILDING_OFF) j->spotPhase[i] |= UNLIT;
+            else
+            {
+                j->spotPhase[i] &= ~UNLIT;
+                if (s->floor == j->spotFloor) showSpot(j, i, s, j->crew.ticks / 3);
+            }
+        }
     if (!(j->states[t->index] & BUILDING_OFF)) return CREW_RESTORED;
     if (t->item == TOP) return CREW_TOP_OFF;
     if (t->item == POWER && t->floor->id == activeArea(j))
@@ -810,7 +876,7 @@ int jobInit(Job *j, const JobPlan *plan)
 {
     if (!j || !plan || plan->guards > CREW_GUARDS || plan->burglars > CREW_BURGLARS) return 0;
     const BuildingDef *b = buildingFind(plan->building);
-    if (!b) return 0;
+    if (!b || b->spotCount > JOB_SPOTS) return 0;
     j->building = b;
     j->start = buildingFloor(b, 0);
     j->plan = *plan;
@@ -838,6 +904,7 @@ int jobInit(Job *j, const JobPlan *plan)
             t->x = j->start->startX[i];
             t->y = j->start->startY[i];
             j->killSeconds[i] = 0;
+            j->spotTouches[i] = 0;
         }
         else if (!placeGuard(j, t)) return 0;
     }
@@ -857,8 +924,11 @@ int jobInit(Job *j, const JobPlan *plan)
     j->skipped = 0;
     j->selected = 0;
     j->warnings = j->injuries = j->motion = 0;
-    return lookoutInit(&j->lookout, &j->plan) &&
-           loadFloors(j) && crewInit(&j->crew, &j->scheduler);
+    if (!lookoutInit(&j->lookout, &j->plan) || !loadFloors(j) || !crewInit(&j->crew, &j->scheduler)) return 0;
+    j->spotFloor = UINT8_MAX;
+    for (unsigned i = 0; i < b->spotCount; ++i) j->spotPhase[i] = UNSEEN;
+    if (b->spotCount) spotFloor(j);
+    return 1;
 }
 
 void jobFlee(Job *j)
@@ -872,7 +942,16 @@ int jobTick(Job *j)
 {
     if (j->crew.result != CREW_RUNNING) return j->crew.result;
     j->warnings = j->lookout.quietMask = 0;
+    // plDisplayTimer moves lights before the once-per-second sample,
+    // which in turn precedes this tick's walking and switch operations.
+    if (j->building->spotCount)
+    {
+        if (j->building->floorCount > 1) spotFloor(j);
+        uint32_t tick = j->crew.ticks + 1;
+        if (!(tick % 3)) spotTick(j, tick / 3);
+    }
     int result = crewStep(&j->crew, &j->motion);
+    if (j->building->spotCount && j->building->floorCount > 1) spotFloor(j);
     j->injuries = 0;
     for (unsigned i = 0; i < j->plan.burglars; ++i)
         if (j->crew.actors[i].ended == 31)

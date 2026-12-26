@@ -24,6 +24,10 @@ int floorBegin(unsigned long buildingId);
 // this call or pass NULL for a draw without dropped loot.
 void floorBags(const JobBag *bags);
 
+// Use the simulation's displayed points for the next floorDraw only.
+// The atlas and partial-knowledge surveys never receive a live job.
+void floorSpots(const Job *job);
+
 // Parallel arrays of absolute sprite top-left positions; burglars first,
 // guards last. Use 0xffff for actors on another floor. The selected slot
 // must be on this floor. states is NULL (original layout) or objectCount

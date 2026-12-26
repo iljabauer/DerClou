@@ -44,6 +44,7 @@ void plannerDraw(const Job *job, unsigned short selected)
         y[i] = actor->area == area ? actor->y : 0xffff;
     }
     floorBags(job->bags);
+    floorSpots(job);
     floorDraw(area, x, y, count, selected, job->plan.burglars, jobFloorStates(job, floor));
 }
 

@@ -170,13 +170,6 @@ including their contribution to the connection count. Lines use an
 eight-pixel grid. Guard and burglar pins keep their position within each
 tile. See the [map comparisons](tests/desktop/README.md#interior-maps).
 
-**Six-button update (D-3):** Live work now rolls for danger and duration.
-The recorded time is a minimum, so a discount alone cannot shorten a
-matching plan. Injuries and fights change health and fatigue during the
-job. The campaign keeps each person's learned abilities; health and
-panic reset between jobs. See the [controlled SDL traces](tests/desktop/d3.md)
-and [V5 passwords](PASSWORDS.md).
-
 **Three-button baseline:**
 
 - **Beobachten** follows the original schedules. SDL's timed bubbles become
@@ -222,6 +215,22 @@ other floors in both versions.
 | Flight and failure | Start pauses for confirmation; A commits emergency flight. Low mood can force flight, and police can catch the crew. Once resolved, those outcomes can end a career. The kiosk has extra retry protection. |
 
 ### Simulation differences that can affect the result
+
+**Six-button update (D-3):** Live work now rolls for danger and duration.
+The recorded time is a minimum, so a discount alone cannot shorten a
+matching plan. Injuries and fights change health and fatigue during the
+job. The campaign keeps each person's learned abilities; health and
+panic reset between jobs. See the [controlled SDL traces](tests/desktop/d3.md)
+and [V5 passwords](PASSWORDS.md).
+
+**Six-button update (D-4):** The planner shows the contact area for
+each moving light. Red and gold squares can leave photo evidence.
+Dashed white squares mark lights with no contact area in Profi. The
+game samples each burglar once a second before movement, including
+anyone who finished a track. Power switches stop the connected lights;
+masks reduce the photo evidence. See [the two dark-floor tests](tests/desktop/README.md#moving-spotlights).
+
+**Three-button baseline:**
 
 - **Randomness.** SDL draws from the running game's random sequence. The
   cartridge seeds missions from day, minute and building, with separate

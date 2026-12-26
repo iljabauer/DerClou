@@ -905,6 +905,19 @@ static void draw(const Planner *p, int fast)
             hudHint(1, 6, "B", editor.actors[p->slot].size ? "R" UE "ckg" AE "ngig" : "Ende");
             hudHint(14, 6, "C", "Befehle");
             hudHint(25, 6, "S", "Vorschau");
+            // Row 7 belongs to targetLine while a target is selected.
+            if (p->mode == READY && !p->suggested.type)
+            {
+                for (unsigned i = 0; i < j->building->spotCount; ++i)
+                {
+                    const BuildingSpot *s = buildingSpot(j->building, i);
+                    if (s->floor >= j->building->floorCount ||
+                        buildingFloor(j->building, s->floor)->id != a->area || !jobSpot(j, i)) continue;
+                    label(1, 7, s->contact && j->start->darkness ?
+                          "Rotes Licht: Fotogefahr" : "Weisses Licht: kein Foto", PAPER);
+                    break;
+                }
+            }
         }
     }
     if (p->menu)

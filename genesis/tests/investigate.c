@@ -7,7 +7,7 @@
 
 #define INVESTIGATE_HOST
 enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
-#define SPRITE_SIZE(w,h) ((w)*(h))
+#define SPRITE_SIZE(w,h) ((((w)-1)<<2)|((h)-1))
 #define TILE_ATTR_FULL(p,a,b,c,i) ((p) << 13 | (i))
 #define VDP_setEnable(v) (enabled = (v))
 #define VDP_setVerticalScroll(...) ((void)0)
@@ -18,7 +18,7 @@ enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
 #define VDP_updateSprites(n,m) uploadSprites(n)
 #define PAL_setPalette(p,d,m) assert(sizeof(d) == 32)
 #define PAL_setColors(p,d,n,m) do { assert(sizeof(d) == (n)*2); memcpy(palette+(p), d, (n)*2); } while (0)
-#define VDP_loadTileData(d,t,n,m) assert((d) != NULL && (t) + (n) <= 1440)
+#define VDP_loadTileData(d,t,n,m) loadTiles((const uint16_t *)(d),t,n)
 #define VDP_setTileMapDataRect(p,d,x,y,w,h,wm,m) checkMap(p,d,w,h)
 #define audioPlay(...) ((void)0)
 #define audioClick(...) ((void)0)
@@ -27,7 +27,10 @@ enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
 static int enabled, frames;
 static uint16_t palette[64];
 static unsigned maps[2], spriteBytes;
-static struct Sprite { int x, y, tile, link; } cache[64], sat[64];
+static struct Sprite { int x, y, tile, link, w, h; } cache[64], sat[64];
+static const uint16_t *bank;
+static int maxSprites, maxLine, maxPixels;
+static void loadTiles(const uint16_t *data, int first, int count);
 static char panel[8][41];
 enum { END_INPUT = 2048 }; // 256 is Z on the six-button pad.
 static const unsigned *script;
@@ -35,6 +38,17 @@ static void uploadSprites(unsigned count);
 static void checkMap(int plane, const uint16_t *map, int w, int h);
 static void VDP_setSpriteFull(int i, int x, int y, int size, int tile, int link);
 #include "../src/investigate.c"
+
+static void loadTiles(const uint16_t *data, int first, int count)
+{
+    assert(data && first >= ART && first + count <= FONT);
+    if (first == TRACES)
+    {
+        bank = data;
+        if (bank == lightTiles || bank == dangerTiles) assert(count == 35);
+        else assert(bank == (const uint16_t *)traces && count == 48);
+    }
+}
 
 static void checkMap(int plane, const uint16_t *map, int w, int h)
 {
@@ -52,10 +66,12 @@ static void checkMap(int plane, const uint16_t *map, int w, int h)
 
 static void VDP_setSpriteFull(int i, int x, int y, int size, int tile, int link)
 {
-    assert(i < 64 && link == i + 1 && x >= -8 && x < 320 && y >= -8 && y < 160);
-    assert((tile & 2047) >= CURSOR && (tile & 2047) + size <= FONT);
-    assert((tile >> 13) == GOLD);
-    cache[i] = (struct Sprite){x, y, tile & 2047, link};
+    int w = (size >> 2) + 1, h = (size & 3) + 1;
+    assert(i < 64 && link == i + 1 && x > -8*w && x < 320 && y > -8*h && y < 160);
+    assert(w <= 4 && h <= 4 && (tile >> 13) == GOLD);
+    tile &= 2047;
+    assert(tile >= CURSOR && tile + w*h <= (tile < TRACES ? TRACES : TRACES + 35));
+    cache[i] = (struct Sprite){x, y, tile, link, w, h};
 }
 
 static void uploadSprites(unsigned count)
@@ -64,12 +80,28 @@ static void uploadSprites(unsigned count)
     spriteBytes += count * 8;
     memcpy(sat, cache, count * sizeof(*sat));
     unsigned n = 0;
+    int lines[224] = {0}, pixels[224] = {0};
     int link = 0;
     do
     {
         assert(link >= 0 && link < 64 && ++n <= 64);
+        if (plan.view.job && plan.count)
+        {
+            const struct Sprite *a = &sat[link];
+            for (int r = a->y; r < a->y + 8*a->h; ++r)
+                if (r >= 0)
+                {
+                    // H40 counts the entire sprite, even behind the HUD.
+                    ++lines[r];
+                    pixels[r] += 8*a->w;
+                    assert(lines[r] <= 20 && pixels[r] <= 320);
+                    if (lines[r] > maxLine) maxLine = lines[r];
+                    if (pixels[r] > maxPixels) maxPixels = pixels[r];
+                }
+        }
         link = sat[link].link;
     } while (link);
+    if ((int)n > maxSprites && plan.view.job) maxSprites = n;
 }
 
 void panelInit(unsigned short tile, unsigned short height) { assert(tile == FONT && height == 8); }
@@ -643,6 +675,168 @@ static void droppedBags(void)
     puts("Planning: bag drops, recovery, cached walking and floor changes passed");
 }
 
+// Any combination of frozen or advancing paths, even at unrelated phases.
+// Ignore vertical clipping; test every possible horizontal tile origin.
+static int worstPieces, worstLine, worstExtra;
+static void beamBudget(const BuildingDef *b, unsigned level)
+{
+    int pieces = 0;
+    for (unsigned i = 0; i < b->spotCount; ++i)
+    {
+        const BuildingSpot *s = buildingSpot(b, i);
+        if (s->floor == level && s->count) pieces += s->size == 48 ? 4 : 1;
+    }
+    if (pieces > worstPieces) worstPieces = pieces;
+    assert(1 + FLOOR_ACTORS + pieces + JOB_BAGS <= MAX_MARKS && MAX_MARKS <= 80);
+    for (int left = -320; left <= 640; left += 8)
+        for (int y = 0; y < 256 + 48; ++y)
+        {
+            int n = 0, extra = 0;
+            for (unsigned i = 0; i < b->spotCount; ++i)
+            {
+                const BuildingSpot *s = buildingSpot(b, i);
+                if (s->floor != level) continue;
+                for (unsigned j = 0; j < s->count; ++j)
+                {
+                    const BuildingPoint *p = buildingPoint(s, j);
+                    int x = p->x + 10, top = p->y + 10, width = s->size - 8;
+                    if (x + width <= left || x >= left + 320 || y < top || y >= top + width) continue;
+                    int cols = width > 32 ? 2 : 1;
+                    n += cols;
+                    extra += width - 8*cols;
+                    break;
+                }
+            }
+            if (n > worstLine) worstLine = n;
+            if (extra > worstExtra) worstExtra = extra;
+            assert(n + FLOOR_ACTORS + 1 <= 20 && 20*8 + 8 + extra <= 320);
+        }
+}
+
+// Reconstruct the visible pixels from the uploaded SAT and the actual
+// column-major tile bank. Ignore occlusion by the cursor and actor pins.
+static int beamPixels(const BuildingPoint *p, const BuildingSpot *s)
+{
+    int seen = 0, side = s->size - 9;
+    int left = p->x + 10 - 8*plan.view.left, top = p->y + 10 - 8*plan.view.top;
+    uint8_t image[40][40] = {{0}};
+    for (int k = sat[0].link; k; k = sat[k].link)
+    {
+        const struct Sprite *a = &sat[k];
+        if (a->tile < TRACES) continue;
+        for (int y = 0; y < a->h*8; ++y)
+            for (int x = 0; x < a->w*8; ++x)
+            {
+                int tile = a->tile - TRACES + x/8*a->h + y/8;
+                uint16_t word = bank[16*tile + 2*(y%8) + (x%8)/4];
+                int c = (word >> (12 - 4*(x%4))) & 15;
+                if (!c) continue;
+                int u = x + a->x - left, v = y + a->y - top;
+                assert(u >= 0 && u < side && v >= 0 && v < side && !image[v][u]);
+                image[v][u] = c;
+            }
+    }
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x)
+        {
+            if ((unsigned)(left+x) >= 320 || (unsigned)(top+y) >= 160) continue;
+            int c = image[y][x];
+            if (c) ++seen;
+            int edge = !x || !y || x == side-1 || y == side-1;
+            if (s->contact) assert(edge ? c == 7 : (!c || c == 6));
+            else assert(edge ? c == ((x+y)%4 == 3 ? 0 : 4) : (!c || c == 4));
+        }
+    return seen;
+}
+
+static void beamFrame(Job *j, unsigned level, int x, int y)
+{
+    const BuildingFloor *f = buildingFloor(j->building, level);
+    uint16_t xs[8], ys[8];
+    for (unsigned i = 0; i < 8; ++i)
+    {
+        xs[i] = bound(x, 632);
+        ys[i] = bound(y, 248);
+        j->bags[i] = (JobBag){f->id, xs[i], bound(y-5, 243), 9600+i, 0};
+    }
+    maps[BG_A] = maps[BG_B] = spriteBytes = 0;
+    floorBags(j->bags);
+    floorSpots(j);
+    assert(floorDraw(f->id, xs, ys, 8, 0, 4, NULL));
+    assert(maps[BG_A] <= 1 && maps[BG_B] <= 1 && spriteBytes <= 512);
+}
+
+static void spotlights(void)
+{
+    unsigned buildings = 0, paths = 0, points = 0, empty = 0, orphan = 0, visible = 0, dangerous = 0;
+    for (unsigned b = 0; b < buildingCount(); ++b)
+    {
+        const BuildingDef *def = buildingAt(b);
+        if (!def->spotCount) continue;
+        ++buildings;
+        Job j = {.building = def};
+        assert(floorBegin(def->id));
+        for (unsigned f = 0; f < def->floorCount; ++f)
+        {
+            beamBudget(def, f);
+            // Dense simultaneous phases, camera seams, actors and bags stacked.
+            for (unsigned step = 0; step < 16; ++step)
+            {
+                for (unsigned i = 0; i < def->spotCount; ++i)
+                {
+                    const BuildingSpot *s = buildingSpot(def, i);
+                    j.spotPhase[i] = s->count ? step % s->count : 0;
+                }
+                for (int x = 0; x < 640; x += 32)
+                    for (int y = 0; y < 256; y += 16) beamFrame(&j, f, x, y);
+            }
+        }
+        memset(j.spotPhase, 128, sizeof(j.spotPhase));
+        for (unsigned i = 0; i < def->spotCount; ++i)
+        {
+            const BuildingSpot *s = buildingSpot(def, i);
+            ++paths;
+            points += s->count;
+            if (!s->count || s->floor == 255)
+            {
+                if (!s->count) ++empty;
+                else ++orphan;
+                j.spotPhase[i] = 0;
+                for (unsigned f = 0; f < def->floorCount; ++f)
+                {
+                    beamFrame(&j, f, 300, 128);
+                    assert(!plan.lit[i]);
+                }
+                j.spotPhase[i] = 128;
+                continue;
+            }
+            dangerous += s->contact;
+            assert(bank == (s->contact ? dangerTiles : lightTiles));
+            for (unsigned k = 0; k < s->count; ++k)
+            {
+                const BuildingPoint *p = buildingPoint(s, k);
+                j.spotPhase[i] = k;
+                beamFrame(&j, s->floor, p->x, p->y);
+                assert(beamPixels(p, s) > 0);
+                ++visible;
+                beamFrame(&j, s->floor, p->x, p->y);
+                assert(!spriteBytes && !maps[BG_A] && !maps[BG_B]);
+                j.spotPhase[i] |= 128;
+                beamFrame(&j, s->floor, p->x, p->y);
+                assert(spriteBytes && !maps[BG_A] && !maps[BG_B]);
+                for (int id = sat[0].link; id; id = sat[id].link) assert(sat[id].tile < TRACES);
+            }
+        }
+        floorEnd();
+    }
+    assert(buildings == 12 && paths == 115 && points == 220 && orphan == 5 && empty == 1);
+    assert(visible == 212 && dangerous == 31);
+    printf("Beams: %u buildings, %u paths (%u orphan, %u empty), %u/%u points visible, %u dangerous paths\n",
+           buildings, paths, orphan, empty, visible, points, dangerous);
+    printf("Beams: <=%d pieces/floor, %d/line, +%d px; stressed SAT %d, line %d sprites / %d px; VRAM %d/1536 tiles\n",
+           worstPieces, worstLine, worstExtra, maxSprites, maxLine, maxPixels, FONT + HUD_TILES + FONT_LEN);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--trace")) { mapData(1); return 0; }
@@ -654,6 +848,7 @@ int main(int argc, char **argv)
     mapData(0);
     planning();
     droppedBags();
+    spotlights();
     run(509999, (unsigned[]){END_INPUT});
     assert(!frames);
     run(0, (unsigned[]){PAD_START, PAD_START, 0, PAD_START, 0, PAD_RIGHT, PAD_B, END_INPUT});

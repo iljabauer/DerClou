@@ -114,8 +114,36 @@ def atlas():
                 surveyPalette=[b << 9 | g << 5 | r << 1 for r, g, b in palette])
 
 
+def beams(danger):
+    """Column-major SAT pieces, with the final row/column left transparent."""
+    words = []
+    for side in (7, 23, 39):
+        def pixel(x, y):
+            if x >= side or y >= side:
+                return 0
+            edge = min(x, y, side - 1 - x, side - 1 - y)
+            if not edge:
+                if danger:
+                    return 7  # continuous red perimeter
+                return 4 if (x + y) % 4 < 3 else 0
+            if danger and edge == 1:
+                return 6
+            return (6 if danger else 4) if (x + 2*y) % (4 if danger else 8) == 0 else 0
+
+        # A 39px square needs four sprites: 3x3, 2x3, 3x2, 2x2.
+        for top in range(0, side, 24):
+            for left in range(0, side, 24):
+                for col in range(left, min(left + 24, side), 8):
+                    for row in range(top, min(top + 24, side), 8):
+                        for y in range(row, row + 8):
+                            for x in (col, col + 4):
+                                words.append(sum(pixel(x+i, y) << (12-4*i) for i in range(4)))
+    return words
+
+
 def generate(folder):
     arrays = atlas()
+    arrays.update(dangerTiles=beams(True), lightTiles=beams(False))
     names = sections('TCMAINOD.TXT')
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'investigate_data.h').open('w', encoding='ascii', newline='\n') as out:
