@@ -7,6 +7,7 @@
 #include "opening_events.h"
 #include "planner.h"
 #include "police_ui.h"
+#include "random_game.h"
 #include "replay_effects.h"
 #include "password.h"
 #include "starford_run.h"
@@ -82,7 +83,8 @@ static void notice(const char *text)
 static void journey(u16 location)
 {
     u16 stop = chaptersNext(&campaign, location);
-    if (stop != LONDON_NONE && stop != LONDON_ROOM && campaign.phase == CAMPAIGN_LONDON)
+    if (stop != LONDON_NONE && (campaign.phase == CAMPAIGN_FLIGHT ||
+        (stop != LONDON_ROOM && campaign.phase == CAMPAIGN_LONDON)))
         walkLondon(&campaign, stop);
 }
 
@@ -207,7 +209,7 @@ static void careerResume(void)
     static const char *const finale[] = {"Einbruch planen", "Objekt besichtigen", "Team und Fluchtwagen",
                                         "Information", "Passwort anzeigen"};
     static const char *const tower[] = {"Einbruch planen", "Tower beobachten", "Team und Fluchtwagen",
-                                        "Information", "Passwort anzeigen"};
+                                        "Zeit verbringen", "Information", "Passwort anzeigen"};
     static const char *const onward[] = {"Reise fortsetzen", "Passwort anzeigen"};
     u16 row = 0;
     while (!campaign.ending)
@@ -215,7 +217,7 @@ static void careerResume(void)
         const CampaignCrew *forced = campaignForced(&campaign);
         int interrupted = !forced && (campaign.phase != CAMPAIGN_LONDON || campaignPending(&campaign));
         int atTower = forced && forced->building == CAMPAIGN_TOWER;
-        u16 count = interrupted ? 2 : forced ? 5 : 4;
+        u16 count = interrupted ? 2 : atTower ? 6 : forced ? 5 : 4;
         if (row >= count) row = 0;
         travelScene(forced ? (forced->mandatoryPlan ? 66 : 63) : LONDON_ROOM);
         panelClear();
@@ -244,6 +246,9 @@ static void careerResume(void)
         }
         else if (key & (PAD_A | PAD_START))
         {
+            // tcDoneSouthhampton rolls once per original action. Observation
+            // and the time submenu roll internally; Team is a port preview.
+            if (atTower && (!row || row == count-2)) gameDraw(&campaign.rng, 120);
             if (!interrupted && row == count-2)
             {
                 // Only StdHandle(INFO) charges time. The two finale scenes
@@ -256,8 +261,10 @@ static void careerResume(void)
                 if (!row) runMission(forced);
                 else if (row == 1 && atTower) chaptersObserveTower(&campaign);
                 else if (row == 1) investigate(CAMPAIGN_STARFORD);
+                else if (atTower && row == 3) chaptersSouthAction(&campaign);
                 else showCrew(forced);
             }
+            else if (campaign.phase == CAMPAIGN_FLIGHT) walkLondon(&campaign, LONDON_ROOM);
             else if (interrupted) journey(LONDON_ROOM);
             else if (!row)
             {

@@ -25,6 +25,16 @@ ROUTES = {
     'sold': SELL + 'B' + HOME,
     'trade': SELL + 'AD3ADAADA' + HOME,  # buy the 1936 Fiat
 }
+# Newest first, as in the V7 password. These are person IDs; convert to
+# offsets only when comparing Campaign.met. The trade revisits Marc.
+ORDER = {
+    'early': (9825, 9805, 9844),
+    'refuse': (9825, 9845, 9805, 9844),
+    'shop': (9825, 9824, 9821, 9805, 9844, 9814),
+    'paid': (9825, 9824, 9805, 9817, 9822, 9821, 9844),
+    'sold': (9825, 9821, 9805, 9844, 9814),
+    'trade': (9825, 9821, 9805, 9844, 9814),
+}
 
 
 def compare(name, game, rows, scene_ids):
@@ -37,6 +47,7 @@ def compare(name, game, rows, scene_ids):
     data = gx.arrival(game, int(request[3]), int(request[18], 16),
                       day=int(request[2]), money=int(request[4]))
     gx.check(data[1082:1195] == bytes(113), f'{name}: learned skills before the first job')
+    gx.contact_order(data, tuple(person - 9801 for person in ORDER[name]))
     visits = struct.unpack_from('>131H', data)
     history = [f'{scene}:{n}' for scene, n in zip(scene_ids, visits) if n]
     gx.check(history == fields['history'], f'{name}: scene history {history}')
@@ -95,6 +106,8 @@ def check_mission(game, car, driver):
         gx.check(struct.unpack_from('>I', m, 44 + 20*slot)[0] == person and
                  m[204 + 30*slot + 15] == data[280 + 4*(person-9801)], 'track or sympathy')
         base, current = people + 30*(person-9801), 204 + 30*slot
+        gx.check(m[current+19] == data[1195+person-9801] == rom[base+19],
+                 f'{person}: initial police recognition')
         gx.check(m[current+22:current+29] == rom[base+22:base+29] and
                  m[current+8] == rom[base+8] and m[current+18] == rom[base+18],
                  f'{person}: initial skills, health or panic')
@@ -148,6 +161,7 @@ def run(hz):
             taps(game, keys)
             before = compare(name, game, rows, scene_ids)
             code = gx.password(game)
+            gx.check(gx.ALPHABET.index(code[0]) >> 1 == 7, f'{name}: missing V7 introductions')
             taps(game, 'B')
             gx.check(game.screen() == title, f'{name}: title')
         with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):

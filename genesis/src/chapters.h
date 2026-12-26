@@ -18,8 +18,8 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location);
 
 // Call at a London stop (before its menu) or with campaignFinish's return
 // location. Normal travel time belongs to the caller. Pending milestones
-// resume at their scripted locations. The ninth job runs through
-// Southampton to the Tower or the family ending. Check ending and phase.
+// resume at their scripted locations. After job nine, hand the returned
+// room to walkLondon for GO/WAIT travel until Southampton or retirement.
 // After campaignFinal commits the Tower, call once at 66 for Ken's briefing.
 // Returns the normal stop actually reached, or LONDON_NONE if interrupted,
 // cancelled or blocked. Continue at the returned London stop without
@@ -28,6 +28,8 @@ unsigned short chaptersNext(Campaign *c, unsigned short location);
 
 // Southampton → Tower observation log → Southampton, including both journeys.
 void chaptersObserveTower(Campaign *c);
+// Both Southampton menus: new event bits, zero for Information or -1 on B.
+int chaptersSouthAction(Campaign *c);
 
 // Prison and deadlock only. Successful Starford runs use playEnding in
 // the caller. Family and Dart appear in chaptersNext.

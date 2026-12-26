@@ -50,6 +50,7 @@ static unsigned choices(const Campaign *c, unsigned here, uint8_t *items)
     const LondonLocation *loc = londonLocation(here);
     if (loc->actions & LONDON_GO)
         for (unsigned i = 0; i < loc->exitCount; ++i) items[n++] = londonExit(here, i);
+    if (c->phase == CAMPAIGN_FLIGHT) return n;
     if (agencyCanVisit(here)) items[n++] = TRADE;
     if (here == LONDON_GARAGE) items[n++] = SERVICE;
     if (interior(here)) items[n++] = INSPECT;
@@ -88,13 +89,15 @@ static int openDoor(const Campaign *c, unsigned here, unsigned to)
     // Sabien's flat has no regular visit duration (-1). Its story scene
     // must take over, and only while a visit or reunion is still possible.
     if (to == SABIEN && !narrativeEligible(&c->history, 32243712UL, SABIEN) &&
-        !narrativeEligible(&c->history, 38273024UL, SABIEN)) return 0;
+        !narrativeEligible(&c->history, 38273024UL, SABIEN) &&
+        !narrativeEligible(&c->history, 40632320UL, SABIEN)) return 0;
     return londonCanGo(here, to, c->minute);
 }
 
-static int canReadInfo(unsigned here, unsigned count)
+static int canReadInfo(const Campaign *c, unsigned here, unsigned count)
 {
-    return here != LONDON_TAXI && count <= PAGE && (londonLocation(here)->actions & LONDON_INFO);
+    return here != LONDON_TAXI && count <= PAGE &&
+           (campaignActions(c, londonLocation(here)->actions) & LONDON_INFO);
 }
 
 static unsigned prompt(const char *hint, unsigned mask)
@@ -220,10 +223,11 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
     }
     if (hours) return waitKey(hours, notices);
     const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr" : "A W" AE "hlen";
-    if (here == LONDON_ROOM) keys = "A OK  C 1h/mehr  <> Info  B Hotel";
+    if (here == LONDON_ROOM) keys = c->phase == CAMPAIGN_FLIGHT ?
+        "A Gehen  C 1h/mehr  B Reise sichern" : "A OK  C 1h/mehr  <> Info  B Hotel";
     else if (here == LONDON_TAXI)
         keys = count > PAGE ? "A Fahren  <> Seite  B Doch nicht" : "A Fahren  B Doch nicht";
-    else if (canReadInfo(here, count))
+    else if (canReadInfo(c, here, count))
         keys = loc->actions & LONDON_WAIT ? "A OK  C 1h/mehr  <> Info" : "A OK  <> Info";
     return prompt(keys, ~0u);
 }
@@ -232,7 +236,7 @@ void walkLondon(Campaign *c, unsigned short here)
 {
     unsigned pickup = LONDON_NONE, taxiCursor = 0;
     uint8_t items[sizeof taxiOrder + 1];
-    while (c && here < LONDON_COUNT && !c->ending && c->phase == CAMPAIGN_LONDON && !campaignPending(c))
+    while (c && here < LONDON_COUNT && !c->ending && c->phase <= CAMPAIGN_FLIGHT && !campaignPending(c))
     {
         const LondonLocation *loc = londonLocation(here);
         unsigned count = choices(c, here, items);
@@ -246,11 +250,12 @@ void walkLondon(Campaign *c, unsigned short here)
                        !agencyCanVisit(here) && !interior(here);
         unsigned actions = here == LONDON_TAXI || interior(here) ? 0 : loc->actions & LONDON_LOOK;
         if (standard) actions |= loc->actions & (LONDON_TALK | LONDON_PHONE);
+        actions = campaignActions(c, actions);
         residentsShop(c, here, 1);
         for (;;)
         {
             // StdDone refreshes the hosts only outside tcWait.
-            if (!wait.hours && residentsMenu(c, here) && standard) actions |= LONDON_TALK;
+            if (!wait.hours && residentsMenu(c, here) && standard) actions |= campaignActions(c, LONDON_TALK);
             travelScene(here);
             unsigned key = menu(c, here, items, count, cursor, wait.hours, notices, actions);
             if (key & PAD_B)
@@ -263,7 +268,7 @@ void walkLondon(Campaign *c, unsigned short here)
             }
             if (key & PAD_UP) cursor = cursor ? cursor - 1 : count - 1;
             else if (key & PAD_DOWN) cursor = (cursor + 1) % count;
-            else if ((key & (PAD_LEFT | PAD_RIGHT)) && canReadInfo(here, count))
+            else if ((key & (PAD_LEFT | PAD_RIGHT)) && canReadInfo(c, here, count))
             {
                 campaignAdvance(c, 1);
                 information(c);

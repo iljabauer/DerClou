@@ -468,7 +468,7 @@ Continue with [hardware step 16](../../HARDWARE.md). GX checks the German
 text on screen, keeps the bones if Talk is cancelled and verifies that a
 greeting suffices for the sale. **Polen → Bierut** reveals the price but
 adds no acceptance flag. At 21:55 Matt gets £920 of £2,000. The test
-restores the 169-character and 180-character V6 passwords before and after
+restores the 172-character and 185-character V7 passwords before and after
 the sale. It checks Matt's locks, safes, electronics and lookout skills
 (50, 30, 40, 60), Lucas's driving and combat (176, 101), and the visit
 and milestone history. Returning at 22:08 leaves the balance at £1,030.
@@ -613,14 +613,18 @@ To compare a fresh cartridge, first obtain a matching patched ROM, `symbol.txt`
 and Genesis Plus GX libretro core as for [longplay.py](../longplay.py). Then run:
 
 ```sh
-python3 -B genesis/tests/desktop/capture.py --hz 60
+python3 -B genesis/tests/desktop/capture.py --hz 60 --cold-restore
 python3 -B genesis/tests/desktop/compare.py --gx build/genesis/desktop/gx-60.json
 ```
 
 Use `50` in both commands for PAL. For the other ending, add `--sabien`
 to `capture.py` and use `sabien-gx-60.json` or `sabien-gx-50.json` for
 the comparison. `capture.py` also accepts `--core`, `--rom`
-and `--symbols`. It runs longplay unchanged with a console subclass that reads
+and `--symbols`. With `--cold-restore`, the script re-enters every distinct
+password displayed during the campaign on a fresh GX boot. It compares all
+1,337 campaign bytes and the regenerated code. `validate.py` compares the
+codes and campaign digests across rates. Omit the option for a faster capture.
+The test runs longplay unchanged with a console subclass that reads
 RAM after frame batches. Its offsets depend on the 68000 layouts in `crew.h`,
 `job.h`, `police.h` and `campaign.h`. It records the player tracks, starting
 and final positions including guards, burglar walk/wait/work ticks, escape
@@ -678,6 +682,34 @@ times, report, loot, job completion and restored campaign. It compares all
 precision. Matt's lines wrap in the planner HUD. A fresh A, B or Start
 continues to settlement; held fast-forward cannot skip the message.
 
+## Late travel and story branches (E1)
+
+Run `python3 -B genesis/tests/desktop/e1.py` to reproduce [the trace](e1.tsv).
+The [probe](e1.c) loads German Profi data in the original SDL executable
+with dummy video and audio. Four runs start `PlayStory` at a seeded ninth
+result. They cover solo travel without the suitcase, leaving Sabien with
+the suitcase, retiring with her, and failing Starford. The fifth run calls
+individual handlers for the two dossiers, birthday, raid, Dart, sailor
+and deadlock. Its locations are synthetic. Input, random draws, waits and
+the two final `plPlayer` results are controlled. Speech and `Present` calls
+are logged in place of interactive rendering. `done` records the event and
+return IDs divided by 262144, day, minute **before** the scene duration,
+duration and Jaguar ownership.
+
+After building the ROM, `python3 -B genesis/tests/check.py` compares the
+cartridge event stream with the recorded speech keys, portraits and story
+files. `chapters.c` checks decisions, time, charges and state. **C** skips
+marked prose up to a choice; **Start** also skips in the first job, call
+and sailor exchanges. Only **A** confirms the sailor reply. Backing out
+there repeats Gludo's approach without a second journey.
+
+For a pad and pixel check run `python3 -B genesis/tests/story_ui.py --hz 60`
+and repeat with `--hz 50`. `build/genesis/check-story --hotel` generates
+its synthetic V7 password. The test visits both dossiers and reads the names
+and greeting on screen before checking the committed guest placements.
+Use `password_dense.py --hz 60` and `--hz 50` after the host suite to
+exercise all 16 pages of a synthetic 2,177-symbol V7 password in GX.
+
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
@@ -689,19 +721,28 @@ After Tante Emma, check Matt's locks at 70 and Justin's driving at 133.
 Police seize the 1940 Fiat. Buy a £100 Ford Model T from Marc for jobs
 three and four and pay £1 for grey paint. Sell the £439 cash and £20
 household goods to Maloya, then sell the Ford for £79. Buy the £260 Fiat
-from 1936 and pay £8 to repaint it grey. Sabien's route loses this car
-after job eight. Both routes buy the Jaguar for job nine.
+from 1936 and pay £8 to repaint it grey. Both routes retain the 1936
+Fiat and buy the Jaguar for job nine.
 Matt observes each London target to full knowledge and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches Southampton on day 713538 at 16:03 after 38 A
-presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route arrives on day 713541 at 07:31. The solo route
-checks the Tower watch and restores the earlier Southampton password to
-play the quiet escape at zero knowledge. The capture samples the clock
-after confirmation, before fast playback starts.
+On the Sabien route visit the Walrus after the reunion, before job eight.
+Read five greetings: Mary, Dan, Justin, Eric and Ben. The car's raw
+suspicion after job eight is 255 with Sabien and 210 solo.
+
+After job nine interrupt and resume in the room at 09:19, wait one hour
+and travel to Cars & Vans. Enter the parking lot and check that only
+the Jaguar is lost. With Sabien, visit Lisson Grove and confirm the first
+answer. In Southampton open Information, save, return to title, restore
+and resume. Cycle through walking, sleeping and fishing until Briggs arrives.
+The solo route takes 2,260 minutes and the Sabien route takes 2,361.
+On the solo route check the Tower watch and restore the earlier password.
+With Sabien, sleep once more (269 minutes) to avoid a later radio alarm.
+The zero-knowledge Tower plans start on day 713539 at 14:18 solo and day
+713538 at 16:03 with Sabien. The capture samples the clock after
+confirmation, before fast playback starts.
 
 Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. With
-the D-7 ROM `a8b92f20…`, GX gave identical job and police records at
+the E1 ROM `9a0e0751…`, GX gave identical job and police records at
 50 and 60 Hz for each route. All 24 desktop object checks per route were in reach and
 matched the recorded timings. All nine scenes returned `2`, `0x80` (standard
 escape), zero alarm time and zero calls. Start/end positions, burglar time
@@ -727,8 +768,10 @@ and the Mafia briefing including `KEN_PLAN`.
 
 **Difference:** at tick 1718, `CheckSurrounding` issued a false
 `PLAYER_WATCHDOG` warning for Matt. `Search.WarningCount` reached 1 and
-`Search.DeriTime` reached 63. The cartridge uses a separate random stream
-and does not warn on this particular plan. No alarm or delay resulted.
+`Search.DeriTime` reached 63. The historical GX capture above had no
+warning. The synthetic Southampton start in `tower.c` rolls once for Plan
+and now gets two warnings at 136 and 387 (27 seconds of deviation).
+Neither sequence causes an alarm or delays escape.
 
 On glibc, run `python3 -B genesis/tests/desktop/lookout_trace.py` with the
 same development libraries and absolute paths in any compiler flags. It
@@ -741,12 +784,14 @@ lookout draw into the same plan in `check-tower` at 50 and 60 Hz. Both
 reproduce the warning, deviation and final mood of 124 with these draws.
 Other C libraries can produce different draws from the same seed.
 [lookout.py](../lookout.py) uses a separate V2 checkpoint and the cartridge
-generator. Matt waits 2,250 ticks and Briggs 1,620. Each actor rolls recovery
+generator. Three Plan entries (new, resume, then new after discard) advance
+the saved RNG from `000008c2` to `d7a5d753` without advancing the clock.
+Matt waits 2,250 ticks and Briggs 1,620. Each actor rolls recovery
 and checks the surroundings before the next acts. Matt's false reports at
-620 and 2060 add 25 and 76 seconds of deviation. The guard raises the alarm
+617 and 2060 add 25 and 76 seconds of deviation. The guard raises the alarm
 at 2160 and the team flees at 2175. [fatigue.py](../fatigue.py) changes
 only Matt's exhaustion byte after the first step. The next live draw gives
-one rest tick and recovery from 241 to 219 at condition 220.
+one rest tick and recovery from 241 to 231 at condition 220.
 
 ### Simultaneous crew reports
 
@@ -811,7 +856,8 @@ full knowledge chloroform takes 75 ticks (25 seconds). The forced job skips
 ordinary skill gains. The [controlled combat cases](d3.md) use the same
 approach with zero knowledge and a separately timed 87-tick action.
 
-GX uses the post-watch gameplay sequence. Its two false reports add 105
+Selecting Plan after the watch rolls `actionTime` once (`3e3b33c7` →
+`503c0326`). GX's two false reports at ticks 179 and 2621 add 105
 seconds of deviation without delaying the plan. The SDL comparison keeps
 `srand(3)` and normal hazard, duration, fatigue and patrol rolls. Compare
 the recorded outcomes; the two generators can issue different warnings.

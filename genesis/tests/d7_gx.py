@@ -1,4 +1,4 @@
-"""D1–D7: two real commitments with and without a cold restore, six-button GX."""
+"""D1–D7 and E1: two real commitments with and without a V7 cold restore in GX."""
 from hashlib import sha256
 import struct
 import sys
@@ -23,7 +23,8 @@ def state(game, label):
     print(label, struct.unpack_from('>IH',data,720), data[886:890].hex(),
           'wallet', struct.unpack_from('>III',data,512), 'progress', list(data[861:866]),
           'Matt/Justin/Fiat', [data[i] for i in (1195,1234,1267)],
-          'locks/driver',data[1082],data[1162],flush=True)
+          'locks/driver',data[1082],data[1162],
+          'introductions',list(data[1280:1337].rstrip(b'\0')),flush=True)
     return data
 
 
@@ -58,6 +59,7 @@ def details(game, title):
 
 
 def plan_shop(game):
+    order = gx.campaign(game)[1280:1337]
     rehire(game)
     gx.arrival(game,1152,0x3d901344,day=712897,money=129)
     taps(game,'DAADAD4A')
@@ -65,19 +67,20 @@ def plan_shop(game):
     home_from_emma(game,'UA')
     taps(game,'U')
     data = state(game,'Observed, strike '+str(strike))
+    assert data[1280:1337] == order  # Justin is already known, even on legacy imports.
     assert strike == 225 and data[732:736] == bytes([255,strike,1,0])
     gx.arrival(game,1378,0x5dc0dda6,day=712898,money=129)
     taps(game, 'A6S')
     taps(game, 'CACDR3ACAR19U4AU2R10U9A2DL10D14L19', wait=12)
     taps(game, 'SSA', wait=12)
-    state(game,'Committed')
+    committed = state(game,'Committed')
+    assert committed[1280:1337] == order
     gx.arrival(game,1171,0x5f52e134,day=712917,money=129)
 
 
 def second(game, title, display):
     plan_shop(game)
-    game.frames(260, 'c')
-    game.frames(60)
+    gx.replay_emma(game)
     data = state(game, 'Tante Emma report')
     result = report(game)
     gx.arrival(game,45,0xf08d3559,day=712918,money=129)
@@ -90,7 +93,9 @@ def second(game, title, display):
     assert struct.unpack_from('>7IB',result,198) == (27,0,38,0,0,5,0,23)
     assert struct.unpack_from('>7IB',result,234) == (0,19,0,0,0,0,0,6)
     print('173 ticks, paper 5/0, four-hour search, Fiat seized',flush=True)
-    assert (data[1082], data[1162]) == (70,133)
+    gx.learned(data, (70,40,50,70), 133)
+    gx.police_memory(data, 23, 6, seized=True)
+    gx.contact_order(data, gx.MALOYA_ORDER)
     if display:
         details(game, title)
     taps(game, 'A7')
@@ -98,7 +103,8 @@ def second(game, title, display):
     assert after[862:866] == bytes([2,2,0,0])
     gx.arrival(game,64,0x0aa462a3,day=712918,money=129)
     balance(after,129,190,117,128,0)
-    return after, gx.password(game), result
+    gx.same_campaign(data[1082:], after[1082:], 'skills, police and contacts after report')
+    return after, gx.checkpoint(game, gx.EMMA, 'Tante Emma'), result
 
 
 def run(hz):
@@ -115,11 +121,17 @@ def run(hz):
         state(game, 'Kiosk pending sailor')
         gx.arrival(game, 1067, 0x4b29234a, day=712897, money=12)
         assert [room[i] for i in (1195,1234,1267)] == [26,0,255]
-        assert gx.ALPHABET.index(pending[0]) >> 1 == 6
+        assert pending == gx.PENDING and gx.ALPHABET.index(pending[0]) >> 1 == 7
+        gx.contact_order(room, gx.KIOSK_ORDER)
         taps(game,'DAAS')
         question = gx.campaign(game)
-        taps(game,'SBS')
-        gx.same_campaign(question,gx.campaign(game),'Start and replay sailor question')
+        # Ignore the animated street above the dialogue.
+        top = 144 * 320 * game.pixel_size
+        prompt = game.screen()[top:]
+        for keys in ('C', 'S', 'BS'):
+            taps(game,keys)
+            gx.same_campaign(question,gx.campaign(game),'skip or replay sailor question')
+            assert game.screen()[top:] == prompt
         taps(game,'DAA')
         assert gx.campaign(game)[877] == 2
         taps(game,'D3ADADAA')
@@ -129,7 +141,8 @@ def run(hz):
         history(sold,gx.ROM,gx.SYMBOLS,reply=True,sale=True)
         gx.arrival(game,1148,0x88a8ec34,day=712897,money=129)
         balance(sold,129,190,117,0,0)
-        code = gx.password(game)
+        gx.contact_order(sold, gx.MALOYA_ORDER)
+        code = gx.checkpoint(game, gx.REGISTER, 'Maloya')
         print('After Maloya:',code,flush=True)
         taps(game,'U')  # the London trip left the cursor on the second row
         expected, code2, first_report = second(game,title,True)
@@ -147,10 +160,14 @@ def run(hz):
         gx.same_campaign(expected,gx.campaign(game),'cold after Tante Emma')
         taps(game,'B')
         assert game.screen() == title
+    with boot() as (game,title):
         gx.enter(game,pending)
         gx.same_campaign(room,gx.campaign(game),'cold before sailor')
-        taps(game,'DAASA4')
-        assert game.screen() == title and gx.campaign(game)[877] == 1 and gx.campaign(game)[865] == 2
+        taps(game,'DAASABC')  # confirm, try to back out, skip the ending prose
+        after = gx.arrival(game,1104,0x6cb40574,day=719792,money=12)
+        assert game.screen() == title and after[877] == 1 and after[865] == 2
+        gx.contact_order(after, (21, *gx.KIOSK_ORDER))
+        gx.same_campaign(room[1082:1280], after[1082:1280], 'training and police after prison')
     print(hz, 'Hz: direct/cold identical, both sailor choices; lengths', len(pending),len(code),len(code2),
           sha256((pending+code+code2).encode()).hexdigest())
 

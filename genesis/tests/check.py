@@ -50,10 +50,13 @@ if __name__ == '__main__':
         'password', 'london', 'buildings', 'observation', 'observation_data')
     subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/desktop/b8.py',
                     '--portable', BUILD / 'check-opening_events'], cwd=ROOT, check=True)
-    run('passwords', 'password', 'campaign', 'market', 'narrative')
+    run('passwords', 'password', 'password_ui', 'unlock', 'campaign', 'market', 'narrative')
     run('information', 'information', 'password', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('agency', 'agency', 'information', 'campaign', 'market', 'narrative', 'london', 'buildings')
     run('followup', 'campaign', 'market', 'narrative', 'followup')
+    run('story', 'campaign', 'market', 'narrative', 'followup', 'password', 'london')
+    subprocess.run([sys.executable, '-B', ROOT / 'genesis/tests/desktop/e1.py',
+                    '--portable', BUILD / 'check-story'], cwd=ROOT, check=True)
     observation = ('observation_ui', 'observation', 'observation_data')
     run('observation_ui', *observation, 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative',
         'police', 'buildings', 'crew')
@@ -61,7 +64,7 @@ if __name__ == '__main__':
         'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
         'campaign', 'followup', 'police', 'buildings', 'password', 'mission', 'job',
         'patrols', 'crew', *observation)
-    run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
+    run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup', 'information',
         'police', 'buildings', 'password', *observation)
     for pal in (0, 1):
         run('garage_ui', 'garage_ui', 'garage', 'conversation', 'talk_text', 'information',
@@ -94,7 +97,7 @@ if __name__ == '__main__':
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
     run('tower', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
-    run('crown', 'planner', 'editor', 'mission', 'job', 'patrols', 'chapters', 'game', 'london', 'password', *observation,
+    run('crown', 'planner', 'editor', 'mission', 'job', 'patrols', 'chapters', 'game', 'london', 'password', 'information', *observation,
         'campaign', 'market', 'narrative', 'followup', 'police', 'buildings', 'crew')
     run('toolchoice', 'planner', 'editor', 'mission', 'job', 'patrols',
         'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')

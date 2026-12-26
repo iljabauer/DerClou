@@ -8,6 +8,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import longplay
@@ -156,8 +157,31 @@ def run(args):
                         self.before = None
                         print(f'{building}: knowledge {knowledge}, strike {strike}', flush=True)
 
-    gx.Console = Capture
-    route.run(args.core.resolve(), args.rom.resolve(), args.symbols, args.hz)
+    states = {}
+    password = gx.password
+
+    def remember(game):
+        code = password(game)
+        data = gx.campaign(game)
+        gx.same_campaign(states.setdefault(code, data), data, 'password collision')
+        return code
+
+    cold = args.cold_restore
+    core, rom = args.core.resolve(), args.rom.resolve()
+    with patch.object(gx, 'Console', Capture), patch.object(gx, 'password', remember if cold else password):
+        route.run(core, rom, args.symbols, args.hz)
+    # Reopen the core from power-on for each distinct checkpoint. The only
+    # input to the new campaign is the code typed with the six-button pad.
+    if cold:
+        gx.check(set(range(1, 10)) <= {data[862] for data in states.values()}, 'missing London checkpoint')
+        gx.check(any(data[864] == 4 for data in states.values()), 'missing Starford checkpoint')
+        for code, expected_state in states.items():
+            with longplay.console(core, rom, args.symbols, args.hz) as (game, _):
+                gx.check(gx.enter(game, code) == code, 'password changed on cold restore')
+                gx.same_campaign(expected_state, gx.campaign(game), 'cold campaign checkpoint')
+        lengths = list(map(len, states))
+        print(f'{args.hz} Hz: {len(states)} cold restores, {min(lengths)}–{max(lengths)} symbols')
+
     gx.check(list(jobs) == expected, f'incomplete capture: {list(jobs)}')
     if args.crown:
         gx.check(jobs[TOWER]['loot'] == {'9633': 850000}, 'missing Crown in GX capture')
@@ -166,6 +190,9 @@ def run(args):
     capture = dict(rom=sha256(args.rom.read_bytes()).hexdigest(), hz=args.hz, jobs=list(jobs.values()))
     if police:
         capture['police'] = police
+    if cold:
+        capture['checkpoints'] = [dict(jobs=data[862], phase=data[864], code=code,
+                                      digest=sha256(data).hexdigest()) for code, data in states.items()]
     out.write_text(json.dumps(capture, indent=2) + '\n')
     print(out)
 
@@ -175,8 +202,13 @@ if __name__ == '__main__':
     routes = parser.add_mutually_exclusive_group()
     routes.add_argument('--crown', action='store_true', help='capture crown.py instead of longplay.py')
     routes.add_argument('--sabien', action='store_true', help='capture sabien.py instead of longplay.py')
+    parser.add_argument('--cold-restore', action='store_true',
+                        help='re-enter every distinct solo or Sabien checkpoint from power-on')
     parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
     parser.add_argument('--core', type=Path, default=gx.CORE)
     parser.add_argument('--rom', type=Path, default=gx.ROM)
     parser.add_argument('--symbols', type=Path, default=gx.SYMBOLS)
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.cold_restore and args.crown:
+        parser.error('--cold-restore needs a full campaign')
+    run(args)

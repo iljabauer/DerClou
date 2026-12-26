@@ -117,7 +117,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 
 ## E. Story, pictures and sound
 
-- [ ] **E1 — Restore late travel and story branches (D37, D38).** Test
+- [x] **E1 — Restore late travel and story branches (D37, D38).** Test
   dossiers, Walrus guests, travel after job nine, Southampton Information,
   both Tower outcomes, Starford and full alternate endings. Skips must stop
   at decisions.

@@ -155,7 +155,8 @@ class Panel(gx.PanelStyle):
                       4: (158, 10), 5: (157, 9)}[len(offsets)]
         for row, offset in enumerate(offsets):
             self.line(52, top + row*pitch, page[offset:offset+28], 6)
-        self.text(46, top + len(offsets)*pitch, f'Seite {number} / 4', self.paper, 6)
+        pages = (len(code) + 139) // 140
+        self.text(46, top + len(offsets)*pitch, f'Seite {number} / {pages}', self.paper, 6)
 
 
 def type_code(game, panel, code):

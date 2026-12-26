@@ -8,7 +8,8 @@ import struct
 import cartridge as gx
 from cartridge import check
 from crown import addresses
-from kiosk_ui import both_containers, hud_font, justin_tools, open_door, police_memory, police_pages
+from kiosk_ui import (both_containers, hud_font, job_password, justin_tools, open_door,
+                      police_memory, police_pages)
 from longplay import console, taps, world_offset
 from password_ui import Panel
 
@@ -108,6 +109,7 @@ def start(game, rom, symbols, case, inspect_report=None, *, panel=None):
         plan.totals(i,*times)
     police(game,symbols,case,ticks,panel,share,cash+cigars)
     inquiry = gx.campaign(game)
+    gx.contact_order(inquiry, gx.KIOSK_ORDER)
     locks = {'register': 55, 'axe': 50, 'both': 59}[case]
     check(inquiry[1082:1086] == bytes([locks,30,40,60]) and inquiry[1162] == 121,
           f'{case}: Matt or Justin did not learn from the live job')
@@ -117,6 +119,7 @@ def start(game, rom, symbols, case, inspect_report=None, *, panel=None):
         inspect_report(game)
     taps(game,'ASS')  # close Fahndung; fast advance job-one and the phone call
     data = gx.campaign(game)
+    gx.contact_order(data, gx.KIOSK_ORDER)
     check(data[1195:1280] == inquiry[1195:1280], 'lost police memory during the call')
     history(data,rom,symbols)
     balance(data,money,0,0,cash,cigars)
@@ -130,9 +133,7 @@ def start(game, rom, symbols, case, inspect_report=None, *, panel=None):
     minute, rng = {'register': (1067,0x4b29234a), 'axe': (898,0xfba81b2d),
                    'both': (888,0x16330e8e)}[case]
     gx.arrival(game,minute,rng,day=712897,money=money)
-    code = gx.password(game)
-    check(gx.ALPHABET.index(code[0]) >> 1 == 6, 'missing skills and police memory')
-    return code, data
+    return job_password(game), data
 
 
 def resume(args, save, branch):
@@ -149,23 +150,31 @@ def resume(args, save, branch):
             return game.screen()[144*320*game.pixel_size:]
         question = panel()
         ask = gx.campaign(game)
-        taps(game,'S')
-        gx.same_campaign(ask,gx.campaign(game),'Start at sailor choice')
-        check(question == panel() and not ask[877], 'Start answered the sailor')
-        taps(game,'BS')  # B replays without another departure
+        for key in 'CS':
+            taps(game,key)
+            gx.same_campaign(ask,gx.campaign(game),f'{key} at sailor choice')
+            check(question == panel() and not ask[877], f'{key} answered the sailor')
+        taps(game,'BC')  # B replays without another departure; C stops at the decision
         gx.same_campaign(ask,gx.campaign(game),'sailor replay')
         check(question == panel(),'B changed the question')
         if branch == 'show':
-            taps(game,'A3')
-            check(game.screen() != title,'skipped monastery')
+            taps(game,'AB')  # B can dismiss Gludo's reply but cannot retract the decision
+            scene = Panel(title)
+            scene.capture(game, 'prison')
+            scene.text(80,159,'Im Laufe meines',scene.paper,6)
             taps(game,'A')
+            scene.capture(game, 'monastery')
+            scene.text(80,159,'Tja, dies war die beste',scene.paper,6)
+            taps(game,'C')
             check(game.screen()==title, 'show goods: expected title after prison and monastery')
             data = gx.campaign(game)
+            gx.contact_order(data, (21, *gx.KIOSK_ORDER))
             check(data[865]==2 and data[877]==1 and data[884]==0,'show goods ending')
             check(struct.unpack_from('>IH',data,720)==(719792,925),'show goods clock')
             print(f'{hz} Hz: sailor show -> prison, monastery, title',flush=True)
             return
         taps(game,'DAA')
+        gx.contact_order(gx.campaign(game), (21, *gx.KIOSK_ORDER))
         check(gx.campaign(game)[877]==2,'denial missing')
         if branch != 'keep':
             taps(game,'D3ADADA')  # Maloya, request quotes
@@ -174,6 +183,8 @@ def resume(args, save, branch):
             taps(game,'BUA')
         taps(game,'AAB')
         after = gx.campaign(game)
+        # Asking Maloya for a quote introduces him even if both bids are declined.
+        gx.contact_order(after, gx.MALOYA_ORDER[1:] if branch == 'keep' else gx.MALOYA_ORDER)
         check(after[1195:1280] == before[1195:1280], 'police memory changed during trade')
         history(after,rom,symbols,reply=True,sale=branch!='keep')
         cash = 0 if branch in ('sell','cash') else 280
@@ -187,7 +198,7 @@ def resume(args, save, branch):
         minute = struct.unpack_from('>H',after,724)[0]
         check(minute == (936 if branch=='keep' else 969),'trip time')
         check(after[886:890].hex() == ('cfcd5cb9' if branch=='keep' else 'ada3b21c'),'trip RNG')
-        code = gx.password(game)
+        code = job_password(game)
         taps(game,'B')
         check(game.screen()==title,'hotel did not return to title')
         print(f'{hz} Hz: {branch}, minute {minute}, gross £{gross}, net £{net}, '

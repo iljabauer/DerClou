@@ -208,6 +208,11 @@ static u16 readLine(char *text, const u16 *row, u16 x)
 
 static void controls(Strip s, s16 y, u16 hints)
 {
+    if (hints == HINT_FAST)
+    {
+        lettering(s, 0, y, "A Weiter  B Zur" UE "ck  C K" UE "rzen", INK ^ IVORY, FALSE);
+        return;
+    }
     if (hints == HINT_REPLY || hints == HINT_TAXI)
     {
         stamp(s, 0, y-2, skin_arrows, 3, 10);
@@ -286,8 +291,8 @@ void panelPortrait(u16 picture, u16 hints)
 
     // Keep the original wrapping, continuation lines and button boundaries.
     char text[39];
-    bool choice = hints != HINT_SPEAK && hints != HINT_STORY;
-    u16 first = hints == HINT_ANSWER || hints == HINT_STORY ? 1 : 2, last = 8;
+    bool choice = hints != HINT_SPEAK && hints != HINT_STORY && hints != HINT_FAST;
+    u16 first = hints == HINT_ANSWER || hints == HINT_STORY || hints == HINT_FAST ? 1 : 2, last = 8;
     while (last > first && !readLine(text, panel+40*last, 1)) --last;
     u16 count = last-first+1;
     static const u8 start[] = {0,16,16,16,16,15,12,11,9};
@@ -332,7 +337,8 @@ void panelPortrait(u16 picture, u16 hints)
         for (u16 i = 0; i < FOOT*8; ++i) s.tiles[i] = INK;
         // Only prose can reach eight lines. Its last glyphs occupy rows
         // 65..71, including the two scanlines a full cap would overwrite.
-        if (count == 8)
+        if (count == 8 && hints == HINT_FAST) controls(s, 1, hints);
+        else if (count == 8)
         {
             stamp(s, 0, 1, skin_short_confirm, 7, 7);
             lettering(s, 8, 1, "Weiter", INK ^ IVORY, FALSE);

@@ -95,8 +95,9 @@ typedef struct {
 // events, negative to abort. Stage effects until DONE if allowing cancellation.
 typedef int (*NarrativeSink)(void *context, const NarrativeEvent *event);
 int narrativePanel(void *context, const NarrativeEvent *event); // handles SAY/CHOICE only
-// Start skips speech in this exchange. Choices always wait for A.
-int narrativeBrief(const NarrativeEvent *event, uint8_t *skip);
+// C skips prose until a choice. The kiosk exchanges also accept Start
+// for skipping, so only A can confirm an answer there.
+int narrativeStory(const NarrativeEvent *event, uint8_t *skip, int skipStart);
 // Runs one story.c Done handler; returns the next scene ID, or 0 on cancel,
 // invalid response or unsupported handler. Null facts = all zero. Null sink = panel.
 uint32_t narrativePlay(uint32_t id, const NarrativeFacts *facts, NarrativeSink sink, void *context);

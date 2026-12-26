@@ -5,8 +5,10 @@ Run python3 -B genesis/tests/alternate.py --hz 60 and repeat with --hz 50.
 """
 
 import argparse
+from copy import copy
 from pathlib import Path
 import struct
+import textwrap
 
 import cartridge as gx
 import longplay
@@ -14,6 +16,7 @@ from cartridge import check
 from longplay import taps
 from password_ui import Panel
 from sabien import restore, scenes
+from convert_story import sections
 
 
 # V1 hotel passwords obtained with pad input: longplay after Baker Street,
@@ -22,16 +25,19 @@ BAKER = 'DJAKBPAE7WCXDLJCRSFALKQAJKAG53ACUMALEA98N7F2ABH'
 WALK = 'DSMCABVBVZ5S5JF6ZXHNNV8CBCUMSCABUSUAP2T4A9JUAFEYAWJB9634V3Y2SA6Z'
 STARFORD = ('DSMCAB5KVZ5S567ALDHSCEXMDEEUGEH3Z9999EJ6TC'
             'JSANWESDQENKPDWB8TEALKNBJSD93F4234ZTY2SAK3')
-# V6 from the badge route below, with Frank as driver instead of Justin.
-BADGE_PENDING = ('NJAF3934QDJJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR4AMJAAAA'
-                 'WAPA2LKQAJJZ2VN8KET6WENLPHSX6JMBD236GFEG8MQNLBM4WZTWWLE5UKXNU3'
-                 'PCB35D3DBDPXKMYGUCSWS832CADQHTJHS4HZ9BAA3GSAC6YSD4')
-BADGE_SOLD = ('NJAFGRD7E8JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCFBJU6SK'
-              'BJA4BSWU6AE5HUMERFBDCZTBV2NLJP6Y3NWFPEQ262X7LM24LFCP3E5PCB35D3DB'
-              'DPXKMXBKB7VSEAG6RCSRBWRR8CABUPAAF3PALZ')
-BADGE_RETURN = ('NJAHBLDLAFJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTPAWKQJESWAPA2L'
-                'KQACPV3FUHUSTTM2S36GFEG8MQSW4ML4J7T3TM4WZTWWLE5UYTA67T6TSTY4WX4SWS832CADQHT'
-                'JHS4HZ9BAA3GSAC6YS4L')
+# V7 from the badge route below, with Frank as driver instead of Justin.
+BADGE_PREPARED = ('QAEZK27GAJJTAAESASESJSP2AAYNUPRAADKY4P4QCQXVYV2XGZCAAD5WC3UADJGCUM'
+                  'SAKY6FBDCWTBL2SX6JMCECTL8SU5AVDZYZLKLT7KTNZGT66K7KSAAAS2MVJTAXLL2PG')
+BADGE_PENDING = ('QJAF3934QDJJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR4AMJAAAA'
+                 'WAPA2LKQAJJZ2KYREUJ8LCGFGV2L8EFST6N8DCUDRFZGFAX7LM24LFCP3E4YKNYT'
+                 'A67T6TSTY4WX5DKBJLJRN6BABZD2WD2PD59SSANVJABQMJS2MVJTAXLL2F4')
+BADGE_SOLD = ('QJAFGRD7E8JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCFBJU6SK'
+              'BJA4BSWU6ACPV3FUHUSTTM2S36GFEG8MNYLCYUHNQNL8XF6PFCTG6UPYTA67T6TST'
+              'Y4WX4SWS832CADQHTJHS4HZ9BAA3GSAC6YTBSZGTCBLWXSGA')
+BADGE_RETURN = ('QJAHBLDLAFJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTPAWKQ'
+                'JESWAPA2LKQABG36U3D3JJ2X6JN8DCUDRFZJLPFXPEQ262X7LM24LFCP3MJSQQ28J2'
+                'J5PLL7JLJRN6BABZD2WD2PD59SSANVJABQMJS2MVJTAXLL2JD')
+STARFORD_PRISON = [('STORY_1D', key) for key in ('ST_28_OLD_1', 'THE_END_PRISON', 'THE_END_MONASTERY')]
 
 
 def panel(game):
@@ -47,14 +53,41 @@ def exits(game):
     return game.screen()[-320*65*game.pixel_size:]
 
 
-def finish(game, title, pages, state, clock, label):
-    seen = set()
-    for i in range(pages):
-        body = panel(game)
-        pixels = memoryview(body).cast('H' if game.pixel_size == 2 else 'I')
-        check(body not in seen and len(set(pixels)) > 1, f'{label}: missing page {i+1}')
-        seen.add(body)
-        taps(game, 'A')
+def script(book, key):
+    # Reflow the German text from the original file, including the distinct
+    # STORY_0D ("das") and STORY_1D ("dies") monastery speeches.
+    table = str.maketrans({'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
+    return [line.translate(table) for line in sections(book)[key]]
+
+
+def check_choice(game, title, book, key, cursor=0):
+    speech = Panel(title)
+    speech.capture(game, key)
+    selected = copy(speech)
+    selected.ink = speech.wine
+    lines = [(i, line) for i, answer in enumerate(script(book, key))
+             for line in textwrap.wrap(answer.removeprefix('*'), 36)]
+    top, pitch = {2: (168, 16), 3: (160, 16), 4: (158, 12)}[len(lines)]
+    for row, (i, line) in enumerate(lines):
+        target = selected if i == cursor else speech
+        target.text(96, top + row*pitch, line, speech.gold if i == cursor else speech.paper, 6)
+
+
+def finish(game, title, cues, state, clock, label):
+    speech = Panel(title)
+    pages = 0
+    for book, key in cues:
+        lines = textwrap.wrap(' '.join(script(book, key)), 38)
+        while lines:
+            count = 7 if len(lines) > 8 else len(lines)
+            top, pitch = {5: (159, 9), 6: (156, 9), 7: (155, 8),
+                          8: (153, 8)}.get(count, (160, 11))
+            speech.capture(game, key)
+            for row, line in enumerate(lines[:count]):
+                speech.text(80, top + row*pitch, line, speech.paper, 6)
+            lines = lines[count:]
+            pages += 1
+            taps(game, 'A')
     data = gx.campaign(game)
     # Campaign.burglaries, milestone, phase, ending, then day and minute.
     actual = tuple(data[862:866]), struct.unpack_from('>IH', data, 720)
@@ -80,8 +113,9 @@ def badge_kiosk(game, title):
           'expected badge and Frank recruited but not selected')
     check((data[1195], data[1195 + 13], data[1253 + 14]) == (0, 110, 50),
           'unexpected initial Matt/Frank recognition or Fiat strike')
-    check(restore(game, title) == 'GAEZK27GAJJTAAESASESJSP2AAYNUPRAADKY4P4QCQXVYV2XGZCAAD5WC3UADJGCUM'
-          'SAVP2LCGFKCCXTBM2SYEJFCX7BFYBGHRPQWUXD4VC3QPD32V4VCK', 'badge preparation password')
+    check(data[1280:] == bytes([24, 23, 13, 4, 16, 21, 20, 43]).ljust(57, b'\0'),
+          'badge preparation introductions')
+    check(restore(game, title) == BADGE_PREPARED, 'badge preparation password')
     taps(game, 'A2DAAS')  # kiosk → driver → Frank → start with the only owned car
     game.expect(gx.START, 'organize after the Danner visit')
     check(gx.campaign(game)[frank] == 30, 'Frank was not selected as driver')
@@ -108,7 +142,7 @@ def badge_kiosk(game, title):
     after = gx.arrival(game, 1093, 0x4cf1f49e, day=712897, money=40)
     check(after[270:278] == data[270:278] and after[frank] == 7 and after[861] == 10,
           'wrong inventory, driver release or share after the kiosk')
-    check(after[1082:] == pending[1082:], 'trade changed training or police memory')
+    check(after[1082:] == pending[1082:], 'trade changed training, police memory or introductions')
     check(not any(after[524:720]), 'sold cash remained in inventory')
     scenes(game, 4, 49, 64, 65, 66)  # tools, Maloya and first-job events
 
@@ -121,6 +155,7 @@ def sell_ring(game, title):
     taps(game, 'ABUAAAB')  # accept, leave Maloya and return to the hotel
     restore(game, title)
     data = gx.arrival(game, 680, 0xd8c91ecd, day=712880, money=128)
+    check(data[1280:] == bytes([13]) + before[1280:-1], 'missing Frank after the ring sale')
     check(struct.unpack_from('>III', data, 512) == (128, 115, 115) and not any(data[524:720]),
           'expected £115 for the ring and no remaining loot')
     check(data[860] == 1 and not data[730] and data[873:885] == before[873:885],
@@ -183,6 +218,8 @@ def badge(game, title):
             check(code == BADGE_SOLD and returned == BADGE_RETURN, 'badge sale or return password')
         else:
             gx.arrival(game, 626, 0x8b83c5c0, day=712880, money=13)
+            check(after[1280:] == data[1280:] == bytes([24, 4, 16, 21, 20, 43]).ljust(57, b'\0'),
+                  'wrong introductions on the ring route')
             sell_ring(game, title)
         taps(game, 'B')
         check(game.screen() == title, 'badge route did not return to title')
@@ -195,15 +232,18 @@ def sailor(game, title):
     gx.police_memory(gx.campaign(game), 26, 0)
     taps(game, 'DAAS')
     question, before = panel(game), gx.campaign(game)
-    for keys in ('S', 'BS'):
+    check_choice(game, title, 'STORY_0D', 'SAILOR_MATT_1')
+    for keys in ('S', 'C', 'BS'):
         taps(game, keys)
         gx.same_campaign(before, gx.campaign(game), 'sailor choice or repeated departure')
         check(panel(game) == question and not before[877], 'sailor question changed')
-    taps(game, 'A3')
-    check(game.screen() != title, 'skipped monastery')
     taps(game, 'A')
+    finish(game, title, [('STORY_0D', 'SAILOR_GLUDO_2'), ('STORY_1D', 'THE_END_PRISON'),
+                         ('STORY_1D', 'THE_END_MONASTERY')],
+           (1, 1, 0, 2), (719792, 1104), 'sailor arrest')
     after = gx.arrival(game, 1104, 0x6cb40574, day=719792, money=12)
     gx.police_memory(after, 26, 0)
+    check(after[1280:] == bytes([21]) + before[1280:-1], 'Gludo introduction after the sailor choice')
     check(game.screen() == title and after[865] == 2 and after[877] == 1 and not after[884],
           'showing goods did not lead to prison, monastery and title')
     print(f'{game.hz} Hz: sailor replay and showing goods → prison, monastery and title OK', flush=True)
@@ -270,7 +310,9 @@ def dart(game, title):
     taps(game, 'DAADAU4AD3A17')  # taxi to Watling Street, Gludo burns the office
     scenes(game, 72)
     watling = exits(game)
-    taps(game, 'UA4B')  # cancel before giving a name; the walk still costs eight minutes
+    taps(game, 'UA4')
+    check_choice(game, title, 'STORY_0D', 'RAID_MATT_0')
+    taps(game, 'CB')  # skip cannot choose a name; cancelling still costs eight minutes
     data = gx.campaign(game)
     check(exits(game) == watling and struct.unpack_from('>H', data, 724)[0] == 632,
           'cancelling the raid lost Watling Street or refunded the walk')
@@ -279,12 +321,15 @@ def dart(game, title):
     taps(game, 'UA5B3A')  # confirm the first name, dismiss replies, meet Grull in prison
     scenes(game, 81)
     choice = panel(game)
+    check_choice(game, title, 'STORY_0D', 'DART_MATT_1')
     taps(game, 'D')
     check(panel(game) != choice, 'missing Dart choice')
-    taps(game, 'U')
+    check_choice(game, title, 'STORY_0D', 'DART_MATT_1', 1)
+    taps(game, 'CU')
     check(panel(game) == choice, 'could not reselect the Dimensionsbrecher')
     taps(game, 'AB')  # confirm, then dismiss Grull's reply
-    finish(game, title, 8, (5, 5, 0, 4), (712899, 674), 'Dart and monastery')
+    finish(game, title, [('STORY_0D', key) for key in ('DART_JAEGER_0', 'DART_JAEGER_1', 'THE_END_MONASTERY')],
+           (5, 5, 0, 4), (712899, 674), 'Dart and monastery')
     scenes(game, 82)
     check(gx.campaign(game)[881:883] == bytes([1, 1]), 'B undid the raid or Dart answer')
 
@@ -297,14 +342,17 @@ def family(game, title):
     inquiry = gx.campaign(game)
     check((inquiry[1195], inquiry[1195 + 39], inquiry[1253 + 9]) == (13, 1, 190),
           'wrong Matt/Justin recognition or Jaguar strike after Old Curiosity')
-    taps(game, 'A20')  # report through to ST_18_MATT_0
+    longplay.flight(game, True)
     scenes(game, 102, 103)
+    gx.arrival(game, 732, 0x2e8b2cfa, day=712922, money=4779)
+    check_choice(game, title, 'STORY_1D', 'ST_18_MATT_0')
     first = panel(game)
-    taps(game, 'D')
+    taps(game, 'DC')  # skip cannot confirm the second answer either
     check(panel(game) != first, 'missing second confession answer')
+    check_choice(game, title, 'STORY_1D', 'ST_18_MATT_0', 1)
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
-    finish(game, title, 2, (9, 9, 1, 5), (712922, 605), 'Sabien and family')
-    retired = gx.arrival(game, 605, 0xf47c529f, day=712922, money=4779)
+    finish(game, title, [('STORY_1D', 'ST_19_OLD_0')], (9, 9, 1, 5), (712922, 766), 'Sabien and family')
+    retired = gx.arrival(game, 766, 0x61c0a60b, day=712922, money=4779)
     check(retired[1195:] == inquiry[1195:] and struct.unpack_from('>I', retired, 274)[0] == 1 << 14,
           'expected Fiat alone after the explosion, with police memory retained')
     scenes(game, 104)
@@ -329,8 +377,7 @@ def prison(game, title, world):
     data = gx.campaign(game)
     check(data[865] == 2 and not data[807], 'failed Starford marked complete or escaped prison')
     scenes(game, 115)
-    # ST_28_OLD_1, THE_END_PRISON, THE_END_MONASTERY.
-    finish(game, title, 3, (9, 9, 4, 2), (719792, 977), 'Starford prison at tick 6090')
+    finish(game, title, STARFORD_PRISON, (9, 9, 4, 2), (719792, 977), 'Starford prison at tick 6090')
     gx.arrival(game, 977, 0x1cc3d2a7, day=719792, money=4779)
 
 
@@ -366,8 +413,7 @@ def flight(game, title, world):
     plan.expect(11)
     flags = struct.unpack_from('=H', game.ram, plan.clock + 8)[0]
     check(flags & 32 and gx.campaign(game)[865] == 2, 'missing emergency flight or prison')
-    taps(game, 'A3')
-    check(game.screen() == title, 'flight did not return to title')
+    finish(game, title, STARFORD_PRISON, (9, 9, 4, 2), (719792, 977), 'Starford flight at tick 11')
     gx.arrival(game, 977, 0x976eb1b8, day=719792, money=4779)
     print(f'{game.hz} Hz: partner view, live B, pause, resume and flight OK')
 

@@ -38,18 +38,27 @@ INITIAL_RNG = 0x9e3779b9
 RESULT_FRAMES = 45  # let the police calculation and result panel finish
 
 # Six-button Victoria route. Keep historical migration and street passwords separate.
-PREPARED = ('GAGTGDHESFABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAPRSGGJAPASLKQACWTBM2'
-            'SYEJN86CUCQSU5LL4L3ELKMUSUC8GEVDVVTKV2AK')
-PENDING = ('NJAFFUUJ4LFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVSXSGJAAAD6APASLKQAJJ'
-           'Z2VNGHTKW8CXSBM2SYCHSY8HXGPKCVLFYVHBHJFRP48XJWCJL4CGGLVUPFAXXKE6HSEAG6RCSRE76SJAPAZR8EK')
-REGISTER = ('NJAGELT5BWFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK29BAK8AGSJFEZ'
-            'ABM2SMQSYGMMQJ7PZFT7KVLJW4TPW32K49RLWLBMJJ4LBWUQD2CADQHTJHUQ8JEAGSMZ9WZ')
-HIRED = ('NJAE83AE4EFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK3ABAK8ALWAFEZ'
-         'ABM2S372FZJMDFXZEQY5U28W3XELPJY4N6E7RZXLFAXWEPFA4KHB6BABZD2WD3HRECADJF59S75')
-OBSERVED = ('NJAFQ6BZPGFAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAWXTCAV6AXJALKQAE'
-            'H99BL8EGRQBP53PFBX6Y3DL4JSTGXKGVNJZGWCX2VQKT6NWC3PGUK2RAJAP28FA8K53ASA4BQ96A7')
-EMMA = ('NSAJEFLJ2XDFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAWASBALCALWAF'
-        'EAEEJASZ96FAH9267M2S34HEJNMPTFG4MQJX3M3PFBX6Y3DL4JSTG3XVLBL6K6NWC3WUQD2CAENLBUJ4RBJJAF66DAZR8AK')
+PREPARED = ('QAGTGDHESFABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAPRSGGJAPASLKQABLJSX6J'
+            'MCEGRQBKBHJKPXFPFNUFEX3JKBRDCKT332W36AAAA3QWVYAUYUZ')
+PENDING = ('QJAFFUUJ4LFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVSXSGJAAAD6APASLKQA'
+           'JJZ2KYDD2W4RBL2AX6JMBD2MRD4VGWTKXC5KVSVWCZY7RLWLBEFPBDDFK3GUSL4WUQ'
+           'D2CADQHTJHUQ8JEAGSMZ9DF4UQ2CL2WV')
+REGISTER = ('QJAGELT5BWFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK29BAK8AGSJF'
+            'EZAAX6JFZJMDFXZEQY5U28W3XELPJY4N6E7RZXLFAXWEPFA4KHB6BABZD2WD3HRECA'
+            'DJF59UBXLZLK5AKMWY')
+HIRED = ('QJAE83AE4EFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK3ABAK8ALWAF'
+         'EZAAX6JN86C5WFTU45UHMP3NRLN4UFGWMPGQCQZ54XCSL4CGUSPEVS8ASA5T6LB6VZ'
+         'UBABWC793A4XMXE7SEXS95')
+OBSERVED = ('QJAFQ6BZPGFAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAWXTCAV6AXJALKQ'
+            'AEH99BFRCDHZAY76YUS48MNTXPEJJVLWVKYEMVLBL6KZE28GLBNYVKE6HSEAG6RCSR'
+            'E76SJAPAZR8JGXL7KHNBFNRH')
+EMMA = ('QSAJEFLJ2XDFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAWASBALCALW'
+        'AFEAEEJASZ96ESD96QQX6JN7DUEGFY2UVPFZEL6X6YUS48MNTXPEJJVN43XAXQE8GL'
+        'BN4KHB6BACGFA3EPHSWEAC8QBSMZ9EDLXQWVYAUYQK')
+
+# Campaign.met: newest introductions first, indexed from Matt (9801).
+KIOSK_ORDER = (23, 20, 39, 24, 4, 43)
+MALOYA_ORDER = (13, 21, *KIOSK_ORDER)
 
 # Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
@@ -400,6 +409,7 @@ def prepare_kiosk(game, *, backtrack=False):
     from longplay import taps
     taps(game, 'AU2AYD2A2DA4BADA4RAD2ADAD3A2BUADAD2A3B', wait=25)
     data = arrival(game, 863, 0xa2619c90, money=12)
+    contact_order(data, KIOSK_ORDER)
     check(data[437] == 14 and struct.unpack_from('>2I', data, 270) == (0x1000201, 1 << 14),
           'Justin, crowbar or Fiat missing before organization')
 
@@ -605,14 +615,21 @@ def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
     # taxi/residents, flags, answers, word-aligned RNG, 57 placements and
     # 27 five-byte cars (state, motor, body, tyres, color) at offset 947.
-    # V5 skills, then V6 recognition and raw car strike.
-    return ram_bytes(game, 'campaign', 947 + 27 * 5 + 113 + 58 + 27)
+    # V5 skills, V6 recognition and raw car strike, V7 order. Exclude final padding.
+    return ram_bytes(game, 'campaign', 947 + 27 * 5 + 113 + 58 + 27 + 57)
 
 
 def same_campaign(before, after, label):
     if before != after:
         changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
         raise RuntimeError(f'{label}: Campaign changed at byte offsets {changed[:20]}')
+
+
+def contact_order(data, expected):
+    actual = data[1280:1337]
+    if actual != bytes(expected).ljust(57, b'\0'):
+        found = list(actual.rstrip(b'\0'))
+        raise RuntimeError(f'expected introductions {expected}, got {found}')
 
 
 def kiosk_history(data, *, pending=False):
@@ -626,6 +643,7 @@ def kiosk_history(data, *, pending=False):
     check(data[873:885] == bytes([1, 2, 0, 0, 0 if pending else 2, 1, 0, 0, 0, 0, 0, int(not pending)]),
           'Goldberg, sailor, Briggs or Maloya choice missing')
     check(any(data[886:890]), 'missing gameplay RNG')
+    contact_order(data, KIOSK_ORDER if pending else MALOYA_ORDER)
 
 
 def password_text(game):
@@ -634,7 +652,7 @@ def password_text(game):
     check(3 <= len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code),
           'invalid or unterminated password')
     # Four version bits at the high end of the first five-bit symbol.
-    check(ALPHABET.index(code[0]) >> 1 in (3, 4, 5, 6), f'expected a V3..6 password: {code}')
+    check(3 <= ALPHABET.index(code[0]) >> 1 <= 7, f'expected a V3..7 password: {code}')
     return code
 
 
@@ -644,6 +662,8 @@ def password(game):
     game.tap('c', wait=40)
     check(game.screen() != room, 'hotel password did not open')
     code = password_text(game)
+    check((ALPHABET.index(code[0]) >> 1 == 7) == bool(before[1280]),
+          'V7 requires a recorded introduction order')
     game.tap('a', wait=40)
     same_campaign(before, campaign(game), 'showing password')
     return code
@@ -651,7 +671,7 @@ def password(game):
 
 def enter(game, code, typo=False):
     version = ALPHABET.index(code[0]) >> 1
-    check(version in (1, 2, 3, 4, 5, 6), f'unknown input version {version}')
+    check(1 <= version <= 7, f'unknown input version {version}')
     game.tap('c', wait=35)
     # Flip the last checksum bit. The two symbols are horizontal neighbours.
     last = ALPHABET.index(code[-1])
@@ -676,6 +696,8 @@ def enter(game, code, typo=False):
     check(ram_bytes(game, 'passwordText', len(code)) == code.encode(), 'password input lost a tap')
     game.tap('start', wait=85)
     written = password(game)
+    if version < 7:
+        contact_order(campaign(game), ())
     if version >= 3:
         check(written == code, f'V{version} password changed: {code} -> {written}')
     else:
@@ -749,6 +771,7 @@ def sell_register(game, title):
     taps(game, 'DAASDAA')  # leave, skip speech, deny showing the goods
     street = arrival(game, 1104, 0x506970f2, day=712897, money=12)
     check(street[877] == 2, 'sailor denial missing')
+    contact_order(street, (21, *KIOSK_ORDER))
     taps(game, 'D3ADADAA')  # Maloya → Handel → offer
     offer = arrival(game, 1112, 0xe8c314ff, day=712897, money=12)
     check(offer[512:720] == pending[512:720] and not offer[884], 'premature sale')
@@ -772,7 +795,8 @@ def adventure(game, route, title):
 def hire_driver(game):
     from phone_ui import rehire
     rehire(game)
-    arrival(game, 1152, 0x3d901344, day=712897, money=129)
+    data = arrival(game, 1152, 0x3d901344, day=712897, money=129)
+    contact_order(data, MALOYA_ORDER)  # Justin is already known.
     return checkpoint(game, HIRED, 'Justin')
 
 
@@ -791,6 +815,18 @@ def observe_emma(game):
     return checkpoint(game, OBSERVED, 'observation')
 
 
+def replay_emma(game):
+    # Release and re-press C to rearm fast-forward after a warning. Stop
+    # at settlement: a fresh C on the report opens police details.
+    for _ in range(4):
+        game.frames(64, 'c')
+        game.frames(8)
+        if game.ticks() >= 173:
+            break
+    check(game.ticks() == 173, 'Tante Emma terminal tick')
+    game.frames(60)
+
+
 def second_job(game, code, title, expected=None, *, prepared=False):
     # Earn full knowledge, choose the Fiat and Justin, then give her 30s at the car.
     enter(game, code, typo=not prepared)
@@ -805,6 +841,7 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     before = campaign(game)
     learned(before, (55, 30, 40, 60), 121)
     police_memory(before, 26, 0)
+    contact_order(before, MALOYA_ORDER)
     check(before[437] == 14, 'missing Justin after recruitment')
     from longplay import taps
     check(before[732:736] == bytes([255, 225, 1, 0]), 'missed Tante Emma observation')
@@ -831,15 +868,7 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     same_campaign(before, campaign(game), 'Tante Emma planning and review')
     game.tap('a')
     arrival(game, 1171, 0x5f52e134, day=712917, money=129)
-    # Release and re-press C to rearm fast-forward after a warning. Stop
-    # at settlement: a fresh C on the report opens police details.
-    for _ in range(4):
-        game.frames(64, 'c')
-        game.frames(8)
-        if game.ticks() == 173:
-            break
-    check(game.ticks() == 173, 'Tante Emma terminal tick')
-    game.frames(60)
+    replay_emma(game)
     work_state(game, 2, 0x6d8eb0d2)
     inquiry = arrival(game, 45, 0xf08d3559, day=712918, money=129)
     learned(inquiry, (70, 40, 50, 70), 133)
@@ -848,6 +877,7 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     game.tap(*(['a'] * 7), wait=55)
     data = arrival(game, 64, 0x0aa462a3, day=712918, money=129)
     learned(data, (70, 40, 50, 70), 133)
+    contact_order(data, MALOYA_ORDER)
     check(struct.unpack_from('>II', data, 516) == (190, 117), 'changed Maloya totals')
     check(data[861:866] == bytes([66, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
@@ -1002,6 +1032,7 @@ def exercise(game, saved, *, verify_only=False):
         if verify_only:
             learned(restored, (70, 40, 50, 70), 133)
             police_memory(restored, 23, 6, seized=True)
+            contact_order(restored, MALOYA_ORDER)
             return restored
         return restored, second_job(game, saved, title), campaign(game)
     password_attempts(game, title)
@@ -1022,7 +1053,9 @@ def exercise(game, saved, *, verify_only=False):
     train(game, title)
     pub(game, title, style)
     route = read_route()
-    open_kiosk(game, backtrack=True)
+    prepare_kiosk(game, backtrack=True)
+    checkpoint(game, PREPARED, 'prepared kiosk')
+    select_kiosk(game)
     record(game, route)
     cancel_review(game, route)
     frames = playback(game, route)

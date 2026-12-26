@@ -2,6 +2,52 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## E1 — Travel after job nine and story branches — 2026-12-26
+
+- Choose where to go and when to wait after job nine. B in the hotel
+  room returns to the password menu. Southampton Information consumes
+  one action draw but no time. C skips marked dialogue and stops at
+  decisions. Gludo's approach can be repeated before confirmation.
+- [German Profi SDL](tests/desktop/README.md#late-travel-and-story-branches-e1):
+  371 trace rows across five controlled runs. Cartridge C matched 169
+  occurrences of dialogue keys, portraits and story files. The probe
+  supplies inputs and final mission results. GX at 50/60 Hz confirmed the
+  Palace and Tower dossiers (255/5 and 175/0 knowledge/strike), Justin,
+  Eric and Ben's greetings in order and all three placements at the Walrus.
+  The synthetic hotel checkpoint also exercises the disguise without
+  assigning the Tower. Guest moves and random draws commit together.
+- [V7](PASSWORDS.md) records new acquaintances newest first. V1–6
+  imports retain known people in ID order after any new introductions.
+  The six early checkpoints used 117, 164, 150, 154, 156 and 174 symbols
+  from kiosk preparation through Tante Emma. All 1,337 meaningful bytes
+  matched after cold restore. The dense test entered 2,177 symbols,
+  checked 57 acquaintances and 83 skills and read all 16 pages both
+  ways at both rates. The bound remains 2,233 of 2,240.
+- Both regional GX runs covered the raid, Dart, family, prison and
+  monastery, plus Lucas and Highgate. Seventeen distinct passwords
+  across these routes restored identically. The portable suite passed,
+  as did ASan/UBSan on passwords, story, chapters, walking, telephone,
+  organization and settlement.
+- From Victoria to both victories: five birthday greetings on Sabien's
+  route, interactive flight, interrupted Southampton, 15 solo and 14
+  Sabien cold restores per rate. The birthday detour changes later draws:
+  the 1936 Fiat survives job eight. After Briggs arrives, sleep once on
+  Sabien's route to avoid a radio alarm at Starford. Both endings took
+  17 calls and 6,090 ticks. Nine isolated SDL jobs matched each route.
+  The separate Crown comparison matched all 31 interactions, £850,000
+  at tick 4890 and escape at 5604. GX had two false reports (105 seconds
+  of deviation) and SDL none. [Details](tests/desktop/README.md#measured-route).
+- The [physical checklist](HARDWARE.md) has 20 checkpoints verified
+  by cold boot in GX at both rates. BlastEm: 41 boots and 14 restores
+  per rate through Tante Emma, peak 3,869 frames in one process. No
+  physical console tests.
+- Patched ROM `9a0e0751ca9588026b31788ba92f5e08ae6617b36b999f2dd221072b4b8d8c20`,
+  2,650,188 linked, 2,752,512 padded. Static RAM 30,776 bytes, heap
+  arena 32,198, stack reserve 2,560. No new VRAM allocation.
+- Next: E2, original pictures and timed stills. The separate SDL panel
+  diagnostic still expects an obsolete dealer quote; migrate its route
+  to the real settlement before F1.
+
 ## D-7 — Police records and optional investigation details — 2026-12-26
 
 - Ordinary inquiries now store recognition for 58 people and raw

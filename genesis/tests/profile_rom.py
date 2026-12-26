@@ -251,6 +251,9 @@ class Profiler(cart.Console):
         longplay.taps(self, 'A3B')
         data = cart.campaign(self)
         check(struct.unpack_from('>IH', data, 720) == (712898, 71), 'pub walk home: 26 minutes')
+        # NIGHT is a V2 import. Talking twice to the already known Justin
+        # must not manufacture a new introduction.
+        cart.contact_order(data, ())
         code = cart.password(self)
         self.tap('b', wait=55)
         check(self.screen() == title, 'pub did not return to title')
@@ -296,11 +299,17 @@ class Profiler(cart.Console):
         self.finish('settlement')
         # Read the rendered inquiry, then check the unsold loot and history
         # at the hotel after Briggs's call, before answering the sailor.
-        pending, _ = kiosk_ui.london(self, title, 'register')
+        pending, room = kiosk_ui.london(self, title, 'register')
+        cart.contact_order(room, cart.KIOSK_ORDER)
+        cart.learned(room, (55, 30, 40, 60), 121)
+        cart.police_memory(room, 26, 0)
         check(pending == cart.PENDING, 'normal playback changed the pre-sailor password')
         self.finish('report -> hotel')
         # Include both tracks, the safe and police settlement in the samples.
-        kiosk_code, _ = kiosk_ui.both_job(self, title, world, glyphs)
+        kiosk_code, safe = kiosk_ui.both_job(self, title, world, glyphs)
+        cart.contact_order(safe, cart.KIOSK_ORDER)
+        cart.learned(safe, (59, 30, 40, 60), 121)
+        kiosk_ui.police_memory(safe, (9801, 9840), (27, 10), 15, 90)
         self.finish('Kiosk safe')
         title = cart.unlock(self, title)
         self.finish('unlock extras')
@@ -334,7 +343,8 @@ class Profiler(cart.Console):
         information_ui.shop(self, KIOSK_PASSWORD, title)
         self.finish('Information')
         import garage_ui
-        garage_ui.repair(self, title, KIOSK_PASSWORD)
+        repaired, garage, _ = garage_ui.repair(self, title, KIOSK_PASSWORD)
+        cart.contact_order(garage, (20,))  # Dan's first ride on the legacy route
         self.finish('Garage')
         codes.append(cart.second_job(self, codes[-1], title))
         self.finish('Tante Emma')
@@ -346,7 +356,8 @@ class Profiler(cart.Console):
         self.finish('final missions')
         check(self.heap_ready, 'heap not initialized')
         check(self.high_water < STACK, 'stack reserve exhausted')
-        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), codes + visits + [kiosk_code, pub_code]
+        saved = codes + visits + [pending, kiosk_code, pub_code, repaired]
+        return self.rows, self.word('maxTransferPerFrame'), self.word('queueSize'), saved
 
 
 def profile(path, rom, symbols, hz, world, glyphs):

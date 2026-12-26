@@ -66,7 +66,10 @@ def repair(game, title, code):
     expected.verify(game, 'B stays in the garage')
     data = home(game, data, 712897, 1189, 0x1ce8e3a9)  # 18:56 + 17 + 5 + 20 + 8 + 3
     code = gx.password(game)
-    gx.check(gx.ALPHABET.index(code[0]) >> 1 == 4, 'expected a V4 save')
+    # B6 has no recorded meeting order. Only Dan's free taxi ride adds a
+    # new contact before we get home with the repaired car.
+    gx.check(gx.ALPHABET.index(code[0]) >> 1 == 7 and data[1280:] == bytes([20]) + bytes(56),
+             'expected V7 with Dan Stanford as the first new contact')
     taps(game, 'B')
     gx.check(game.screen() == title, 'garage did not return to title')
     return code, data, blue

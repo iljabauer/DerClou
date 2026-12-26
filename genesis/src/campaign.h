@@ -56,6 +56,7 @@ typedef struct Campaign {
     CampaignCar cars[MARKET_CARS]; // id - MARKET_CAR, retained across sales
     uint8_t skills[CAMPAIGN_SKILLS]; // person, then skill order; zero uses ROM
     uint8_t recognition[MARKET_PEOPLE], carStrike[MARKET_CARS]; // raw SDL bytes, ROM defaults
+    uint8_t met[MARKET_PEOPLE - 1]; // newest first, person minus Matt; zero tail
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
@@ -94,6 +95,9 @@ void campaignOpening(Campaign *c, const NarrativeEvent *event);
 void campaignAdvance(Campaign *c, uint16_t minutes);
 int campaignTaxi(const Campaign *c, unsigned location);
 int campaignResident(const Campaign *c, uint16_t person);
+void campaignKnow(Campaign *c, uint16_t person);
+// Write at most MARKET_PEOPLE-1 newest-first indices; V1..6 contacts follow in ID order.
+unsigned campaignAcquaintances(const Campaign *c, uint8_t *indices);
 uint16_t campaignActions(const Campaign *c, uint16_t actions);
 const CampaignBuilding *campaignBuilding(const Campaign *c, uint32_t id);
 // Taxi access and Matt's has relation are distinct. Add investigation gains
@@ -125,7 +129,7 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
 // Invoke after Southampton's arrival interrupt, and again upon returning
 // from observing the Tower. RNG draws are [0,exclusive), NULL = 0.
 void campaignEnterSouth(Campaign *c, uint16_t (*randomBelow)(void *, uint16_t), void *context);
-// Pass each first-visit action's minutes (180..299) to receive new ST_21..24 bits.
+// Pass each activity's minutes (180..299); only the first stay emits ST_21..24 bits.
 unsigned campaignSouth(Campaign *c, uint16_t minutes);
 typedef struct {
     uint32_t building;

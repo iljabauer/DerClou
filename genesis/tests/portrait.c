@@ -7,7 +7,7 @@ unsigned short shownPortrait;
 
 void panelPortrait(unsigned short picture, unsigned short hints)
 {
-    assert(hints == HINT_ANSWER || hints == HINT_STORY);
+    assert(hints == HINT_ANSWER || hints == HINT_STORY || hints == HINT_FAST);
     if (!picture) return; // Unassigned dealer template, text only.
     const Portrait *face = portraitFor(picture);
     assert(face && face->palette[1] == 0x222 && face->palette[2] == 0x4ae);

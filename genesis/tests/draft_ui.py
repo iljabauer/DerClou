@@ -222,6 +222,7 @@ def four(hz):
         taps(game, 'ASS')
         data = gx.arrival(game, 208, 0xe30a528a, day=712898, money=18)
         check(data[861:866] == bytes([1, 1, 1, 0, 0]), 'four-person settlement after two exits')
+        gx.contact_order(data, ())  # legacy FOUR has no recorded introductions
         print(f'{hz} Hz: four-seat draft settlement: {gx.password(game)}', flush=True)
         game.report()
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
@@ -244,6 +245,28 @@ def run(hz):
     smaller(hz, TWO, 15, (9801, 9840))
     smaller(hz, THREE, 26, (9801, 9814, 9840))
     four(hz)
+    # Earned V7 from the register route. Preserve skills and inquiry memory
+    # while Justin waits in a draft. Only the organization charge persists.
+    with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, gx.OBSERVED)
+        before = gx.campaign(game)
+        gx.contact_order(before, gx.MALOYA_ORDER)
+        gx.learned(before, (55, 30, 40, 60), 121)
+        gx.police_memory(before, 26, 0)
+        taps(game, 'A6SCACDA')
+        wait = editor(game)
+        check(wait == ((9801, 9840), bytes([2, 0, 3])), 'V7 Justin wait')
+        charged = leave(game, 'CX')
+        check(charged[1082:] == before[1082:], 'draft changed skills, evidence or contacts')
+        code = gx.password(game)
+        taps(game, 'AAS')
+        check(editor(game) == wait and game.ticks() == 3, 'V7 draft not resumed')
+    with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, code)
+        gx.same_campaign(charged, gx.campaign(game), 'V7 cold restore after leaving draft')
+        taps(game, 'A6S')
+        check(editor(game) == ((9801, 9840), b'') and not game.ticks(), 'V7 restored a draft')
+        print(f'{hz} Hz: V7 wait, resume and cold loss OK: {code}', flush=True)
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, EMMA)
         before = gx.campaign(game)
@@ -259,9 +282,12 @@ def run(hz):
         taps(game, 'B')
         check(game.screen() == title, 'return to title')
         gx.enter(game, V2_LATE)
+        tower = CampaignClock(game)
+        tower.draw(120)
         taps(game, 'A')
         check('ersetzen?' in game.hud_text(2, 1, 38), 'missing replacement confirmation')
         taps(game, 'B')
+        tower.verify(game, 'cancelled Tower replacement')
         check(editor(game) == both, 'cancelled replacement wrote tracks')
         taps(game, 'B')
         gx.enter(game, resumed)
@@ -327,15 +353,22 @@ def run(hz):
         taps(game, 'B')
         check(game.screen() == title, 'full draft did not leave for title')
         gx.enter(game, V2_LATE)
+        tower = CampaignClock(game)
         taps(game, 'AA')
+        tower.draw(120)  # Southampton rolls once on Plan, without charging time
+        tower.verify(game, 'Tower confirmed replacement')
         check(len(editor(game)[0]) == 4 and not editor(game)[1], 'confirmed replacement')
         taps(game, 'CDACX')
         check(editor(game)[1] == bytes([2, 0, 3]), 'Tower wait')
-        saved = gx.password(game)
+        tower.verify(game, 'Tower Plan and exit')
+        initial = gx.password(game)
         taps(game, 'ASZA')
+        tower.draw(120)
         check(game.ticks() == 3 and 'Leere Spur' in game.hud_text(3, 1, 38), 'Tower partner')
         taps(game, 'BCX')
-        check(game.ticks() == 3 and gx.password(game) == saved, 'Tower draft after review')
+        tower.verify(game, 'Tower draft after review')
+        saved = gx.password(game)
+        check(game.ticks() == 3 and saved != initial, 'missing second Tower draw')
         game.report()
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         # Same five organization exits with no planner visits or draft data.
@@ -353,6 +386,7 @@ def run(hz):
     with longplay.console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         check(editor(game) == ((), b''), 'draft present on cold boot')
         gx.enter(game, saved)
+        tower.verify(game, 'cold Tower restore')
         taps(game, 'A')
         check(len(editor(game)[0]) == 4 and not editor(game)[1] and game.ticks() == 0,
               'password restored a draft')

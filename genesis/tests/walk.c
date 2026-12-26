@@ -197,7 +197,8 @@ static void from(Campaign *c, unsigned start, const char *script)
     walkLondon(c, start);
     if (*keys) fprintf(stderr, "Unexpected return at %u: %s left in %s\n", here, keys, script);
     assert(!*keys && !music && !holdC);
-    assert(here == LONDON_ROOM || here == LONDON_NONE || c->ending);
+    assert(here == LONDON_ROOM || here == LONDON_NONE || c->ending ||
+           (here == 63 && c->phase == CAMPAIGN_SOUTH));
     assert(residentsValid(c));
 }
 
@@ -665,7 +666,10 @@ static void restrictions(void)
     play(&c, "B");
     assert(c.minute == 892 && here == LONDON_ROOM);
     c.phase = CAMPAIGN_FLIGHT;
-    play(&c, "");
+    play(&c, "XYRL|B");
+    assert(!strstr(screen[9], "Info") && !strstr(screen[7], "Reden") &&
+           !strstr(screen[7], "Umsehen") && !strstr(screen[7], "Telefon"));
+    assert(c.minute == 892 && here == LONDON_ROOM);
     c.phase = CAMPAIGN_LONDON;
     ++c.burglaries;
     play(&c, "");
@@ -696,6 +700,39 @@ static void interrupts(void)
     assert(narrativeCount(&c.history, 32243712) == 1);
     assert(narrativeCount(&c.history, londonSceneId(61)) == 2);
     assert(!narrativeCount(&c.history, londonSceneId(62)));
+}
+
+// Start at the ninth result's room menu. Use the actual street, taxi and
+// scene handlers with the SDL route's one-hour wait and both taxi lists.
+static void flight(void)
+{
+    for (unsigned love = 0; love <= 1; ++love)
+    {
+        Campaign c;
+        assert(campaignCheckpoint(&c, 0x1ff, 0, CAMPAIGN_FLIGHT, love, 1));
+        c.choices.briggs = 1;
+        c.minute = 559;
+        c.day = 713518;
+        marketSet(&c.shop.owned, 10, 1);
+        narrativeRecord(&c.history, NARRATIVE_FREE_RIDE);
+        narrativeRecord(&c.history, NARRATIVE_DANNER);
+        narrativeRecord(&c.history, NARRATIVE_SAILOR);
+        if (love) narrativeRecord(&c.history, 39059456UL);
+        char code[PASSWORD_MAX+1];
+        assert(passwordEncode(&c, code) && passwordDecode(code, &c));
+        // Walk to Holland, take the taxi to Cars & Vans and open the
+        // parking gate. With Sabien, take a second taxi and enter her flat.
+        if (love) play(&c, "CA" "CC" "DADA" "|UAC" "DAUAA" "CCDAC");
+        else play(&c, "CA" "C" "DAA" "|UACCB");
+        assert(at == LONDON_CARS && stop.minute == 663 + 2 * love);
+        assert(marketHas(&stop.shop.owned, 10) && !marketHas(&c.shop.owned, 10));
+        assert(narrativeCount(&c.history, 40108032UL) == 1);
+        if (love)
+            assert(c.ending == CAMPAIGN_FAMILY && c.choices.confession == 2 && c.minute == 766);
+        else
+            assert(c.phase == CAMPAIGN_SOUTH && c.southStarted && !c.southMinutes);
+    }
+    printf("E1 %u Hz: wait, taxi, explosion, Southampton and retirement passed\n", HZ);
 }
 
 static void continuing(void)
@@ -761,6 +798,7 @@ int main(void)
     shops();
     restrictions();
     interrupts();
+    flight();
     puts("London streets: walking, waiting, taxi, observation, trade and campaign gates passed");
     return 0;
 }

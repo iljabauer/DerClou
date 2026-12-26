@@ -32,8 +32,9 @@ at the hotel to see your password and at the title to enter it. You can
 keep one draft until you commit, discard it or turn off the console.
 
 New [passwords](genesis/PASSWORDS.md) save everyone's location (V3),
-changed vehicles (V4), learned skills (V5), and police recognition and
-vehicle suspicion (V6). Versions 1 and 2 still load, with people at their starting
+changed vehicles (V4), learned skills (V5), police recognition and
+vehicle suspicion (V6), and the order Matt met people (V7). Versions
+1 and 2 still load, with people at their starting
 positions for that checkpoint. The next password screen shows an upgraded
 code. Keep the original if you still play an older ROM.
 
@@ -181,6 +182,13 @@ description; a file reveals their statistics and skills. In **Beute**, press
 **A** for individual items. Building estimates can change when you reopen
 a record. During crew
 playback with a radio, press **Up** to pause and choose a message.
+
+In story scenes marked **C Kürzen**, press **C** to skip dialogue up
+to the next decision. After the ninth burglary you still choose where
+to go and when to wait. In your room, **B** opens the menu to save or
+resume the journey. In Southampton, **Nachdenken (Information)** lets
+you check records without passing time. Once the Tower assignment
+arrives, you can plan immediately or spend time observing the building.
 
 See the [controls and opening route](genesis/HARDWARE.md#six-button-route),
 [port status](genesis/PLAN.md) and [distribution review](genesis/DISTRIBUTION.md).

@@ -5,6 +5,7 @@
 #include "panel.h"
 #include "password.h"
 #include "planner.h"
+#include "random_game.h"
 #include "streets.h"
 #include "travel.h"
 #include <assert.h>
@@ -176,6 +177,16 @@ unsigned short nextFrame(void)
             hold(PAD_C, ((5604 - 2621) * hz - 3 + 95) / 96);
         }
     }
+    if (world.plan.building == CAMPAIGN_TOWER && world.plan.randomBelow &&
+        frame && pad[frame - 1] == PAD_C && !pad[frame])
+    {
+        // Check the precise stop before each scripted release of C.
+        unsigned count = world.lookout.warningCount;
+        assert(count == 1 || count == 2);
+        assert(world.crew.ticks == (count == 1 ? 179 : 2621));
+        assert(world.lookout.deriTime == (count == 1 ? 8 : 105));
+        assert(world.plan.rng == (count == 1 ? 0xa726d87a : 0x885386b4));
+    }
     return pad[frame++];
 }
 
@@ -201,6 +212,7 @@ static void run(unsigned rate)
     chaptersObserveTower(&campaign);
     assert(campaign.day == 713523 && campaign.minute == 759 && campaign.rng == 0x3e3b33c7);
     assert(campaignBuilding(&campaign, CAMPAIGN_TOWER)->strike == 219);
+    gameDraw(&campaign.rng, 120); // Southampton Plan rolls actionTime without passing time.
     assert(!campaign.jewels && !campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT]);
     assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
     assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.guards == 2 && !mission.plan.uncertainty);
@@ -210,9 +222,9 @@ static void run(unsigned rate)
     waitIndex = 1;
     assert(playDraft(&mission, &campaign, hz, &world) == 1 && frame == length && pickup);
     assert(campaign.day == 713523 && campaign.minute == 759);
-    // Keep the live post-watch sequence. Two false reports add deviation
+    // Keep the live post-Plan sequence. Two false reports add deviation
     // but no alarm or extra elapsed ticks. Tower skips ordinary training.
-    assert(campaign.rng == 0x3e3b33c7 && world.plan.rng == 0xbc20cf1e);
+    assert(campaign.rng == 0x503c0326 && world.plan.rng == 0xbc20cf1e);
     assert(world.lookout.warningCount == 2 && world.lookout.deriTime == 105);
     const MarketPractice practice[4] = {
         {.uses = {[1] = 7, [4] = 3}}, // three braces, four crowbars and three electronics kits
@@ -245,6 +257,7 @@ static void run(unsigned rate)
     assert(missionFinish(&mission, &campaign, &world, &report) == 63);
     assert(!memcmp(skills, campaign.skills, sizeof skills));
     assert(campaign.day == 713523 && campaign.minute == 1186);
+    assert(campaign.rng == 0x0b3bb579 && campaign.met[0] == 2 && !campaign.met[1]);
     assert(report.escape == POLICE_ESCAPED && report.flags == POLICE_STANDARD);
     assert(mission.retained == 850000 && !mission.discarded);
     assert(campaign.jewels && campaign.loot[CAMPAIGN_CROWN - MARKET_LOOT] == 850000);

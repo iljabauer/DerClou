@@ -4,7 +4,7 @@ import struct
 
 import cartridge as gx
 import crown
-from longplay import Finale, taps, world_offset
+from longplay import taps, world_offset
 
 RED, GOLD, WHITE = 0xea28, 0xee64, 0xef7d
 TATE_STATIC = [(237, 2, 23), (293, 2, 23)]
@@ -112,7 +112,7 @@ def tussaud(game):
 
 def tower(game):
     gx.enter(game, crown.SOUTHAMPTON)
-    plan = Finale(game, world_offset(gx.SYMBOLS), False)
+    plan = crown.tower_plan(game, world_offset(gx.SYMBOLS))
     static = [(304, -36, 39), (228, 36, 23), (110, 47, 23)]
     snapshot(game, 'Tower car', 0, [*static, (48, 50, 7)], False)
     plan.wait(18)

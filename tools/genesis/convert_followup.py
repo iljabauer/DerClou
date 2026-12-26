@@ -43,7 +43,7 @@ def speaker(key, face):
     if face == 'PHONE_PICTID':
         if key.startswith('ST1_BRIGGS'):
             return 9805, 144
-        return {'ST_10_SABIEN': 9846, 'ST_14_AGENT_0': 'Agent', 'ST_15_ALLEN_0': 9806}[key], 144
+        return {'ST_10_SABIEN': 9846, 'ST_14_AGENT_0': 'Agent', 'ST_15_ALLEN_0': 9807}[key], 144
     if face == 'LETTER_PICTID':
         return 9846, 151
     if face == 'OLD_MATT_PICTID':

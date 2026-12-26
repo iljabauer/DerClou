@@ -155,6 +155,7 @@ static void speak(Campaign *c, uint16_t id, unsigned location)
     MarketContact *contact = marketContact(&c->contacts, id);
     const MarketPerson *p = marketPerson(id);
     const TalkNode *node = talkGreeting(id, location, contact->flags & MARKET_KNOWS);
+    campaignKnow(c, id);
     marketMeet(&c->contacts, id);
     // Vary Matt's phrasing without advancing gameplay on cosmetic draws.
     uint32_t style = c->rng;

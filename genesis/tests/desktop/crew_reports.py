@@ -10,8 +10,8 @@ import compare as pc
 
 sys.path.insert(0, str(pc.HERE.parent))
 from cartridge import check
-from crown import JOB_LOOKOUT, JOB_RNG, addresses, ram
-from longplay import Finale, console, gx, world_offset
+from crown import JOB_LOOKOUT, JOB_RNG, addresses, ram, tower_plan
+from longplay import console, gx, world_offset
 from lookout import LOOKOUT, held_frame, hud, locked
 
 
@@ -66,7 +66,7 @@ def play(hz, rows):
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         gx.enter(game, LOOKOUT)
         world = world_offset(gx.SYMBOLS)
-        plan = Finale(game, world, False)
+        plan = tower_plan(game, world)
         plan.route('L3R3', 6)
         plan.route('CA', 0)
         plan.route('L3R3', 6)

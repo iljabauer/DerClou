@@ -4,6 +4,7 @@ import struct
 
 import cartridge as gx
 from crown import JOB_RNG, ram
+from kiosk_ui import police_memory
 from longplay import console, taps, world_offset
 
 # Frank checkpoint with crowbar and Fiat, and a later Tante Emma checkpoint.
@@ -107,6 +108,7 @@ def run(hz):
                 taps(game, 'AB')
                 saved = gx.campaign(game)
                 password = gx.password(game)
+                gx.contact_order(saved, ())  # legacy inputs have no recorded introductions
                 assert gx.ALPHABET.index(password[0]) >> 1 == 6, 'missing police memory'
                 taps(game, 'B')
                 assert game.screen() == title
@@ -122,6 +124,36 @@ def run(hz):
         assert hotel[862:866] == bytes([1,1,0,0]) and hotel[877] == hotel[884] == 0
         print(hz, 'cold restore, first milestone, before sailor:', clock(), flush=True)
         gx.password(game)
+        taps(game, 'B')
+        assert game.screen() == title
+
+    # Repeat the blank commitment from Victoria on the earned V7 route.
+    # Neither idle burglar leaves a trail; both learn passively.
+    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.prepare_kiosk(game)
+        gx.checkpoint(game, gx.PREPARED, 'prepared for blank commitment')
+        gx.select_kiosk(game)
+        taps(game, 'SS')
+        game.tap('a', wait=7)
+        assert clock() == (712897,656,0x10a75839)
+        game.frames(240, 'b+c')
+        game.frames(80)
+        assert state() == (1,0,44,174)
+        taps(game, 'AB')
+        before = gx.arrival(game, 713, 0xd038480e, day=712897, money=12)
+        assert before[861:866] == bytes([61,1,0,0,0])
+        gx.learned(before, (50,30,40,60), 121)
+        gx.contact_order(before, gx.KIOSK_ORDER)
+        police_memory(before, (9801,9840), (0,0), 15, 90)
+        pending = gx.password(game)
+    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+        gx.enter(game, pending)
+        gx.same_campaign(before, gx.campaign(game), 'V7 pending inquiry')
+        taps(game, 'ASS')
+        after = gx.campaign(game)
+        assert after[862:866] == bytes([1,1,0,0]) and not after[877]
+        gx.same_campaign(before[1082:], after[1082:], 'skills, police memory and introductions after call')
+        print(hz, 'V7 blank commitment, cold resume and call:', clock(), pending, flush=True)
         taps(game, 'B')
         assert game.screen() == title
 

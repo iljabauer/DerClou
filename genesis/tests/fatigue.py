@@ -7,8 +7,8 @@ import sys
 
 import cartridge as gx
 from cartridge import check
-from crown import JOB_HEALTH, addresses, ram
-from longplay import Finale, console, world_offset
+from crown import JOB_HEALTH, addresses, ram, tower_plan
+from longplay import console, world_offset
 from lookout import LOOKOUT, check_rng, hud, locked
 
 
@@ -18,7 +18,7 @@ def run(hz):
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, _):
         gx.enter(game, LOOKOUT)
         world = world_offset(gx.SYMBOLS)
-        plan = Finale(game, world, False)
+        plan = tower_plan(game, world)
         plan.route('L11', 11)
         plan.wait(540)
         check_rng(plan, 0)
@@ -41,21 +41,21 @@ def run(hz):
         condition = world + JOB_HEALTH - 7
         check(ram(game, world + JOB_HEALTH, 2)[0] == 210, 'unexpected starting health')
         check(game.ram[condition ^ (sys.byteorder == 'little')] == 220, 'unexpected starting condition')
-        check_rng(plan, 0x2211418e)
+        check_rng(plan, 0x4e30175e)
         # GX exposes native-endian words; leave the guard state untouched.
         game.ram[(matt + 41) ^ (sys.byteorder == 'little')] = 241
         frame = locked(plan, glyphs, 2)
-        check(state() == (1, 1, x, y, 0, 219), f'forced rest: {state()}')
-        check_rng(plan, 0xc4bfbf74)
+        check(state() == (1, 1, x, y, 0, 231), f'forced rest: {state()}')
+        check_rng(plan, 0x5975fd5c)
         hud(frame, glyphs, 3, 2, 'Uff, ich muss eine Pause machen. Bin')
         hud(frame, glyphs, 3, 3, 'total fertig. Einen Moment, bitte...')
         hud(frame, glyphs, 1, 4, 'Matt Stuvysunt')
         game.frames(hz, 'c')
         check(4 <= plan.ticks() <= 5, f'not at 1x after forced rest: {plan.ticks()}')
         steps, rests, left, top, guard, fatigue = state()
-        # Draw two rolls 1 of 4: recover 220 / 10 instead of the minimum 10.
+        # After the Plan draw this roll gives the minimum recovery of 10.
         check(rests == 1 and steps == plan.ticks() - 1 and walk < steps <= 11
-              and (left, top) == (x - 2 * (steps - walk), y) and not guard and fatigue == 219,
+              and (left, top) == (x - 2 * (steps - walk), y) and not guard and fatigue == 231,
               f'expected one rest and resumed walking: {state()} at {plan.ticks()}')
         game.frames(2 * hz, 'c')
         check(9 <= plan.ticks() <= 11, f'C rearmed without release: {plan.ticks()}')

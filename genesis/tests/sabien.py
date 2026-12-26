@@ -40,7 +40,33 @@ def restore(game, title):
     return code
 
 
-def london(game, title, code, before):
+def birthday(game, title, symbols):
+    """Visit the Walrus after the reunion, before the eighth job."""
+    from grave import Screen, residents
+    panel = Screen(title)
+    taps(game, 'DAADAU4AUA')  # taxi to Watling Street, then the Walrus
+    before = gx.arrival(game, 1095, 0x29eb2d03, day=713024, money=140)
+    gx.contact_order(before, (45, *gx.MALOYA_ORDER))  # Sabien was introduced last
+    guests = ((9824, 'Mary Bolton'), (9821, 'Dan Stanford'), (9840, 'Justin White'),
+              (9825, 'Eric Pooly'), (9844, 'Ben Riggley'))
+    for _, name in guests:
+        panel.capture(game, name)
+        panel.heading(name, 80)
+        panel.text(80, 160, 'Alles Gute zum Geburtstag, Matt.', panel.paper, 6)
+        gx.same_campaign(before, gx.campaign(game), 'guests moved before the last page')
+        taps(game, 'A')
+    taps(game, 'A')
+    data = gx.arrival(game, 1343, 0x3f03c00e, day=713024, money=140)
+    scenes(game, 99)
+    invited = [person for person, _ in reversed(guests)]
+    check([p for p, loc in residents(data, symbols) if loc == 49 and p in invited] == invited,
+          'wrong guest placement order at the Walrus')
+    taps(game, 'ADAD2AAAB')  # Watling → taxi home
+    gx.arrival(game, 1394, 0x35d5991a, day=713024, money=140)
+    print(f'{game.hz} Hz: five birthday greetings and Walrus placements OK', flush=True)
+
+
+def london(game, title, code, before, symbols=gx.SYMBOLS):
     gx.enter(game, code)
     gx.same_campaign(before, gx.campaign(game), 'Tante Emma cold restore')
     for number, job in enumerate(longplay.JOBS, 3):
@@ -52,9 +78,9 @@ def london(game, title, code, before):
         elif number == 7:
             job = job._replace(pages=3, day=713024, minute=593, rng=0xeb78ae93)
         elif number == 8:
-            job = job._replace(day=713044, minute=1298, rng=0xdb9b31b2)
+            job = job._replace(day=713045, minute=253, rng=0x3324252c)
         elif number == 9:
-            taps(game, 'A20')  # police report through to ST_18_MATT_0
+            longplay.flight(game, True)
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
             # The room behind the choice animates independently.
             choice = game.screen()[-80*320*game.pixel_size:]
@@ -62,7 +88,7 @@ def london(game, title, code, before):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=29, day=713541, minute=451, rng=0xbbe47d4b)
+            job = job._replace(day=713538, minute=694, rng=0x81ba50c1)
         longplay.finish_job(game, number, job, strike)
 
         if number == 5:
@@ -93,15 +119,17 @@ def london(game, title, code, before):
             scenes(game, 98)
             taps(game, 'DAR3UAAAB')
             gx.arrival(game, 1049, 0x8a6980d6, day=713024, money=job.money)
+            taps(game, 'U')
+            birthday(game, title, symbols)
         elif number == 8:
             check(not gx.campaign(game)[868], 'inLove set before the walk')
             taps(game, 'DAADARA2')  # this time the walk starts on arrival
             check(gx.campaign(game)[868] == 1, 'walk did not set inLove')
             taps(game, 'DAR3UAAAB')
-            gx.arrival(game, 164, 0x3d81997c, day=713045, money=job.money)
+            gx.arrival(game, 559, 0x5008fd5f, day=713045, money=job.money)
         code = restore(game, title)
         if number == 8:
-            scenes(game, 85, 87, 88, 90, 91, 92, 97, 98, 100)
+            scenes(game, 85, 87, 88, 90, 91, 92, 97, 98, 99, 100)
             print(f'{game.hz} Hz: Sabien walk restored: {code}', flush=True)
         elif number == 9:
             scenes(game, 100, 103, 104, 108)  # walk, decision, confession, Southampton
@@ -172,20 +200,26 @@ def run(core, rom, symbols, hz):
         title = gx.unlock(game, title)
         style = gx.PanelStyle(title)
         solo, footer = solo_preview(game, title, style)
-        code, south = london(game, title, codes[-1], before)
+        code, south = london(game, title, codes[-1], before, symbols)
     with longplay.console(core, rom, symbols, hz) as (game, title):
         gx.enter(game, code)
         gx.same_campaign(south, gx.campaign(game), 'Sabien Southampton cold restore')
         world = longplay.world_offset(symbols)
+        # Sleep once from the Tower menu. Going straight to the Tower
+        # after the birthday visit leads to a Starford radio alarm at 2054.
+        taps(game, 'D3ADAU3')
+        rested = gx.arrival(game, 963, 0x5e2dda85, day=713538, money=4790)
+        check(rested[726:728] == south[726:728] and rested[871] == 15,
+              'sleep restarted the first Southampton stay')
         longplay.tower(game, world)
         taps(game, 'A15')
         code = restore(game, title)
-        data = gx.arrival(game, 878, 0x51c50d6d, day=713541, money=4790)
+        data = gx.arrival(game, 1390, 0x31631dc4, day=713538, money=4790)
         check(data[864:866] == bytes([4, 0]) and data[868] and not data[870],
               'expected Starford with Sabien and without the Crown')
         print(f'{hz} Hz: Tower tick 2120, Starford restored: {code}', flush=True)
-        longplay.starford(game, world, (0, 38, 13, 34))
-        gx.arrival(game, 895, 0x84ad7955, day=713541, money=4790)
+        longplay.starford(game, world, (0, 45, 21, 34))
+        gx.arrival(game, 1407, 0x006fbf94, day=713538, money=4790)
         print(f'{hz} Hz: Starford tick 6090, 17 calls OK', flush=True)
         ending(game, title, style, solo, footer)
 

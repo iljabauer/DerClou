@@ -12,6 +12,7 @@
 
 static unsigned shown, scenes[82], choice, nextButton, frame;
 static unsigned pictures[256];
+static unsigned dossiers[2];
 static const char *taps;
 void streetObserve(int active) { (void)active; }
 void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
@@ -36,6 +37,8 @@ unsigned short nextFrame(void)
     {
         char key = *taps++;
         if (key == 'C') return PAD_C;
+        if (key == 'U') return PAD_UP;
+        if (key == 'S') return PAD_START;
         assert(key == 'A' || key == 'B' || key == 'D');
         return key == 'D' ? PAD_DOWN : key == 'B' ? PAD_B : PAD_A;
     }
@@ -47,6 +50,8 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
 {
     (void)color;
     assert(x + strlen(text) <= 40 && y < 10);
+    if (y == 3 && x == 36 && !strcmp(text, "175")) ++dossiers[0];
+    if (y == 3 && x == 36 && !strcmp(text, "255")) ++dossiers[1];
     if (choice && x == 3 && (!strcmp(text, "Das kann ich nicht.") || strstr(text, "Dimensionsbrecher")))
     {
         nextButton = PAD_DOWN;
@@ -60,7 +65,7 @@ static unsigned checkpoint(Campaign *c)
     char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
     unsigned n = passwordEncode(c, code);
     assert(n && n == strlen(code) && n <= PASSWORD_MAX);
-    assert(strchr("GHNP", code[0])); // V3 or V6 with changed police memory
+    assert(strchr(c->met[0] ? "QR" : "GHNP", code[0]));
     for (unsigned i = 0; i < n; ++i)
     {
         char ch = code[i];
@@ -80,6 +85,8 @@ static unsigned checkpoint(Campaign *c)
     assert(!memcmp(original.residents, c->residents, sizeof c->residents));
     assert(!memcmp(original.placements, c->placements, sizeof c->placements));
     assert(!memcmp(original.cars, c->cars, sizeof c->cars));
+    assert(!memcmp(original.skills, c->skills, sizeof c->skills));
+    assert(!memcmp(original.met, c->met, sizeof c->met));
     assert(!memcmp(original.recognition, c->recognition, sizeof c->recognition));
     assert(!memcmp(original.carStrike, c->carStrike, sizeof c->carStrike));
     assert(c->phase == original.phase && c->inLove == original.inLove && c->jewels == original.jewels);
@@ -298,6 +305,47 @@ static void interrupts(void)
     assert(narrativeCount(&c.history, 38797312UL) && shown - before > pages);
     assert(c.rng != guests.rng); // attendance moves a real person
     assert(residentsLocation(&guests, MARKET_MARY) == LONDON_WALRUS);
+
+    // Same acceptance pattern as the German E1 trace. Skip the five
+    // excluded contacts before rolling; the three guests arrive newest
+    // acquaintance first, so the oldest of those three heads the pub list.
+    campaignInit(&c);
+    narrativeRecord(&c.history, 28835840UL);
+    const unsigned ids[] = {9844, 9824, 9822, 9825, 9814, 9840, 9846, 9805, 9823, 9847};
+    for (unsigned i = 0; i < sizeof ids / sizeof *ids; ++i)
+    {
+        campaignKnow(&c, ids[i]);
+        unsigned j = ids[i] - MARKET_MATT;
+        c.residents[j/8] |= 1u << (j%8);
+    }
+    campaignKnow(&c, 9824);
+    c.rng = 8; // [2,7,5,7,3] after the interrupt scan
+    checkpoint(&c);
+    Campaign saved = c;
+    taps = "AB";
+    assert(chaptersArrive(&c, LONDON_WALRUS) == LONDON_NONE && !*taps);
+    assert(!memcmp(&c, &saved, sizeof c));
+    taps = "AAAA";
+    assert(chaptersArrive(&c, LONDON_WALRUS) == LONDON_WALRUS && !*taps);
+    taps = NULL;
+    uint16_t pub[3];
+    assert(residentsHere(&c, LONDON_WALRUS, pub, 3) >= 3);
+    assert(pub[0] == 9844 && pub[1] == 9825 && pub[2] == 9840);
+    assert(!memcmp(saved.met, c.met, sizeof c.met));
+    checkpoint(&c);
+    puts("V7 Walrus: cancel, retry and restore preserve ordered guests 9840, 9825, 9844");
+
+    // Both skips must stop at Gludo's question. B replays the approach
+    // without another departure. After A it cannot undo the prison reply.
+    campaignInit(&c);
+    narrativeRecord(&c.history, NARRATIVE_FIRST_JOB);
+    unsigned police = scenes[7], monastery = scenes[60];
+    taps = "CCSB" "SABAA";
+    assert(chaptersArrive(&c, LONDON_HOLLAND) == LONDON_NONE && !*taps);
+    assert(c.ending == CAMPAIGN_PRISON && c.choices.sailor == 1 && c.day == 719792);
+    chaptersEnding(&c);
+    assert(scenes[7] == police + 1 && scenes[60] == monastery + 1);
+    taps = 0;
 }
 
 static void exactHistory(Campaign c)
@@ -320,6 +368,7 @@ static void exactHistory(Campaign c)
     narrativeReset(&c.history, narrativeLocation(LONDON_TAXI)->id);
     marketContact(&c.contacts, 9821)->flags &= ~MARKET_KNOWS;
     marketContact(&c.contacts, MARKET_POOLY)->flags &= ~MARKET_KNOWS;
+    memset(c.met, 0, sizeof c.met); // legacy state without meeting order
     checkpoint(&c);
     assert(!narrativeCount(&c.history, NARRATIVE_FREE_RIDE));
 
@@ -362,7 +411,7 @@ static void passwordLimits(Campaign c, GameState game)
     unsigned n = passwordEncode(&c, code);
     assert(!strcmp(code, "GACRDQ8P3AAAAAAAACD6APUAAAAAASG"));
     // Empty completed mask: 13 header bits, RNG, answers, room, history.
-    reject(&original, code, 0, 4, 5); // unrecognized version
+    reject(&original, code, 0, 4, 8); // unrecognized version
     reject(&original, code, 0, 4, 4); // V4 with an empty car list
     reject(&original, code, 13, 32, 0);
     reject(&original, code, 45, 3, 6); // invalid hotel answer
@@ -438,6 +487,7 @@ static void job(Campaign *c, uint32_t id, unsigned number)
     unsigned stop = chaptersNext(c, at);
     if (number == 3) assert(stop == LONDON_STATION);
     if (number == 4) assert(stop == LONDON_POLICE);
+    if (number == 9) assert(stop == LONDON_ROOM && c->phase == CAMPAIGN_FLIGHT && c->minute == 559);
     assert(!campaignPending(c) && c->milestone == number && !narrativeCount(&c->history, NARRATIVE_SEARCH));
     assert(narrativeCount(&c->history, pending) == 1);
     if (!c->ending) checkpoint(c);
@@ -452,7 +502,9 @@ static void throughFive(Campaign *c)
     campaignRetain(c, CAMPAIGN_DOCUMENT, 0);
     job(c, 509104, 4);
     assert(narrativeCount(&c->history, 26738688) && !c->ending);
+    unsigned shownPalace = dossiers[1];
     chaptersNext(c, 3);
+    assert(dossiers[1] == shownPalace + 1);
     assert(campaignBuilding(c, 509107)->has && !c->downingDocument);
     job(c, 509009, 5);
     assert(campaignTaxi(c, 61) && !c->inLove);
@@ -547,6 +599,56 @@ static void throughEight(Campaign *c, int romance)
     assert(marketBuy(&c->shop, &c->wallet.money, 10, marketCar(10)->state) == MARKET_OK);
 }
 
+static unsigned go(Campaign *c, unsigned from, unsigned to)
+{
+    assert(from == LONDON_TAXI ? campaignTaxi(c, to) : londonCanGo(from, to, c->minute));
+    narrativeRecord(&c->history, londonSceneId(from));
+    campaignAdvance(c, londonLocation(from)->minutes);
+    return chaptersArrive(c, to);
+}
+
+// Clocks and taxi lists from desktop/e1.tsv through the first Southampton
+// arrival. The remainder uses the live cartridge draws.
+static void flight(Campaign *c, int retire)
+{
+    assert(!narrativeCount(&c->history, 44302336UL));
+    narrativeRecord(&c->history, NARRATIVE_FREE_RIDE);
+    narrativeRecord(&c->history, NARRATIVE_DANNER);
+    for (unsigned i = 0; i < LONDON_COUNT; ++i)
+        assert(!!campaignTaxi(c, i) == (i == 1 || (c->inLove && i == 61)));
+    ResidentWait wait = {0};
+    residentsWait(c, 3, &wait);
+    assert(c->minute == 619 && go(c, 3, 0) == 0);
+    assert(c->minute == 635 + c->inLove * 2);
+    assert(go(c, 0, 8) == 8 && go(c, 8, 1) == 1 && c->minute == 663 + c->inLove * 2);
+    assert(marketHas(&c->shop.owned, 10));
+    if (!c->inLove)
+    {
+        taps = "CCB"; // explosion, departure, interrupt before first action
+        assert(go(c, 1, 51) == LONDON_NONE);
+    }
+    else
+    {
+        assert(go(c, 1, 51) == 1 && c->minute == 674);
+        assert(go(c, 1, 8) == 8 && go(c, 8, 61) == 61 && c->minute == 699);
+        taps = retire ? "CCDAC" : "CCACB"; // repeated C cannot answer
+        assert(go(c, 61, 62) == LONDON_NONE);
+    }
+    assert(!*taps && !marketHas(&c->shop.owned, 10));
+    taps = 0;
+    if (retire) { assert(c->minute == 766); return; }
+    assert(c->phase == CAMPAIGN_SOUTH && !c->southMinutes);
+    uint32_t rng = c->rng;
+    gameDraw(&rng, 120);
+    uint16_t minute = c->minute;
+    taps = "UABB"; // Information, exit, pause again
+    chaptersNext(c, LONDON_ROOM);
+    assert(!*taps && c->rng == rng && c->minute == minute && !c->southMinutes);
+    taps = 0;
+    checkpoint(c);
+    chaptersNext(c, LONDON_ROOM);
+}
+
 static void forced(Campaign *c, int romance)
 {
     assert(c->phase == CAMPAIGN_TOWER_JOB && c->southEvents == 15 && c->southMinutes > 2100);
@@ -555,6 +657,16 @@ static void forced(Campaign *c, int romance)
     assert(narrativeCount(&c->history, 41418752) == !romance);
     assert(narrativeCount(&c->history, 44040192) == romance);
     Campaign visit = *c;
+    uint32_t roll = visit.rng;
+    gameDraw(&roll, 120);
+    taps = "UAB";
+    assert(!chaptersSouthAction(&visit) && !*taps && visit.minute == c->minute && visit.rng == roll);
+    unsigned nap = 180 + gameDraw(&roll, 120);
+    taps = "DA";
+    assert(!chaptersSouthAction(&visit) && !*taps && visit.minute == (c->minute + nap) % 1440);
+    assert(visit.southMinutes == c->southMinutes && visit.southEvents == 15);
+    taps = 0;
+    visit = *c;
     const CampaignBuilding *tower = campaignBuilding(&visit, CAMPAIGN_TOWER);
     assert(tower->has && !tower->completed && !tower->strike && tower->exactlyness == (romance ? 175 : 0));
     // Same starting time and generator as the V1 Southampton password.
@@ -673,6 +785,7 @@ int main(void)
     Campaign solo = c;
     throughEight(&solo, 0);
     job(&solo, 509007, 9);
+    flight(&solo, 0);
     forced(&solo, 0);
 
     // Without Gludo's badge, decline Dart's offer before meeting Sabien.
@@ -688,7 +801,7 @@ int main(void)
     job(&c, 509008, 6);
     assert(c.present);
     chaptersNext(&c, 7);
-    assert(campaignBuilding(&c, CAMPAIGN_TOWER)->exactlyness == 175);
+    assert(dossiers[0] && campaignBuilding(&c, CAMPAIGN_TOWER)->exactlyness == 175);
     job(&c, 509013, 7);
     chaptersNext(&c, 62);
     job(&c, 509017, 8);
@@ -696,12 +809,13 @@ int main(void)
     assert(c.inLove && pictures[165] == 1);
     assert(marketBuy(&c.shop, &c.wallet.money, 10, marketCar(10)->state) == MARKET_OK);
     Campaign family = c;
-    choice = 1;
     job(&family, 509007, 9);
+    flight(&family, 1);
     assert(family.ending == CAMPAIGN_FAMILY && !family.southStarted);
     assert(family.choices.confession == 2);
     assert(pictures[152] == 1);
     job(&c, 509007, 9);
+    flight(&c, 0);
     assert(c.choices.confession == 1);
     assert(pictures[152] == 1);
     forced(&c, 1);

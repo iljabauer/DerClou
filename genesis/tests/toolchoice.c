@@ -3,6 +3,7 @@
 #include "mission.h"
 #include "panel.h"
 #include "planner.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,14 @@ unsigned short padRead(void) { return 0; }
 unsigned short nextFrame(void)
 {
     assert(frame < length);
+    if (world.plan.randomBelow && frame && pad[frame - 1] == PAD_C && !pad[frame])
+    {
+        unsigned tick = world.crew.ticks;
+        if (tick == 765)
+            assert(!quiet && world.crew.flags == (CREW_QUIET | CREW_LOUD));
+        else
+            assert((tick == 136 || tick == 387) && !world.crew.flags);
+    }
     return pad[frame++];
 }
 
@@ -69,6 +78,7 @@ static void run(unsigned manual)
     campaign.phase = CAMPAIGN_SOUTH;
     campaignEnterSouth(&campaign, 0, 0);
     for (unsigned i = 0; i < 11; ++i) campaignSouth(&campaign, 210);
+    gameDraw(&campaign.rng, 120); // Southampton Plan
     assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
     quiet = manual;
     frame = length = choices = replayed = 0;
@@ -93,11 +103,20 @@ static void run(unsigned manual)
     tap(PAD_A); hold(0, 32);
     tap(PAD_A); // open the unlocked door
     tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
-    hold(PAD_C, 490); // the drill trips the noise alarm at 765
+    // Same two false warnings as tower.c, then the drill's quiet alarm.
+    hold(PAD_C, (136 * 60 + 95) / 96);
     hold(0, 1);
+    hold(PAD_C, ((387 - 136) * 60 - 3 + 95) / 96);
+    hold(0, 1);
+    if (!manual)
+    {
+        hold(PAD_C, ((765 - 387) * 60 - 3 + 95) / 96);
+        hold(0, 1);
+    }
     hold(PAD_C, 510);
     assert(playPlan(&mission.plan, 60, &world) == 1);
     assert(choices == (manual ? 6u : 2u) && replayed);
+    assert(world.lookout.warningCount == 2 && world.lookout.deriTime == 27);
     assert(jobState(&world, 430142) & CREW_OPENED);
     assert(world.crew.ticks == 762u + duration + 21 + 1);
     assert(world.crew.flags == (CREW_EMERGENCY | (manual ? 0 : CREW_QUIET | CREW_LOUD)));

@@ -75,10 +75,13 @@ static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count
 
 static int birthday(const Campaign *c, const FollowupView *view)
 {
-    for (uint16_t id = MARKET_MATT; id < MARKET_MATT + MARKET_PEOPLE; ++id)
+    uint8_t indices[MARKET_PEOPLE - 1];
+    unsigned count = campaignAcquaintances(c, indices);
+    for (unsigned i = 0; i < count; ++i)
     {
+        uint16_t id = MARKET_MATT + indices[i];
         if (id == 9846 || id == 9805 || id == 9822 || id == 9823 || id == 9847) continue;
-        if (!(c->contacts.people[id - MARKET_MATT].flags & MARKET_KNOWS) || !campaignResident(c, id)) continue;
+        if (!campaignResident(c, id)) continue;
         if (view && view->draw10 && view->draw10(view->context) >= 7) continue;
         const MarketPerson *p = marketPerson(id);
         NarrativeText greeting = book[F_ST_11_ALL_0];
@@ -171,7 +174,7 @@ int followupEnding(const Campaign *c, int starford, const FollowupView *view)
     {
         case CAMPAIGN_PRISON:
             if (starford) LINES(F_ST_28_OLD_1);
-            if (show(view, NARRATIVE_VISIT, 0, 64) < 0) return FOLLOWUP_CANCEL;
+            if (show(view, NARRATIVE_VISIT, 0, 7) < 0) return FOLLOWUP_CANCEL;
             LINES(F_THE_END_PRISON);
             break;
         case CAMPAIGN_DEADLOCK:

@@ -30,13 +30,13 @@ PEOPLE = ('Richard Doil', 'Tina Olavson', 'Pater James', LUTHMILLA,
 LOOK = ('Umgebung', 'Leute', 'Genug gesehen.')
 POLICE = 'Schon was mit der Polizei zu tun gehabt?'
 BYE = 'Bis bald.'
-# V6 checkpoints earned in play from the historical street fixture.
-GRAVE_PASSWORD = ('NSBSFYAKRUSFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAAEAAAAK'
-                  '6FJP4K8GEZAFKNCUMSCUJFCTGR994AR9TPLZTBRK7EJYEY4VQKF66'
-                  'T5KWEXLZELZSUNEMRPWNNKXASQHPUZXVKE6HSEAGJRCSRD42GLCAAC8HNF3PAUF')
-SOLD_PASSWORD = ('NSBSE995JXBFAKAAPRAAD6KSAANSAAAACYV2AA3JALAAAJAAAAAEAAAAK'
-                 '7EPASDLCDRJD9KQALWAFEZACN999WA99C4XRCC8V4JTNMKTQJL7VP3LC4KPWTPN5M5'
-                 'FCCJXGU4HXPM2JTP7YTTTGWCB27YK2RAJANS8FA8HXSNWEAAF6Q2MU4FF')
+# V7 checkpoints earned in play from the historical street fixture.
+GRAVE_PASSWORD = ('QSBSFYAKRUSFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAAEAAAAK'
+                  '6FJP4K8GEZAFKNCUMSCUJFCTGR993AH92YXM2SZW8UEMCMPKZEU8QJ7W4CLXMUFM'
+                  '2KGCFZY4GGE4SJHDY3M43WUQD2CADEHTJHT7NDFBAABRDYC6YSK6WPX')
+SOLD_PASSWORD = ('QSBSE995JXBFAKAAPRAAD6KSAANSAAAACYV2AA3JALAAAJAAAAAEAAAAK'
+                 '7EPASDLCDRJD9KQALWAFEZACN999UAR9TPLZTBRK7EJYFW2ZEFQ3Y6XBPEY4JYYPX'
+                 '7UTBELVKPD4YX6EJY85J22VLBA6Q5E6HSEAGJRCSRD42GLCAAC8HNF3PA7F6WFZ')
 PUB_MINUTE = 1281  # Start of the final Look, with eight people in the pub.
 
 
@@ -130,6 +130,7 @@ def consequences(data):
 
 def unsold(data):
     consequences(data)
+    check(data[1280:] == bytes([30, 20]).ljust(57, b'\0'), 'expected Lucas then Dan before Talk')
     check(inventory(data) == {9618: 1300}, f'expected just the bones; got {inventory(data)}')
     check(struct.unpack_from('>3I', data, 512) == (110, 159, 98), 'premature payment')
     check(data[444:446] == bytes([50, 0]) and data[856] & 2, 'Luthmilla known or absent')
@@ -197,6 +198,7 @@ def look(game, panel, symbols):
 
 def met(data, sympathy):
     # MARKET_KNOWS only: neither a file nor a job. +5 popularity once.
+    check(data[1280:] == bytes([41, 30, 20]).ljust(57, b'\0'), 'expected Luthmilla, Lucas, Dan')
     check(data[444:446] == bytes([sympathy, 2]) and data[510:512] == bytes([2, 80]),
           f'Luthmilla {sympathy}: contact, offers or popularity')
 
@@ -331,6 +333,7 @@ def offer(game, symbols, panel, accept):
     """From title to Highgate. Only accepting the two-person quote adds a driver."""
     gx.enter(game, blastem.KIOSK_PASSWORD)
     data = clock(game, 901, 0xc47d9c2f)
+    check(not any(data[1280:]), 'historical kiosk import invented introductions')
     check(joined(data) == [9801], 'unexpected automatic crew')
     check(not inventory(data) and data[842] & 64 and not any(data[752:756]), 'kiosk checkpoint')
     tools, cars = struct.unpack_from('>2I', data, 270)
@@ -338,6 +341,7 @@ def offer(game, symbols, panel, accept):
     kiosk = data
     taps(game, 'DAADA4D2A')  # London erkunden, Holland Street, Dan's free taxi to Highgate
     data = clock(game, 949, 0x253d73f8)
+    check(data[1280:] == bytes([20]).ljust(57, b'\0'), 'expected only Dan after the free ride')
     history(kiosk, data, 1, 53, 55, 6)  # Room, Holland, free ride, taxi.
     check([p for p, loc in residents(data, symbols) if loc == 22] == [9831], 'Highgate')
     check(data[400:402] == bytes([60, 1]) and data[510:512] == bytes([1, 60]), 'before offer')
@@ -348,6 +352,7 @@ def offer(game, symbols, panel, accept):
     panel.text(80, 160, 'Tag Stuvysunt. Ich bin Lucas Grull,', panel.paper, 6)
     panel.text(80, 171, 'Captain der British Army.', panel.paper, 6)
     greeted = clock(game, 949, 0x253d73f8)
+    check(greeted[1280:] == bytes([30, 20]).ljust(57, b'\0'), 'Lucas greeting order')
     check(greeted[400:402] == bytes([60, 3]) and greeted[510:512] == bytes([1, 65]),
           'greeting should establish contact without making an offer')
     taps(game, 'A')
@@ -436,7 +441,8 @@ def check_offer(core, rom, symbols, hz, accept):
         data = clock(game, 992, 0x6f0cadba)
         history(before, data, 20, 6, 53, 50)  # Highgate, taxi, Holland, reception.
         code = gx.password(game)
-        check(len(code) == (121 if accept else 122), f'{branch} password length')
+        check(data[1280:] == bytes([30, 20]).ljust(57, b'\0'), f'{branch}: Lucas then Dan')
+        check(code.startswith('Q') and len(code) == (128 if accept else 130), f'{branch} V7 password')
         taps(game, 'B')
         check(game.screen() == title, f'{branch}: back to title')
     with console(core, rom, symbols, hz) as (game, title):
@@ -574,7 +580,7 @@ def check_display(game, title, code):
         panel.text(46, 202, 'Seite 1 / 2', panel.paper, 6)
         taps(game, 'R')
         panel.capture(game, 'hotel password 2')
-        # Both V6 codes spill onto a second line on the last page.
+        # Both V7 codes spill onto a second line on the last page.
         top, pitch = (163, 14) if len(code) > 168 else (169, 16)
         rows = range(140, len(code), 28)
         for row, offset in enumerate(rows):

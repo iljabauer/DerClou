@@ -54,6 +54,33 @@ uint16_t campaignActions(const Campaign *c, uint16_t actions)
     return c->phase == CAMPAIGN_FLIGHT ? actions & (LONDON_GO | LONDON_WAIT) : actions;
 }
 
+void campaignKnow(Campaign *c, uint16_t person)
+{
+    unsigned index = person - MARKET_MATT;
+    if (!index || index >= MARKET_PEOPLE || (c->contacts.people[index].flags & MARKET_KNOWS)) return;
+    c->contacts.people[index].flags |= MARKET_KNOWS;
+    for (unsigned i = sizeof c->met - 1; i; --i) c->met[i] = c->met[i - 1];
+    c->met[0] = index;
+}
+
+unsigned campaignAcquaintances(const Campaign *c, uint8_t *indices)
+{
+    unsigned n = 0;
+    uint8_t seen[(MARKET_PEOPLE + 7) / 8] = {0};
+    for (unsigned j = 0; j < sizeof c->met && c->met[j]; ++j)
+    {
+        unsigned i = c->met[j];
+        if (i >= MARKET_PEOPLE || (seen[i / 8] & (1u << (i % 8))) ||
+            !(c->contacts.people[i].flags & MARKET_KNOWS)) continue;
+        set(seen, i, 1);
+        indices[n++] = i;
+    }
+    for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
+        if (!(seen[i / 8] & (1u << (i % 8))) && (c->contacts.people[i].flags & MARKET_KNOWS))
+            indices[n++] = i;
+    return n;
+}
+
 // Called on preparation, opening a profile and settlement, never per tick.
 static unsigned skillStart(uint16_t id)
 {
@@ -181,8 +208,7 @@ void campaignOpening(Campaign *c, const NarrativeEvent *e)
     switch (e->kind)
     {
         case NARRATIVE_KNOW:
-            if (id >= MARKET_MATT && id < MARKET_MATT + MARKET_PEOPLE)
-                c->contacts.people[id - MARKET_MATT].flags |= MARKET_KNOWS;
+            if (id >= MARKET_MATT && id < MARKET_MATT + MARKET_PEOPLE) campaignKnow(c, id);
             break;
         case NARRATIVE_GIVE:
             if (i >= 0) c->buildings[i].has = 1;
@@ -420,7 +446,7 @@ uint8_t campaignScene(Campaign *c, uint32_t scene, uint8_t location, unsigned ch
             set(c->taxi, 61, 1);
             break;
         case 32243712UL: // visiting Sabien
-            c->contacts.people[9846 - MARKET_MATT].flags |= MARKET_KNOWS;
+            campaignKnow(c, 9846);
             next = 61;
             break;
         case 35127296UL: until(c, 517); break; // dream
@@ -522,7 +548,7 @@ static void forceCrew(Campaign *c, const CampaignCrew *crew)
         unsigned p = crew->people[i];
         MarketContact *contact = &c->contacts.people[p - MARKET_MATT];
         contact->flags |= MARKET_CREW | MARKET_JOIN;
-        if (p != MARKET_MATT) contact->flags |= MARKET_KNOWS;
+        if (p != MARKET_MATT) campaignKnow(c, p);
     }
 }
 
@@ -598,6 +624,8 @@ int campaignCheckpoint(Campaign *c, uint32_t completed, unsigned pending,
         c->buildings[STARFORD].has = phase == CAMPAIGN_LAST_JOB;
         forceCrew(c, campaignForced(c));
     }
+    // Historic compression defaults never encoded relationship order.
+    for (unsigned i = 0; i < sizeof c->met; ++i) c->met[i] = 0;
     return 1;
 }
 
@@ -613,8 +641,10 @@ void campaignEnterSouth(Campaign *c, uint16_t (*randomBelow)(void *, uint16_t), 
 unsigned campaignSouth(Campaign *c, uint16_t minutes)
 {
     static const uint16_t thresholds[] = {420, 1020, 1500, 2100};
-    if (c->ending || !c->southStarted || c->phase != CAMPAIGN_SOUTH || minutes < 180 || minutes >= 300) return 0;
+    if (c->ending || !c->southStarted || minutes < 180 || minutes >= 300 ||
+        (c->phase != CAMPAIGN_SOUTH && c->phase != CAMPAIGN_TOWER_JOB)) return 0;
     passMinutes(c, minutes);
+    if (c->phase == CAMPAIGN_TOWER_JOB) return 0; // the first stay's timers are over
     c->southMinutes += minutes;
     unsigned old = c->southEvents;
     for (unsigned i = 0; i < 4; ++i)

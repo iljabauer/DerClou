@@ -4,18 +4,22 @@
 // All versions use Profidisk table order and scripted compression defaults.
 // Changing either requires a new version. V3 adds ordered person/location
 // relations to V2's exact visits, confirmed answers and gameplay RNG. V4
-// adds changed vehicles. V5 appends individual skills. V6 adds per-person
-// recognition and raw car strike; it permits an empty list of trained people.
+// adds changed vehicles. V5 appends skills, V6 police memory. V7 changes
+// the contact index encoding and appends the order of new acquaintances.
 // Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
 const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-enum { VERSION = 6, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680, V4_MAX = 1960 };
+enum { VERSION = 7, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680, V4_MAX = 1960 };
 enum { FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
 static Campaign stage;
 
-// Wide amounts, full masks and all three lists (including terminators).
+// Fixed upper bound: header + completed mask 41, four wide amounts,
+// minute and stolen flag 148, share/offers/popularity and story flags 42,
+// four inventory masks 122 and three list terminators. Keep the historical
+// ten spare bits in the V3 estimate. Mask widths are all at least 5 * 5.
 // V2 adds RNG, answers, room, optional taxi mask and a history selector.
 // A dense history takes at most 1 presence + 3 prefix + 16 bits per scene.
 _Static_assert(NARRATIVE_SCENES <= 256, "history index");
+_Static_assert(MARKET_TOOLS == 28 && MARKET_CARS == 27 && MARKET_DEALERS == 3, "V3 fields");
 _Static_assert(sizeof stage.placements < 64, "placement count");
 enum { V3_BITS = 366 + 32 + 27 + 2 + 1 + LONDON_COUNT + 1 + 20 * NARRATIVE_SCENES +
                  41 * MARKET_LOOTS + 23 * 28 + 35 * MARKET_PEOPLE +
@@ -232,7 +236,14 @@ static void taxis(Bits *b, const Campaign *src)
         stage.taxi[i/8] = field(b, src->taxi[i/8], LONDON_COUNT - i < 8 ? LONDON_COUNT - i : 8);
 }
 
-static void extras(Bits *b, const Campaign *src)
+static int contactChanged(const Campaign *src, unsigned i)
+{
+    const MarketContact *p = &src->contacts.people[i], *q = &stage.contacts.people[i];
+    return p->flags != q->flags || p->known != q->known || p->capability != q->capability ||
+           ((src->residents[i/8] ^ stage.residents[i/8]) & (1u << (i%8)));
+}
+
+static void extras(Bits *b, const Campaign *src, unsigned version)
 {
     unsigned i = 0;
     for (;; ++i)
@@ -259,17 +270,30 @@ static void extras(Bits *b, const Campaign *src)
         p->exactlyness = field(b, src->buildings[i].exactlyness, 8);
         p->strike = field(b, src->buildings[i].strike, 8);
     }
-    for (i = 0;; ++i)
+    // V7: keep the old sparse list for up to eight changes. Otherwise
+    // interleave one presence bit per person with the same delta records.
+    unsigned dense = 0, changes = 0;
+    if (version >= 7)
     {
-        if (b->out) while (i < MARKET_PEOPLE)
+        if (b->out)
+            for (i = 0; i < MARKET_PEOPLE; ++i) changes += contactChanged(src, i);
+        dense = field(b, 7 * changes + 1 >= MARKET_PEOPLE, 1);
+        changes = 0;
+    }
+    for (i = 0; !b->error; ++i)
+    {
+        if (dense)
         {
-            const MarketContact *p = &src->contacts.people[i], *q = &stage.contacts.people[i];
-            if (p->flags != q->flags || p->known != q->known || p->capability != q->capability ||
-                ((src->residents[i/8] ^ stage.residents[i/8]) & (1u << (i%8)))) break;
-            ++i;
+            if (i == MARKET_PEOPLE) break;
+            if (!field(b, contactChanged(src, i), 1)) continue;
         }
-        i = next(b, i, MARKET_PEOPLE, 6);
-        if (i == MARKET_PEOPLE) break;
+        else
+        {
+            if (b->out) while (i < MARKET_PEOPLE && !contactChanged(src, i)) ++i;
+            i = next(b, i, MARKET_PEOPLE, 6);
+            if (i == MARKET_PEOPLE) break;
+        }
+        ++changes;
         const MarketContact *p = &src->contacts.people[i];
         MarketContact *q = &stage.contacts.people[i];
         if (field(b, p->flags != q->flags, 1))
@@ -283,6 +307,7 @@ static void extras(Bits *b, const Campaign *src)
         if (field(b, ((src->residents[i/8] ^ stage.residents[i/8]) & bit) != 0, 1))
             stage.residents[i/8] ^= bit;
     }
+    if (version >= 7 && dense != (7 * changes + 1 >= MARKET_PEOPLE)) b->error = 1;
 }
 
 // V3 appends the newest-first relation list, independent of livesIn.
@@ -427,6 +452,31 @@ static int skills(Bits *b, const Campaign *src, unsigned count, const uint8_t pr
 
 #include "police_codec.h"
 
+// Old contact indices: (1 + 6) per person plus a terminator. V7 needs
+// one selector plus at most one bit per person. The savings cover the
+// six-bit count and all 57 six-bit indices, including a partial legacy order.
+enum { V7_BITS = V6_BITS - (7 * MARKET_PEOPLE + 1) + (1 + MARKET_PEOPLE)
+                         + 6 * (1 + sizeof stage.met) };
+_Static_assert(5 * (PASSWORD_MAX - 2) >= V7_BITS, "V7 password buffer");
+
+static int acquaintances(Bits *b, const Campaign *src, unsigned count)
+{
+    count = field(b, count, 6);
+    if (!count || count > sizeof stage.met) return 0;
+    uint8_t seen[(MARKET_PEOPLE + 7) / 8] = {0};
+    for (unsigned i = 0; i < count; ++i)
+    {
+        unsigned index = field(b, src->met[i], 6);
+        if (!index || index >= MARKET_PEOPLE || !(src->contacts.people[index].flags & MARKET_KNOWS))
+            return 0;
+        unsigned bit = 1u << (index % 8);
+        if (seen[index / 8] & bit) return 0;
+        seen[index / 8] |= bit;
+        stage.met[i] = index;
+    }
+    return !b->error;
+}
+
 // A confirmed opening answer must agree with the restored history. V1
 // imports can have no recorded answer. Keep the pre-credits codec case:
 // only the menu decides when the player may request a password.
@@ -452,7 +502,14 @@ static int transfer(Bits *b, const Campaign *src)
     if (b->out) while (first < MARKET_CARS && factoryCar(src, first)) ++first;
     uint8_t present[8] = {0};
     unsigned count = b->out ? trained(src, present) : 0;
-    unsigned version = field(b, b->out && policeChanged(src) ? VERSION :
+    unsigned met = 0;
+    if (b->out)
+    {
+        while (met < sizeof stage.met && src->met[met]) ++met;
+        for (unsigned i = met; i < sizeof stage.met; ++i)
+            if (src->met[i]) return 0; // never silently discard a gap
+    }
+    unsigned version = field(b, met ? VERSION : b->out && policeChanged(src) ? 6 :
                              count ? 5 : first == MARKET_CARS ? 3 : 4, 4);
     if (b->out && version == 3) b->limit = (V3_MAX - 2) * 5;
     if (b->out && version == 4) b->limit = (V4_MAX - 2) * 5;
@@ -560,7 +617,7 @@ static int transfer(Bits *b, const Campaign *src)
     stage.shop.stock.cars &= ~stage.shop.owned.cars;
     stage.shop.stock.cars ^= mask(b, src->shop.stock.cars ^ stage.shop.stock.cars, MARKET_CARS);
     stage.shop.stock.tools ^= mask(b, src->shop.stock.tools ^ stage.shop.stock.tools, MARKET_TOOLS);
-    extras(b, src);
+    extras(b, src, version);
     if (b->error || (version >= 3 && !placements(b, src)) || !residentsValid(&stage)) return 0;
     if (version >= 4 && !cars(b, src, first, version >= 5)) return 0;
     if (version >= 5)
@@ -568,7 +625,8 @@ static int transfer(Bits *b, const Campaign *src)
         count = field(b, count, 5);
         if (count ? !skills(b, src, count, present) : version == 5) return 0;
     }
-    if (version == 6 && !policeMemory(b, src, 0)) return 0;
+    if (version >= 6 && !policeMemory(b, src, version >= 7)) return 0;
+    if (version >= 7 && !acquaintances(b, src, met)) return 0;
     const CampaignCrew *forced = campaignForced(&stage);
     return stage.day >= FIRST_DAY && stage.minute < 1440 && openingValid() &&
            (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&

@@ -8,8 +8,8 @@ import struct
 
 import cartridge as gx
 from cartridge import check
-from crown import JOB_LOOKOUT, JOB_RNG, addresses, ram
-from longplay import Finale, console, taps, world_offset
+from crown import JOB_LOOKOUT, JOB_RNG, addresses, ram, tower_plan
+from longplay import console, taps, world_offset
 
 
 # V2 Southampton, before watching the Tower. The saved sequence gives Matt
@@ -18,16 +18,16 @@ LOOKOUT = ('FSMCAB5GSAAAJ2JAAAAAUP4SLSUT4W4XC3L3U4L5L6JJCSPSGTFL6Z2QW3BEDCN65999
            'JTEJAGLCJBZCGEYT4A9JUAFEYAWSH9AXAH92ZKG26RUVK5FKCC2TJ7GRHX7B7AUL')
 
 
-def check_rng(plan, live, *, settled=False):
+def check_rng(plan, live, *, entries=1, settled=False):
     job, = struct.unpack('>I', ram(plan.game, plan.world + JOB_RNG, 4))
     saved, = struct.unpack_from('>I', gx.campaign(plan.game), 886)
     expected = live if settled else 0x000008c2
-    if settled:
-        # tcDoneMafia passes 420 individual minutes plus one scene charge.
-        for _ in range(2 * (420 + 1)):
-            expected ^= (expected << 13) & 0xffffffff
-            expected ^= expected >> 17
-            expected ^= (expected << 5) & 0xffffffff
+    # One actionTime per Plan entry. Settlement instead starts from the
+    # live stream and passes 420 individual minutes plus one scene charge.
+    for _ in range(2 * (420 + 1) if settled else entries):
+        expected ^= (expected << 13) & 0xffffffff
+        expected ^= expected >> 17
+        expected ^= (expected << 5) & 0xffffffff
     check((job, saved) == (live, expected),
           f'tick {plan.ticks()}: expected job/campaign RNG {live:08x}/{expected:08x}, '
           f'got {job:08x}/{saved:08x}')
@@ -71,7 +71,7 @@ def locked(plan, glyphs, tick):
 
 def encouragement(game, title, world, glyphs):
     gx.enter(game, LOOKOUT)
-    plan = Finale(game, world, False)
+    plan = tower_plan(game, world)
     plan.wait(90)
     check_rng(plan, 0)
     # Campaign.contacts.people[4] is Herbert Briggs (9805); Known is
@@ -123,7 +123,7 @@ def drill(game, world, glyphs, pending):
     # toolchoice.c: drill the steel door. Dispatch is real, but the
     # passing noise threshold produces no plSay in the desktop player.
     gx.enter(game, LOOKOUT)
-    plan = Finale(game, world, False)
+    plan = tower_plan(game, world)
     for ticks in (180, 180, 90, 30, 15):
         plan.wait(ticks)
     plan.route('L11U4R116U32R15U8R16U35AL5D', 762)
@@ -166,21 +166,21 @@ def run(core, rom, symbols, hz):
         encouragement(game, title, world_offset(symbols), glyphs)
         gx.enter(game, LOOKOUT)
         world = world_offset(symbols)
-        plan = Finale(game, world, False)
+        plan = tower_plan(game, world)
         plan.wait(180)
         taps(game, 'CAB')  # leave on an empty partner track
-        plan = Finale(game, world, False)
+        plan = tower_plan(game, world)
         taps(game, 'SA3Z')  # resume on Briggs, cycle through the crew to Matt
         plan.expect(180)
         taps(game, 'B')
         plan.expect(0)
         taps(game, 'CYA')  # explicitly discard before recording the next plan
-        plan = Finale(game, world, False)
+        plan = tower_plan(game, world)
         # Briggs waits too, changing the order of the lookout draws on this seed.
         plan.wait(2250)
         taps(game, 'CA')
         plan.wait(1620)
-        check_rng(plan, 0)
+        check_rng(plan, 0, entries=3)
         game.tap('start', 'start', 'a', wait=20)
 
         def advance(tick):
@@ -194,13 +194,13 @@ def run(core, rom, symbols, hz):
 
         # Recovery and lookout draws are interleaved by actor. Trigger both
         # warnings while accelerating, without releasing C to read the HUD.
-        for count, tick, rng, deviation, mood in ((1, 620, 0x3ab07048, 25, 158),
+        for count, tick, rng, deviation, mood in ((1, 617, 0x3ab07048, 25, 158),
                                                  (2, 2060, 0xe4b01bf1, 101, 132)):
             before = advance(tick - 12)
             hud(before, glyphs, 11, 0, 'Herbert Briggs')
             hud(before, glyphs, 1, 7, f'Stimmung  {mood}')
             warning = locked(plan, glyphs, tick)
-            check_rng(plan, rng)
+            check_rng(plan, rng, entries=3)
             check(struct.unpack('>IH', ram(game, world + JOB_LOOKOUT, 6)) == (deviation, count),
                   f'expected {count} false warnings by tick {tick}')
             hud(warning, glyphs, 3, 2, 'Achtung, Leute! Ich glaube,')
@@ -260,12 +260,12 @@ def run(core, rom, symbols, hz):
         hud(flight, glyphs, 1, 5, 'hauen wir ab...')
         state = struct.unpack('>IIH7xB', ram(game, plan.clock, 18))
         check(state == (2175, 720, 0x2021, 1), f'unexpected emergency flight: {state}')
-        check_rng(plan, 0xab98cc84)
+        check_rng(plan, 0xab98cc84, entries=3)
         check(gx.campaign(game)[864] == 3, 'settled before confirmation')
         game.tap('a', wait=90)
         check_rng(plan, 0xab98cc84, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
-        print(f'{hz} Hz: resumed review, discard, 32x reset at warnings 620/2060 and guard alarm 2160, '
+        print(f'{hz} Hz: resumed review, discard, 32x reset at warnings 617/2060 and guard alarm 2160, '
               'history, mood 158 to 93, siren, flight at 2175 and Starford OK')
     with console(core, rom, symbols, hz) as (game, _):
         drill(game, world, glyphs, pending)

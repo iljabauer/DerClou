@@ -29,15 +29,26 @@ PUB_DRAWS, SHOP_DRAWS = 811, 1140
 # Synthetic four-seat Morris and three recruits from organize.c:fullCrew.
 FOUR = ('GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8'
         'UFHA7LMF3WQU4YVS8APF')
-# At the hotel after Briggs's call, before answering the sailor or trading.
+# Earned V7 checkpoints after Briggs's call, before the sailor or trade.
 STANDARD_PASSWORD = (
-    'NJAEQ8D9WWFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW9SGJAAAD6APASLKQAJ'
-    'JZ2SD7BG2NRCVK6FMACZTBNERBPUWSLJSLJYVVX7VKZLAWFRLPBTE6UPML3NRLLZNQUK2RAJAP28FA8K53BAA4VS8C6YSYD'
+    'QJAEQ8D9WWFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW9SGJAAAD6APASLKQAJ'
+    'JZ2JB8SVNGHTKW8CXSBM2SYCHSY3LJFEJFEMK3483W5XALCZXGS2UQKGXXNYHXFMYH'
+    'KE6HSEAG6RCSRE76SSAPK2RBQMJNZLK5AKMWC'
 )
 SAFE_PASSWORD = (
-    'NJAEMDGDWQFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD8APASLKQAJKAEN'
-    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZLWDFKTWJE4AKCJYVVX7VFY38WFQLP2W2YXU27M4KHB6BAB5D2WD3HREEADQQCSMU48D'
+    'QJAEMDGDWQFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD8APASLKQAJKAEN'
+    'KJNSJATRUPS28FGV2LYAFRCC2J8C5XLBUW24ECPAETEMK3483U5N9LCZFG6LNML3NQX7EV'
+    'S8ASA7T6LB6VZUCABZHBJF3PBU7KHNBFNUF'
 )
+
+
+def job_password(game):
+    # Even a legacy job writes V6 police memory. The first new meeting
+    # switches it to V7; contacts from the old code have no recorded order.
+    code = gx.password(game)
+    version = 7 if gx.campaign(game)[1280] else 6
+    check(gx.ALPHABET.index(code[0]) >> 1 == version, f'expected V{version} after inquiry: {code}')
+    return code
 
 
 class Outcome(NamedTuple):
@@ -317,8 +328,11 @@ def bag_recovery(game, title, world, glyphs):
     check(not game.screen().endswith(reply), 'Start skipped the sailor decision')
     taps(game, 'U')
     check(game.screen().endswith(reply), 'could not reselect the first sailor answer')
-    taps(game, 'A4')
+    taps(game, 'AC')  # confirm, then skip the remaining prose
     check(game.screen() == title, 'showing Gludo the loot did not end the game')
+    data = gx.campaign(game)
+    check(data[865] == 2 and data[877] == 1, 'showing the goods did not lead to prison')
+    gx.contact_order(data, (21, *gx.KIOSK_ORDER))
     print(f'{game.hz} Hz: wait, crowbar, close/reopen, drop/recover, idle Justin, escape at 256 OK', flush=True)
 
 
@@ -419,6 +433,13 @@ def checkpoint(game, case, *, home=False):
     four = case == 'four'
     no_tools = case in ('empty', 'four')
     sold = home and outcome.cash
+    # FOUR is a legacy password. Only meetings during this session count.
+    order = () if four else gx.KIOSK_ORDER[2:] if no_tools else gx.KIOSK_ORDER
+    if home:
+        order = (21, *order)  # Gludo
+    if sold:
+        order = (13, *order)  # Maloya
+    gx.contact_order(data, order)
     # Campaign.shop.owned follows 131 two-byte history entries and stock.
     tools, cars = struct.unpack_from('>2I', data, 262 + 8)
     bought = () if no_tools else (9504, 9503) if case in ('driver', 'axe') else (9510,)
@@ -561,8 +582,7 @@ def london(game, title, case):
     outcome = OUTCOMES[case]
     police(game, Panel(title), case)
     state = checkpoint(game, case)
-    code = gx.password(game)
-    check(gx.ALPHABET.index(code[0]) >> 1 == 6, f'{case}: expected V6 with police memory')
+    code = job_password(game)
     taps(game, 'B')
     check(game.screen() == title, f'{case}: hotel did not return to title')
     print(f'{game.hz} Hz: {case} police {outcome.recognition}, £{outcome.cash}/£{outcome.cigars} unsold, '
@@ -828,7 +848,7 @@ def restore(core, rom, symbols, hz, code, case, home):
         onward = None
         if not home:
             after = visit(game, title, case)
-            onward = gx.password(game), after
+            onward = job_password(game), after
         taps(game, 'B')
         check(game.screen() == title, 'restored hotel did not return to title')
         return state, onward

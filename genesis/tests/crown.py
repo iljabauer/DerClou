@@ -14,7 +14,7 @@ import sys
 import cartridge as gx
 from cartridge import check
 from longplay import Finale, V1_SOUTHAMPTON, checkpoint, console, world_offset
-from observation_ui import watch_tower
+from observation_ui import CampaignClock, watch_tower
 
 sys.path.insert(0, str(gx.TESTS.parents[1] / 'tools/genesis'))
 try:
@@ -47,8 +47,18 @@ def addresses(symbols, name):
             if len(f := line.split()) == 3 and f[2].split('.')[0] == name]
 
 
-def tower(game, world):
+def tower_plan(game, world):
+    # tcDoneSouthhampton rolls actionTime even for Plan and draft resume.
+    # Neither the clock nor any other campaign field should change.
+    expected = CampaignClock(game)
+    expected.draw(120)
     plan = Finale(game, world, False)
+    expected.verify(game, 'Tower Plan')
+    return plan
+
+
+def tower(game, world):
+    plan = tower_plan(game, world)
     source = (gx.TESTS / 'crown.c').read_text(encoding='utf-8')
     steps = re.findall(r'\{([012]),\s*(\d+),\s*"([A-Z0-9]+)"\}', source)
     check(len(steps) == 42, 'expected all 42 controller checkpoints from crown.c')
@@ -153,6 +163,9 @@ def run(core, rom, symbols, hz):
         tower(game, world)
         escape(game, symbols)
         after = gx.campaign(game)
+        check(struct.unpack_from('>I', after, 886)[0] == 0x0b3bb579, 'Crown settlement RNG')
+        check(before[1280:] == bytes(57) and after[1280:] == bytes([2]) + bytes(56),
+              'wrong introduction order at Starford')
         check(after[1082:1195] == before[1082:1195], 'forced Tower job trained the crew')
         expected = before[524:656] + struct.pack('>I', 850000) + before[660:720]
         check(after[524:720] == expected, 'expected only the £850000 Crown added to inventory')
@@ -163,6 +176,7 @@ def run(core, rom, symbols, hz):
               and after[803:808] == bytes([1, 255, 0, 1, 0]), 'Starford not unlocked with jewels')
         briefing(game, rom, symbols, gx.PanelStyle(title).paper)
         code = gx.password(game)
+        check(gx.ALPHABET.index(code[0]) >> 1 == 7, 'expected a V7 Crown handoff')
         game.tap('b', wait=55)
         check(game.screen() == title, 'expected title after Starford briefing')
         gx.enter(game, code)

@@ -94,7 +94,7 @@ static void restore(void)
 #define SAME(field) assert(!memcmp(&c.field,&saved.field,sizeof c.field))
     SAME(history); SAME(choices); SAME(contacts); SAME(shop); SAME(wallet); SAME(skills);
     SAME(loot); SAME(placements); SAME(residents); SAME(taxi); SAME(cars); SAME(buildings);
-    SAME(recognition); SAME(carStrike);
+    SAME(recognition); SAME(carStrike); SAME(met);
 #undef SAME
 }
 

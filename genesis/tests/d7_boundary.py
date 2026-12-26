@@ -1,4 +1,4 @@
-"""Controlled GX boundary cases. Pass the 'After Maloya' code from d7_gx.py."""
+"""Controlled GX boundary cases from the V7 'After Maloya' checkpoint."""
 import struct
 import sys
 
@@ -15,8 +15,10 @@ def run(hz, code):
         with console(gx.CORE,gx.ROM,gx.SYMBOLS,hz) as (game,title):
             gx.enter(game,code)
             before = gx.campaign(game)
+            gx.contact_order(before, gx.MALOYA_ORDER)
+            gx.learned(before, (55,30,40,60), 121)
+            gx.police_memory(before, 26, 0)
             base,world = game.symbols['campaign'],world_offset(gx.SYMBOLS)
-            assert before[1267] == 255
             plan_shop(game)
             if case == 'rest':
                 # Inject only Matt's exhaustion during the initial walk.
@@ -64,6 +66,7 @@ def run(hz, code):
             game.frames(300,'c')
             game.frames(60)
             data = state(game,case)
+            gx.contact_order(data, gx.MALOYA_ORDER)
             panel = Screen(title)
             panel.capture(game,case)
             panel.heading('FAHNDUNG')
@@ -73,7 +76,8 @@ def run(hz, code):
                 assert game.ticks() == 174 and data[862] == 2 and not data[865]
                 assert (result[232],result[268],result[30]) == (26,0,255)
                 assert (result[226],result[262],result[25]) == (data[1195],data[1234],data[1267])
-                assert (data[1082],data[1162]) == (70,133)
+                gx.learned(data, (70,40,50,70), 133)
+                gx.police_memory(data, 22, 6, seized=True)
                 print('Rest at',tick,'history frozen, settlement:',game.ticks(),result[:33].hex(),flush=True)
                 details(game,title)
             elif case == 'alarm':
@@ -100,20 +104,22 @@ def run(hz, code):
                 details(game,title)
             gx.same_campaign(data,gx.campaign(game),'reading terminal report')
             if data[865]:
-                for _ in range(8):
-                    taps(game,'A')
-                    if game.screen() == title: break
+                taps(game,'A')  # close the police report
+                if game.screen() != title:
+                    taps(game,'C')  # skip the ending prose
                 assert game.screen() == title
             else:
                 taps(game,'A7')
                 assert gx.campaign(game)[863] == 2
                 saved = gx.campaign(game)
                 again = gx.password(game)
-                taps(game,'B')
+                assert gx.ALPHABET.index(again[0]) >> 1 == 7
+        if case == 'rest':
+            with console(gx.CORE,gx.ROM,gx.SYMBOLS,hz) as (game,title):
                 gx.enter(game,again)
                 gx.same_campaign(saved,gx.campaign(game),'surviving inquiry')
     print(hz,'Hz: injected evidence, pursuit loss, seizure and deadlock passed')
 
 
 if __name__ == '__main__':
-    run(int(sys.argv[1]),sys.argv[2])
+    run(int(sys.argv[1]),sys.argv[2] if len(sys.argv) > 2 else gx.REGISTER)

@@ -1,0 +1,371 @@
+solo	say	3	540	125	ST_15_OLD_NOT_0	1
+solo	say	3	540	7	ST_15_MATT_NOT_0	1
+solo	say	3	540	125	ST_15_OLD_NOT_1	1
+solo	say	3	540	125	ST_15_OLD_1	1
+solo	say	3	540	144	ST_15_ALLEN_0	1
+solo	done	112	8	713518	540	19	1
+solo	menu	3	3	713518	559
+solo	menu	3	3	713518	619
+solo	done	8	77	713518	619	10	1
+solo	say	0	629	125	ST_16_OLD_0	1
+solo	done	169	77	713518	629	6	1
+solo	menu	0	3	713518	635
+solo	done	77	14	713518	635	8	1
+solo	ride	1	1	643
+solo	done	14	4	713518	643	20	1
+solo	menu	1	3	713518	663
+solo	done	4	65	713518	663	5	1
+solo	say	51	668	125	ST_17_OLD_0	1
+solo	say	51	668	125	ST_17_OLD_1	1
+solo	done	153	4	713518	668	4	0
+solo	say	1	672	125	ST_20W_OLD_0	1
+solo	done	158	167	713518	672	4532	0
+solo	menu	63	46	713522	4
+solo	action	4
+solo	menu	63	46	713522	4
+solo	action	4
+solo	menu	63	46	713522	184
+solo	action	184
+solo	menu	63	46	713522	364
+solo	action	364
+solo	say	63	544	125	ST_21_OLD	1
+solo	menu	63	46	713522	544
+solo	action	544
+solo	menu	63	46	713522	724
+solo	action	724
+solo	menu	63	46	713522	904
+solo	action	904
+solo	say	63	1084	7	ST_22O_MATT	1
+solo	menu	63	46	713522	1084
+solo	action	1084
+solo	menu	63	46	713522	1264
+solo	action	1264
+solo	menu	63	46	713523	4
+solo	action	4
+solo	say	63	184	125	ST_23O_MATT	1
+solo	menu	63	46	713523	184
+solo	action	184
+solo	menu	63	46	713523	364
+solo	action	364
+solo	menu	63	46	713523	544
+solo	action	544
+solo	say	63	724	125	ST_24_OLD_0	1
+solo	say	63	724	56	ST_24_BRIGGS_0	1
+solo	say	63	724	7	ST_24_MATT_0	1
+solo	say	63	724	56	ST_24_BRIGGS_1	1
+solo	say	63	724	7	ST_24_MATT_1	1
+solo	say	63	724	56	ST_24_BRIGGS_2	1
+solo	say	63	724	125	ST_24_OLD_1	1
+solo	say	63	724	7	ST_24_MATT_3	1
+solo	say	63	724	125	ST_24_OLD_2	1
+solo	say	63	724	125	ST_24O_OLD_3	1
+solo	menu	63	127	713523	724
+solo	action	724
+solo	menu	63	127	713523	724
+solo	action	724
+solo	menu	63	127	713523	904
+solo	action	904
+solo	job	509018	4	9832
+solo	say	63	904	125	ST_25O_OLD_0	1
+solo	say	63	904	133	ST_25_PATE_0	1
+solo	say	63	904	125	ST_25_OLD_1	1
+solo	say	63	904	56	ST_25_BRIGGS_0	1
+solo	say	63	904	7	ST_25_MATT_0	1
+solo	say	63	904	125	ST_25_OLD_2	1
+solo	say	25	1324	125	ST_26_OLD_0	1
+solo	say	25	1324	133	ST_26_PATE_0	1
+solo	say	25	1324	133	KEN_PLAN	1
+solo	say	25	1324	125	ST_26_OLD_1	1
+solo	done	167	181	713523	1324	7	0
+solo	menu	66	15	713523	1331
+solo	job	509019	4	9832
+solo	say	66	1331	125	ST_28_OLD_0	1
+solo	say	66	1331	125	ST_29_OLD_0	1
+solo	done	181	173	713523	1331	17	0
+solo	pass
+love	say	3	540	125	ST_15_OLD_0	1
+love	say	3	540	125	ST_15_OLD_1	1
+love	say	3	540	144	ST_15_ALLEN_0	1
+love	done	112	8	713518	540	19	1
+love	menu	3	3	713518	559
+love	menu	3	3	713518	619
+love	done	8	77	713518	619	10	1
+love	say	0	629	125	ST_16_OLD_0	1
+love	done	169	77	713518	629	6	1
+love	say	0	635	125	ST_16_OLD_1	1
+love	done	154	77	713518	635	2	1
+love	menu	0	3	713518	637
+love	done	77	14	713518	637	8	1
+love	ride	2	1	645
+love	done	14	4	713518	645	20	1
+love	menu	1	3	713518	665
+love	done	4	65	713518	665	5	1
+love	say	51	670	125	ST_17_OLD_0	1
+love	say	51	670	125	ST_17_OLD_1	1
+love	done	153	4	713518	670	4	0
+love	menu	1	3	713518	674
+love	done	4	14	713518	674	5	0
+love	ride	2	61	679
+love	done	14	127	713518	679	20	0
+love	menu	61	1	713518	699
+love	done	127	172	713518	699	33	0
+love	say	62	732	125	ST_18_OLD_0	1
+love	say	62	732	132	ST_18_SABIEN_0	1
+love	say	62	732	125	ST_18_OLD_1	1
+love	say	62	732	132	ST_18_SABIEN_1	1
+love	say	62	732	7	ST_18_MATT_0	1
+love	done	155	167	713520	565	34	0
+love	say	63	599	125	ST_20_OLD_0	1
+love	done	168	167	713520	599	8	0
+love	menu	63	46	713520	1167
+love	action	1167
+love	menu	63	46	713520	1167
+love	action	1167
+love	menu	63	46	713520	1347
+love	action	1347
+love	menu	63	46	713521	87
+love	action	87
+love	say	63	267	125	ST_21_OLD	1
+love	menu	63	46	713521	267
+love	action	267
+love	menu	63	46	713521	447
+love	action	447
+love	menu	63	46	713521	627
+love	action	627
+love	say	63	807	7	ST_22_MATT	1
+love	menu	63	46	713521	807
+love	action	807
+love	menu	63	46	713521	987
+love	action	987
+love	menu	63	46	713521	1167
+love	action	1167
+love	say	63	1347	125	ST_23_MATT	1
+love	menu	63	46	713521	1347
+love	action	1347
+love	menu	63	46	713522	87
+love	action	87
+love	menu	63	46	713522	267
+love	action	267
+love	say	63	447	125	ST_24_OLD_0	1
+love	say	63	447	56	ST_24_BRIGGS_0	1
+love	say	63	447	7	ST_24_MATT_0	1
+love	say	63	447	56	ST_24_BRIGGS_1	1
+love	say	63	447	7	ST_24_MATT_1	1
+love	say	63	447	56	ST_24_BRIGGS_2	1
+love	say	63	447	7	ST_24_MATT_2	1
+love	say	63	447	56	ST_24_BRIGGS_3	1
+love	say	63	447	125	ST_24_OLD_1	1
+love	say	63	447	7	ST_24_MATT_3	1
+love	say	63	447	125	ST_24_OLD_2	1
+love	say	63	447	125	ST_24_OLD_3	1
+love	menu	63	127	713522	447
+love	action	447
+love	menu	63	127	713522	447
+love	action	447
+love	menu	63	127	713522	627
+love	action	627
+love	job	509018	4	9832
+love	say	63	627	125	ST_25_OLD_0	1
+love	say	63	627	133	ST_25_PATE_0	1
+love	say	63	627	125	ST_25_OLD_1	1
+love	say	63	627	56	ST_25_BRIGGS_0	1
+love	say	63	627	7	ST_25_MATT_0	1
+love	say	63	627	125	ST_25_OLD_2	1
+love	say	25	1047	125	ST_26_OLD_0	1
+love	say	25	1047	133	ST_26_PATE_0	1
+love	say	25	1047	133	KEN_PLAN	1
+love	say	25	1047	125	ST_26_OLD_1	1
+love	done	167	181	713522	1047	7	0
+love	menu	66	15	713522	1054
+love	job	509019	4	9832
+love	say	66	1054	125	ST_27_OLD_0	1
+love	say	66	1054	125	ST_29_OLD_0	1
+love	done	181	173	713522	1054	17	0
+love	pass
+family	say	3	540	125	ST_15_OLD_0	1
+family	say	3	540	125	ST_15_OLD_1	1
+family	say	3	540	144	ST_15_ALLEN_0	1
+family	done	112	8	713518	540	19	1
+family	menu	3	3	713518	559
+family	menu	3	3	713518	619
+family	done	8	77	713518	619	10	1
+family	say	0	629	125	ST_16_OLD_0	1
+family	done	169	77	713518	629	6	1
+family	say	0	635	125	ST_16_OLD_1	1
+family	done	154	77	713518	635	2	1
+family	menu	0	3	713518	637
+family	done	77	14	713518	637	8	1
+family	ride	2	1	645
+family	done	14	4	713518	645	20	1
+family	menu	1	3	713518	665
+family	done	4	65	713518	665	5	1
+family	say	51	670	125	ST_17_OLD_0	1
+family	say	51	670	125	ST_17_OLD_1	1
+family	done	153	4	713518	670	4	0
+family	menu	1	3	713518	674
+family	done	4	14	713518	674	5	0
+family	ride	2	61	679
+family	done	14	127	713518	679	20	0
+family	menu	61	1	713518	699
+family	done	127	172	713518	699	33	0
+family	say	62	732	125	ST_18_OLD_0	1
+family	say	62	732	132	ST_18_SABIEN_0	1
+family	say	62	732	125	ST_18_OLD_1	1
+family	say	62	732	132	ST_18_SABIEN_1	1
+family	say	62	732	7	ST_18_MATT_0	1
+family	say	62	732	125	ST_19_OLD_0	1
+family	done	155	173	713518	732	34	0
+family	pass
+fail	say	3	540	125	ST_15_OLD_0	1
+fail	say	3	540	125	ST_15_OLD_1	1
+fail	say	3	540	144	ST_15_ALLEN_0	1
+fail	done	112	8	713518	540	19	1
+fail	menu	3	3	713518	559
+fail	menu	3	3	713518	619
+fail	done	8	77	713518	619	10	1
+fail	say	0	629	125	ST_16_OLD_0	1
+fail	done	169	77	713518	629	6	1
+fail	say	0	635	125	ST_16_OLD_1	1
+fail	done	154	77	713518	635	2	1
+fail	menu	0	3	713518	637
+fail	done	77	14	713518	637	8	1
+fail	ride	2	1	645
+fail	done	14	4	713518	645	20	1
+fail	menu	1	3	713518	665
+fail	done	4	65	713518	665	5	1
+fail	say	51	670	125	ST_17_OLD_0	1
+fail	say	51	670	125	ST_17_OLD_1	1
+fail	done	153	4	713518	670	4	0
+fail	menu	1	3	713518	674
+fail	done	4	14	713518	674	5	0
+fail	ride	2	61	679
+fail	done	14	127	713518	679	20	0
+fail	menu	61	1	713518	699
+fail	done	127	172	713518	699	33	0
+fail	say	62	732	125	ST_18_OLD_0	1
+fail	say	62	732	132	ST_18_SABIEN_0	1
+fail	say	62	732	125	ST_18_OLD_1	1
+fail	say	62	732	132	ST_18_SABIEN_1	1
+fail	say	62	732	7	ST_18_MATT_0	1
+fail	done	155	167	713520	565	34	0
+fail	say	63	599	125	ST_20_OLD_0	1
+fail	done	168	167	713520	599	8	0
+fail	menu	63	46	713520	1167
+fail	action	1167
+fail	menu	63	46	713520	1167
+fail	action	1167
+fail	menu	63	46	713520	1347
+fail	action	1347
+fail	menu	63	46	713521	87
+fail	action	87
+fail	say	63	267	125	ST_21_OLD	1
+fail	menu	63	46	713521	267
+fail	action	267
+fail	menu	63	46	713521	447
+fail	action	447
+fail	menu	63	46	713521	627
+fail	action	627
+fail	say	63	807	7	ST_22_MATT	1
+fail	menu	63	46	713521	807
+fail	action	807
+fail	menu	63	46	713521	987
+fail	action	987
+fail	menu	63	46	713521	1167
+fail	action	1167
+fail	say	63	1347	125	ST_23_MATT	1
+fail	menu	63	46	713521	1347
+fail	action	1347
+fail	menu	63	46	713522	87
+fail	action	87
+fail	menu	63	46	713522	267
+fail	action	267
+fail	say	63	447	125	ST_24_OLD_0	1
+fail	say	63	447	56	ST_24_BRIGGS_0	1
+fail	say	63	447	7	ST_24_MATT_0	1
+fail	say	63	447	56	ST_24_BRIGGS_1	1
+fail	say	63	447	7	ST_24_MATT_1	1
+fail	say	63	447	56	ST_24_BRIGGS_2	1
+fail	say	63	447	7	ST_24_MATT_2	1
+fail	say	63	447	56	ST_24_BRIGGS_3	1
+fail	say	63	447	125	ST_24_OLD_1	1
+fail	say	63	447	7	ST_24_MATT_3	1
+fail	say	63	447	125	ST_24_OLD_2	1
+fail	say	63	447	125	ST_24_OLD_3	1
+fail	menu	63	127	713522	447
+fail	action	447
+fail	menu	63	127	713522	447
+fail	action	447
+fail	menu	63	127	713522	627
+fail	action	627
+fail	job	509018	4	9832
+fail	say	63	627	125	ST_25_OLD_0	1
+fail	say	63	627	133	ST_25_PATE_0	1
+fail	say	63	627	125	ST_25_OLD_1	1
+fail	say	63	627	56	ST_25_BRIGGS_0	1
+fail	say	63	627	7	ST_25_MATT_0	1
+fail	say	63	627	125	ST_25_OLD_2	1
+fail	say	25	1047	125	ST_26_OLD_0	1
+fail	say	25	1047	133	ST_26_PATE_0	1
+fail	say	25	1047	133	KEN_PLAN	1
+fail	say	25	1047	125	ST_26_OLD_1	1
+fail	done	167	181	713522	1047	7	0
+fail	menu	66	15	713522	1054
+fail	job	509019	4	9832
+fail	say	66	1054	125	ST_28_OLD_1	1
+fail	say	7	1054	125	THE_END_PRISON	1
+fail	say	60	1054	155	THE_END_MONASTERY	1
+fail	done	181	173	719792	1054	17	0
+fail	pass
+special	say	3	543	223	ST_7_OLD_0	1
+special	sheet	509018	175	0	0
+special	say	3	543	125	BuckinghamPlansFound	0
+special	sheet	509107	255	5	1
+special	roll	6
+special	say	49	543	61	ST_11_ALL_0	1
+special	roll	7
+special	roll	0
+special	say	49	543	148	ST_11_ALL_0	1
+special	roll	9
+special	roll	1
+special	say	49	543	70	ST_11_ALL_0	1
+special	say	49	543	125	ST_11_OLD_0	1
+special	guest	9844
+special	guest	9825
+special	guest	9840
+special	say	49	543	123	RAID_POLICE_0	0
+special	say	49	543	125	RAID_OLD_MATT_0	0
+special	say	49	543	7	RAID_MATT_0	0
+special	say	49	543	123	RAID_POLICE_1	0
+special	say	49	543	7	RAID_MATT_2	0
+special	say	49	543	125	RAID_OLD_MATT_2	0
+special	say	49	543	66	DART_GRULL_0	0
+special	say	49	543	7	DART_MATT_1	0
+special	say	49	543	66	DART_GRULL_1	0
+special	say	49	543	125	DART_JAEGER_0	0
+special	say	49	543	125	DART_JAEGER_1	0
+special	say	60	543	155	THE_END_MONASTERY	0
+special	say	60	543	66	DART_GRULL_0	0
+special	say	60	543	7	DART_MATT_1	0
+special	say	60	543	66	DART_GRULL_2	0
+special	say	60	543	125	DART_OLD_MATT_0	0
+special	say	60	543	123	RAID_POLICE_0	0
+special	say	60	543	125	RAID_OLD_MATT_0	0
+special	say	60	543	7	RAID_MATT_0	0
+special	say	60	543	123	RAID_POLICE_1	0
+special	say	60	543	7	RAID_MATT_1	0
+special	say	60	543	125	RAID_OLD_MATT_1	0
+special	say	60	543	126	SAILOR_GLUDO_0	0
+special	say	60	543	7	SAILOR_MATT_0	0
+special	say	60	543	126	SAILOR_GLUDO_1	0
+special	say	60	543	7	SAILOR_MATT_1	0
+special	say	60	543	125	SAILOR_OLD_MATT_0	0
+special	say	60	543	126	SAILOR_GLUDO_0	0
+special	say	60	543	7	SAILOR_MATT_0	0
+special	say	60	543	126	SAILOR_GLUDO_1	0
+special	say	60	543	7	SAILOR_MATT_1	0
+special	say	60	543	126	SAILOR_GLUDO_2	0
+special	say	7	543	125	THE_END_PRISON	1
+special	say	60	543	155	THE_END_MONASTERY	1
+special	say	60	543	125	DEADLOCK	1
+special	say	60	543	155	THE_END_MONASTERY	1
+special	pass

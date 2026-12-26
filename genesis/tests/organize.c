@@ -101,7 +101,17 @@ static void restore(const char *expected)
 {
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(&c, code));
-    if (expected) assert(!strcmp(code, expected));
+    assert(c.met[0] && strchr("QR", code[0]));
+    if (expected && expected[0] == 'G')
+    {
+        // The pre-E1 fixtures still pin every other field, including RNG.
+        Campaign legacy = c;
+        memset(legacy.met, 0, sizeof legacy.met);
+        char prior[PASSWORD_MAX+1];
+        assert(passwordEncode(&legacy, prior) && !strcmp(prior, expected));
+        printf("Organization V7: %s\n", code);
+    }
+    else if (expected) assert(!strcmp(code, expected));
     Campaign before = c;
     memset(&c, 0xa5, sizeof c);
     assert(passwordDecode(code, &c));
@@ -111,8 +121,10 @@ static void restore(const char *expected)
     assert(!memcmp(&c.shop, &before.shop, sizeof c.shop));
     assert(!memcmp(c.cars, before.cars, sizeof c.cars));
     assert(!memcmp(c.placements, before.placements, sizeof c.placements));
+    assert(!memcmp(c.met, before.met, sizeof c.met));
     assert(!memcmp(&c.choices, &before.choices, sizeof c.choices));
-    assert(passwordEncode(&c, code) && (!expected || !strcmp(code, expected)));
+    char again[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, again) && !strcmp(code, again));
 }
 
 static GameState game;
@@ -194,7 +206,10 @@ static void blocked(void)
 
 static void enter(void)
 {
+    // Frank at Victoria, hotel, Briggs, free taxi, Mary, Pooly; newest first.
+    static const uint8_t meetings[MARKET_PEOPLE-1] = {24, 23, 20, 4, 43, 13};
     arrive(MARY "DDDAAUUUAADAADAAB" RETURN, 819, 3, 0x25154169);
+    assert(!memcmp(c.met, meetings, sizeof c.met));
     assert(c.contacts.jobOffers == 1 && c.contacts.popularity == 65);
     assert(marketHas(&c.shop.owned, 9506) && marketHas(&c.shop.owned, 9503) &&
            marketHas(&c.shop.owned, 9504) && marketHas(&c.shop.owned, GAME_CROWBAR));
@@ -228,6 +243,8 @@ static PoliceReport report(void)
 
 static void trade(void)
 {
+    // Same approach, without the stop at Mary's.
+    static const uint8_t meetings[MARKET_PEOPLE-1] = {24, 20, 4, 43, 13};
     arrive(PARK DRIVE, 918, 439, 0x93d21a1e);
     assert(!c.shop.owned.cars);
     restore(NULL);
@@ -238,6 +255,7 @@ static void trade(void)
     assert(!agencyCrew(&c, GAME_KIOSK, &crew));
 
     arrive(PARK "AADDDADAADA" DRIVE, 934, 179, 0x4ca672f4);
+    assert(!memcmp(c.met, meetings, sizeof c.met));
     restore("GAFGLN6ZWFABAAESBEBEDKGBGKGZKZK2LVMTAAB4NMG3ABWCAFWZAKY6FKCC2TAWDDUBM4CMPLLBGERKCVSPNZHHB6E2");
     choose("DAAS", 14, MARKET_MALOYA);
     assert(game.carState == 40 && !gameRelation(&game, GAME_HAS, GAME_FIAT));

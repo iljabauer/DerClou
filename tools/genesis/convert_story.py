@@ -75,7 +75,7 @@ def speaker(key):
     if key in SHOP:
         return SHOP[key], None
     # story.c Say calls. Return TCMAIN person and optional picture override.
-    if key == 'THE_END_MONASTERY':
+    if key in ('THE_END_MONASTERY', 'PRISON_MONASTERY'):
         return 9801, 155
     if key == 'SOME_CREDITS':
         return 'Eilbrief', 151
@@ -130,7 +130,8 @@ def extra_sections():
     # Cross-file calls from London, Gludo, prison and the credits interrupt.
     business = sections('BUSINESD')
     extras = {'BUSINESS_BYE': business['Bye'], 'LOVELY_TAXI': business['LOVELY_TAXI'],
-              'THE_END_PRISON': sections('STORY_1D')['THE_END_PRISON']}
+              'THE_END_PRISON': sections('STORY_1D')['THE_END_PRISON'],
+              'PRISON_MONASTERY': sections('STORY_1D')['THE_END_MONASTERY']}
     for key in SHOP:
         extras[key] = business[key]
     credits = sections('THECLOUD')

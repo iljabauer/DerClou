@@ -210,7 +210,8 @@ static void location(void)
     assert(here == LONDON_ROOM && c.minute == 905);
     c.phase = CAMPAIGN_FLIGHT;
     assert(!(campaignActions(&c, londonLocation(LONDON_ROOM)->actions) & LONDON_PHONE));
-    play(&c, (Press[]){{0}});
+    play(&c, (Press[]){{PAD_Z, 9, "Reise sichern"}, {PAD_B, 9, "Reise sichern"}, {0}});
+    assert(c.minute == 905);
 }
 
 int main(void)

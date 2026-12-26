@@ -182,7 +182,7 @@ static int showOffer(const char *key, const uint32_t *values)
 
 static void toolsShop(Campaign *c)
 {
-    marketContact(&c->contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
+    campaignKnow(c, MARKET_MARY);
     int mode = BUY;
     uint16_t current = 0;
     for (;;)
@@ -363,7 +363,7 @@ static void dealerOffers(Campaign *c, const MarketDealer *dealer)
 static void dealerVisit(Campaign *c, const MarketDealer *dealer)
 {
     travelScene(dealer->location);
-    marketContact(&c->contacts, dealer->person)->flags |= MARKET_KNOWS;
+    campaignKnow(c, dealer->person);
     for (;;)
     {
         int choice = dealerDialog(MARKET_MATT, dealerQuestions, 3);

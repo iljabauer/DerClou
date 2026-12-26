@@ -92,6 +92,11 @@ or forced rest returns playback to normal speed. Release C and hold it again to
 accelerate. X pauses for the last 32 reports. Scroll with Up/Down and
 press X or B to resume. With a radio, Up pauses. Left/Right selects who to
 call, Up/Down selects a message, A sends and B cancels.
+
+Where prompted, C skips dialogue up to the next choice. After the ninth
+job, choose your route and wait as needed. In the hotel room, press B
+to save or resume the journey. In Southampton, Nachdenken (Information)
+opens your records without advancing time.
 In a campaign mission, C then X keeps one plan until power-off. Return
 with the same building, crew, driver, car and equipment to continue.
 C then Y asks to discard. A confirms replacement or discard; B cancels.

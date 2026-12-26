@@ -32,12 +32,17 @@ scripted jobs and skip both London charges.
 | V4 (`J` or `K` first) | Also restore changed car condition and paint, including vehicles sold back to Marc. |
 | V5 (`L` or `M` first) | Also restore learned abilities by person, including driving, lookout and combat. |
 | V6 (`N` or `P` first) | Also restore recognition per person and raw police suspicion per vehicle. |
+| V7 (`Q` or `R` first) | Also restore the order Matt met his acquaintances for the Walrus birthday. |
 
 V1 and V2 lack movement history. Both start people at the scripted checkpoint
 positions without advancing the clock or consuming gameplay draws. V1–V3
 start every car at its factory values. V1–5 start police memory at the ROM
-values. When any police byte differs, the game writes V6. Otherwise it
-writes V5 for learned abilities, V4 for modified cars or V3 for factory cars.
+values. V1–6 keep known contacts but lack their order of introduction.
+New introductions come first, newest first. Older contacts follow in
+ascending person ID order. A repeat meeting keeps the original position.
+The game writes V7 when it has recorded an introduction. Otherwise it
+writes V6 for police changes, V5 for learned abilities, V4 for modified
+cars or V3 for factory cars.
 V1–4 preserve the old offer totals. They have no individual skill
 history, so each person starts with ROM skills until their first new job.
 That investigation recalculates their offer total from the new values.
@@ -55,7 +60,7 @@ gifts again or applying the completed kiosk's Justin/Maloya defaults.
 The code preserves recruits and their crew flags. It has no separate
 fields for a driver, a highlighted car or an editor draft.
 
-The fixed codes in `tests/passwords.c` start at the room menu after Pooly's
+The historical V3/V4 codes in `tests/passwords.c` start at the room menu after Pooly's
 call and the credits. The German Profi routes use day 712878 and the shared
 gameplay sequence; the garage variation uses the portable repair functions.
 
@@ -94,6 +99,16 @@ The dealer field records the last accepted cash or cigar sale after the
 kiosk and before the next burglary. A refusal leaves that field unchanged.
 After another job, cash from different sources shares an inventory slot.
 
+## Flight and Southampton
+
+After the ninth job you can walk, wait and take taxis. **B** in the room
+returns to the journey menu for a password. In Southampton, **B** at the
+first activity menu also lets you save. Continuing resumes that stay
+without another arrival charge. **Information** costs no time there,
+but uses a gameplay draw. At the Tower menu choose **Zeit verbringen**
+to walk, sleep or fish again. Those activities advance the clock without
+repeating the first stay's events.
+
 ## Format and tests
 
 `src/password.c` shares one field order for encoding and decoding. The
@@ -103,7 +118,7 @@ five-bit symbols, followed by two CRC-10 symbols. The decoder checks the
 checksum, bounds, version, phase and padding in scratch storage before
 replacing the live campaign. The maximum length including the checksum is
 1,040 characters for V1, 1,600 for V2, 1,680 for V3, 1,960 for V4 and
-2,240 for the expanded buffer (16 pages of 140).
+2,240 for V5–7 (16 pages of 140).
 
 V2 uses the scripted checkpoint as a compression reference. The history
 stores every differing 16-bit counter, including counters cleared by play.
@@ -170,12 +185,35 @@ bit. At least one group must be nonempty. The maximum extension is
 Sold and seized cars retain their raw strike. The one-job effective strike,
 individual traces, questioning report and playback warning history are transient.
 
+V7 changes the contact list indices and the end of the V6 payload.
+After the building terminator, write one selector bit. Zero keeps the
+original sparse indices and terminator for 0–8 changed contacts. One
+uses 58 interleaved presence bits for 9–58 changes, without a terminator.
+Contact data, including the independent resident toggle, stays the same.
+Both police groups may now be empty. After them comes a six-bit count
+(1–57) and exactly that many six-bit indices (person ID minus 9801),
+newest introduction first. Omit the zero tail and all contacts with
+unknown acquisition order. Reject Matt, out-of-range indices, duplicates
+and people without `MARKET_KNOWS`.
+
+The old contact index budget was 7 × 58 + 1 = 407 bits. The V7 selector
+and indices need at most 1 + max(7 × 8 + 1, 58) = 59. The resulting 348
+bits cover the count and all 57 introductions. Both V6 and V7 fit
+**11,155 payload bits**, or **2,233 symbols** including the checksum.
+The existing limit leaves 35 payload bits. This bound includes all
+113 skill bytes, even though a nine-job team can train fewer.
+
 `tests/reference/passwords.tsv` lists exact migrations. Each nonempty V1
 or V2 cell must produce the V3 password on that row. `tests/passwords.c`
 checks them alongside all placement tokens, Talk order, subsequent movement,
 all ten paint colors, invalid input with recomputed checksums and a dense
 synthetic campaign (1,652 characters in V3; 1,879 with all 27 cars changed).
 The V5 dense stress case adds 28 profiles (83 abilities) for 2,022 characters.
+All police changes bring it to 2,177 symbols. Adding the maximum acquaintance
+list in V7 keeps that length. The host test also drives all 16 pages, fills
+the input buffer, repairs an invalid entry and loads the original code.
+After `check.py`, run `python3 -B genesis/tests/password_dense.py --hz 60`
+and repeat at 50 Hz for the GX pixel and re-encoding checks.
 `tests/d3.c` compares controlled work and training with `tests/desktop/d3.tsv`,
 including a password between the two jobs.
 

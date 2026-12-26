@@ -3,6 +3,7 @@
 #include "mission.h"
 #include "panel.h"
 #include "planner.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -105,6 +106,7 @@ static void replay(unsigned hz)
     invalid.buildings[18].exactlyness = 255;
     assert(campaignCheck(&invalid, CAMPAIGN_TOWER, 5, MARKET_MARC) == CAMPAIGN_NO_BUILDING);
     assert(!missionPrepare(&mission, &invalid, campaignForced(&campaign)));
+    gameDraw(&campaign.rng, 120); // Southampton Plan
     assert(missionPrepare(&mission, &campaign, campaignForced(&campaign)));
     assert(mission.plan.uncertainty == 255);
     assert(mission.plan.building == CAMPAIGN_TOWER && mission.plan.burglars == 4 && mission.plan.guards == 2);
@@ -139,7 +141,16 @@ static void replay(unsigned hz)
         hold(0, 1);
         hold(PAD_C, ((2120 - 1724) * hz - 3 + 95) / 96);
     }
-    else hold(PAD_C, (2120 * hz + 95) / 96);
+    else
+    {
+        // The synthetic Southampton seed now gives two false warnings.
+        // Each interrupts a 32x batch; release C for one ordinary frame.
+        hold(PAD_C, (136 * hz + 95) / 96);
+        hold(0, 1);
+        hold(PAD_C, ((387 - 136) * hz - 3 + 95) / 96);
+        hold(0, 1);
+        hold(PAD_C, ((2120 - 387) * hz - 3 + 95) / 96);
+    }
     assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && upstairs);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 2120 && !world.crew.flags);
     if (inject)
@@ -147,6 +158,11 @@ static void replay(unsigned hz)
         assert(draws == 2178 && world.lookout.warningCount == 1);
         assert(world.lookout.deriTime == 63 && world.lookout.mood == 124);
         assert(warned && cleared == warned + 2 * hz);
+    }
+    else
+    {
+        assert(world.lookout.warningCount == 2 && world.lookout.deriTime == 27);
+        assert(world.lookout.mood == 110 && world.plan.rng == 0xa3d63fea);
     }
     assert(world.crew.actors[0].x == 104 && world.crew.actors[0].y == 232 && jobAtCar(&world));
     assert(world.crew.actors[4].x == 97 && world.crew.actors[5].y == 184);

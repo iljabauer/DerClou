@@ -145,7 +145,7 @@ static const char *line(const char *p, unsigned x, unsigned y, unsigned color)
     return *p == '\n' ? p + 1 : p;
 }
 
-static const char *show(const NarrativeText *t, const char *page, unsigned selected)
+static const char *show(const NarrativeText *t, const char *page, unsigned selected, int fast)
 {
     panelClear();
     label(1, 0, t->speaker, GOLD);
@@ -170,12 +170,12 @@ static const char *show(const NarrativeText *t, const char *page, unsigned selec
         label(1, 9, "A Weiter    B Zur" UE "ck", GOLD);
         if (*page) label(36, 9, "...", GOLD);
     }
-    panelPortrait(t->portrait, t->choices ? HINT_ANSWER : HINT_STORY);
+    panelPortrait(t->portrait, t->choices ? HINT_ANSWER : fast ? HINT_FAST : HINT_STORY);
     panelShow();
     return page;
 }
 
-static int readText(const NarrativeText *t, uint8_t *skip)
+static int readText(const NarrativeText *t, uint8_t *skip, int skipStart)
 {
     if (!t) return -1;
     const char *page = t->text;
@@ -183,13 +183,18 @@ static int readText(const NarrativeText *t, uint8_t *skip)
     if (t->choices)
     {
         mask |= PAD_UP | PAD_DOWN;
-        if (skip) { *skip = 0; mask &= ~PAD_START; }
+        if (skip) *skip = 0;
+        if (skipStart) mask &= ~PAD_START;
     }
-    else if (skip && *skip) return 0;
+    else if (skip)
+    {
+        if (*skip) return 0;
+        mask |= PAD_C;
+    }
     unsigned selected = 0, held = padRead();
     for (;;)
     {
-        const char *next = show(t, page, selected);
+        const char *next = show(t, page, selected, skip != 0);
         unsigned pressed;
         do
         {
@@ -197,7 +202,11 @@ static int readText(const NarrativeText *t, uint8_t *skip)
             pressed = pad & ~held & mask;
             held = pad;
         } while (!pressed);
-        if (skip && (pressed & PAD_START)) { *skip = 1; return 0; }
+        if (skip && ((pressed & PAD_C) || (skipStart && (pressed & PAD_START))))
+        {
+            *skip = 1;
+            return 0;
+        }
         if (pressed & PAD_B)
         {
             if (page == t->text) return -1;
@@ -222,7 +231,7 @@ static int readText(const NarrativeText *t, uint8_t *skip)
 
 int narrativeRead(const char *key)
 {
-    return readText(narrativeText(key), 0);
+    return readText(narrativeText(key), 0, 0);
 }
 
 int explainTool(uint16_t id)
@@ -231,18 +240,18 @@ int explainTool(uint16_t id)
     const MarketPerson *mary = marketPerson(MARKET_MARY);
     NarrativeText speech = {.speaker = mary->name, .portrait = mary->picture,
                             .text = explanations[id - MARKET_TOOL]};
-    return readText(&speech, 0);
+    return readText(&speech, 0, 0);
 }
 
 int narrativePanel(void *context, const NarrativeEvent *event)
 {
     (void)context;
-    return event->text ? readText(event->text, 0) : 0;
+    return event->text ? readText(event->text, 0, 0) : 0;
 }
 
-int narrativeBrief(const NarrativeEvent *event, uint8_t *skip)
+int narrativeStory(const NarrativeEvent *event, uint8_t *skip, int skipStart)
 {
-    return event->text ? readText(event->text, skip) : 0;
+    return event->text ? readText(event->text, skip, skipStart) : 0;
 }
 
 // STORY_0D contains individual Say calls, not their order or branches. Those
@@ -533,7 +542,7 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             effect(s, NARRATIVE_VISIT, 7, 0);
             say(s, "THE_END_PRISON");
             effect(s, NARRATIVE_VISIT, 60, 0);
-            say(s, "THE_END_MONASTERY");
+            say(s, "PRISON_MONASTERY");
             return NARRATIVE_NEW_GAME;
         case NARRATIVE_CALL:
             effect(s, NARRATIVE_TIME, 130, 0);

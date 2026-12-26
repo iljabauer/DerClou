@@ -137,6 +137,10 @@ class BlastEm(cart.Console):
             # Undo recomputes 171 ticks. A shorter gap drops the replacement
             # step and silently changes the police draws even with full loot.
             return super().tap(*buttons, wait=wait)
+        if self.fast_steps and wait == 55:
+            # Allow for the longer V7 observation code and a fourth C batch.
+            # Shorten only the menu pauses before and after the second job.
+            wait = 30
         if self.compact:
             # Keep the full kiosk route below the PAL core's frame limit.
             # No change to button holds, replay timing or HUD checks.
@@ -233,8 +237,8 @@ def exercise(game, phase, saved, safe):
         cart.open_kiosk(game, backtrack=True)
         game.tap('b', wait=40)
         cart.arrival(game, 1306, 0x10a75839, money=12)
-        code = cart.checkpoint(game, 'GAEJLQYB3FABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAWPAGGJAPASLK'
-                              'QACWTBM2SYEJN96CUCQSU5LL4L3ELKMUSUC8GEVDVVTKV2VU', 'cancel')
+        code = cart.checkpoint(game, 'QAEJLQYB3FABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAWPAGGJAPASLK'
+                              'QABLJSX6JMCEGR8BKBHJKPXFPFNUFEX3JKBRDCKT332W36AAAA3QWVYAUYMG', 'cancel')
         game.tap('b', wait=40)
         check(game.screen() == title, 'leaving empty kiosk plan did not return through hotel')
         return code
@@ -315,6 +319,10 @@ def main():
         code, before = play(phase, saved)
         _, after = play('reenter', code)
         cart.same_campaign(before, after, f'BlastEm {phase} cold restore')
+        if phase in ('cancel', 'prepare', 'safe', 'record'):
+            cart.contact_order(after, cart.KIOSK_ORDER)
+        if phase in ('sale', 'recruit', 'watch', 'restore'):
+            cart.contact_order(after, cart.MALOYA_ORDER)
         if phase == 'restore':
             cart.learned(after, (70, 40, 50, 70), 133)
             cart.police_memory(after, 23, 6, seized=True)

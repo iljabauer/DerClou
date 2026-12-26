@@ -35,7 +35,7 @@ static inline void clockLabel(unsigned x, unsigned y, unsigned minute, unsigned 
     label(x, y, time, color);
 }
 // After labels, before panelShow: add the Say picture (0 centers text only).
-enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER };
+enum { HINT_SPEAK = 1, HINT_REPLY, HINT_TAXI, HINT_STORY, HINT_ANSWER, HINT_FAST };
 void panelPortrait(unsigned short picture, unsigned short hints);
 void panelShow(void);
 

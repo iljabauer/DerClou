@@ -5,11 +5,12 @@ import argparse
 
 import cartridge as gx
 from cartridge import check
-from crown import SOUTHAMPTON
+from crown import SOUTHAMPTON, tower_plan
 from grave import Screen
-from longplay import Finale, console, taps, world_offset
+from longplay import console, taps, world_offset
 from observation_ui import (CampaignClock, full_day, home_from_emma, interior, london,
                             observe_target, state, tower, watch)
+from password_ui import V2_LATE
 
 
 # Fixed B6 street and V1 London fixtures. The second Palace fixture was made
@@ -88,11 +89,45 @@ def fresh(game, title, reports):
     print(f'{game.hz} Hz: {reports} reports {result} → {heading}', flush=True)
 
 
+def tower_menu(game, title):
+    gx.enter(game, V2_LATE)
+    expected = CampaignClock(game)
+    panel = Screen(title)
+    taps(game, 'U2AA')  # Information → Allgemeines
+    panel.capture(game, 'Tower information')
+    panel.text(52, 157, 'Matt Stuvysunt', panel.gold, 6)
+    expected.draw(120)
+    taps(game, 'B2D2')
+    expected.verify(game, 'Tower Information')
+    taps(game, 'D2')
+    team = game.screen()
+    taps(game, 'A')
+    check(game.screen() != team, 'Tower team did not open')
+    taps(game, 'BDA')  # Zeit verbringen
+    panel.capture(game, 'Tower time menu')
+    panel.heading('SOUTHAMPTON', x=40)  # centred speech panel without a portrait
+    taps(game, 'B')
+    expected.verify(game, 'Tower Team and cancelled time menu')
+    taps(game, 'AA')  # Spazieren gehen
+    minutes = 180 + expected.draw(120)
+    for _ in range(minutes):
+        expected.advance(1)
+    expected.verify(game, 'Tower walk')
+    code = gx.password(game)
+    taps(game, 'B')
+    gx.enter(game, code)
+    expected.verify(game, 'Tower walk restore')
+    taps(game, 'B')
+    check(game.screen() == title, 'Tower walk did not return to title')
+    print(f'{game.hz} Hz: Tower Information, Team, cancel, {minutes}-minute walk and restore')
+
+
 def direct(game):
     gx.enter(game, SOUTHAMPTON)
     before = gx.campaign(game)
     check(before[800:804] == bytes([0, 0, 1, 0]), 'expected Tower assignment without knowledge')
-    plan = Finale(game, world_offset(gx.SYMBOLS), False)
+    plan = tower_plan(game, world_offset(gx.SYMBOLS))
+    before = gx.campaign(game)
     plan.wait(180)
     taps(game, 'SS')
     plan.expect(0)
@@ -126,6 +161,7 @@ def run(hz):
         strike = observe_target(game, 509001)
         print(f'{hz} Hz: full knowledge from a fresh target, strike {strike}', flush=True)
     with session() as (game, title):
+        tower_menu(game, title)
         tower(game, SOUTHAMPTON, title)
         direct(game)
 

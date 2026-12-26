@@ -101,8 +101,8 @@ static int32_t waitBetween(int32_t mask)
 
 // Script the two Southampton menus around the Crown watch. Probe direct
 // planner entry at zero knowledge as well as after the round trip. Supply
-// the same draws as the cartridge from Gehen until the next menu, omitting
-// the cosmetic report estimate and street music.
+// the same draws as the cartridge for each Plan and the intervening watch,
+// omitting the cosmetic report estimate and street music.
 static unsigned menus, plans;
 static unsigned southMenu(void)
 {
@@ -112,17 +112,17 @@ static unsigned southMenu(void)
         // Start at the V1 menu checkpoint, after initial travel.
         SetDay(713521);
         SetMinute(771);
+        stream = CAMPAIGN_INITIAL_RNG;
     }
     if (menus == 2)
     {
         assert(plans == 1 && GetDay == 713521 && GetMinute == 771);
-        stream = CAMPAIGN_INITIAL_RNG;
+        stream = CAMPAIGN_INITIAL_RNG; // Reload V1 for the independent watch route.
         return 0;
     }
     if (menus == 3)
     {
         assert(GetDay == 713523 && GetMinute == 759 && stream == 0x3e3b33c7);
-        stream = 0;
     }
     return 4;
 }
@@ -131,6 +131,8 @@ static void towerPlan(unsigned id)
 {
     assert(id == Building_Tower_of_London && Organisation.BuildingID == id);
     assert(building->Exactlyness == (plans ? 255 : 0));
+    assert(stream == (plans ? 0x503c0326 : 0x510c4619));
+    stream = 0;
     if (++plans == 2) SceneArgs.ReturnValue = SCENE_THE_END;
 }
 

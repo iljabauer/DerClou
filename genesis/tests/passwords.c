@@ -2,16 +2,9 @@
 #include "password_reject.h"
 #include "residents.h"
 #include <stdio.h>
+#include <stdlib.h>
 
-void panelClear(void) { assert(0); }
-void panelShow(void) { assert(0); }
-unsigned short padRead(void) { assert(0); return 0; }
-unsigned short nextFrame(void) { assert(0); return 0; }
-void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
-{
-    (void)x; (void)y; (void)text; (void)color;
-    assert(0);
-}
+#include "password_pages.h"
 
 static unsigned roundTrip(const Campaign *c, Campaign *restored)
 {
@@ -26,8 +19,13 @@ static unsigned roundTrip(const Campaign *c, Campaign *restored)
     assert(!memcmp(c->recognition, restored->recognition, sizeof c->recognition));
     assert(!memcmp(c->carStrike, restored->carStrike, sizeof c->carStrike));
     assert(!memcmp(c->skills, restored->skills, sizeof c->skills));
+    assert(!memcmp(c->met, restored->met, sizeof c->met));
     for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+    {
         assert(c->contacts.people[i].capability == restored->contacts.people[i].capability);
+        assert(c->contacts.people[i].flags == restored->contacts.people[i].flags);
+        assert(c->contacts.people[i].known == restored->contacts.people[i].known);
+    }
     assert(c->rng && c->rng == restored->rng);
     assert(passwordEncode(restored, again) == n && !strcmp(again, code));
     return n;
@@ -377,6 +375,11 @@ static void learning(void)
     assert(campaignPerson(&copy, 9802, &paul) && paul.knownToPolice == 255 && paul.ability[0] == 176);
     MarketCar fiat;
     assert(campaignCar(&copy, 15, &fiat) && fiat.strike == 90 && fiat.motor == 110);
+    campaignKnow(&both, 9802);
+    roundTrip(&both, &copy);
+    assert(copy.met[0] == 1 && !copy.met[1]);
+    assert(campaignPerson(&copy, 9802, &paul) && paul.knownToPolice == 255 && paul.ability[0] == 176);
+    assert(campaignCar(&copy, 15, &fiat) && fiat.strike == 90 && fiat.motor == 110);
     c.skills[6] = 0;
     assert(!passwordEncode(&c, code));
     c.skills[6] = 255;
@@ -395,6 +398,66 @@ static void learning(void)
     campaignLearn(&c, 9805, NULL);
     assert(!passwordEncode(&c, code));
     puts("V5: sparse skills, changed car, membership, growth, totals and CRC-correct rejections");
+}
+
+static void guests(void)
+{
+    Campaign c, restored;
+    char code[PASSWORD_MAX+1];
+    campaignInit(&c);
+    campaignKnow(&c, MARKET_MATT);
+    campaignKnow(&c, MARKET_MATT - 1);
+    campaignKnow(&c, MARKET_MATT + MARKET_PEOPLE);
+    assert(!c.met[0]);
+    for (unsigned i = 1; i < MARKET_PEOPLE; ++i)
+    {
+        campaignKnow(&c, MARKET_MATT + i);
+        campaignKnow(&c, MARKET_MATT + 1); // no reshuffling
+        assert(c.met[0] == i && c.met[i-1] == 1);
+        unsigned n = roundTrip(&c, &restored);
+        assert(passwordEncode(&c, code) == n && code[0] == 'Q');
+        // Fresh state: 142 bits before the selector. Each changed flag
+        // costs nine data bits. Count 8 uses 57 index bits, count 9 uses 58.
+        unsigned bits = 143 + (i <= 8 ? 7*i + 1 : 58) + 9*i + 1 + 1 + 5 + 11 + 6 + 6*i;
+        assert(n == (bits + 4)/5 + 2);
+        if (i == 8 || i == 9) reject(&restored, code, 142, 1, i == 8);
+        if (i != 2) continue;
+        unsigned count = bits - 18;
+        reject(&restored, code, count, 6, 0);
+        reject(&restored, code, count, 6, 58);
+        reject(&restored, code, count+6, 6, 0);   // Matt
+        reject(&restored, code, count+6, 6, 58);  // past end
+        reject(&restored, code, count+6, 6, 3);   // unknown
+        reject(&restored, code, count+12, 6, 2);  // duplicate
+        reject(&restored, code, bits, 1, 1);      // padding
+        code[n-1] = 0;
+        reject(&restored, code, 0, 0, 0);         // truncated with valid CRC
+        Campaign bad = c;
+        bad.met[0] = 0;
+        assert(!passwordEncode(&bad, code));
+        bad.met[0] = 1;
+        assert(!passwordEncode(&bad, code));
+        bad.met[0] = 3;
+        assert(!passwordEncode(&bad, code));
+        bad.met[0] = 255;
+        assert(!passwordEncode(&bad, code));
+    }
+    // V6 import with unsequenced contacts. Only subsequent introductions
+    // enter the ordered prefix, even after another save and restore.
+    assert(passwordDecode("GAGTMMTFLFABAAESEVEVMN6FKX2SAAYUAUNSAAAZABNJSLEX3BJJUWU8GEVFLMF3WQXW6K7KV2E4", &c));
+    c.carStrike[3] ^= 255;
+    assert(passwordEncode(&c, code) && code[0] == 'N' && passwordDecode(code, &c));
+    uint8_t old[MARKET_PEOPLE-1], now[MARKET_PEOPLE-1];
+    unsigned n = campaignAcquaintances(&c, old);
+    assert(!c.met[0] && n >= 2);
+    for (unsigned i = 1; i < n; ++i) assert(old[i-1] < old[i]);
+    campaignKnow(&c, 9840);
+    campaignKnow(&c, MARKET_MARY);
+    campaignKnow(&c, MARKET_POOLY);
+    roundTrip(&c, &restored);
+    assert(campaignAcquaintances(&restored, now) == n+2);
+    assert(now[0] == 23 && now[1] == 39 && !memcmp(now+2, old, n));
+    puts("V7: 1..57 contacts, sparse/bitmap crossover, partial V6 order and CRC-correct rejections");
 }
 
 static void dense(void)
@@ -464,6 +527,13 @@ static void dense(void)
     reject(&restored, code, 0, 4, 4); // V4 retains its original length limit
     printf("V5: dense %u people / %u values, %u/%u characters before D-7\n", count, values, n, PASSWORD_MAX);
     densePolice(&c, &restored);
+    // Largest V7: all 58 contact overrides, 57 acquaintances, 28 trained
+    // profiles, 58 recognition and 27 strike overrides, all cars changed.
+    for (unsigned i = 0; i < sizeof c.met; ++i) c.met[i] = sizeof c.met - i;
+    n = roundTrip(&c, &restored);
+    assert(n == 2177 && passwordEncode(&c, code) == n && code[0] == 'R');
+    printf("V7: dense with all 57 acquaintances %u/%u characters\n", n, PASSWORD_MAX);
+    pages(&c, code);
 }
 
 int main(void)
@@ -475,6 +545,7 @@ int main(void)
     vehicles();
     learning();
     policeCodes();
+    guests();
     dense();
     return 0;
 }

@@ -5,7 +5,7 @@ import struct
 
 import cartridge as gx
 import crown
-from longplay import Finale, console, world_offset
+from longplay import console, world_offset
 
 ALARM, POWER, GUARD, BURGLAR = 0xea28, 0x677d, 0xcc5d, 0x677d  # GX RGB565
 
@@ -67,7 +67,7 @@ def tower(game):
     gx.enter(game, crown.SOUTHAMPTON)
     gx.check(gx.campaign(game)[800:804] == bytes([0, 0, 1, 0]), 'expected unknown Tower')
     world = world_offset(gx.SYMBOLS)
-    plan = Finale(game, world, False)
+    plan = crown.tower_plan(game, world)
 
     def pins(upper):
         # Camera origins at the car and the top of the first staircase.

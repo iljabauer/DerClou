@@ -49,9 +49,10 @@ void passwordShow(const Campaign *campaign)
         if (n > PAGE)
         {
             label(2, 8, "Seite", PAPER);
-            number(8, 8, first/PAGE+1);
-            label(10, 8, "/", PAPER);
-            number(12, 8, (n+PAGE-1)/PAGE);
+            unsigned page = first/PAGE+1, slash = page >= 10 ? 11 : 10;
+            number(8, 8, page);
+            label(slash, 8, "/", PAPER);
+            number(slash+2, 8, (n+PAGE-1)/PAGE);
         }
         panelMenu(MENU_NORMAL, n > PAGE ? "<> Seite  A Zur" UE "ck" : "A Zur" UE "ck");
         unsigned key = press(&held);
