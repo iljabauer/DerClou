@@ -1,9 +1,12 @@
 # Der Clou! – Genesis / Mega Drive Edition: local package review
 
-**Do not publish the drafts.** Both ZIPs now include the original
+**Do not publish the drafts.** Both ZIPs must include the original
 [PublicLicenceContract.doc](../PublicLicenceContract.doc) required by section II
-and the [text copy](../PublicLicenceContract.txt). See the [outstanding
-checks](#outstanding-release-checks) before distribution.
+and should retain the [text copy](../PublicLicenceContract.txt). Existing ZIPs
+can belong to an earlier cartridge even when their manifest verifies. Compare
+the embedded ROM and both installation digests with the intended six-button
+image and check the developer sources against the frozen index. See the
+[outstanding checks](#outstanding-release-checks) before distribution.
 
 ## Original contract provenance
 
@@ -33,6 +36,11 @@ directory's `SHA256SUMS` records the cartridge, symbols, cores, both ZIPs
 and their manifest. Run `sha256sum -c <validation-directory>/SHA256SUMS`
 from the repository root before using the drafts. Repackaging or editing
 the indexed files requires fresh checks. No upload or delivery takes place.
+
+Run the [launcher regression](../tools/genesis/macos/README.md#linux-gx-regression)
+separately with the same ROM and symbols. The Linux test calls the player's
+input, RGB and PCM code. A release still needs the [signed app and physical
+keyboard checks](../tools/genesis/macos/README.md#native-apple-silicon-check).
 
 ### Package checks only
 
@@ -143,6 +151,12 @@ Confirm permissions for Markus Wolf's IFF ANIM decoder as adapted by Oliver
 Gantert (`src/intro/iffanim.*`), the other desktop contributions, and all
 game data including the CD recordings in `gamedata/AUDIO/`. Presence in a
 public download or inclusion in the credits is not evidence of clearance.
+The headers of `src/sound/fx.*` and `newsound.*` refer to accompanying
+terms. Identify the applicable grant for those contributions. Review the
+donation link in the packaged README and the proposed host for consistency
+with free, noncommercial distribution. If `mame.txt` §III applies to the
+site, warn visitors about ROM copyright and tell them to download only
+ROMs they are legally entitled to obtain.
 
 ## Rebuild check
 
@@ -175,6 +189,9 @@ two emulators, memory profile and password tests.
    >
    > Details darüber finden Sie unter www.neo.at
 
+   On the 320×224 title the last glyph row is at y=218. Check both edges
+   and the bottom of the picture after the full intro and after a skip.
+   Record whether all words remain visible with normal TV overscan.
 2. Confirm the contract's scope and current rights holder: section I still
    says `Xxxxxx` and names Windows platforms. Resolve the component rights
    above, verify that the ROM with instructions qualifies as an installable
@@ -189,3 +206,17 @@ two emulators, memory profile and password tests.
    The contract specifies `office@neo.at` and a subject including `Open Source`
    and the product name. Verify the delivery route and record completion and
    delivery dates. The release owner remains responsible for these steps.
+4. Review the opening definition of licensee (modification or distribution),
+   section IV's exclusion of licensor liability and obligation to indemnify
+   the licensor for licensee-created versions, and section V's Austrian law
+   and Vienna venue with a qualified reviewer. Establish the completion
+   date for each version and check any existing deadlines promptly.
+
+Keep a record for each version: owner, scope and permissions, completion
+date, delivery deadline, tested ROM and archive hashes, public locations,
+delivery contents, dispatch date and receipt. Account separately for the
+section II developer distribution (all source and all image and sound
+material used in development) and the licensor delivery (runnable master
+and all changed or new product materials). Check the delivery inventory
+against working files and raw originals outside the package selection.
+A successful rebuild proves only that the supplied inputs and toolchain

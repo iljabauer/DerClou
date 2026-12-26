@@ -148,15 +148,18 @@ class Panel(gx.PanelStyle):
     def page(self, game, code, number):
         self.capture(game, f'hotel page {number}')
         self.text(216, 145, f'{len(code):<5}Zeichen', self.paper, 6)
-        # panelMenu centers the nonempty rows plus the page indicator.
+        # panelMenu centers the nonempty rows, including a page indicator
+        # only for codes that span more than one page.
         page = code[(number-1)*140:number*140]
         offsets = range(0, len(page), 28)
-        top, pitch = {1: (169, 16), 2: (163, 14), 3: (160, 12),
-                      4: (158, 10), 5: (157, 9)}[len(offsets)]
+        pages = (len(code) + 139) // 140
+        rows = len(offsets) + int(pages > 1)
+        top, pitch = {1: (177, 0), 2: (169, 16), 3: (163, 14),
+                      4: (160, 12), 5: (158, 10), 6: (157, 9)}[rows]
         for row, offset in enumerate(offsets):
             self.line(52, top + row*pitch, page[offset:offset+28], 6)
-        pages = (len(code) + 139) // 140
-        self.text(46, top + len(offsets)*pitch, f'Seite {number} / {pages}', self.paper, 6)
+        if pages > 1:
+            self.text(46, top + len(offsets)*pitch, f'Seite {number} / {pages}', self.paper, 6)
 
 
 def type_code(game, panel, code):

@@ -142,3 +142,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   [HARDWARE.md](HARDWARE.md) on both regions, verify the native Mac launcher
   and complete the [distribution review](DISTRIBUTION.md). Record outstanding
   checks separately from emulator results.
+  - [x] Linux GX launcher callbacks, notice and package inventory review.
+  - [ ] Physical 50/60 Hz flash cartridge, pad, display and sound.
+  - [ ] Signed [Apple Silicon app and keyboard](../tools/genesis/macos/README.md).
+  - [ ] Release owner review of rights, completion date and delivery obligations.

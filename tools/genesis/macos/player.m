@@ -1,5 +1,9 @@
+#ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
 #import <AudioToolbox/AudioToolbox.h>
+#endif
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -19,7 +23,6 @@ extern void retro_set_audio_sample_batch(size_t (*)(const int16_t *, size_t));
 extern void retro_set_controller_port_device(unsigned, unsigned);
 extern void retro_init(void), retro_run(void), retro_unload_game(void), retro_deinit(void);
 extern bool retro_load_game(const struct Game *);
-static NSBitmapImageRep *frame;
 static unsigned held, tapped, keyButtons[128];
 static bool rgb565;
 
@@ -33,17 +36,12 @@ static bool environment(unsigned cmd, void *data)
     return false; // Use the core's built-in defaults.
 }
 
-static void video(const void *pixels, unsigned width, unsigned height, size_t pitch)
+static void copyRGB(const void *pixels, unsigned width, unsigned height, size_t pitch,
+                    uint8_t *bitmap, size_t stride)
 {
-    if (!pixels) return;
-    if (frame.pixelsWide != width || frame.pixelsHigh != height) {
-        frame = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:width
-            pixelsHigh:height bitsPerSample:8 samplesPerPixel:3 hasAlpha:NO isPlanar:NO
-            colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:24];
-    }
     for (unsigned y = 0; y < height; y++) {
         const uint16_t *src = (const uint16_t *)((const uint8_t *)pixels + y * pitch);
-        uint8_t *dst = frame.bitmapData + y * frame.bytesPerRow;
+        uint8_t *dst = bitmap + y * stride;
         for (unsigned x = 0; x < width; x++) {
             unsigned p = src[x];
             *dst++ = ((p >> (rgb565 ? 11 : 10)) & 31) * 255 / 31;
@@ -52,6 +50,20 @@ static void video(const void *pixels, unsigned width, unsigned height, size_t pi
         }
     }
 }
+
+#ifdef __OBJC__
+static NSBitmapImageRep *frame;
+static void video(const void *pixels, unsigned width, unsigned height, size_t pitch)
+{
+    if (!pixels) return;
+    if (frame.pixelsWide != width || frame.pixelsHigh != height) {
+        frame = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:width
+            pixelsHigh:height bitsPerSample:8 samplesPerPixel:3 hasAlpha:NO isPlanar:NO
+            colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:24];
+    }
+    copyRGB(pixels, width, height, pitch, frame.bitmapData, frame.bytesPerRow);
+}
+#endif
 
 static int16_t input(unsigned port, unsigned device, unsigned index, unsigned id)
 {
@@ -63,9 +75,7 @@ static void pollInput(void) {}
 
 // Queue callbacks and retro_run both run on the main run loop. Each queue
 // buffer holds one emulated frame, which can vary by a few stereo samples.
-static AudioQueueRef output;
 static AudioQueueBufferRef writing;
-static bool muted;
 
 static size_t batch(const int16_t *samples, size_t count)
 {
@@ -118,6 +128,49 @@ static void setKey(unsigned keyCode, unsigned letter, bool down)
     for (unsigned i = 0; i < sizeof keyButtons / sizeof *keyButtons; ++i)
         held |= keyButtons[i];
 }
+
+// Keep the event-to-frame path shared with the Linux GX regression.
+static void releaseKeys(void)
+{
+    memset(keyButtons, 0, sizeof keyButtons);
+    held = tapped = 0;
+}
+
+static void runFrame(void)
+{
+    retro_run();
+    tapped = 0;
+}
+
+static bool loadCartridge(const char *path)
+{
+    struct Game game = { .path = path };
+    retro_set_input_poll(pollInput);
+    retro_set_input_state(input);
+    retro_set_audio_sample(sample);
+    retro_set_audio_sample_batch(batch);
+    retro_init();
+    if (!path || !retro_load_game(&game)) {
+        retro_deinit();
+        return false;
+    }
+    retro_set_controller_port_device(0, 513); // GX RETRO_DEVICE_MDPAD_6B
+    return true;
+}
+
+// --check-bundle: check what the bundled core actually polls. A three-button
+// configuration would never request the RetroPad L, X and R inputs.
+static unsigned observed;
+static int16_t checkInput(unsigned port, unsigned device, unsigned index, unsigned id)
+{
+    int16_t pressed = input(port, device, index, id);
+    if (pressed) observed |= 1u << id;
+    return pressed;
+}
+
+#ifdef __OBJC__
+static AudioQueueRef output;
+static bool muted;
 
 @interface Screen : NSView <NSWindowDelegate>
 - (void)tick:(NSTimer *)timer;
@@ -173,8 +226,7 @@ static void stopAudio(void)
 }
 - (void)keyUp:(NSEvent *)event { setKey(event.keyCode, 0, false); }
 - (void)windowDidResignKey:(NSNotification *)note {
-    memset(keyButtons, 0, sizeof keyButtons);
-    held = tapped = 0;
+    releaseKeys();
 }
 - (void)windowWillClose:(NSNotification *)note { [NSApp terminate:nil]; }
 - (void)drawRect:(NSRect)dirty {
@@ -184,8 +236,7 @@ static void stopAudio(void)
     [frame drawInRect:self.bounds];
 }
 - (void)tick:(NSTimer *)timer {
-    retro_run();
-    tapped = 0;
+    runFrame();
     self.needsDisplay = YES;
 }
 - (void)shutdown:(NSNotification *)note {
@@ -197,30 +248,9 @@ static void stopAudio(void)
 
 static bool loadGame(NSString *rom)
 {
-    struct Game game = { .path = rom.fileSystemRepresentation };
     retro_set_environment(environment);
     retro_set_video_refresh(video);
-    retro_set_input_poll(pollInput);
-    retro_set_input_state(input);
-    retro_set_audio_sample(sample);
-    retro_set_audio_sample_batch(batch);
-    retro_init();
-    if (!rom || !retro_load_game(&game)) {
-        retro_deinit();
-        return false;
-    }
-    retro_set_controller_port_device(0, 513); // GX RETRO_DEVICE_MDPAD_6B
-    return true;
-}
-
-// --check-bundle: check what the bundled core actually polls. A three-button
-// configuration would never request the RetroPad L, X and R inputs.
-static unsigned observed;
-static int16_t checkInput(unsigned port, unsigned device, unsigned index, unsigned id)
-{
-    int16_t pressed = input(port, device, index, id);
-    if (pressed) observed |= 1u << id;
-    return pressed;
+    return loadCartridge(rom.fileSystemRepresentation);
 }
 
 static bool checkFrame(Screen *screen, unsigned expected)
@@ -326,3 +356,4 @@ int main(int argc, char **argv)
     }
     return 0;
 }
+#endif

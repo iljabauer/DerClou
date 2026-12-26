@@ -11,7 +11,7 @@
 enum { KeyReturn = 36, KeySpace = 49, KeyB = 11, KeyC = 8,
        KeyLeft = 123, KeyRight = 124, KeyDown = 125, KeyUp = 126 };
 
-static bool heardAudio;
+static unsigned heardChannels;
 
 static void advance(Screen *screen, int ticks)
 {
@@ -23,8 +23,8 @@ static void advance(Screen *screen, int ticks)
         [screen tick:nil];
         unsigned bytes = buffer.mAudioDataByteSize;
         assert(bytes && bytes < sizeof pcm && bytes % 4 == 0);
-        for (unsigned j = 0; !heardAudio && j < bytes / sizeof *pcm; ++j)
-            heardAudio = pcm[j] != 0;
+        for (unsigned j = 0; heardChannels != 3 && j < bytes / sizeof *pcm; ++j)
+            if (pcm[j]) heardChannels |= 1u << (j % 2);
     }
     writing = NULL;
 }
@@ -59,6 +59,7 @@ static void checkLauncher(NSString *root)
     NSData *image = [NSData dataWithContentsOfFile:rom];
     const uint8_t noSRAM[12] = {' ', ' '};
     assert(image.length > 0x200 && !memcmp((const uint8_t *)image.bytes + 0x1b0, noSRAM, sizeof noSRAM));
+    assert(!memcmp((const uint8_t *)image.bytes + 0x190, "6               ", 16));
     NSString *save = [root stringByAppendingPathComponent:@"DerClou.srm"];
     NSData *legacy = [@"unused legacy save" dataUsingEncoding:NSUTF8StringEncoding];
     assert([legacy writeToFile:save options:NSDataWritingWithoutOverwriting error:NULL]);
@@ -112,7 +113,7 @@ static void checkLauncher(NSString *root)
     assert([picture() isEqualToData:hotel]);
     tap(screen, KeyB, 45);
     assert([picture() isEqualToData:title]);
-    assert(heardAudio);
+    assert(heardChannels == 3);
     [screen shutdown:nil];
     assert([files contentsOfDirectoryAtPath:root error:NULL].count == 2);
     assert([legacy isEqualToData:[NSData dataWithContentsOfFile:save]]);

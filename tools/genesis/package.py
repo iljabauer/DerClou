@@ -161,6 +161,8 @@ def sources():
         files[name] = (int(mode, 8), oid)
     required = (*NOTICES, *LAUNCHER, *MXR, 'src/sound/fmopl.c', 'src/sound/fmopl.h',
                 'build-genesis.sh', 'genesis/src/main.c', 'genesis/src/boot/rom_head.c',
+                'genesis/src/cues.c', 'genesis/src/cues.h', 'genesis/tests/launcher.m',
+                'genesis/tests/launcher_gx.c', 'genesis/tests/launcher_gx.py',
                 'genesis/src/password.c', 'genesis/src/password.h', 'genesis/src/password_ui.c',
                 'tools/genesis/convert_dialogue.py', 'gamedata/PICTURES/MENU.FNT', 'gamedata/SOUNDS/TITLE.BK')
     for name in required:

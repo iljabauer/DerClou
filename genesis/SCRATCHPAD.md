@@ -2,6 +2,32 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## F2 — Local launcher and distribution checks; release blocked — 2026-12-26
+
+- Same cartridge as F1 (`a8283d8b…`). The [launcher check](tests/launcher_gx.py)
+  exercised the player's shared C callbacks with Linux GX. Verified title
+  notices, RGB565 and 0RGB1555 conversion, QWERTY/QWERTZ input, alias and
+  focus release, six-button review and three-button rejection. The player
+  default restored the 22-character V1 save and displayed 86 characters.
+  Forced 60/50 Hz restored all 1,337 campaign bytes from the same
+  150-character V7 password. Both PCM channels were active; buffers were
+  2,940–2,944 / 3,548–3,552 bytes per frame. Legacy and dense password
+  screen tests passed in both regions.
+- Linux aarch64: the script passed shell syntax checking and stopped at
+  the platform guard for `--check`. [Signed Mac checks](../tools/genesis/macos/README.md)
+  still require Apple Silicon, Cocoa, physical keyboard and audio output.
+  [Console records](HARDWARE.md#run-record) remain empty. Neither regional
+  unit, flash cartridge, pad, overscan nor perceived audio has been tested.
+- The package inventory now requires the cue sources and launcher tests.
+  Both review archives were rebuilt twice after the changes. The indexed
+  developer archive reproduced the ROM byte for byte. All seven hashes
+  verified. These drafts supersede the earlier F1 archives.
+- [Distribution review](DISTRIBUTION.md#outstanding-release-checks):
+  confirm the rights holder, platform scope, third-party permissions,
+  raw material inventory and completion/delivery dates with the release
+  owner. Section II specifies 14 calendar days from completion. No release
+  package was published or sent. Keep F2 open for these external checks.
+
 ## F1 — Six-button campaign and local review packages — 2026-12-26
 
 - German Profi, ROM-only, SHA-256
