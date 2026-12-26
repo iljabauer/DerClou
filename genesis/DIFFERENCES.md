@@ -321,7 +321,7 @@ Sources: [desktop story](../src/story/story.c), [meeting people](../src/dialog/d
 | Text | German text is reflowed into fixed pages, portrait panels and controller prompts. Labels and names can be shortened, and some glyphs change, e.g. `ß` to `ss`. The portrait converter uses Neil's available cell for picture 74 because the listed row lies outside `FACES2`. |
 | Intro and illustrations | The five ANIM reels use precomputed tile and map updates, with a skip hint. The Walrus kiss, sleep transitions and Jaguar explosion use timed stills. Press A, B or Start to advance. The family end card waits for input. Escape pictures retain their fixed delays. |
 | Speech | All dialogue appears as German text. The 148 source WAVs remain available for the SDL game. The cartridge keeps the intro captions visible through short fades and divides the Victoria narration into five pages. |
-| Music | All 31 `.BK` scores are converted from the desktop HSC/OPL arrangement to six YM2612 FM parts with different instrument patches and PSG percussion. One loop of each score gives 25,648 mapped attacks and **3,390 omitted**. Detuning and pitch slides are supported. TITLE first sounds at tick 8 and loops after 2,217 **music** ticks at about 18.2 Hz. |
+| Music | The [31 arrangements](tests/MUSIC.md) split FM channel 3 to play up to seven parts and use PSG for harmony and drums. One loop of each score covers 28,974 FM and 63 PSG pitched attacks and 853 slides. Simultaneous hits on one drum channel share an accent. Patches approximate OPL instruments. TITLE opens at tick 8 and loops after 2,217 tracker ticks (about 122 seconds). |
 | Cue selection | SDL periodically picks one of three street tracks at random. The cartridge fixes Victoria to `STREET3`, defaults ordinary streets to `STREET1` and assigns special locations their own cues. `STREET2` is converted but unused by this selector. Planning plays `HOTEL`; ordinary crew replay changes `BRUCH1` to `BRUCH2` just past 20% of the longest track. Starford uses `FINAL`. The `OK`/`FAILED` result music is used at the kiosk; later ordinary jobs go straight to the report or ending. |
 | Effects | Six intro bell triggers use a separate 11,025 Hz sample. Eleven 6 kHz cues are cut from the VOC library. The kiosk adds tool, door, till and loot sounds made from other recordings. Taxi and room entry trigger taxi and ring sounds; SDL randomizes the taxi sound and ties ringing to calls. No `DARTH`, `BIRTHD1`, `BIRTHD2` or random `WC` sample. |
 | Mixing | DAC playback temporarily masks the sixth FM part (echo); the score continues. One effect can replace another, especially during fast playback. Console listening remains outstanding. |
@@ -373,10 +373,11 @@ Sources: [art](../tools/genesis/convert_art.py), [streets](../tools/genesis/conv
   interactions, times, positions, loot and escape results. SDL used seed 1
   for the main route and 3 for the Crown (£850,000 at 4890, escape at 5604).
   GX continued the main campaign through Starford, credits and title.
-- **Audio rechecked:** [music test](tests/music.py) compares openings and
-  loops with the desktop player and host-compiled cartridge driver at both
-  rates. [Cue checks](tests/cues.py) trace gameplay music and samples.
-  Neither measures perceived sound quality on a console.
+- **Audio rechecked:** the [register comparison](tests/music.py) uses the
+  desktop player and host-compiled cartridge driver. [GX playback](tests/music_gx.py)
+  selects each linked stream in RAM to measure its loop and stereo output.
+  [Cue checks](tests/cues.py) trace gameplay music and samples. Console
+  listening remains open.
 - **Other recorded checks:** [desktop comparisons](tests/desktop/README.md)
   cover kiosk variants, navigation, animation, equipment and observation.
   Some supply stock, access or identical random draws. The desktop burglary

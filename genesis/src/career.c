@@ -114,7 +114,10 @@ static int runMission(const CampaignCrew *crew)
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     replayCarEffect(&report);
-    audioPlay(campaign.ending ? MUSIC_FAILED : MUSIC_OK);
+    // Starford goes straight to its ending. Both victories also set
+    // campaign.ending, so a generic result here would start FAILED.
+    if (crew->building != CAMPAIGN_STARFORD)
+        audioPlay(campaign.ending ? MUSIC_FAILED : MUSIC_OK);
     if (crew->building == CAMPAIGN_TOWER || crew->building == CAMPAIGN_STARFORD)
     {
         if (!campaign.ending) chaptersNext(&campaign, 66);

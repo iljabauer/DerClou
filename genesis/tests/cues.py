@@ -108,7 +108,8 @@ def run(core, rom, symbols, hz):
     # Baker Street, Madame Tussaud and Downing Street are on this route.
     for i, score in enumerate(('SND25', 'SND23', 'SND28'), 3):
         gx.check(score in names[pairs[i-1]:pairs[i]], f'missing {score} before job {i+2}')
-    gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'], 'wrong Starford or ending score')
+    gx.check(names[-4:] == ['HOTEL', 'FINAL', 'END', 'TITLE'],
+             f'wrong Starford or ending score: {changes[-5:]}')
     print(f'{hz} Hz: PCM', ' '.join(cue for cue, _ in effects))
     work = [cue for cue, _ in effects if cue in ('TOOL', 'DOOR', 'TILL', 'LOOT', 'CAR')]
     gx.check(work[:6] == ['TOOL', 'DOOR', 'TOOL', 'TILL', 'LOOT', 'CAR'],

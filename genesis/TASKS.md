@@ -125,7 +125,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   original pictures against converted scenes, check interiors and story
   changes, and time the kiss, explosion and sleep stills with sound. Preserve
   animated intro and streets. Record size before proposing any omission.
-- [ ] **E3 — Refine arrangements (D45).** Compare openings, melodies, bass,
+- [x] **E3 — Refine arrangements (D45).** Compare openings, melodies, bass,
   rhythm, slides and loop timing for all 31 scores at both refresh rates.
 - [ ] **E4 — Restore music and effect triggers (D46, D47, D48).** Check all
   three street tracks, job and result cues, taxi variants, calls, birthday

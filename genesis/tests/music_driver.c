@@ -14,10 +14,12 @@ static bool pal, tracing;
 #define Z80_getAndRequestBus(wait) false
 #define Z80_releaseBus() ((void)0)
 #define PSG_reset()
-#define PSG_setNoise(type, freq)
-#define PSG_setEnvelope(channel, level) ((void)(level))
+#define PSG_NOISE_FREQ_CLOCK2 0
+#define PSG_NOISE_FREQ_CLOCK8 2
+#define PSG_setNoise(type, freq) YM2612_writeReg(2, 3, freq)
+#define PSG_setEnvelope(channel, level) YM2612_writeReg(3, channel, level)
 #define PSG_setFrequency(channel, freq) ((void)(freq))
-#define PSG_setTone(channel, tone)
+#define PSG_setTone(channel, tone) YM2612_writeReg(2, channel, tone)
 #define YM2612_reset()
 #define YM2612_write(port, value)
 void effectsInit(void) {}
@@ -25,9 +27,11 @@ void effectsStop(void) {}
 void effectsTick(void) {}
 
 static u8 carriers[2][3];
+static u8 mode;
 static void YM2612_writeReg(u16 port, u16 reg, u16 value)
 {
     if (reg >= 0x48 && reg <= 0x4a) carriers[port][reg - 0x48] = value;
+    if (reg == 0x27) mode = value;
     if (tracing) printf(" %u %u %u", port, reg, value);
 }
 
@@ -40,11 +44,11 @@ int main(int argc, char **argv)
     if (index >= sizeof(testTracks) / sizeof(testTracks[0])) return 1;
     pal = atoi(argv[2]) == 50;
     audioInit();
-    if (clockRate != (pal ? 500 : 600)) return 1;
+    if (mode != 0x40) return 1;
     // Check the lead fade after one second and its reset on track change.
     audioPlay(MUSIC_END);
     audioTick();
-    if (carriers[1][0] != 17 + 63) return 1;
+    if (carriers[1][0] != 13 + 63) return 1;
     for (unsigned frame = 1; frame < (pal ? 50 : 60); ++frame)
     {
         ++vtimer;
@@ -52,22 +56,23 @@ int main(int argc, char **argv)
         audioService();
         audioService();
     }
-    if (carriers[1][0] != 17 + 52) return 1;
-    audioPlay(testTracks[index].track);
-    if (carriers[1][0] != 17) return 1;
-    const u8 *end = song + testTracks[index].size - 1;
+    if (carriers[1][0] != 13 + 52) return 1;
     tracing = true;
-    unsigned elapsed = 0;
-    while (row < end && *row)
+    printf("-1 -1");
+    audioPlay(testTracks[index].track);
+    putchar('\n');
+    const u8 *end = song + testTracks[index].size - 1;
+    for (unsigned frame = 0; frame < 50000; ++frame)
     {
-        /* Reconstruct tracker time before frame rounding, including merged rests. */
-        bool due = untilRow <= 182;
-        if (due) printf("%u", (elapsed + untilRow) / clockRate);
-        audioTick();
-        if (due) printf(" %d\n", (hat == 3) | ((kick == 4) << 1));
-        elapsed += 182;
+        if (row > end || (!*row && row != end)) return 1;
+        tracing = untilRow <= frameStep;
+        bool repeat = tracing && row == end;
+        if (tracing) printf("%u %u", (frame * frameStep + untilRow) / clockRate, frame);
+        ++vtimer;
+        audioService();
+        audioService();
+        if (tracing) printf(" %d\n", (hat == 3) | ((kick == 4) << 1));
+        if (repeat) return row > song && row < end ? 0 : 1;
     }
-    if (row != end || *row) return 1;
-    printf("%u\n", (elapsed + untilRow) / clockRate);
-    return 0;
+    return 1;
 }

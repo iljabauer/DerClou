@@ -120,7 +120,7 @@ def validate(work, jobs, *, local_release=False):
             checks.append(pool.submit(test, f'police-migration-{hz}', 'd7_migration.py', hz))
             checks.append(pool.submit(test, f'police-boundary-{hz}', 'd7_boundary.py', hz, gx.REGISTER))
             for name in ('alternate', 'lookout', 'fatigue', 'rest_pad', 'password_ui', 'residents_ui',
-                         'cues', 'observation_gx', 'organization_ui', 'kiosk_ui', 'draft_ui',
+                         'cues', 'music_gx', 'observation_gx', 'organization_ui', 'kiosk_ui', 'draft_ui',
                          'settlement_ui', 'story_ui', 'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             checks.append(pool.submit(test, f'maps-{hz}', 'maps_ui.py', '--hz', hz, '--tower'))

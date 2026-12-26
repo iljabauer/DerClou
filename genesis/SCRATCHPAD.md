@@ -2,6 +2,35 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## E3 — Seven FM parts and PSG harmony — 2026-12-26
+
+- [All 31 scores](tests/MUSIC.md) use the desktop mixer interval of
+  2,423 samples at 44,100 Hz. The second operator pair on FM3 carries
+  a separate part, including STREET3's second bass. The former 3,390
+  missing attacks now play on FM (3,361), PSG harmony (28) or the
+  TITLE kick (1). TITLE's invalid instrument 207 keeps default 8 in
+  both the probe and converter. Of 13,798 percussion hits, 431 share
+  a PSG channel with a simultaneous hit and use the stronger accent.
+- The desktop HSC/OPL trace and the host driver agreed through the
+  first repeated row: 50,112 ticks, 28,974 FM and 63 PSG pitched
+  attacks, 853 slides. GX at 50/60 Hz played the linked scores through
+  the first wrap with maximum errors 0.493/0.495 frame. The test sets
+  score pointers on the idle title. Stereo levels and timing don't
+  establish a timbre match. FM6 remains masked during DAC effects.
+- Updated [listening and controller routes](HARDWARE.md#six-button-route).
+  GX checked 22 distinct guide checkpoints per rate on E2, including
+  the 16-hour wait and garage restore. The frozen E1 profiler and
+  BlastEm reruns also passed after separating their inputs from E2.
+- The first 60 Hz cue run failed on the transition from Starford to
+  the credits. The ordinary result handler requested FAILED even on
+  victory because both wins set `campaign.ending`. Bypassing that
+  request restored FINAL → END → TITLE. The Sabien campaign listener,
+  alternate endings, stills and linked loops then passed in both regions.
+- Patched ROM `3abf4bffc6e7ce6ef0dbd75cffe2a83862335b590fd676a68261f3ab927ce3db`,
+  3,008,096 bytes linked, 3,014,656 padded, 1,186,208 free before
+  padding. Static RAM 30,804 bytes. No additional VRAM allocation.
+- Next: E4, restore the original location, story, job and effect cues.
+
 ## E2 — Interiors, story pictures and escape sequences — 2026-12-26
 
 - [Picture inventory](PICTURES.md): 253 PICT records, 82 locations and
