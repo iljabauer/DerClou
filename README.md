@@ -27,9 +27,12 @@ opening a window. Both modes require the pinned Genesis Plus GX core; the
 launcher tries Libretro's nightly download if the local copy is missing.
 
 Choose **Neues Spiel starten** for the campaign or **Intro ansehen** to
-replay the intro. Reach the kiosk by accepting Briggs's offer. Press **C**
-at the hotel to see your password and at the title to enter it. You can
-keep one draft until you commit, discard it or turn off the console.
+replay the intro. Reach the kiosk by accepting Briggs's offer. In the
+hotel room, **C** waits an hour. Press **B** for the hotel menu, then
+**C** to see your password. Use **Left/Right** to read all pages and
+**A** to close. At the title press **C** to enter it, **A** to type,
+**B** to erase and **Start** to submit. You can keep one draft until
+you commit, discard it or turn off the console.
 
 New [passwords](genesis/PASSWORDS.md) save everyone's location (V3),
 changed vehicles (V4), learned skills (V5), police recognition and
@@ -69,7 +72,8 @@ from Holland Street to Watling Street and buy a £6 **Brecheisen** from
 Mary. Return to your room via Holland Street. Press **B**, select
 **Objekt planen** and choose the kiosk. Under **Fahrer** choose Justin,
 then press **Start**. You can hire another qualified driver or trade the
-Fiat. If you own several cars, select one under **Fluchtwagen**.
+Fiat. The kiosk selects your only car automatically. For later London
+jobs or if you own several cars, choose one under **Fluchtwagen**.
 
 On a purchase list, **Start** previews the selected item. Finish Mary's
 explanation with **A** to see a tool's requirements and base times. Marc
@@ -138,10 +142,11 @@ returns to the summary. Reading the report takes no game time. Police
 remember people and vehicles between jobs, even after a password restore.
 
 Press **A** on the summary to continue. **Start** skips through
-the first job's dialogue and phone call. You can get a password at the
-hotel before you meet the sailor. Leaving for Holland Street brings up
-his question. **Start** stops there. Choose your answer with Up/Down
-and press **A**. Your share of each sale is paid only when you accept
+the first job's dialogue. Press **Start** again to skip the phone call.
+You can get a password at the hotel before you meet the sailor.
+Leaving for Holland Street brings up his question. **Start** stops
+there. Choose your answer with Up/Down and press **A**.
+Your share of each sale is paid only when you accept
 the dealer's offer. You can keep either item or both.
 
 Choose **London erkunden** at the hotel to resume street travel.
@@ -179,10 +184,10 @@ pages through the contents and **B** returns to the map. **X** cycles
 alarm and power networks, **Y** toggles guard routes and **C** changes
 floors. Press **B** on the map to leave.
 
-Open **Information** at the hotel
-or with **Left/Right** on a single-page street menu. Known contacts have a
-description; a file reveals their statistics and skills. In **Beute**, press
-**A** for individual items. Building estimates can change when you reopen
+Open **Information** at the hotel or press **Left/Right** where the street
+menu shows **Info**. Known contacts have a description; a file reveals
+their statistics and skills. In **Beute**, press **A** for individual
+items. Building estimates can change when you reopen
 a record. During crew
 playback with a radio, press **Up** to pause and choose a message.
 

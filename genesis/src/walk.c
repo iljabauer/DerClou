@@ -240,7 +240,9 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
 void walkLondon(Campaign *c, unsigned short here)
 {
     unsigned pickup = LONDON_NONE, taxiCursor = 0;
-    uint8_t items[sizeof taxiOrder + 1];
+    // One active street menu. Keep the destinations off the stack while
+    // a story interrupts the journey and draws a portrait.
+    static uint8_t items[sizeof taxiOrder + 1];
     while (c && here < LONDON_COUNT && !c->ending && c->phase <= CAMPAIGN_FLIGHT && !campaignPending(c))
     {
         const LondonLocation *loc = londonLocation(here);

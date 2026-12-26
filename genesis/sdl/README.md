@@ -4,9 +4,9 @@ Run from the repository root with Python 3.9+, a C11 compiler and SDL2
 2.0.18+ development files (`sdl2-config` on PATH):
 
 ```sh
-sh genesis/sdl/run.sh             # Victoria Station → Briggs → organization → settlement
+sh genesis/sdl/run.sh            # Victoria Station → kiosk → Maloya → hotel
 sh genesis/sdl/run.sh --starford # radio practice
-sh genesis/sdl/run.sh --check    # both routes, dummy video and an SDL virtual gamepad
+sh genesis/sdl/run.sh --check    # full, skip and radio routes with a virtual SDL pad
 ```
 
 For headless use with a **locally available** Docker image containing `cc`
@@ -24,35 +24,50 @@ as `build/genesis/sdl/station.bmp` and exits nonzero on route failure.
 
 Use the arrows, Space (A), B, C, X, Y, Z and Return (Start). On an SDL pad
 use the D-pad, A, B, X, left shoulder, Y, right shoulder and Start respectively.
-Escape quits. Follow the [Goldberg route](../HARDWARE.md#six-button-route)
-from Victoria to Briggs. Accept and read the letter in the hotel room. Return
-to Fat Man's, hire Justin with Y and take a taxi to Watling Street. Buy a
-crowbar from Mary. Go home to the hotel room and press B. This preview
-opens kiosk organization directly. Choose Justin as driver and press Start.
+Escape quits. Below, `U D L R` are directions, `S` is Start and a number
+repeats the preceding tap. Release between taps.
 
-`--check` plays from Victoria twice. From the police report (on cartridge,
-press A at the result first), release between taps:
+## Kiosk and sale
 
-- **A ×9, Down, A ×5**: first job, Briggs's call, sailor response 1
-  ("Ich weiss nicht, wovon Sie sprechen."), narration, Maloya sale, receipt,
-  hotel, exit. The last A exits the hotel.
-- **Start, Down, A ×5**: skip to the sailor decision, make the same choice
-  and complete the sale.
+1. Start at the Victoria street menu. Follow the [Goldberg route](../HARDWARE.md#six-button-route)
+   through reception, Briggs's offer and the letter in the hotel room
+   (`A4 D A10 U2 A23`). At 12:02, hire Justin at Fat Man's (`A U2A YD2A2DA4B`).
+   Take the taxi, buy Mary's crowbar and go home (`ADA4R AD2A DA D3A2B UA DA D2A3B`).
+2. The last B opens kiosk organization directly. `DAAS` selects Justin
+   with the Fiat and starts the fixed register job. Matt has £12 and a
+   53% share at 14:23 on day 712878. The preview commits immediately.
+3. From **Fahndung**, choose either route to the sailor's question:
+   - Full: `C R4 B` checks the pursuit, Matt, Justin, questioning and car
+     search, then returns to the summary. `A6` closes it and reads the
+     first job and Briggs's call. `A4` leaves the room and reads Gludo's lines.
+   - Skip: `ASS` closes the summary and skips the two scenes. `AS` leaves
+     the room and skips to the question. `CS` must leave the first reply
+     highlighted. The preview opens the room's street menu automatically
+     after the call; the cartridge first needs `DA` for **London erkunden**.
+4. `DAA` picks “Ich weiss nicht, wovon Sie sprechen.” and reads Matt's
+   reply. From Holland Street, `D3ADADA` visits Maloya, chooses **Handel**
+   and asks for a bid. `A2` reads and accepts the £190 offer. `BUAAAB`
+   leaves the shop, walks back to the hotel and exits from the room.
 
-Justin's initial quote leaves Matt 53% at 14:23 with £12. On day 712897
-at 11:06, the police report shows Matt 26, Justin 15, Fiat 90 and Matt's
-revised share of 62%. Both routes finish at 15:54. Maloya offers £190 for
-the £190 cash. Justin gets £73 and Matt £117, leaving £129 and no loot.
-The diagnostic checks the displayed evidence, payout and London handoff.
+`--check` plays both routes against the [GX register checkpoints](../tests/cartridge.py).
+It verifies the displayed panels, clock, gameplay RNG, contact order, police
+records, learned skills and balances. On day 712897 the 15:00 report shows
+£190 unsold, a 62% share and recognition 26/0 for Matt/Justin. The Fiat
+stays with Matt after a three-hour search (suspicion 255). The cash remains
+unsold at 17:47 after the call and through the 18:32 bid. The sale pays Matt
+£117. Both routes return at 19:08 with £129, no loot and RNG `88a8ec34`.
 
-In Starford hold C for ×32 and call Ken once and Herbert twice **when prompted**
-with A. B exits.
+## Scope
 
-This is a 60 Hz panel diagnostic with static street art. It skips the intro,
-investigation view, audio and campaign passwords. The kiosk uses the fixed 215-tick plan
-through `missionPrepare` and `jobTick` without displaying the editor or replay.
-Justin waits 214 ticks. The fixture requires a crowbar and a crew of two.
-Use the cartridge to play the
-axe and hammer route, open the safe or edit Justin's track. Returning to the
-hotel without the job or leaving organization ends the preview. Starford runs
-separately and exercises synchronization only.
+This 60 Hz diagnostic runs the cartridge's C panel loops with static street
+art. It skips the intro, Victoria narration, investigation view, audio,
+career menus and passwords. The kiosk uses `missionPrepare`, `missionCommit`,
+`jobTick` and `missionFinish` with Matt's ten register actions and Justin's
+track empty. It takes 215 ticks. The preview omits the editor and replay
+display. Leaving organization or returning without the required crew of two
+and crowbar ends the preview.
+
+Starford is a separate synchronization exercise. Hold C for ×32. When
+prompted, press A to call Ken, then Down to select Herbert. Call Herbert
+twice with A, once per prompt. Check **3/3** and **Funkplan synchron**.
+B exits.

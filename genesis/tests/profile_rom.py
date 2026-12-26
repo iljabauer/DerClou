@@ -69,7 +69,14 @@ def layout(rom, symbols):
     return offsets
 
 
-class Profiler(cart.Console):
+class MemoryConsole(cart.Console):
+    def start_sampling(self):
+        check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
+        self.stack = memoryview(self.ram).cast('B')[-STACK:]
+        check(not any(self.stack), 'expected zeroed GX stack region')
+        self.high_water = 0
+        self.heap_ready = False
+
     def word(self, name):
         return struct.unpack_from('=H', self.ram, self.symbols[name])[0]
 
@@ -98,8 +105,13 @@ class Profiler(cart.Console):
             # down to its word boundary and keep the high-water mark since boot.
             depth = len(bytes(self.stack).lstrip(b'\0'))
             self.high_water = max(self.high_water, (depth + 1) & ~1)
-            self.samples.append((self.allocated(), self.high_water,
-                                 self.word('queueTransferSize'), self.word('queueIndex')))
+            self.record(self.allocated(), self.high_water,
+                        self.word('queueTransferSize'), self.word('queueIndex'))
+
+
+class Profiler(MemoryConsole):
+    def record(self, *sample):
+        self.samples.append(sample)
 
     def until_set(self, name, limit):
         for _ in range(limit):
@@ -265,11 +277,7 @@ class Profiler(cart.Console):
 
     def run(self, world, glyphs):
         self.ram = self.memory(cart.SYSTEM_RAM)
-        check(len(self.ram) == RAM, 'expected 64 KiB of work RAM')
-        self.stack = memoryview(self.ram).cast('B')[-STACK:]
-        check(not any(self.stack), 'expected zeroed GX stack region')
-        self.high_water = 0
-        self.heap_ready = False
+        self.start_sampling()
         self.samples, self.rows = [], []
         route = cart.read_route()
 

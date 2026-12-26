@@ -2,6 +2,40 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## F1 — Six-button campaign and local review packages — 2026-12-26
+
+- German Profi, ROM-only, SHA-256
+  `a8283d8b5b66fd2ab3fac10c693b51ceaf83783c32500e92bf9415e0c5949555`,
+  checksum `C1D2`. 3,151,664 bytes linked, 3,276,800 padded; 1,042,640
+  bytes remain before padding in the unbanked 4 MiB range.
+- Work RAM: 30,936 bytes static (80 initialized), 32,038 heap arena,
+  two-byte end marker, 2,560 stack reserve. Reusing the street list and
+  chapter visit across nonrecursive calls lowered the deepest visible
+  stack word from 2,436 to 2,308 bytes. Minimum free heap 19,480 bytes.
+  At frame boundaries GX saw at most 4,152 queued DMA units and 49 entries
+  (limits 7,200 at 60 Hz, 8,000 at 50 Hz and 80 entries). These samples
+  can miss short-lived allocations, zero writes and immediate transfers.
+- Separate 64 KiB VRAM: the host beam stress test used 1,525 of 1,536
+  pattern slots below `$C000`, with 59 sprites overall and a worst line
+  of 20 sprites / 296 pixels. Check that line for flicker on hardware.
+- GX at 60/50 Hz: 4,304/3,585 frames from commitment to tick 215, then
+  165/145 through the escape still and report. Both victories at 6090
+  with 17 calls; separate Crown pickup at 4890 and escape at 5604.
+  Per region, 15 solo saves (150–349 characters) and 14 Sabien saves
+  (150–363) cold-restored exactly. The first seven are shared. All 22
+  distinct codes and state digests match [E1](tests/reference/checkpoints.json).
+  Dense V7 passed on all 16 pages with 2,177 of 2,240 characters.
+- `python3 -B genesis/tests/validate.py --local-release -j 8` passed
+  all 96 steps. BlastEm checked 14 exact cold restores per rate through
+  Tante Emma, both dossiers and the Walrus birthday. The SDL panel ran
+  both dialogue routes and Starford 3/3. Isolated German Profi replays
+  passed with [known differences](DIFFERENCES.md#measured-differences),
+  including the Tower warning at tick 1718. GX also checked alternate
+  endings and the revised [controller routes](HARDWARE.md#six-button-route).
+- The pinned runtime, repeat packages, seven file digests and byte-identical
+  developer rebuild passed. Refresh the packages after documentation or
+  launcher changes. Next: F2, including physical and native Mac checks.
+
 ## E4 — Location, story and burglary sound — 2026-12-26
 
 - [Selector](src/cues.c): three street tracks, eight special façades,

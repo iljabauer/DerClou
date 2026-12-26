@@ -312,7 +312,7 @@ if __name__ == '__main__':
                SDL_RENDER_DRIVER='software')
     run = subprocess.run([pc.BUILD / 'play'], cwd=pc.BUILD, env=env, stdout=subprocess.PIPE,
                          check=True, timeout=60)
-    results = [line for line in run.stdout.splitlines() if line.startswith((b'Animations: ', b'E2: '))]
-    if len(results) != 7:
+    results = [line for line in run.stdout.splitlines() if line.startswith((b'Animations: ', b'E2: ', b'Jaguar: '))]
+    if len(results) != 9:
         raise RuntimeError('incomplete desktop animation run')
     print(b'\n'.join(results).decode())

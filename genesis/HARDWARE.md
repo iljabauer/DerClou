@@ -15,12 +15,23 @@ Use `-j 1` for sequential tests. The printed log directory contains the
 individual reports and, on success, `SHA256SUMS` for the ROM, symbols and
 cores. Check the image on the flash cartridge against the ROM hash.
 
+For the campaign, use the [measured route](tests/desktop/README.md#measured-route)
+and [earned passwords](tests/reference/checkpoints.json). The `gx` and
+`sabien-gx` lists are in capture order. For the unobserved Tower use the
+first `phase: 3` entry (344 or 358 characters); solo also has a later
+full watch. The last entry is Starford. Use just the `code` value. After each cold
+boot compare the code shown with C, including the final page. Repeat on
+the other region. Record mismatches separately from the shorter synthetic
+checkpoints below. For both endings, check the 17 calls, the escape at
+tick 6090, the different first two narration pages, the shared final page,
+credits and return to the title.
+
 ## E2 — Pictures and timed stills
 
 Run these independent checks on each console with a six-button pad in
 port 1. Release Mode before power-on. Skip the intro with Start. At the
 title press C, move with the D-pad, enter each character with A, correct
-with B and submit with Start. At the hotel press C to check the code and
+with B and submit with Start. At the hotel menu press C to check the code and
 A to close it. Begin each route on the first row. Use a fresh boot for
 each code. U/D/L/R are directions, S is Start, and a number repeats the
 preceding press. Release between taps and let each page finish drawing.
@@ -194,8 +205,16 @@ German request for a six-button pad on Anschluss 1. A, B and Start
 must leave the message visible. Power off, connect a six-button pad
 and release Mode before switching on. Use that pad for all steps below.
 In short input sequences, U/D/L/R are directions, S means Start and a
-number repeats the preceding button. For steps 7, 9, 13, 14, 17 and 18
-use this earlier B6 checkpoint (£110 at 15:01):
+number repeats the preceding button. Release between taps and wait for
+each screen to finish drawing. **Hotelzimmer** shows the clock; C here
+waits an hour. B opens the hotel menu, which shows the balance and lets
+you view a password with C. To check a hotel time, read the clock before
+pressing B or choose **London erkunden** and check it in the room. When
+you return with B, the cursor stays on **London erkunden**. Press Up
+to return to the first row before continuing a sequence from there.
+
+For steps 7, 9, 13, 14, 16, 17 and 18 use this earlier B6 checkpoint
+(£110 at 15:01):
 `GJAH CH5H BRFA KAAN SDNB ECE2 E2W4 3HBJ FJKL PQEA KZBJ 5WV6 NK8A EBKF 2ALU AFRC BPY5 VUSX 3GKS E4EK BPNQ L6TV 4XGH RPVL TM2G SDKQ GUK2 RAYJ`.
 
 1. Use unbanked ROM mode with backup RAM disabled. Check cold
@@ -212,7 +231,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
    first reply at the monastery to return to the title. Start again and
    follow step 4 through hiring Justin, buying the crowbar and starting
    the plan.
-   Record the [reference route](SCRATCHPAD.md#phase-2--kiosk-reference-and-verification):
+   Record Matt's [register route](tests/desktop/README.md#kiosk-editor-and-playback):
    Right ×23, Up ×5, A, Up ×32, Right ×5, A, A, Left ×5, Down ×37, Left ×23.
    Check for £190 at 01:11. Press B to undo the last step. Wait for
    **Vorschau ...** to clear before pressing Left to put it back.
@@ -256,9 +275,11 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Press C at the hotel and copy the 117-character V7 code. Expect £12 at 14:23:
    `QAGT GDHE SFAB AAES DNBK ATA4 KUUP RAAD KYUP 4QCW 46JA APRS GGJA PASL KQAB LJSX 6JMC EGRQ BKBH JKPX FPFN UFEX 3JKB RDCK T332 W36A AAA3 QWVY AUYU Z`.
    Power off, restore at the title with C, then use `A2 DAAB` to select
-   Justin and cancel. Check 21:46 and a changed code ending in `AUYX B`.
+   Justin and cancel. Use `DA` to check 21:46, then `BC` to check the
+   changed code ending in `AUYX B`.
    Restore the original 14:23 checkpoint. `A2 DAAS` confirms Justin
-   with the sole Fiat. Play the reference route with Justin's track empty.
+   with the sole Fiat. Record step 2's route with Justin's track empty.
+   Press Start twice, then A to commit.
    If accelerating, release C during the escape picture. At **Fahndung**
    check 71 seconds, £190 unsold and Matt 62%. Tap C to open the details.
    Page right through pursuit, suspicion 26/0, questioning and the Fiat
@@ -266,13 +287,15 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Press B to return to the same summary. A continues; Start skips the
    first-job speech and Start again skips the call (`ASS`). Listen
    for the incoming ring as Briggs calls. Check 17:47.
-   Save with C before the sailor. Use Right and Left to check both pages
+   The hotel menu hides the clock. Save with C before entering the room.
+   Use Right and Left to check both pages
    (164 characters, page two starts `JHUQ`); A closes the display.
-   `DAAS` reaches his question. Try C and Start separately: neither should
+   Press `DA` from the first hotel row to check 17:47 in the room, then
+   `AS` to reach his question. Try C and Start separately: neither should
    answer. `BS` replays the approach and stops at the same question.
    On one run confirm the first reply with A. Read Gludo's response,
    prison and monastery with A through to the title.
-   Restore, repeat `DAAS`, then `DAA` to deny. Use `D3ADADA` at
+   Restore, press `DAAS`, then `DAA` to deny. Use `D3ADADA` at
    Maloya, check the £190 offer and £117 share, then `A2 BUAAAB` to
    sell and return at 19:08. Press C in the hotel menu.
    Copy both pages of the V7 code (150 characters, page two starts `LZLK`):
@@ -281,28 +304,34 @@ use this earlier B6 checkpoint (£110 at 15:01):
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
    expect an error. B deletes it. Correct it and press Start. Verify £129,
-   one burglary, the crowbar, Fiat and the same password. Check Matt's
-   locks at 55 and Justin's driving at 121 in their files. Restore the
+   one burglary and the same password. Open **Information** and check
+   Matt's locks at 55 under **Allgemeines** (page 3) and Justin's driving
+   at 121 under **Bekannte** (page 2 of her file). Check the crowbar and
+   Fiat under **Eigene Werkzeuge** and **Eigene Autos**. Restore the
    19:08 code again after using Information, which costs a minute.
    Hire Justin by telephone (`DA ZA D6A A5B`). Check the room returns
    at 19:12. Press `BU` for the first hotel row, then take the taxi
    (`DA ADA D4A`). At Tante Emma press `UA` for **Beobachten**, C to
    finish, then `AA` and `UA R2UA AABU` to return home at 22:58 the
    next day. Choose the Fiat and Justin (`A6S`).
-   Enter `R3 CACDA CX`. At 06:21 copy the 156-character hotel code
-   ending in `KHNB FN8J`. Reopen with `AAS`:
+   Enter `R3 CACDA CX`. Back at the hotel menu (06:21), press C to copy
+   the 156-character code ending in `KHNB FN8J`. Close with A and reopen
+   the draft with `AAS`:
    Justin should have a one-second wait and Matt three steps right.
    Cancel discard with `CYB`, then leave with X. Reopen with `AAS`
    and confirm discard with `CYA`. Use `A6S` and verify both tracks
    are empty. Cold-load the code copied after `CX` on the other console.
    `A6S` should still show empty tracks.
-   Restore the 19:08 Maloya code. Repeat the hire and watch, then play
-   [Tante Emma](tests/cartridge.py) without the draft exercise. Release
-   and hold C again if a warning stops fast playback.
+   Restore the 19:08 Maloya code. Repeat the hire and watch through `A6S`.
+   For [Tante Emma](tests/cartridge.py), use `CA CDR3A CA` to give Justin
+   a 30-second wait and switch back to Matt. Record
+   `R19 U4 A U2 R10 U9 A2 D L10 D14 L19`. Check £128 and **Am Auto** at
+   00:57. Press Start twice, then A. Hold C to accelerate. Release and
+   hold C again if a warning stops fast playback.
    Release C when the centre picture appears (tick 173). Wait two seconds
    for the report. Press C again and page right to check recognition
    26 → 23 and 0 → 6, the four-hour search and Fiat seizure. B returns
-   to the summary. Continue with A through the dialogue. At 01:04
+   to the summary. Press A seven times through the dialogue. At 01:04
    save both pages (174 characters, page two starts `ACGF`), power off and
    check the missing car, £129 and £128 unsold after restoring.
    Separately load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129,
@@ -337,10 +366,10 @@ use this earlier B6 checkpoint (£110 at 15:01):
    and one 30-second wait. Switch to Herbert Briggs and give him three
    3-minute waits. Press Start twice, confirm with A and hold C. While
    following Briggs, check Matt's warnings at ticks 620 and 2060. Expect
-   mood 158 at the first warning, 132 at the second and 93 just after it.
+   mood 158 at the first warning and 132 at the second.
    Release C after the first and press it again. Keep C down after the
    second: the clock should run at normal speed even after the text
-   clears. X pauses for
+   clears. Check mood 93 at 11:30 (tick 2070). X pauses for
    **Meldungen**. Scroll with Down/Up, check Matt's **Warnruf**, then B
    to resume. Neither warning should sound the siren. Release C and
    hold it again for 32×. At 12:00 check **Alarm!** and **Wache**,
@@ -364,8 +393,9 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Information without advancing time. `UAD2A` goes fishing and returns
    to the Tower menu.
    Reload the V1 checkpoint again and select **Tower beobachten** directly.
-   Press C to finish the watch and A twice to return. Check knowledge
-   255, suspicion 219 and 12:39 after the return trip. Save the 232-character
+   Press C to finish the watch, then A once. Check **02:40**, knowledge
+   255 and suspicion 219 on the report. Press A to return. The Tower menu
+   hides the arrival time (12:39). Press C and copy the 232-character
    V3 code (page two starts `HWQ2`), power off and restore before planning.
 7. Restore the original B6 code above (£110 at 15:01). Select
    **London erkunden** and press Start.
@@ -403,10 +433,11 @@ use this earlier B6 checkpoint (£110 at 15:01):
     opens the building record: knowledge 255, suspicion 254, police 700 s.
     Check the £630 estimate after Right, Left, B, A. Press B three times to return
     to the street at 17:36. Check that the selected exit has not changed.
-    In **Bekannte** compare Briggs's description with Justin's full file
-    (**Autos 110**). Check **Aufpassen** and **Kampf** in crew selection.
-11. Restore step 4's 14:23 code and press `A2 DAAS` for Justin and
-    the Fiat. In the planner press
+    Press `L D2AA` for Briggs's description in **Bekannte**, then `B U2AR`
+    for Justin's full file (**Autos 110**). This save has no hired driver.
+11. Restore step 4's 14:23 code. Press `A2 DA` and check **Aufpassen**
+    and **Kampf** in Justin's driver list entry. Press `AS` to select
+    her and start planning with the Fiat. In the planner press
     Right ×23, Up ×5, A, Up ×39, A. Check X 90, Y 86 and the cigar box.
     Press Z. Check the cigar box, cash and **Schliessen**. B cancels.
     Press Z, Right, A to take £90, then A for the cigars.
@@ -426,12 +457,21 @@ use this earlier B6 checkpoint (£110 at 15:01):
     and open **Information → Beute → Einzelposten**. Select the £100
     cigar box with A. Check its picture appears and B clears it.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
-    Check the marker when Matt drops the bag and when Justin collects it.
-    In a separate run buy the axe and hammer, skipping the crowbar.
-    Confirm that the full editor opens directly and Justin can use both
-    tools. On each run let the centre picture clear after two seconds.
-    Check £380 unsold and 63% for the handoff (tick 298), £190 and
-    61% for the axe and hammer (tick 294).
+    Repeat step 11 through taking the cigars. Close and reopen the safe
+    (`CU3AA`), empty the register (`D7 R5 A2`) and drop the cash (`CU2RA`).
+    Return with `L5 D37 L23`. For Justin use `CA CDL3A R13 U33`, then
+    `CDL3ZD2A` to wait three seconds. `A D33 L13` collects the bag and
+    returns her to the car. Check the bag marker at drop and pickup.
+    Commit with `SSA`. Expect 99 seconds, £380 unsold and 63% (tick 298).
+
+    On a fresh step 4 run, replace `D3A2B` at Mary's with `DA2UA2B`
+    to buy the axe and hammer. Return home with £11 and press `A2 DAAS`.
+    Check the full editor opens directly. Give Matt a minute's wait
+    (`CDL3A`). With Justin, close and reopen the door and register
+    after using the tools:
+    `CA R13 U5 ZA CU3AA U32 R5 ZA CU3AA A L5 D37 L13`.
+    Commit with `SSA`. Expect 98 seconds, £190 unsold and 61% (tick 294).
+    On both runs check the two-second centre picture before the report.
 13. Restore B6. `DA ADA4 RD2A D2A DA` opens Mary's purchase list. Start, A
     twice should show the lock pick and **Schlösser 100**. Right shows
     **Mauertor 00:20**. `BB UA DA UA UA UA A` opens Marc's list. Start shows
@@ -473,8 +513,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
     the sale dialogue, press B to leave the room and C to copy the
     185-character V7 password. Page two starts with `5J22` and ends
     with `F6WF Z`. Reboot, restore and press `DADAA`.
-    At 22:08 check for an empty inventory and just one £920 payment
-    (£1,030 balance).
+    At 22:08 press `BDAA` to check the £1,030 balance after just one
+    £920 payment. `BUAR` shows the second **Beute** page. Check £0 total.
 17. From B6 at 15:01, press Down, A.
     Listen for **HOTEL**. Entering the room and making these outgoing
     calls should produce no incoming ring. Press Z. Check the telephone
@@ -498,8 +538,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
     three increases on each part (73, 93, 83). Check the picture clears
     each time. Approve the £8 repaint and pick **Blau**. Let the paint
     picture clear after three seconds or tap A to clear it early. Check
-    the blue Fiat, then press B to leave the service menu. Check £78 and
-    18:56. Return to the hotel (`DA DA RUA AAB`) at 19:49, copy the
+    the blue Fiat, then press B to leave the service menu. Check 18:56.
+    Return to the hotel (`DA DA RUA AAB`) at 19:49, check £78, copy the
     131-character V7 password, power off and restore.
     Press `DA`, tap C 12 times in the room, then `ADA RDA UA UA`
     for the parking lot and **Handel** at 08:32. Sell to Marc for £437
@@ -531,6 +571,7 @@ ROM SHA-256:
 Console model / revision / region / display:
 Flash cartridge / firmware / settings:
 Controller:
+Earned saves and cross-region restores, solo and Sabien endings:
 1. Cold boot, notices, overscan and sound:
 Audio connection, TITLE loop, street tracks, taxi and sample overlap:
 2. Pub choices, editor and C:

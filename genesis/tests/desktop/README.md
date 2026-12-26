@@ -673,8 +673,17 @@ regions against the [E1 saves](../reference/checkpoints.json) captured on
 checkpoints share their first seven codes. This catches changes to the saved
 gameplay RNG even when both regions agree. Omit `--cold-restore` for a faster
 standalone capture.
+
+The capture also samples work RAM after each GX frame, aggregating the
+boots of a single route. The separate cold re-entry runs are excluded.
+The minimum free heap includes fragmentation. Stack depth is estimated
+from the deepest nonzero word in SGDK's initially empty reservation.
+Zero writes or temporary allocations can escape detection. Queued DMA
+uses VRAM bytes and CRAM/VSRAM words; immediate transfers aren't counted.
+The size and entry peaks can occur on different frames.
+
 The test runs longplay unchanged with a console subclass that reads
-RAM after frame batches. Its offsets depend on the 68000 layouts in `crew.h`,
+job state after frame batches. Its offsets depend on the 68000 layouts in `crew.h`,
 `job.h`, `police.h` and `campaign.h`. It records the player tracks, starting
 and final positions including guards, burglar walk/wait/work ticks, escape
 report, and increase in unsold loot. The separate `police` records

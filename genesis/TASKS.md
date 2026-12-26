@@ -134,7 +134,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 
 ## F. Integrated verification
 
-- [ ] **F1 — Rehearse the full campaign (D1, D25, D39, D51).** Update the
+- [x] **F1 — Rehearse the full campaign (D1, D25, D39, D51).** Update the
   six-button routes, hardware checklist and release documentation. Run the
   integrated emulator, SDL and package checks in [PLAN.md](PLAN.md). Record
   password lengths, memory peaks, free ROM and any unresolved differences.

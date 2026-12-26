@@ -27,6 +27,13 @@ and intended inputs indexed. Record the ROM digest, separate ROM, work RAM
 and VRAM measurements, and regional results. Bring any 4 MiB conflict back
 for a decision before dropping content or changing hardware.
 
+For the six-button routes, use the [current controller guide](HARDWARE.md),
+[campaign and Crown replays](tests/desktop/README.md#desktop-burglary-playback)
+and [known differences](DIFFERENCES.md#measured-differences). The
+[distribution checklist](DISTRIBUTION.md#outstanding-release-checks) and
+native [Mac checks](../tools/genesis/macos/README.md) remain separate from
+the Linux software tests. Keep local packages private during review.
+
 ## Three-button baseline
 
 Everything below documents the earlier cartridge and its verification.

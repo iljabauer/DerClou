@@ -1,4 +1,4 @@
-"""Six-button GX replay from the synthetic check-story --hotel password."""
+"""Six-button GX and BlastEm replay from the synthetic check-story --hotel password."""
 import argparse
 import struct
 
@@ -25,34 +25,38 @@ def dossier(game, panel, name, knowledge, strike, offset, owned):
     taps(game, 'B')
 
 
+def hotel(game, title, symbols):
+    panel = Screen(title)
+    gx.enter(game, HOTEL)
+    order = bytes([39, 13, 24, 23, 43]).ljust(57, b'\0')
+    gx.check(gx.campaign(game)[1280:] == order, 'V7 introductions')
+    taps(game, 'DADAAA')  # lobby, room, read Matt's message
+    dossier(game, panel, 'Buckingham Palace', 255, 5, 832, 1)
+    taps(game, 'ADAAD3AC')  # Holland, taxi, Watling, police, skip to dossier
+    dossier(game, panel, 'Tower of London', 175, 0, 800, 0)
+    taps(game, 'UA')  # Watling to Walrus
+    before = gx.campaign(game)
+    for name in ('Justin White', 'Eric Pooly', 'Ben Riggley'):
+        panel.capture(game, name)
+        panel.heading(name, 80)
+        panel.text(80, 160, 'Alles Gute zum Geburtstag, Matt.', panel.paper, 6)
+        gx.same_campaign(before, gx.campaign(game), 'uncommitted guest moves')
+        taps(game, 'A')
+    taps(game, 'A')
+    data = gx.campaign(game)
+    gx.check(data[1280:] == order, 'greetings changed introduction order')
+    people = [person for person, loc in residents(data, symbols) if loc == 49]
+    gx.check([i for i in people if i in (9844, 9825, 9840)] == [9844, 9825, 9840],
+             f'guest placement order: {people}')
+    gx.check(struct.unpack_from('>H', data, 198)[0] == 1, 'birthday count')
+    taps(game, 'ADADAAABB')  # Watling, taxi, Holland, lobby, room, title
+    gx.check(game.screen() == title, 'return to title')
+    print(f'{game.hz} Hz: Palace 255/5, Tower 175/0, three greetings and guest placements OK')
+
+
 def run(hz, core=gx.CORE, rom=gx.ROM, symbols=gx.SYMBOLS):
     with console(core, rom, symbols, hz) as (game, title):
-        panel = Screen(title)
-        gx.enter(game, HOTEL)
-        order = bytes([39, 13, 24, 23, 43]).ljust(57, b'\0')
-        gx.check(gx.campaign(game)[1280:] == order, 'V7 introductions')
-        taps(game, 'DADAAA')  # lobby, room, read Matt's message
-        dossier(game, panel, 'Buckingham Palace', 255, 5, 832, 1)
-        taps(game, 'ADAAD3AC')  # Holland, taxi, Watling, police, skip to dossier
-        dossier(game, panel, 'Tower of London', 175, 0, 800, 0)
-        taps(game, 'UA')  # Watling to Walrus
-        before = gx.campaign(game)
-        for name in ('Justin White', 'Eric Pooly', 'Ben Riggley'):
-            panel.capture(game, name)
-            panel.heading(name, 80)
-            panel.text(80, 160, 'Alles Gute zum Geburtstag, Matt.', panel.paper, 6)
-            gx.same_campaign(before, gx.campaign(game), 'uncommitted guest moves')
-            taps(game, 'A')
-        taps(game, 'A')
-        data = gx.campaign(game)
-        gx.check(data[1280:] == order, 'greetings changed introduction order')
-        people = [person for person, loc in residents(data, symbols) if loc == 49]
-        gx.check([i for i in people if i in (9844, 9825, 9840)] == [9844, 9825, 9840],
-                 f'guest placement order: {people}')
-        gx.check(struct.unpack_from('>H', data, 198)[0] == 1, 'birthday count')
-        taps(game, 'ADADAAABB')  # Watling, taxi, Holland, lobby, room, title
-        gx.check(game.screen() == title, 'return to title')
-        print(f'{hz} Hz: Palace 255/5, Tower 175/0, three greetings and guest placements OK')
+        hotel(game, title, symbols)
 
 
 if __name__ == '__main__':

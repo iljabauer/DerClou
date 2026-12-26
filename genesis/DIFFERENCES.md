@@ -367,8 +367,9 @@ Sources: [art](../tools/genesis/convert_art.py), [streets](../tools/genesis/conv
   each milestone's image digest. The [December 23 validation](SCRATCHPAD.md#cartridge-validation--2026-12-23)
   covers the earlier three-button build with recorded speech.
 - **Rechecked for this comparison:** GX opening, choices, kiosk, sale,
-  password and Tante Emma at 50/60 Hz; fresh 60 Hz main and Crown captures;
-  isolated SDL replays of the nine main scenes and the Crown variant, plus
+  password and Tante Emma at 50/60 Hz; both regional campaigns through
+  the solo and Sabien credits, alternate endings and the Crown route;
+  isolated SDL replays of both campaigns' nine scenes and the Crown variant, plus
   the extended Seniorenheim case. The standard routes matched the checked
   interactions, times, positions, loot and escape results. SDL used seed 1
   for the main route and 3 for the Crown (£850,000 at 4890, escape at 5604).

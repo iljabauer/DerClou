@@ -385,8 +385,11 @@ unsigned short chaptersArrive(Campaign *c, unsigned short location)
 unsigned short chaptersNext(Campaign *c, unsigned short location)
 {
     if (!c || c->ending || location >= LONDON_COUNT) return LONDON_NONE;
-    Visit visit = {.committed = 1};
-    FollowupView view = {display, &visit, guest};
+    // Scene successors run in the loop below, never recursively. Reuse
+    // the attendance list so it doesn't sit under every speech callback.
+    static Visit visit;
+    static const FollowupView view = {display, &visit, guest};
+    visit = (Visit){.committed = 1};
     if (c->phase == CAMPAIGN_LAST_JOB && location == STARFORD)
     {
         streetBackdrop(SOUTH);

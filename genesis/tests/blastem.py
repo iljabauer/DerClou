@@ -167,7 +167,7 @@ def campaign(game, title, saved):
     return code
 
 
-def exercise(game, phase, saved, safe):
+def exercise(game, phase, saved, resources):
     game.ram = game.memory(cart.SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
     game.frames(120)
@@ -179,6 +179,9 @@ def exercise(game, phase, saved, safe):
     style.notices(title)
     if phase in password_ui.FIXTURES:
         return password_ui.fixture(game, title, phase)
+    if phase == 'hotel':
+        from story_ui import hotel
+        return hotel(game, title, *resources)
     if phase == 'reenter':
         return cart.enter(game, saved, typo=True)
     if phase == 'sale':
@@ -188,7 +191,7 @@ def exercise(game, phase, saved, safe):
         game.compact = game.fast_steps = True
         cart.enter(game, saved)
         cart.select_kiosk(game)
-        code, _ = kiosk_ui.both_job(game, title, *safe, prepared=True)
+        code, _ = kiosk_ui.both_job(game, title, *resources, prepared=True)
         check(code == kiosk_ui.SAFE_PASSWORD, 'safe password differs from Genesis Plus GX')
         return code
     if phase == 'recruit':
@@ -252,7 +255,7 @@ def exercise(game, phase, saved, safe):
           'backtracking and title OK', flush=True)
 
 
-def boot(path, rom, symbols, hz, phase, saved, safe=None):
+def boot(path, rom, symbols, hz, phase, saved, resources=()):
     with TemporaryDirectory(dir=WORK) as directory:
         game = BlastEm(path, hz, symbols, directory, three_button=phase == 'pad3')
         core = game.core
@@ -268,7 +271,7 @@ def boot(path, rom, symbols, hz, phase, saved, safe=None):
             check(core.retro_get_memory_size(0) == 0, 'unexpected cartridge save RAM')
             if phase in ('pad3', 'pad6'):
                 return cart.controller(game, phase == 'pad6')
-            code = exercise(game, phase, saved, safe)
+            code = exercise(game, phase, saved, resources)
             checkpoint = f', password {code}' if code else ''
             print(f'{hz} Hz {phase}: {game.presented} frames{checkpoint}', flush=True)
             if code:
@@ -295,13 +298,15 @@ def main():
     def play(phase, saved=None):
         # Only the code enters the next process. Keep the RAM snapshot on
         # this side for comparison, never as an emulator input.
-        safe = None
+        resources = ()
         if phase == 'safe':
-            safe = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
+            resources = longplay.world_offset(args.symbols), kiosk_ui.hud_font(args.rom, args.symbols)
+        elif phase == 'hotel':
+            resources = (args.symbols.resolve(),)  # matching resident placement table
         results = []
         for hz in (60, 50):
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
-                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, phase, saved, safe)
+                job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, phase, saved, resources)
                 try:
                     results.append(job.result())
                 except (RuntimeError, ValueError, OSError) as exc:
@@ -343,6 +348,7 @@ def main():
         cold_restore(phase, KIOSK_PASSWORD)
     for phase in ('watling', 'inside', 'info', 'shop', 'baker'):
         play(phase, KIOSK_PASSWORD)
+    play('hotel')  # synthetic V7 checkpoint, independent of the earned route
     print('BlastEm: kiosk, second job and street checkpoints matched across PAL and NTSC')
 
 

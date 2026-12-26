@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import longplay
+import profile_rom
 from longplay import gx
 
 BUILD = gx.BUILD / 'desktop'
@@ -103,11 +104,28 @@ def run(args):
     elif args.sabien:
         import sabien as route
 
-    class Capture(gx.Console):
+    # Aggregate the route's boots without keeping a per-frame trace. The
+    # separate cold-restore checks below use the ordinary console.
+    offsets = profile_rom.layout(args.rom, args.symbols)
+    frames = heap_peak = stack_peak = dma_peak = entries_peak = 0
+
+    class Capture(profile_rom.MemoryConsole):
         before = None
         presses = ()
+        stack = None
+
+        def record(self, heap, stack, dma, entries):
+            nonlocal frames, heap_peak, stack_peak, dma_peak, entries_peak
+            frames += 1
+            heap_peak = max(heap_peak, heap)
+            stack_peak = max(stack_peak, stack)
+            dma_peak = max(dma_peak, dma)
+            entries_peak = max(entries_peak, entries)
 
         def frames(self, count, button=None):
+            if self.stack is None:
+                self.symbols.update(offsets)
+                self.start_sampling()
             # C also finishes a day of observation. Only sample a replay
             # immediately after the confirmation, before its first fast ticks.
             if button == 'c' and self.presses == ('start', 'start', 'a'):
@@ -170,6 +188,11 @@ def run(args):
     core, rom = args.core.resolve(), args.rom.resolve()
     with patch.object(gx, 'Console', Capture), patch.object(gx, 'password', remember if cold else password):
         route.run(core, rom, args.symbols, args.hz)
+    free = profile_rom.HEAP_END - offsets['_bend'] - heap_peak
+    print(f'{args.hz} Hz {route.__name__}: {frames} frame-end samples, minimum free heap {free} B, '
+          f'estimated stack {stack_peak}/{profile_rom.STACK} B, '
+          f'queued DMA {dma_peak} units / {entries_peak} entries', flush=True)
+    gx.check(heap_peak and stack_peak < profile_rom.STACK, 'heap/stack reservation')
     # Reopen the core from power-on for each distinct checkpoint. The only
     # input to the new campaign is the code typed with the six-button pad.
     if cold:

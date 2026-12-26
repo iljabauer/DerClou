@@ -51,19 +51,27 @@ Read PublicLicenceContract.doc (original) and PublicLicenceContract.txt
 Installation: extract the binary ZIP, then load DerClou.bin in a compatible
 Genesis / Mega Drive emulator or copy it to a compatible flash cartridge.
 Use a six-button pad in port 1. Start skips the intro; use the D-pad to
-select, A to confirm and B to go back. Press C in the campaign hotel or
-final mission menu to view your password. Press C at the title to enter it.
-Use A to type, B to erase, C to cancel and Start to continue.
-Accept Briggs's offer, return to your room and read the letter. At the
-hotel choose London erkunden. Walk to Fat Man's and press Y to hire a
-driver. Buy a crowbar from Mary on Watling Street. Return to your room
+select, A to confirm and B to go back. In the hotel room C waits an hour.
+Press B to open the hotel menu. There or on a final mission menu, press C
+to view your password. Copy every page with Left/Right and close with A.
+Press C at the title to enter it. Use A to type, B to erase, C to cancel
+and Start to submit.
+
+From Victoria Station walk to Holland Street and the Ugley Dog Hotel.
+Claim Mark Goldberg's reservation. After the call home, return to Holland
+Street and enter Fat Man's. Accept Briggs's offer and return to your room.
+After the letter and credits, press B and choose London erkunden. Walk
+back to Fat Man's, press Y and offer Justin White a Job for two. Accept
+her share. Take a taxi from Holland Street to Watling Street and buy a
+Brecheisen (crowbar) from Mary for £6. Return to your room
 via Holland Street and press B. Choose Objekt planen, the kiosk and
-Fahrer, then confirm the driver. Start opens the planner.
+Fahrer, then confirm Justin. Start opens the planner. For later London
+jobs, rehire a driver and select a car under Fluchtwagen.
 When buying tools or cars, Start previews the item. Press A to finish
 Mary's explanation and see tool requirements. Left/Right changes detail
 pages. B goes back. Press A on the purchase list to buy.
-In the full planner, X/Y cycle nearby targets. A records the suggested
-action. Z lists actions, tools and loot for the selected target. Use the
+In the planner, the D-pad records steps. X/Y cycle nearby targets.
+A records the suggested action. Z lists actions, tools and loot. Use the
 D-pad to browse, A to confirm and B to cancel. C opens crew commands,
 B undoes. Choose Warten, then Z to adjust a wait by seconds (Up/Down)
 or ticks (Right/Left). Face up at X 90, Y 86 to open the kiosk safe.
@@ -75,18 +83,22 @@ Leaving organization without a job costs 7 hours and 23 minutes.
 During a job, Start pauses to offer emergency flight.
 A confirms flight, B resumes. You cannot undo the burglary.
 At Fahndung, press C for details. Left/Right changes pages, B returns
-to the summary and A there continues. Passwords save police recognition
-for each burglar and suspicion for each vehicle.
+to the summary and A there continues. After the first job, Start skips
+the speech and a second Start skips the call. Press C at the hotel menu
+to copy your password before meeting the sailor.
+Passwords save police recognition for each burglar and suspicion for
+each vehicle.
 Take cash and cigars to dealers in London.
-On the street, use A or Start to take the selected exit. Press X to
-look around or Y to talk. In your room press Z to phone a contact.
+On the street, use A or Start to take the selected exit. Where Taxi rufen
+appears, A walks to the taxi and Start calls it. Press X to look around
+or Y to talk. In your room press Z to phone a contact.
 Where the street menu allows waiting, tap C for one hour or hold for up
 to 16 hours. Release C to stop.
 Outside a target, choose Beobachten to follow events. A advances, B requests
 a stop, C finishes the day. Inside, Umsehen shows known objects. Z shows
 contents, X cycles power and alarm networks, Y toggles patrols and C
 changes floors. Choose Information at the hotel or press Left/Right
-on a single-page street menu to check records, contacts and possessions.
+where the street menu shows Info to check records, contacts and possessions.
 During crew playback, hold C for 32x. An alarm, injury, lookout warning
 or forced rest returns playback to normal speed. Release C and hold it again to
 accelerate. X pauses for the last 32 reports. Scroll with Up/Down and
@@ -95,9 +107,10 @@ call, Up/Down selects a message, A sends and B cancels.
 
 Where prompted, C skips dialogue up to the next choice. A, B or Start
 advances timed story pictures. Escape pictures finish automatically.
-After job nine, choose your route and wait as needed. In the room press B
-to save or resume the journey. In Southampton, Nachdenken (Information)
-opens your records without advancing time.
+After job nine, choose your route and wait as needed. In the room press B,
+then C for the password or A on Reise fortsetzen to resume the journey.
+In Southampton, Nachdenken (Information) opens your records without
+advancing time.
 In a campaign mission, C then X keeps one plan until power-off. Return
 with the same building, crew, driver, car and equipment to continue.
 C then Y asks to discard. A confirms replacement or discard; B cancels.
