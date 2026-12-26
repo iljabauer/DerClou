@@ -39,30 +39,30 @@ class Job(NamedTuple):
         return tuple(data[728 + 4 * index:732 + 4 * index])
 
 
-# Observe each target to full knowledge. The agent's advance after job
-# eight pays for the mandatory Jaguar without a single further dealer visit.
+# Observe each London target to full knowledge. Sell jobs 2–4 together.
+# The agent's advance pays for the mandatory Jaguar.
 JOBS = (
     # Pink Villa
     Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712937, 1381, 69, 129, 9608, 20, 0xcb40ed01),
+        7, 712938, 798, 69, 28, 9608, 20, 0xd8bbb769),
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712959, 247, 71, 129, 9602, 439, 0x433fc7f3),
+        7, 712959, 963, 71, 28, 9602, 439, 0x5a607f15),
     # 221 B Baker Street
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712979, 565, 72, 129, 9611, 10, 0xaf7226ab),
+        5, 712981, 565, 72, 140, 9611, 10, 0x2e8d75dd),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 712999, 558, 72, 129, 9602, 440, 0xea2c7e14),
+        1, 713001, 577, 72, 140, 9602, 1, 0xe8d21c82),
     # Downing Street 10
     Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 713019, 535, 73, 129, 9600, 50, 0x2aca668d),
+        1, 713021, 609, 73, 140, 9600, 50, 0xf134cf1c),
     # Victoria & Albert Museum
     Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 713039, 509, 74, 15129, 9607, 1000, 0xdfb1765c),
+        5, 713041, 616, 74, 15140, 9607, 1000, 0x8e981ac5),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        38, 713537, 973, 25, 4779, 9606, 150, 0x2a4a147f),
+        38, 713538, 963, 25, 4790, 9606, 150, 0xe359c17f),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
 
@@ -71,6 +71,19 @@ def skills(data):
     # V5 stores existing abilities only: Matt's locks, safes, electronics,
     # lookout and Justin's driving. Crowbar practice affects locks.
     return (*data[1082:1086], data[1162])
+
+
+def recognition(data):
+    return data[1195], data[1195 + 39]  # Matt and Justin
+
+
+def car_strike(data, car):
+    return data[1253 + car - 1]
+
+
+def reunion(data):
+    # Sabien's reunion (scene 98) precedes job eight; the walk follows it.
+    return struct.unpack_from('>H', data, 98 * 2)[0] == 1
 
 
 def learned(game, number):
@@ -84,7 +97,17 @@ def learned(game, number):
         ((146, 100, 110, 133), 233),
         ((161, 110, 121, 146), 255),
     )[number - 3]
-    gx.learned(gx.campaign(game), matt, justin)
+    data = gx.campaign(game)
+    gx.learned(data, matt, justin)
+    known = ((22, 1), (21, 1), (20, 6), (17, 2), (11, 1), (5, 0), (13, 1))
+    gx.check(recognition(data) == known[number-3], f'job {number}: recognition {recognition(data)}')
+    # The second Fiat is seized after job eight on the Sabien route.
+    # The sold Ford and both seized cars retain their last raw strike.
+    last = 170 if reunion(data) else 210
+    fiat = (50, 50, 90, 130, 170, last, last)
+    strikes = tuple(car_strike(data, car) for car in (15, 23, 14, 10))
+    gx.check(strikes == (255, 216 if number == 3 else 255, fiat[number-3], 190 if number == 9 else 150),
+             f'job {number}: wrong car strikes {strikes}')
 
 
 def taps(game, route, wait=55):
@@ -172,6 +195,42 @@ def checkpoint(game, number, job, *, strike=10):
              f'job {number} ({job.building}): expected {expected}, got {state}')
 
 
+def replace_car(game, number):
+    """Leave the hotel for Marc's and return with one grey getaway car."""
+    data = gx.campaign(game)
+    if number == 3:
+        # The 1940 Fiat was seized at Tante Emma. Wait for Cars & Vans
+        # to open, then buy the Ford Model T for £100.
+        gx.police_memory(data, 23, 6, seized=True)
+        taps(game, 'DAADAU5AC7UA')
+        taps(game, 'UAAR2D3ADAADA')
+        gx.arrival(game, 543, 0x7a4e8f58, day=712918, money=29)
+        car, color = 23, 3
+    else:
+        # Sell the £439 cash and £20 household goods to Maloya, then sell
+        # the Ford at strike 255 and buy the 1936 Fiat for £260.
+        taps(game, 'DAAD3ADADA5BUAAABU')
+        sold = gx.arrival(game, 1017, 0xbfb4074d, day=712959, money=329)
+        gx.check(not any(sold[524:720]), 'Maloya left unsold goods')
+        taps(game, 'DAADAU5AUAUADAAA')
+        traded = gx.arrival(game, 1168, 0x3a6c27ff, day=712959, money=408)
+        gx.check(not any(traded[274:278]) and car_strike(traded, 23) == 255, 'Ford sale')
+        taps(game, 'ARD3ADAADA')
+        car, color = 14, 8
+    taps(game, 'DA')  # parking → Cars & Vans
+    if number == 5:
+        taps(game, 'C13')  # wait overnight for the garage
+    taps(game, f'D2AUAD4A3U{color}AAB')  # Werkstatt → repaint grey
+    taps(game, 'DADAD3AAABU')  # taxi home
+    if number == 3:
+        after = gx.arrival(game, 760, 0x558e1465, day=712918, money=28)
+    else:
+        after = gx.arrival(game, 741, 0x51e98390, day=712960, money=140)
+    gx.check(struct.unpack_from('>I', after, 274)[0] == 1 << (car-1) and
+             after[947 + 5*(car-1) + 4] == 0, f'job {number}: wrong car or paint')
+    gx.same_campaign(data[1082:], after[1082:], 'trade or paint changed skills or police records')
+
+
 def buy_jaguar(game):
     # Job nine resets the clock to 09:00. Check both charges before the flight.
     from information_ui import CampaignClock
@@ -226,19 +285,25 @@ def commit(game, *, forced=False):
     state.verify(game, 'confirmed job')
 
 
-def fast_batches(game, limit):
-    # Any fresh alarm (including a silent one), injury, lookout or forced rest
-    # can leave held C at 1x. Allow several VBlanks for a sampled release.
-    for batch in range(limit):
-        if batch and batch % 16 == 0:
-            game.frames(8)
-        game.frames(16, 'c')
-        yield
+def fast_play(game, finished, limit):
+    """Release and press C again after a warning cancels acceleration."""
+    for _ in range(limit):
+        tick = game.ticks()
+        game.frames(32, 'c')
+        if finished():
+            return
+        if game.ticks() - tick <= 2:
+            game.frames(6)
+            if finished():
+                return
+    raise RuntimeError(f'replay stalled at tick {game.ticks()}')
 
 
 def start_job(game, number, job):
     from phone_ui import rehire
     from observation_ui import observe_target
+    if number in (3, 5):
+        replace_car(game, number)
     rehire(game)
     taps(game, 'DAADA')  # room → Holland Street → taxi
     if number == 9:
@@ -256,7 +321,12 @@ def start_job(game, number, job):
              f'job {number}: missing observation at {job.building}')
     taps(game, 'A' + job.target + 'SA4S')
     if before[1082]:  # alternate.py also starts job nine from a V1 password
-        people = gx.ram_bytes(game, 'mission', 264)[204:]
+        mission = gx.ram_bytes(game, 'mission', 364)
+        people = mission[204:264]
+        car = 23 if number <= 4 else 14 if number <= 8 else 10
+        gx.check(mission[362] == car and mission[339] == car_strike(before, car) and
+                 tuple(people[19::30]) == recognition(before),
+                 f'job {number}: mission lost car or police records')
         gx.check(people[8::30] == bytes([210, 200]) and people[18::30] == bytes([80, 100]),
                  f'job {number}: health or panic carried into the next job')
         gx.check((people[23], *people[25:28], people[52]) == skills(before),
@@ -265,12 +335,13 @@ def start_job(game, number, job):
     commit(game)
     # Busy floors can take several VBlanks to draw at x32. Wait until
     # settlement updates the burglary count before pressing through the report.
-    for _ in fast_batches(game, 200):
-        if gx.campaign(game)[862] == number:
-            break
-    else:
-        raise RuntimeError(f'job {number} ({job.building}): replay did not settle')
+    fast_play(game, lambda: gx.campaign(game)[862] == number, 100)
     game.frames(60)
+    if before[1082]:
+        data = gx.campaign(game)
+        owned, = struct.unpack_from('>I', data, 274)
+        seized = number == 8 and reunion(data)
+        gx.check(bool(owned & (1 << (car-1))) == (not seized), f'job {number}: car seizure')
     return strike
 
 
@@ -306,6 +377,7 @@ def continuing_jobs(game, codes, title, expected=None):
               f'loot {job.loot} £{job.retained}, restored {len(codes[-1])} characters', flush=True)
     game.tap('b', wait=55)
     gx.check(game.screen() == title, 'return to title after Southampton')
+    return before
 
 
 def world_offset(symbols):
@@ -363,9 +435,7 @@ class Finale:
 
     def replay(self, tick, calls, expected_flags, positions):
         commit(self.game, forced=True)
-        for _ in fast_batches(self.game, 1500):
-            if self.ticks() >= tick:
-                break
+        fast_play(self.game, lambda: self.ticks() >= tick, 1500)
         self.game.frames(80)
         self.expect(tick)
         flags, actual, _, _, status = struct.unpack_from('=5H', self.game.ram, self.clock + 8)
@@ -444,12 +514,14 @@ def inspect_final_job(game, starford):
     gx.same_campaign(before, gx.campaign(game), 'Starford map changed the mandatory job')
 
 
-def final_jobs(game, codes, title, world):
+def final_jobs(game, codes, title, world, expected=None):
     # Check the full watch independently. The assignment also allows direct
     # planning with zero knowledge, keeping the original quiet escape route.
     gx.enter(game, codes[-1])
+    if expected is not None:
+        gx.same_campaign(expected, gx.campaign(game), 'Southampton cold restore')
     end = inspect_final_job(game, False)
-    gx.check(end == (713539, 1135, 255, 232, 1, 0), f'unexpected Tower watch: {end}')
+    gx.check(end == (713540, 886, 255, 241, 1, 0), f'unexpected Tower watch: {end}')
     before = gx.campaign(game)
     observed = gx.password(game)
     game.tap('b', wait=55)
@@ -460,7 +532,7 @@ def final_jobs(game, codes, title, world):
     gx.check(gx.campaign(game)[800:804] == bytes([0, 0, 1, 0]), 'expected unknown Tower')
     tower(game, world)
     taps(game, 'A15')  # no-Crown briefing
-    before = gx.arrival(game, 1400, 0x054809cf, day=713537, money=4779)
+    before = gx.arrival(game, 1390, 0xab5be47c, day=713538, money=4790)
     codes.append(gx.password(game))
     game.tap('b', wait=55)
     gx.enter(game, codes[-1])
@@ -471,8 +543,8 @@ def final_jobs(game, codes, title, world):
              'expected Tower complete without jewels and Starford available')
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
     inspect_final_job(game, True)
-    starford(game, world, (0, 45, 17, 26))
-    data = gx.arrival(game, 1417, 0xb4640ca3, day=713537, money=4779)
+    starford(game, world, (0, 33, 6, 24))
+    data = gx.arrival(game, 1407, 0x172b68ee, day=713538, money=4790)
     gx.check(data[807] and data[865] == 6 and not data[868], 'expected solo Starford ending')
     epilogue = game.screen()
     game.tap('start', wait=55)
@@ -519,8 +591,9 @@ def first_two_jobs(core, rom, symbols, hz):
 def run(core, rom, symbols, hz):
     codes, before = first_two_jobs(core, rom, symbols, hz)
     with console(core, rom, symbols, hz) as (game, title):
-        continuing_jobs(game, codes, title, expected=before)
-        final_jobs(game, codes, title, world_offset(symbols))
+        south = continuing_jobs(game, codes, title, expected=before)
+    with console(core, rom, symbols, hz) as (game, title):
+        final_jobs(game, codes, title, world_offset(symbols), expected=south)
 
 
 if __name__ == '__main__':

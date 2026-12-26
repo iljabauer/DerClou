@@ -31,12 +31,14 @@ scripted jobs and skip both London charges.
 | V3 (`G` or `H` first) | Also restore where people are and their exact order in the Talk list. |
 | V4 (`J` or `K` first) | Also restore changed car condition and paint, including vehicles sold back to Marc. |
 | V5 (`L` or `M` first) | Also restore learned abilities by person, including driving, lookout and combat. |
+| V6 (`N` or `P` first) | Also restore recognition per person and raw police suspicion per vehicle. |
 
 V1 and V2 lack movement history. Both start people at the scripted checkpoint
 positions without advancing the clock or consuming gameplay draws. V1–V3
-start every car at its factory values. Until someone learns, the game writes
-V3 for factory cars and V4 if any car differs. Once someone learns, the game
-writes V5. V1–4 preserve the old offer totals. They have no individual skill
+start every car at its factory values. V1–5 start police memory at the ROM
+values. When any police byte differs, the game writes V6. Otherwise it
+writes V5 for learned abilities, V4 for modified cars or V3 for factory cars.
+V1–4 preserve the old offer totals. They have no individual skill
 history, so each person starts with ROM skills until their first new job.
 That investigation recalculates their offer total from the new values.
 Health and panic start fresh on every job. Keep the original code for an older ROM.
@@ -75,8 +77,14 @@ ring dialogue. A sale can remove the gift car before organization.
 
 ## After the kiosk
 
-The report shows the crew's unsold loot and Matt's share. The wallet
-changes when you accept an offer. After the call, save in the room to
+The police summary shows the escape result and, after an escape, the
+crew's unsold loot and Matt's share. Press **C** for pursuit details.
+After an escape, **Left/Right** also cycle through each burglar's traces
+and recognition before and after the job, questioning and the car search.
+**B** or **Start** returns to the summary. **A** there continues.
+Reviewing the report costs no time and cannot repeat the investigation.
+
+The wallet changes when you accept an offer. After the call, save in the room to
 keep the sailor's question open. Returning to London through Holland
 Street triggers the question. Backtracking there repeats his approach
 without another room departure. Showing him the goods leads to prison.
@@ -149,9 +157,18 @@ passive driving and lookout progression, and the offer total (one plus
 abilities 173–178). These checks cannot reconstruct the exact sequence of
 past tool uses. All 113 ability bytes plus the count and largest index
 representation add at most 967 bits. The conservative bound is 10,379 bits
-or 2,078 symbols including CRC. The buffer leaves 811 payload bits for
-future state; a presence bit and byte for each of 58 people and 27 cars
-would cost 765. Any such change needs its own version.
+or 2,078 symbols including CRC.
+
+V6 keeps the V5 prefix and permits zero trained profiles. Append two groups:
+recognition in person order (six-bit count, 58 slots), then raw strike in
+vehicle order (five-bit count, 27 slots). Only values differing from ROM
+are recorded. For fewer than ten people or six cars, write strictly increasing
+zero-based indices at the corresponding count width, each followed by a byte.
+Otherwise write one bit per slot, immediately followed by a byte for each set
+bit. At least one group must be nonempty. The maximum extension is
+11 + 9 × 85 = 776 bits, for 11,155 payload bits or 2,233 symbols including CRC.
+Sold and seized cars retain their raw strike. The one-job effective strike,
+individual traces, questioning report and playback warning history are transient.
 
 `tests/reference/passwords.tsv` lists exact migrations. Each nonempty V1
 or V2 cell must produce the V3 password on that row. `tests/passwords.c`

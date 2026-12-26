@@ -9,7 +9,8 @@ After building the ROM, from the repository root (tested on Linux arm64):
     python3 -B genesis/tests/blastem.py
 
 The test uses a local core, reads the unmodified ROM and matching SGDK symbols,
-and passes only the hotel password to a new emulator process for Tante Emma.
+and passes only hotel passwords between emulator processes. Check both jobs,
+including the Fiat search at the kiosk and its seizure after Tante Emma.
 On this arm64 core a long PAL session produced 3,997 video callbacks in one
 retro_run after 4,003 frames. Each route therefore runs in a separate process,
 checks one callback per frame and uses x32 for complete kiosk replays. Use
@@ -127,7 +128,7 @@ class BlastEm(cart.Console):
     def tap(self, *buttons, wait=12):
         if self.fast_steps and wait == 12 and all(key in ('up', 'down', 'left', 'right') for key in buttons):
             # Shorten just the runs of walking commands in Tante Emma's
-            # editor. Keep two frames down on the V5 password grid:
+            # editor. Keep two frames down on the password grid:
             # one can be missed on PAL. Tool actions and undo need full pauses.
             wait = 3
         if wait == 150:  # Skip a day of observation, including resident moves.
@@ -151,11 +152,16 @@ def campaign(game, title, saved):
     cart.record(game, route)
     cart.cancel_review(game, route)
     cart.fast_playback(game, route, release=True, pause=True)
+    # Fast playback ends with C held. Release before opening the details.
+    game.frames(8)
+    kiosk_ui.police_pages(game, password_ui.Panel(title), (9801, 9840), (26, 0),
+                          car=15, strike=255, share=62, loot=190, hours=3, effective=61, minutes=187,
+                          trails=((41, 0, 39, 0, 0, 0, 0), (0,) * 7))
     code = cart.register_pending(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: undo, cancel review, x32 £190 escape at tick 215, '
-          'Justin released, sailor pending at 17:47 and title OK', flush=True)
+          'Fiat missed after 3 hours, Justin released, sailor pending at 17:47 and title OK', flush=True)
     return code
 
 
@@ -309,6 +315,9 @@ def main():
         code, before = play(phase, saved)
         _, after = play('reenter', code)
         cart.same_campaign(before, after, f'BlastEm {phase} cold restore')
+        if phase == 'restore':
+            cart.learned(after, (70, 40, 50, 70), 133)
+            cart.police_memory(after, 23, 6, seized=True)
         print(f'BlastEm: {phase}, {len(code)} characters, exact cold restore OK', flush=True)
         return code
 

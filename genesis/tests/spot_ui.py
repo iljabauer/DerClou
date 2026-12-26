@@ -129,6 +129,12 @@ def replay(game, building, mask, case, reports):
         data = gx.ram_bytes(game, 'report', 342)
         if struct.unpack_from('>I8xH8xB', data) == (end // 3, 32, 2):
             matches.append([struct.unpack_from('>7I', data, 198+36*i) for i in range(2)])
+            saved = gx.campaign(game)
+            gx.check((saved[1195],saved[1234],saved[1267]) == (data[226],data[262],data[25]),
+                     'inquiry differs from campaign recognition or raw strike')
+            actor = 226 if tate else 262
+            gx.check(data[actor:actor+3] == bytes([255,2,int(not tate)]),
+                     'photographed actor: recognition, arrest or confession')
     gx.check(matches == [case['evidence']], f'{building} evidence: {matches}')
     print(f"{game.hz} Hz, {building}, mask {mask}, {end} ticks, RNG {case['rng']:08x}, trails {matches[0]}")
 

@@ -192,7 +192,7 @@ static void speak(Campaign *c, uint16_t id, unsigned location)
             node = topic->reply;
         }
         else if (index == TALK_OFFER) offer(c, id);
-        else conversationSay(id, talkAnswer(id, index, p->knownToPolice));
+        else conversationSay(id, talkAnswer(id, index, c->recognition[id - MARKET_MATT]));
     }
 }
 

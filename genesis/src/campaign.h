@@ -55,6 +55,7 @@ typedef struct Campaign {
     uint8_t placements[MARKET_PEOPLE - 1]; // newest person/location tokens, zero tail
     CampaignCar cars[MARKET_CARS]; // id - MARKET_CAR, retained across sales
     uint8_t skills[CAMPAIGN_SKILLS]; // person, then skill order; zero uses ROM
+    uint8_t recognition[MARKET_PEOPLE], carStrike[MARKET_CARS]; // raw SDL bytes, ROM defaults
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
@@ -79,6 +80,7 @@ static inline int campaignCar(const Campaign *c, uint16_t id, MarketCar *out)
         out->body = car->body;
         out->tyres = car->tyres;
         out->color = car->color;
+        out->strike = c->carStrike[id - MARKET_CAR];
     }
     return 1;
 }

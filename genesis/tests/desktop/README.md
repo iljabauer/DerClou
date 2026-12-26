@@ -380,6 +380,29 @@ also checks the report pixels and all ten continuing routes before and
 after travel. `draft_ui.py` checks crew capacity and calculated shares
 with two, three and four seats.
 
+### Carrying police evidence into Tante Emma
+
+The [German Profi comparison](d7.md) runs 29 two-job scenarios through
+the original SDL handlers and compares the cartridge's responses to the
+same draws. One scenario ends at the sailor's question.
+
+Run `python3 -B genesis/tests/d7_gx.py 60` and repeat with `50`. The
+register plan leaves Matt and Justin at 26/0 recognition. The three-hour
+search misses the Fiat, raising its suspicion from 50 to 255. Inspect
+the summary, press C, page right through the pursuit, each burglar's
+seven traces, questioning and car search, then wrap around and press B.
+The test compares the displayed values with the saved report and checks
+that neither the report nor the campaign changed.
+
+Play Tante Emma directly and again after restoring the Maloya password.
+At tick 173 both paths give file traces of 5/0, recognition 23/6 and a
+four-hour search ending in seizure. Compare all 342 report bytes, the
+campaign and the new password. `d7_migration.py 60` repeats the second
+job from a V5 code with the same skills but original police records.
+This time the crew keeps the Fiat. `d7_boundary.py 60 CODE` accepts the
+printed **After Maloya** code and uses controlled RAM edits to exercise
+forced rest, confession, pursuit loss and deadlock. Repeat both at 50 Hz.
+
 ## Residents and waiting
 
 `python3 -B genesis/tests/desktop/residents.py` runs 29 German Profi SDL
@@ -445,7 +468,7 @@ Continue with [hardware step 16](../../HARDWARE.md). GX checks the German
 text on screen, keeps the bones if Talk is cancelled and verifies that a
 greeting suffices for the sale. **Polen → Bierut** reveals the price but
 adds no acceptance flag. At 21:55 Matt gets £920 of £2,000. The test
-restores the 158-character and 170-character V5 passwords before and after
+restores the 169-character and 180-character V6 passwords before and after
 the sale. It checks Matt's locks, safes, electronics and lookout skills
 (50, 30, 40, 60), Lucas's driving and combat (176, 101), and the visit
 and milestone history. Returning at 22:08 leaves the balance at £1,030.
@@ -594,12 +617,16 @@ python3 -B genesis/tests/desktop/capture.py --hz 60
 python3 -B genesis/tests/desktop/compare.py --gx build/genesis/desktop/gx-60.json
 ```
 
-Use `50` in both commands for PAL. `capture.py` also accepts `--core`, `--rom`
+Use `50` in both commands for PAL. For the other ending, add `--sabien`
+to `capture.py` and use `sabien-gx-60.json` or `sabien-gx-50.json` for
+the comparison. `capture.py` also accepts `--core`, `--rom`
 and `--symbols`. It runs longplay unchanged with a console subclass that reads
 RAM after frame batches. Its offsets depend on the 68000 layouts in `crew.h`,
 `job.h`, `police.h` and `campaign.h`. It records the player tracks, starting
 and final positions including guards, burglar walk/wait/work ticks, escape
-report, and increase in unsold loot. Actions are `[type, ticks, target?, param?]`
+report, and increase in unsold loot. The separate `police` records
+track recognition, the actual vehicle, suspicion and seizure in GX.
+Actions are `[type, ticks, target?, param?]`
 in `crew.h` order. The desktop `.PLN` writer reverses the two object arguments
 as in `SaveHandler`. The tool list includes tools used by the recorded tracks.
 
@@ -659,18 +686,23 @@ empty. The £190 register job finishes at tick 215. Save at 17:47 before
 meeting the sailor. After denial Maloya offers £190; Matt keeps £117
 and has £129 at 19:08. Rehire Justin by phone before each London job.
 After Tante Emma, check Matt's locks at 70 and Justin's driving at 133.
+Police seize the 1940 Fiat. Buy a £100 Ford Model T from Marc for jobs
+three and four and pay £1 for grey paint. Sell the £439 cash and £20
+household goods to Maloya, then sell the Ford for £79. Buy the £260 Fiat
+from 1936 and pay £8 to repaint it grey. Sabien's route loses this car
+after job eight. Both routes buy the Jaguar for job nine.
 Matt observes each London target to full knowledge and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches Southampton on day 713537 at 16:13 after 38 A
+The solo route reaches Southampton on day 713538 at 16:03 after 38 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route arrives on day 713539 at 10:52. The solo route
+choices. Sabien's route arrives on day 713541 at 07:31. The solo route
 checks the Tower watch and restores the earlier Southampton password to
 play the quiet escape at zero knowledge. The capture samples the clock
 after confirmation, before fast playback starts.
 
-Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. GX `51348f6`
-with ROM `b19eeb2d…` and the matching longplay at `701c363` gave identical
-job records at 50 and 60 Hz. All 24 desktop object checks were in reach and
+Linux arm64, glibc 2.41, SDL2 2.32.4, SDL2_image 2.8.8, seed 1. With
+the D-7 ROM `a8b92f20…`, GX gave identical job and police records at
+50 and 60 Hz for each route. All 24 desktop object checks per route were in reach and
 matched the recorded timings. All nine scenes returned `2`, `0x80` (standard
 escape), zero alarm time and zero calls. Start/end positions, burglar time
 breakdowns and per-job loot matched. The Seniorenheim's 200-second

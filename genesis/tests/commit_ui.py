@@ -49,14 +49,23 @@ def run(hz):
         assert state() == (23,0,90,174)
         taps(game, 'SS')
         assert clock() == (712879,708,0x4ca672f4) and state() == (0,0,44,174)
-        taps(game, 'ABS')
+        # Fixed frame waits put the Start edge one tick later on PAL.
+        # Hold B during playback, then pause at the same simulation tick.
+        game.tap('a', wait=7)
+        for _ in range(2*hz):
+            if state()[0] >= 5:
+                break
+            game.frames(1, 'b')
+        assert state() == (5,0,54,174)
+        taps(game, 'S')
         assert clock() == (712898,501,0xb247cab7)
         tick = state()[0]
-        assert 0 < tick < 23
+        assert tick == 5
         game.frames(hz)
         assert state() == (tick,0,44+2*tick,174)
         taps(game, 'A')
         assert state() == (tick+1,32,46+2*tick,174)
+        assert clock() == (712898,572,0xd9b7b6a6), clock()
         assert gx.campaign(game)[862:866] == bytes([1,0,0,0])
         print(hz, 'three exits, draft resume, commit, B, flight:', clock(), state(), flush=True)
     for later in (False, True):
@@ -98,6 +107,7 @@ def run(hz):
                 taps(game, 'AB')
                 saved = gx.campaign(game)
                 password = gx.password(game)
+                assert gx.ALPHABET.index(password[0]) >> 1 == 6, 'missing police memory'
                 taps(game, 'B')
                 assert game.screen() == title
                 gx.enter(game, password)

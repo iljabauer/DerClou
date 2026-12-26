@@ -4,10 +4,11 @@
 // All versions use Profidisk table order and scripted compression defaults.
 // Changing either requires a new version. V3 adds ordered person/location
 // relations to V2's exact visits, confirmed answers and gameplay RNG. V4
-// adds changed vehicles. V5 appends individual skills after the vehicle list.
+// adds changed vehicles. V5 appends individual skills. V6 adds per-person
+// recognition and raw car strike; it permits an empty list of trained people.
 // Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
 const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-enum { VERSION = 5, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680, V4_MAX = 1960 };
+enum { VERSION = 6, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680, V4_MAX = 1960 };
 enum { FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
 static Campaign stage;
 
@@ -25,8 +26,6 @@ enum { V4_BITS = V3_BITS + 42 * MARKET_CARS + 1,
        V5_BITS = V4_BITS + 5 + MARKET_PEOPLE + 8 * CAMPAIGN_SKILLS };
 _Static_assert(5 * (V4_MAX - 2) >= V4_BITS, "V4 password buffer");
 _Static_assert(MARKET_PEOPLE <= 64 && 1 + 3 * 9 < 32, "V5 participant encoding");
-_Static_assert(5 * (PASSWORD_MAX - 2) >= V5_BITS + 9 * (MARKET_PEOPLE + MARKET_CARS),
-               "reserve D7 recognition and car strike bytes with presence masks");
 
 // Compression defaults from the Justin/Maloya tutorial route (driver.json).
 // Using a fixed reference saves ~20 characters even many jobs later. The
@@ -369,7 +368,6 @@ static unsigned trained(const Campaign *src, uint8_t present[8])
 // every time; at most three new partners can be introduced per burglary.
 static int skills(Bits *b, const Campaign *src, unsigned count, const uint8_t present[8])
 {
-    count = field(b, count, 5);
     if (!count || !stage.burglaries || count > 1u + 3u * stage.burglaries) return 0;
     unsigned dense = count * 6 >= MARKET_PEOPLE;
     unsigned offset = 0, records = 0, index = MARKET_PEOPLE;
@@ -427,6 +425,8 @@ static int skills(Bits *b, const Campaign *src, unsigned count, const uint8_t pr
     return !b->error && records == count && offset == CAMPAIGN_SKILLS;
 }
 
+#include "police_codec.h"
+
 // A confirmed opening answer must agree with the restored history. V1
 // imports can have no recorded answer. Keep the pre-credits codec case:
 // only the menu decides when the player may request a password.
@@ -452,7 +452,8 @@ static int transfer(Bits *b, const Campaign *src)
     if (b->out) while (first < MARKET_CARS && factoryCar(src, first)) ++first;
     uint8_t present[8] = {0};
     unsigned count = b->out ? trained(src, present) : 0;
-    unsigned version = field(b, count ? VERSION : first == MARKET_CARS ? 3 : 4, 4);
+    unsigned version = field(b, b->out && policeChanged(src) ? VERSION :
+                             count ? 5 : first == MARKET_CARS ? 3 : 4, 4);
     if (b->out && version == 3) b->limit = (V3_MAX - 2) * 5;
     if (b->out && version == 4) b->limit = (V4_MAX - 2) * 5;
     if (!version || version > VERSION ||
@@ -562,7 +563,12 @@ static int transfer(Bits *b, const Campaign *src)
     extras(b, src);
     if (b->error || (version >= 3 && !placements(b, src)) || !residentsValid(&stage)) return 0;
     if (version >= 4 && !cars(b, src, first, version >= 5)) return 0;
-    if (version >= 5 && !skills(b, src, count, present)) return 0;
+    if (version >= 5)
+    {
+        count = field(b, count, 5);
+        if (count ? !skills(b, src, count, present) : version == 5) return 0;
+    }
+    if (version == 6 && !policeMemory(b, src, 0)) return 0;
     const CampaignCrew *forced = campaignForced(&stage);
     return stage.day >= FIRST_DAY && stage.minute < 1440 && openingValid() &&
            (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&

@@ -23,6 +23,8 @@ static unsigned roundTrip(const Campaign *c, Campaign *restored)
     assert(!memcmp(c->placements, restored->placements, sizeof c->placements));
     assert(!memcmp(c->residents, restored->residents, sizeof c->residents));
     assert(!memcmp(c->cars, restored->cars, sizeof c->cars));
+    assert(!memcmp(c->recognition, restored->recognition, sizeof c->recognition));
+    assert(!memcmp(c->carStrike, restored->carStrike, sizeof c->carStrike));
     assert(!memcmp(c->skills, restored->skills, sizeof c->skills));
     for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
         assert(c->contacts.people[i].capability == restored->contacts.people[i].capability);
@@ -330,6 +332,8 @@ static void vehicles(void)
     printf("V4: factory and modified cars, all ten colors, sparse restore and malformed records\n");
 }
 
+#include "police_passwords.h"
+
 static void learning(void)
 {
     Campaign c, restored;
@@ -365,6 +369,14 @@ static void learning(void)
     reject(&restored, code, at+65, 8, 62); // impossible first gain
     code[n+1] = 0;
     reject(&restored, code, 0, 0, 0); // truncated payload with valid checksum
+    Campaign both = restored, copy;
+    both.recognition[1] = 255;
+    both.carStrike[14] = 90;
+    both.cars[14].motor = 110;
+    roundTrip(&both, &copy);
+    assert(campaignPerson(&copy, 9802, &paul) && paul.knownToPolice == 255 && paul.ability[0] == 176);
+    MarketCar fiat;
+    assert(campaignCar(&copy, 15, &fiat) && fiat.strike == 90 && fiat.motor == 110);
     c.skills[6] = 0;
     assert(!passwordEncode(&c, code));
     c.skills[6] = 255;
@@ -430,7 +442,7 @@ static void dense(void)
     assert(count == 28 && values == 83 && c.skills[0]);
     n = roundTrip(&c, &restored);
     assert(n == 2022);
-    assert(n + (9*(MARKET_PEOPLE+MARKET_CARS)+4)/5 <= PASSWORD_MAX);
+    assert(n + (11+9*(MARKET_PEOPLE+MARKET_CARS)+4)/5 <= PASSWORD_MAX);
     char code[PASSWORD_MAX+1];
     assert(passwordEncode(&c, code) == n);
     // Locate the dense suffix without assuming a fixed amount of padding.
@@ -451,6 +463,7 @@ static void dense(void)
     reject(&restored, code, at+5, 1, 0); // Matt missing from bitmap
     reject(&restored, code, 0, 4, 4); // V4 retains its original length limit
     printf("V5: dense %u people / %u values, %u/%u characters before D-7\n", count, values, n, PASSWORD_MAX);
+    densePolice(&c, &restored);
 }
 
 int main(void)
@@ -461,6 +474,7 @@ int main(void)
     ordered();
     vehicles();
     learning();
+    policeCodes();
     dense();
     return 0;
 }

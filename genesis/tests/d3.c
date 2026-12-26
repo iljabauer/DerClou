@@ -400,12 +400,14 @@ static void play(const char *name, int next, int restore)
     assert(missionFinish(&m, &c, &j, &report) == LONDON_NONE && !memcmp(&c, &original, sizeof c));
     char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
     unsigned size = passwordEncode(&c, code);
-    assert(size && (strchr(passwordAlphabet, code[0])-passwordAlphabet)/2 == 5);
+    assert(size && (strchr(passwordAlphabet, code[0])-passwordAlphabet)/2 == 6);
     if (restore)
     {
         memset(&c, 0xa5, sizeof c);
         assert(passwordDecode(code, &c) && passwordEncode(&c, again) == size && !strcmp(code, again));
         assert(!memcmp(c.skills, original.skills, sizeof c.skills) && original.rng == c.rng);
+        assert(!memcmp(c.recognition, original.recognition, sizeof c.recognition));
+        assert(!memcmp(c.carStrike, original.carStrike, sizeof c.carStrike));
     }
     if (is("reset")) options(end[0]);
     if (!next)

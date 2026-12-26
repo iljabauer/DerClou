@@ -290,20 +290,17 @@ cartridge [editor](src/editor.h), [planner](src/planner.c), [work](src/job.c),
   total 536,614 units; even the smallest car holds 900,000.
 - **Chase and inquiry.** The cartridge calculates the chase from speeds
   and the final gap, avoiding SDL's possible signed overflow on a quiet job.
-  It summarizes the outcome instead of presenting the pursuit, seven traces
-  per burglar, questioning and car search step by step. A normal report
-  shows duration, loot, suspicion against Matt and whether the car was
-  seized. The kiosk shows both recognition scores, Fiat suspicion and share.
-- **Police memory.** SDL writes recognition back to each person and updates
-  the car's suspicion. The cartridge calculates both for the report but
-  starts subsequent ordinary missions with the ROM values. Reusing the
-  same car or crew won't accumulate that history. Confiscation and removal
-  of fugitives or prisoners from London do persist.
-- **Training and relationships.** SDL records actual tool use and develops
-  individual abilities. The cartridge adjusts aggregate capability for
-  shares after the kiosk. Later jobs reload base skills, health and panic,
-  with specific final-job overrides. Panic changes used during questioning
-  don't become permanent. Sympathy, Matt's popularity, job offers, crew
+  Press C on the summary for pursuit details. After escaping, page through
+  seven traces per burglar, questioning and the car search. The report
+  shows the resolved results, so reading a page again costs no time or draws.
+- **Police memory.** Recognition follows the person; suspicion follows the
+  vehicle, even through sale or seizure. Paint, condition and time can
+  affect a search. The game saves the underlying suspicion separately
+  from those adjustments. V1–5 imports start with original police values.
+  The scripted Tower and Starford jobs have no London investigation.
+- **Training and relationships.** Actual tool use develops individual
+  abilities. Health and panic reset between jobs. The final missions
+  apply their own crew adjustments. Sympathy, Matt's popularity, job offers, crew
   availability and dealer relationships can still change. **Sympathy**
   (`Known`) is distinct from **police recognition** (`KnownToPolice`).
 
@@ -319,13 +316,10 @@ and [capacity check](SCRATCHPAD.md#escape-car-capacity--2026-12-22).
   **Reise fortsetzen**. A short Lisson Grove visit can enter Sabien's flat
   when eligible; the walking route keeps the two stops separate. Different
   clocks, encounters and visit histories can change which events you see.
-- **Marx's bones:** the special £2,000 hotel sale appears unreachable in
-  normal cartridge play. SDL lets Matt meet Luthmilla Nervesaw in conversation.
-  On the cartridge she moves to London after job one, but her `TalkBits`
-  value of 4 excludes her from recruitment. No scripted introduction sets
-  the required acquaintance flag. The [campaign test](tests/campaign.c)
-  sets that flag directly to exercise the sale. This finding comes from
-  the source and converted person record.
+- **Marx's bones:** meeting Luthmilla Nervesaw in conversation unlocks
+  the £2,000 hotel sale. The [Highgate route](tests/grave.py) hires Lucas,
+  takes the bones, meets Luthmilla at Fat Man's and checks that Matt gets
+  his 46% share once, even after a password restore.
 - **Downing Street:** the hotel still exchanges the document for full
   Palace knowledge and 5 suspicion. The cartridge shows Matt's message
   and skips SDL's automatic building information screen. Similarly, the

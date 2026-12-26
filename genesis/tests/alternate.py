@@ -22,12 +22,16 @@ BAKER = 'DJAKBPAE7WCXDLJCRSFALKQAJKAG53ACUMALEA98N7F2ABH'
 WALK = 'DSMCABVBVZ5S5JF6ZXHNNV8CBCUMSCABUSUAP2T4A9JUAFEYAWJB9634V3Y2SA6Z'
 STARFORD = ('DSMCAB5KVZ5S567ALDHSCEXMDEEUGEH3Z9999EJ6TC'
             'JSANWESDQENKPDWB8TEALKNBJSD93F4234ZTY2SAK3')
-BADGE_PENDING = ('LJAF3934QDJJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR4AMJAAAA'
+# V6 from the badge route below, with Frank as driver instead of Justin.
+BADGE_PENDING = ('NJAF3934QDJJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR4AMJAAAA'
                  'WAPA2LKQAJJZ2VN8KET6WENLPHSX6JMBD236GFEG8MQNLBM4WZTWWLE5UKXNU3'
-                 'PCB35D3DBDPXKMYGUCSWS832CADQHTJHS4HZ9N7')
-BADGE_SOLD = ('LJAFGRD7E8JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCFBJU6SK'
+                 'PCB35D3DBDPXKMYGUCSWS832CADQHTJHS4HZ9BAA3GSAC6YSD4')
+BADGE_SOLD = ('NJAFGRD7E8JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCFBJU6SK'
               'BJA4BSWU6AE5HUMERFBDCZTBV2NLJP6Y3NWFPEQ262X7LM24LFCP3E5PCB35D3DB'
-              'DPXKMXBKB7VSEAG6RCSRBWRR8Q7')
+              'DPXKMXBKB7VSEAG6RCSRBWRR8CABUPAAF3PALZ')
+BADGE_RETURN = ('NJAHBLDLAFJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTPAWKQJESWAPA2L'
+                'KQACPV3FUHUSTTM2S36GFEG8MQSW4ML4J7T3TM4WZTWWLE5UYTA67T6TSTY4WX4SWS832CADQHT'
+                'JHS4HZ9BAA3GSAC6YS4L')
 
 
 def panel(game):
@@ -74,6 +78,8 @@ def badge_kiosk(game, title):
           'missing crowbar or Briggs Fiat')
     check(data[860] == 1 and data[frank] == 14 and data[510] == 1,
           'expected badge and Frank recruited but not selected')
+    check((data[1195], data[1195 + 13], data[1253 + 14]) == (0, 110, 50),
+          'unexpected initial Matt/Frank recognition or Fiat strike')
     check(restore(game, title) == 'GAEZK27GAJJTAAESASESJSP2AAYNUPRAADKY4P4QCQXVYV2XGZCAAD5WC3UADJGCUM'
           'SAVP2LCGFKCCXTBM2SYEJFCX7BFYBGHRPQWUXD4VC3QPD32V4VCK', 'badge preparation password')
     taps(game, 'A2DAAS')  # kiosk → driver → Frank → start with the only owned car
@@ -81,11 +87,17 @@ def badge_kiosk(game, title):
     check(gx.campaign(game)[frank] == 30, 'Frank was not selected as driver')
     route = gx.read_route()
     gx.record(game, route)  # Matt takes the cash; Frank's track stays empty
-    gx.fast_playback(game, route)
+    gx.start_playback(game)
+    longplay.fast_play(game, lambda: game.ticks() >= 215, 16)
+    game.expect(route[-1][1]._replace(ticks=215), 'badge kiosk escape', finished=True)
+    game.frames(gx.RESULT_FRAMES)
     gx.arrival(game, 845, 0xe2d1e4cb, day=712897, money=22)
     taps(game, 'ASS')
     pending = gx.arrival(game, 1012, 0x73fce9c3, day=712897, money=22)
     check(pending[1082:1086] == bytes([55, 30, 40, 60]), 'Matt lost his kiosk training')
+    check(pending[1116:1118] == bytes([30, 255]), 'Frank lost his kiosk training')
+    check((pending[1195], pending[1195 + 13], pending[1253 + 14]) == (25, 0, 90),
+          'wrong Matt/Frank recognition or Fiat strike after the kiosk')
     check(pending[861:866] == bytes([10, 1, 1, 0, 0]) and not pending[877] and not pending[884]
           and struct.unpack_from('>5I', pending, 516) == (0, 0, 0, 0, 190), 'expected unsold register cash')
     check(restore(game, title) == BADGE_PENDING, 'badge pending password')
@@ -96,6 +108,7 @@ def badge_kiosk(game, title):
     after = gx.arrival(game, 1093, 0x4cf1f49e, day=712897, money=40)
     check(after[270:278] == data[270:278] and after[frank] == 7 and after[861] == 10,
           'wrong inventory, driver release or share after the kiosk')
+    check(after[1082:] == pending[1082:], 'trade changed training or police memory')
     check(not any(after[524:720]), 'sold cash remained in inventory')
     scenes(game, 4, 49, 64, 65, 66)  # tools, Maloya and first-job events
 
@@ -167,10 +180,7 @@ def badge(game, title):
         check(after[512:720] == data[512:720], 'hotel return changed money or loot')
         if accept:
             gx.arrival(game, 1114, 0xc2a1a805, day=712897, money=40)
-            check(code == BADGE_SOLD and returned ==
-                  'LJAHBLDLAFJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTPAWKQJESWAPA2L'
-                  'KQACPV3FUHUSTTM2S36GFEG8MQSW4ML4J7T3TM4WZTWWLE5UYTA67T6TSTY4WX4SWS832CADQHTJHS4HZ9ZA',
-                  'badge sale or return password')
+            check(code == BADGE_SOLD and returned == BADGE_RETURN, 'badge sale or return password')
         else:
             gx.arrival(game, 626, 0x8b83c5c0, day=712880, money=13)
             sell_ring(game, title)
@@ -182,6 +192,7 @@ def badge(game, title):
 
 def sailor(game, title):
     gx.enter(game, gx.PENDING)
+    gx.police_memory(gx.campaign(game), 26, 0)
     taps(game, 'DAAS')
     question, before = panel(game), gx.campaign(game)
     for keys in ('S', 'BS'):
@@ -192,6 +203,7 @@ def sailor(game, title):
     check(game.screen() != title, 'skipped monastery')
     taps(game, 'A')
     after = gx.arrival(game, 1104, 0x6cb40574, day=719792, money=12)
+    gx.police_memory(after, 26, 0)
     check(game.screen() == title and after[865] == 2 and after[877] == 1 and not after[884],
           'showing goods did not lead to prison, monastery and title')
     print(f'{game.hz} Hz: sailor replay and showing goods → prison, monastery and title OK', flush=True)
@@ -282,6 +294,9 @@ def family(game, title):
     scenes(game, 100)
     check(gx.campaign(game)[868] == 1, 'lost the walk with Sabien')
     longplay.start_job(game, 9, longplay.JOBS[-1])
+    inquiry = gx.campaign(game)
+    check((inquiry[1195], inquiry[1195 + 39], inquiry[1253 + 9]) == (13, 1, 190),
+          'wrong Matt/Justin recognition or Jaguar strike after Old Curiosity')
     taps(game, 'A20')  # report through to ST_18_MATT_0
     scenes(game, 102, 103)
     first = panel(game)
@@ -289,7 +304,9 @@ def family(game, title):
     check(panel(game) != first, 'missing second confession answer')
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
     finish(game, title, 2, (9, 9, 1, 5), (712922, 605), 'Sabien and family')
-    gx.arrival(game, 605, 0xf47c529f, day=712922, money=4779)
+    retired = gx.arrival(game, 605, 0xf47c529f, day=712922, money=4779)
+    check(retired[1195:] == inquiry[1195:] and struct.unpack_from('>I', retired, 274)[0] == 1 << 14,
+          'expected Fiat alone after the explosion, with police memory retained')
     scenes(game, 104)
     check(gx.campaign(game)[883] == 2, 'lost retirement answer')
     check(not gx.campaign(game)[872], 'retirement continued to Southampton')

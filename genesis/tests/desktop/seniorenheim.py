@@ -91,7 +91,8 @@ def play(hz, job, rgb):
         commit(game)
         check(ticks() == 0, 'review did not rewind')
         before = gx.campaign(game)
-        check(not any(before[1082:]), 'V3 checkpoint should use default skills')
+        check(not any(before[1082:1195]), 'V3 checkpoint should use default skills')
+        check((before[1195],before[1234],before[1267]) == (0,0,50), 'V3 police defaults')
         for _ in range(150):
             game.frames(16, 'c')
             if ticks() >= job['ticks']:
@@ -108,7 +109,12 @@ def play(hz, job, rgb):
         skills = bytearray(113)
         skills[:4] = bytes([55, 30, 40, 60])  # two lock practices; three unused skills
         skills[80] = 121  # Justin: driving
-        check(after[1082:] == skills and after[861] == 62, 'job four training or share')
+        check(after[1082:1195] == skills and after[861] == 62, 'job four training or share')
+        from d7_gx import report
+        result = report(game)
+        check((result[232],result[268],result[30]) == (0,0,50), 'first inquiry after V3')
+        check((after[1195],after[1234],after[1267]) == (result[226],result[262],result[25]),
+              'wrong recognition or raw strike after job four')
         actual = capture.snapshot(game.ram, world, reports)
         check(actual is not None, 'missing police report')
         old, = struct.unpack_from('>I', before, 532)
@@ -119,6 +125,7 @@ def play(hz, job, rgb):
         taps(game, 'A7ADAU2AAAB')  # report, police station, taxi home
         check(gx.campaign(game)[862:866] == bytes([4, 4, 0, 0]), 'job four milestone not completed')
         code = gx.password(game)
+        check(gx.ALPHABET.index(code[0]) >> 1 == 6, 'missing police extension')
         settled = gx.campaign(game)
         taps(game, 'B')
         check(game.screen() == title, 'did not return to title')

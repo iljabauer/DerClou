@@ -1,5 +1,5 @@
 {
-  "rom": "2f16b42494dea7eb15120bfb83ea8f75f1582673ca784b915ad57f5016ed34f4",
+  "rom": "a8b92f20677c7d060c883b6a8046759449f0597ac0df66fbbfa26f27cf669e83",
   "hz": 60,
   "jobs": [
     {
@@ -97,7 +97,7 @@
           "exhaustion": 0
         }
       ],
-      "clock": [712937, 1266],
+      "clock": [712938, 669],
       "knowledge": 255,
       "loot": {
         "9608": 20
@@ -152,7 +152,7 @@
           "exhaustion": 0
         }
       ],
-      "clock": [712958, 99],
+      "clock": [712958, 819],
       "knowledge": 255,
       "loot": {
         "9602": 311
@@ -204,7 +204,7 @@
           "exhaustion": 0
         }
       ],
-      "clock": [712979, 168],
+      "clock": [712980, 628],
       "knowledge": 255,
       "loot": {
         "9611": 10
@@ -258,7 +258,7 @@
           "end": [508103, 210, 74]
         }
       ],
-      "clock": [712999, 477],
+      "clock": [713001, 477],
       "knowledge": 255,
       "loot": {
         "9602": 1
@@ -316,7 +316,7 @@
           "end": [508107, 549, 167]
         }
       ],
-      "clock": [713019, 443],
+      "clock": [713021, 518],
       "knowledge": 255,
       "loot": {
         "9600": 50
@@ -375,7 +375,7 @@
           "end": [508037, 531, 163]
         }
       ],
-      "clock": [713039, 429],
+      "clock": [713041, 519],
       "knowledge": 255,
       "loot": {
         "9607": 1000
@@ -427,7 +427,7 @@
           "exhaustion": 0
         }
       ],
-      "clock": [713059, 549],
+      "clock": [713061, 549],
       "knowledge": 255,
       "loot": {
         "9606": 150
@@ -539,9 +539,83 @@
           "end": [508041, 71, 184]
         }
       ],
-      "clock": [713537, 973],
+      "clock": [713538, 963],
       "knowledge": 0,
       "loot": {}
+    }
+  ],
+  "police": [
+    {
+      "building": 509001,
+      "car": 15,
+      "recognition_before": [26, 0],
+      "recognition_after": [23, 6],
+      "strike_before": 255,
+      "strike_after": 255,
+      "seized": true
+    },
+    {
+      "building": 509004,
+      "car": 23,
+      "recognition_before": [23, 6],
+      "recognition_after": [22, 1],
+      "strike_before": 176,
+      "strike_after": 216,
+      "seized": false
+    },
+    {
+      "building": 509005,
+      "car": 23,
+      "recognition_before": [22, 1],
+      "recognition_after": [21, 1],
+      "strike_before": 216,
+      "strike_after": 255,
+      "seized": false
+    },
+    {
+      "building": 509101,
+      "car": 14,
+      "recognition_before": [21, 1],
+      "recognition_after": [20, 6],
+      "strike_before": 50,
+      "strike_after": 90,
+      "seized": false
+    },
+    {
+      "building": 509102,
+      "car": 14,
+      "recognition_before": [20, 6],
+      "recognition_after": [17, 2],
+      "strike_before": 90,
+      "strike_after": 130,
+      "seized": false
+    },
+    {
+      "building": 509104,
+      "car": 14,
+      "recognition_before": [17, 2],
+      "recognition_after": [11, 1],
+      "strike_before": 130,
+      "strike_after": 170,
+      "seized": false
+    },
+    {
+      "building": 509016,
+      "car": 14,
+      "recognition_before": [11, 1],
+      "recognition_after": [5, 0],
+      "strike_before": 170,
+      "strike_after": 210,
+      "seized": false
+    },
+    {
+      "building": 509003,
+      "car": 10,
+      "recognition_before": [5, 0],
+      "recognition_after": [13, 1],
+      "strike_before": 150,
+      "strike_after": 190,
+      "seized": false
     }
   ]
 }

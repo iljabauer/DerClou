@@ -106,6 +106,8 @@ if __name__ == '__main__':
     run('d3', 'mission', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings',
         'crew', 'lookout', 'password')
     run('police', 'police', 'market', 'crew', 'buildings')
+    run('d7', 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative', 'police',
+        'police_ui', 'password', 'buildings', 'crew')
     for pal in (0, 1):
         run('starford', 'starford', 'crew', flags=[f'-DIS_PAL_SYSTEM={pal}'])
         run('starford_world', 'starford_run', 'mission', 'job', 'patrols', 'campaign', 'market',

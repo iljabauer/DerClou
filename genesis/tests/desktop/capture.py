@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export longplay or Crown RAM plans and terminal crew states in Genesis Plus GX."""
+"""Export solo, Sabien or Crown plans and terminal crew states in Genesis Plus GX."""
 
 import argparse
 from hashlib import sha256
@@ -93,11 +93,14 @@ def run(args):
     reports = [int(f[0], 16) & 65535 for line in args.symbols.read_text().splitlines()
                if len(f := line.split()) == 3 and f[1].lower() == 'b' and f[2].split('.')[0] == 'report']
     jobs = {}
+    police = []
     route = longplay
     expected = BUILDINGS
     if args.crown:
         import crown as route
         expected = [TOWER]
+    elif args.sabien:
+        import sabien as route
 
     class Capture(gx.Console):
         before = None
@@ -133,11 +136,22 @@ def run(args):
                     # before the campaign has received the loot.
                     if job['loot'] or (building == TOWER and not args.crown):
                         if building != TOWER:
-                            # missionFinish retains loot before applying training.
-                            if after[862] != self.before[862] + 1:
+                            # missionFinish retains loot and increments the count
+                            # before it applies the inquiry and releases the crew.
+                            if after[862] != self.before[862] + 1 or after[437] & 16:
                                 return
                             job['skills_before'] = longplay.skills(self.before)
                             job['skills_after'] = longplay.skills(after)
+                            car = gx.ram_bytes(self, 'mission', 364)[362]
+                            owned, = struct.unpack_from('>I', after, 274)
+                            # Separate campaign evidence from isolated playback
+                            # fixtures, also used with the V3 Seniorenheim start.
+                            police.append(dict(building=building, car=car,
+                                               recognition_before=longplay.recognition(self.before),
+                                               recognition_after=longplay.recognition(after),
+                                               strike_before=longplay.car_strike(self.before, car),
+                                               strike_after=longplay.car_strike(after, car),
+                                               seized=not (owned & (1 << (car - 1)))))
                         jobs[building] = job
                         self.before = None
                         print(f'{building}: knowledge {knowledge}, strike {strike}', flush=True)
@@ -147,16 +161,20 @@ def run(args):
     gx.check(list(jobs) == expected, f'incomplete capture: {list(jobs)}')
     if args.crown:
         gx.check(jobs[TOWER]['loot'] == {'9633': 850000}, 'missing Crown in GX capture')
-    prefix = 'crown-gx' if args.crown else 'gx'
+    prefix = 'crown-gx' if args.crown else 'sabien-gx' if args.sabien else 'gx'
     out = BUILD / f'{prefix}-{args.hz}.json'
-    out.write_text(json.dumps(dict(rom=sha256(args.rom.read_bytes()).hexdigest(),
-                                   hz=args.hz, jobs=list(jobs.values())), indent=2) + '\n')
+    capture = dict(rom=sha256(args.rom.read_bytes()).hexdigest(), hz=args.hz, jobs=list(jobs.values()))
+    if police:
+        capture['police'] = police
+    out.write_text(json.dumps(capture, indent=2) + '\n')
     print(out)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--crown', action='store_true', help='capture crown.py instead of longplay.py')
+    routes = parser.add_mutually_exclusive_group()
+    routes.add_argument('--crown', action='store_true', help='capture crown.py instead of longplay.py')
+    routes.add_argument('--sabien', action='store_true', help='capture sabien.py instead of longplay.py')
     parser.add_argument('--hz', type=int, choices=(50, 60), default=60)
     parser.add_argument('--core', type=Path, default=gx.CORE)
     parser.add_argument('--rom', type=Path, default=gx.ROM)

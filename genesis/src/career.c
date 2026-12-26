@@ -6,6 +6,7 @@
 #include "mission.h"
 #include "opening_events.h"
 #include "planner.h"
+#include "police_ui.h"
 #include "replay_effects.h"
 #include "password.h"
 #include "starford_run.h"
@@ -103,31 +104,16 @@ static int runMission(const CampaignCrew *crew)
     u16 location = missionFinish(&mission, &campaign, &world, &report);
     replayCarEffect(&report);
     audioPlay(campaign.ending ? MUSIC_FAILED : MUSIC_OK);
-    if (campaign.ending) return 1;
-    if (crew->building == CAMPAIGN_TOWER)
+    if (crew->building == CAMPAIGN_TOWER || crew->building == CAMPAIGN_STARFORD)
     {
-        chaptersNext(&campaign, 66);
+        if (!campaign.ending) chaptersNext(&campaign, 66);
         return 1;
     }
+    // Let the player inspect ordinary arrests and deadlocks before the ending.
+    if (!report.escape) return 1;
     travelScene(LONDON_POLICE_OFFICE);
-    panelClear();
-    label(1, 0, report.flags & POLICE_EMERGENCY ? "NOTFLUCHT!" : "FAHNDUNG", GOLD);
-    // Row one shares the heading's right half, with room for 22 characters.
-    label(2, 1, "Zeit (s)", PAPER);
-    digits(11, 1, report.seconds);
-    label(2, 2, "Beute ($), unverkauft", PAPER);
-    digits(28, 2, mission.retained);
-    label(2, 3, "Matts Anteil (%)", PAPER);
-    digits(28, 3, campaign.share);
-    label(2, 4, "Verdacht", PAPER);
-    label(22, 4, report.carFound ? "Auto verloren!" : "Auto", PAPER);
-    if (!report.carFound) digits(28, 4, report.carStrike);
-    for (u16 i = 0; i < mission.plan.burglars; ++i)
-    {
-        label(2, 5 + i, mission.people[i].name, PAPER);
-        digits(28, 5 + i, report.people[i].knownToPolice);
-    }
-    choose("A Weiter", PAD_A | PAD_B | PAD_START);
+    policePanel(&report, mission.crew.people, mission.plan.burglars, mission.crew.car,
+                mission.retained, campaign.share, campaign.ending == CAMPAIGN_DEADLOCK);
     if (location != LONDON_NONE) journey(location);
     return 1;
 }

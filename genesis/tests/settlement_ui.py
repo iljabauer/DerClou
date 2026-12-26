@@ -8,8 +8,9 @@ import struct
 import cartridge as gx
 from cartridge import check
 from crown import addresses
-from kiosk_ui import both_containers, hud_font, justin_tools, open_door
+from kiosk_ui import both_containers, hud_font, justin_tools, open_door, police_memory, police_pages
 from longplay import console, taps, world_offset
+from password_ui import Panel
 
 
 def history(data, rom, symbols, *, reply=False, sale=False):
@@ -35,7 +36,7 @@ def balance(data, wallet, gross, net, cash, cigars):
     check((loot[2], loot[10], sum(loot)) == (cash,cigars,cash+cigars), f'loot: {loot}')
 
 
-def police(game, symbols, case, ticks):
+def police(game, symbols, case, ticks, panel, share, loot):
     # 68000 PoliceReport: 55 three-byte clocks, then word-aligned evidence.
     # Compare every SDL trail. The cartridge's own delays use the live RNG.
     offset, = [a & 65535 for a in addresses(symbols,'report') if a & 0xff0000 == 0xff0000]
@@ -49,17 +50,29 @@ def police(game, symbols, case, ticks):
     check(struct.unpack_from('>I',data)[0] == ticks//3, 'elapsed seconds')
     # Register: the police spend three hours searching and miss the Fiat.
     strike = 255 if case == 'register' else 90
+    hours = 3 if case == 'register' else 0
+    effective = 61 if case == 'register' else 63
     check(data[22:26] == bytes([2,0,0,strike]), 'escape, arrest, seizure or Fiat strike')
+    check(data[26:31] == bytes([0,hours,0,effective,50]), 'pursuit, search or old Fiat strike')
     check(data[31:33] == bytes([1,len(delays)]) and
           tuple(data[33:33+3*len(delays):3]) == delays, 'investigation clock')
-    for i,(walk,wait,work,recognition) in enumerate(expected):
+    roster = (9801,9840)
+    recognition = tuple(row[3] for row in expected)
+    trails = [(*row[:3],0,0,0,0) for row in expected]
+    for i, trail in enumerate(trails):
         actual = struct.unpack_from('>7IB',data,198+36*i)
-        check(actual == (walk,wait,work,0,0,0,0,recognition), f'actor {i} evidence: {actual}')
+        check(actual == (*trail,recognition[i]), f'actor {i} evidence: {actual}')
+        check(data[232+36*i] == 0, f'actor {i} prior recognition')
+    police_memory(gx.campaign(game), roster, recognition, 15, strike)
+    if panel:
+        police_pages(game, panel, roster, recognition, 15, strike, share, loot, hours=hours,
+                     trails=trails, effective=effective, minutes=sum(delays))
+        check(gx.ram_bytes(game,'report',270) == data, 'details changed the investigation')
     print(f'{game.hz} Hz: {case} recognition {expected[0][3]}/{expected[1][3]}, '
           f'Fiat strike {strike}, delays {delays}', flush=True)
 
 
-def start(game, rom, symbols, case):
+def start(game, rom, symbols, case, inspect_report=None, *, panel=None):
     world, glyphs = world_offset(symbols), hud_font(rom,symbols)
     if case == 'both':
         plan = both_containers(game,world,glyphs)
@@ -93,15 +106,18 @@ def start(game, rom, symbols, case):
         check(struct.unpack_from('=2H',game.ram,world+32+42*i)==expected,'car position')
     for i, times in enumerate(counters):
         plan.totals(i,*times)
-    police(game,symbols,case,ticks)
+    police(game,symbols,case,ticks,panel,share,cash+cigars)
     inquiry = gx.campaign(game)
     locks = {'register': 55, 'axe': 50, 'both': 59}[case]
     check(inquiry[1082:1086] == bytes([locks,30,40,60]) and inquiry[1162] == 121,
           f'{case}: Matt or Justin did not learn from the live job')
     check(inquiry[861:866] == bytes([share,1,0,0,0]), f'{case}: inquiry {inquiry[861:866]}')
     balance(inquiry,money,0,0,cash,cigars)
+    if inspect_report:
+        inspect_report(game)
     taps(game,'ASS')  # close Fahndung; fast advance job-one and the phone call
     data = gx.campaign(game)
+    check(data[1195:1280] == inquiry[1195:1280], 'lost police memory during the call')
     history(data,rom,symbols)
     balance(data,money,0,0,cash,cigars)
     check(data[873:885] == bytes([1,2,0,0,0,1,0,0,0,0,0,0]), 'invented sailor or sale')
@@ -115,7 +131,7 @@ def start(game, rom, symbols, case):
                    'both': (888,0x16330e8e)}[case]
     gx.arrival(game,minute,rng,day=712897,money=money)
     code = gx.password(game)
-    check(gx.ALPHABET.index(code[0]) >> 1 == 5, 'missing learned skills')
+    check(gx.ALPHABET.index(code[0]) >> 1 == 6, 'missing skills and police memory')
     return code, data
 
 
@@ -158,6 +174,7 @@ def resume(args, save, branch):
             taps(game,'BUA')
         taps(game,'AAB')
         after = gx.campaign(game)
+        check(after[1195:1280] == before[1195:1280], 'police memory changed during trade')
         history(after,rom,symbols,reply=True,sale=branch!='keep')
         cash = 0 if branch in ('sell','cash') else 280
         cigars = 0 if branch in ('sell','cigars') else 100
@@ -186,7 +203,7 @@ def cold(args,save,branch):
 def run(args):
     with console(*args) as (game,title):
         for case in ('register','axe','both'):
-            save = start(game,args[1],args[2],case)
+            save = start(game,args[1],args[2],case,panel=Panel(title))
             taps(game,'B')
             check(game.screen()==title,'failed to return from hotel')
     print(f'Pending password: {save[0]}',flush=True)

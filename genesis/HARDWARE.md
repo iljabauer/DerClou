@@ -105,8 +105,10 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Justin and cancel. Check 21:46 and a changed code. Restore the original
    14:23 checkpoint. `A2 DAAS` confirms Justin
    with the sole Fiat. Play the reference route with Justin's track empty.
-   At **Fahndung** check 71 seconds, £190 unsold, Matt 62%, car 255
-   and suspicion 26/0. Press `ASS` to reach the hotel at 17:47.
+   At **Fahndung** check 71 seconds, £190 unsold and Matt 62%. Press C.
+   Page right through pursuit, suspicion 26/0, questioning and the Fiat
+   search (three hours, car retained, suspicion 255). Check wraparound.
+   Press B to return to the same summary. `ASS` reaches the hotel at 17:47.
    Save with C before the sailor. `DAAS` reaches his question. Start
    must leave it open; `BS` must return to the same question. On one
    run choose the first reply and follow prison and monastery to title.
@@ -128,8 +130,11 @@ use this earlier B6 checkpoint (£110 at 15:01):
    with X. Reopen and confirm discard with `CYA`. Select the car and
    driver again and verify both tracks are empty. Repeat
    password entry on the other region's console. For the reference route
-   the V5 password after selling the cash is
-   `LJAG ELT5 BWFA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAK2 9BAK 8AGS JFEZ ABM2 SMQS YGMM QJ7P ZFT7 KVLJ W4TP W32K 49RL WLBM JJ4L BWUQ D2CA DQHT JHUQ 8JKR`.
+   the V6 password after selling the cash is
+   `NJAG ELT5 BWFA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAK2 9BAK 8AGS JFEZ ABM2 SMQS YGMM QJ7P ZFT7 KVLJ W4TP W32K 49RL WLBM JJ4L BWUQ D2CA DQHT JHUQ 8JEA GSMZ 9WZ`.
+   Play [Tante Emma](tests/cartridge.py) from this code. Check recognition
+   26 → 23 and 0 → 6, the four-hour search and Fiat seizure. At 01:04
+   save, power off and check the missing car, £129 and £128 unsold.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
    same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
@@ -214,7 +219,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Check 63% and suspicion 27/10. Use `ASS` to return at 14:48.
     `DAAS DAA D3ADADA AA ADA BUA AAB` denies, accepts £261 for the
     cash, keeps the cigars and returns home at 16:09 with £176.
-    Restore `LJAG Y4HN S6FA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAKZ UKNF AECU UH6A 4BAW U6AU S3BA CF8L 8EC5 ZYSY UMPP J7P6 5LWD NPCB GSET VFYX AW5T KU3N QX7E VS8A SA7T 6LB6 VZUL L`
+    Restore `NJAG Y4HN S6FA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAKZ UKNF AECU UH6A 4BAW U6AU S3BA CF8L 8EC5 ZYSY UMPP J7P6 5LWD NPCB GSET VFYX AW5T KU3N QX7E VS8A SA7T 6LB6 VZUC ABZH BJF3 PA95`
     and check **Information → Beute → Einzelposten** for the £100 cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.
@@ -242,7 +247,7 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Walk home (`A3B`). At 00:56 press C to copy the V3 password. Restore it after power off.
 16. Play the [Lucas route](tests/desktop/README.md#looking-around-talking-and-selling-marxs-bones)
     or restore the [Highgate checkpoint](tests/grave.py):
-    `LSBS FYAK RUSF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA K6FJ P4K8 GEZA FKNC UMSC UJFC TGR9 94AR 9TPL ZTBR K7EJ YEY4 VQKF 66T5 KWEX LZEL ZSUN EMRP WNNK XASQ HPUZ XVKE 6HSE AGJR CSRD 42GL 2J`.
+    `NSBS FYAK RUSF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA K6FJ P4K8 GEZA FKNC UMSC UJFC TGR9 94AR 9TPL ZTBR K7EJ YEY4 VQKF 66T5 KWEX LZEL ZSUN EMRP WNNK XASQ HPUZ XVKE 6HSE AGJR CSRD 42GL CAAC 8HNF 3PAU F`.
     Page two starts with `6HSE`. At 17:46 press `DA`, tap C three times,
     then `XB DAA XB AD4A`. At Fat Man's, press `XB` twice.
     At 21:21 use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**
@@ -251,8 +256,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
     the police, England, **Polen** and Bierut in order. Check that B on
     page two of the offer goes back one page. Leave with **Bis bald.** at 21:29.
     Take the first exit three times to reach the room at 21:55. Check
-    the sale dialogue and copy the 170-character V5 password, including
-    the final `QU` on its own line. Reboot, restore and press `DADAA`.
+    the sale dialogue and copy the 180-character V6 password, including
+    the final `U4FF`. Reboot, restore and press `DADAA`.
     At 22:08 check for an empty inventory and just one £920 payment
     (£1,030 balance).
 17. From B6 at 15:01, press Down, A.

@@ -94,6 +94,7 @@ static void restore(void)
 #define SAME(field) assert(!memcmp(&c.field,&saved.field,sizeof c.field))
     SAME(history); SAME(choices); SAME(contacts); SAME(shop); SAME(wallet); SAME(skills);
     SAME(loot); SAME(placements); SAME(residents); SAME(taxi); SAME(cars); SAME(buildings);
+    SAME(recognition); SAME(carStrike);
 #undef SAME
 }
 
@@ -221,6 +222,7 @@ static void compare(void)
     assert(report.speed==speed && report.policeSpeed==police && report.clocks==delays);
     for (unsigned i=0; i<delays; ++i) assert(report.clock[i].minutes == wait[i]);
     assert(!!marketHas(&c.shop.owned,car)==owned);
+    assert(c.carStrike[car-MARKET_CAR] == strike && report.oldStrike == m.car.strike);
     assert(c.share==share && c.contacts.people[0].capability==131+locks);
     MarketPerson trained;
     assert(campaignPerson(&c, MARKET_MATT, &trained));
@@ -237,6 +239,7 @@ static void compare(void)
         assert(a->walkTicks==number() && a->waitTicks==number() && a->workTicks==number());
         for (unsigned k=0; k<POLICE_TRAILS; ++k) assert(e->trail[k]==number());
         assert(e->knownToPolice==number() && e->known==number() && e->panic==number());
+        assert(c.recognition[tracks[i].id-MARKET_MATT] == e->knownToPolice);
     }
     Campaign finished = c;
     assert(missionFinish(&m,&c,&world,&report)==LONDON_NONE && !memcmp(&c,&finished,sizeof c));

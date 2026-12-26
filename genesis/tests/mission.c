@@ -161,6 +161,8 @@ static void finals(void)
     // minutes before completing its scene, then hands off to Starford.
     uint32_t starford = afterAdvances(end, 420 + 1);
     assert(world.plan.rng == end && c.rng == starford);
+    assert(!memcmp(c.recognition, saved.recognition, sizeof c.recognition));
+    assert(!memcmp(c.carStrike, saved.carStrike, sizeof c.carStrike));
     assert(c.phase == CAMPAIGN_LAST_JOB && c.jewels && !report.traitor && !report.caught && !report.minutes);
     assert(missionPrepare(&m, &c, campaignForced(&c)));
     assert(m.plan.rng == starford && c.rng == starford);
@@ -185,6 +187,8 @@ static void finals(void)
     end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(world.plan.rng == end && c.rng == afterAdvances(end, 1)); // Starford scene only
+    assert(!memcmp(c.recognition, saved.recognition, sizeof c.recognition));
+    assert(!memcmp(c.carStrike, saved.carStrike, sizeof c.carStrike));
     assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
     assert(!memcmp(c.skills, (uint8_t[CAMPAIGN_SKILLS]){0}, sizeof c.skills));
 }

@@ -44,12 +44,18 @@ def check_unchanged(hashes):
 
 
 def compare_regions(prefix, fixture, digest):
-    reference = json.loads((gx.TESTS / 'reference' / fixture).read_text())
+    # Sabien's dates and car search differ from the solo route. Its controller
+    # checks those outcomes; compare its PAL record directly with NTSC.
+    reference = json.loads((gx.TESTS / 'reference' / fixture).read_text()) if fixture else None
     for hz in (60, 50):
         path = gx.BUILD / 'desktop' / f'{prefix}-{hz}.json'
         capture = json.loads(path.read_text())
         gx.check(capture['rom'] == digest and capture['hz'] == hz, f'wrong cartridge or region: {path}')
+        if reference is None:
+            reference = capture
+            fixture = path
         gx.check(capture['jobs'] == reference['jobs'], f'{path} differs from {fixture}')
+        gx.check(capture.get('police') == reference.get('police'), f'police: {path} differs from {fixture}')
 
 
 def validate(work, jobs, *, local_release=False):
@@ -89,6 +95,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-organization', 'desktop/c1.py'))
         checks.append(pool.submit(test, 'desktop-settlement', 'desktop/c6.py'))
         checks.append(pool.submit(test, 'desktop-learning', 'desktop/d3.py'))
+        checks.append(pool.submit(test, 'desktop-police', 'desktop/d7.py', '-j', '1'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py', '--compare-host'))
@@ -99,12 +106,15 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-warnings', 'desktop/crew_reports.py'))
         checks.append(pool.submit(test, 'desktop-quiet', 'desktop/quiet_alarms.py'))
         for hz in ('60', '50'):
-            for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'rest_pad', 'password_ui', 'residents_ui',
+            checks.append(pool.submit(test, f'police-{hz}', 'd7_gx.py', hz))
+            checks.append(pool.submit(test, f'police-migration-{hz}', 'd7_migration.py', hz))
+            checks.append(pool.submit(test, f'police-boundary-{hz}', 'd7_boundary.py', hz, gx.REGISTER))
+            for name in ('alternate', 'lookout', 'fatigue', 'rest_pad', 'password_ui', 'residents_ui',
                          'cues', 'observation_gx', 'organization_ui', 'kiosk_ui', 'draft_ui',
                          'settlement_ui', 'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))
             checks.append(pool.submit(test, f'maps-{hz}', 'maps_ui.py', '--hz', hz, '--tower'))
-            for prefix, flags in (('gx', ()), ('crown-gx', ('--crown',))):
+            for prefix, flags in (('gx', ()), ('sabien-gx', ('--sabien',)), ('crown-gx', ('--crown',))):
                 checks.append(pool.submit(test, f'{prefix}-{hz}', 'desktop/capture.py', '--hz', hz, *flags))
         for check in checks:
             check.result()
@@ -116,6 +126,7 @@ def validate(work, jobs, *, local_release=False):
     # compare.py shares a single desktop executable between the two routes.
     # Each route has identical PAL and NTSC records, so replay it once.
     for prefix, fixture, flags in (('gx', 'longplay_gx.json', ()),
+                                   ('sabien-gx', None, ()),
                                    ('crown-gx', 'crown_gx.json', ('--crown',))):
         compare_regions(prefix, fixture, hashes[gx.ROM])
         test(f'desktop-{prefix}', 'desktop/compare.py', '--gx', gx.BUILD / 'desktop' / f'{prefix}-60.json', *flags)

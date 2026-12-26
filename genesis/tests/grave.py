@@ -30,10 +30,13 @@ PEOPLE = ('Richard Doil', 'Tina Olavson', 'Pater James', LUTHMILLA,
 LOOK = ('Umgebung', 'Leute', 'Genug gesehen.')
 POLICE = 'Schon was mit der Polizei zu tun gehabt?'
 BYE = 'Bis bald.'
-# V5 checkpoint from this route. Always earn it in play.
-GRAVE_PASSWORD = ('LSBSFYAKRUSFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAAEAAAAK'
+# V6 checkpoints earned in play from the historical street fixture.
+GRAVE_PASSWORD = ('NSBSFYAKRUSFAKAAPRAAC3GAABUAAAAALT3JALAAAJAAAAAEAAAAK'
                   '6FJP4K8GEZAFKNCUMSCUJFCTGR994AR9TPLZTBRK7EJYEY4VQKF66'
-                  'T5KWEXLZELZSUNEMRPWNNKXASQHPUZXVKE6HSEAGJRCSRD42GL2J')
+                  'T5KWEXLZELZSUNEMRPWNNKXASQHPUZXVKE6HSEAGJRCSRD42GLCAAC8HNF3PAUF')
+SOLD_PASSWORD = ('NSBSE995JXBFAKAAPRAAD6KSAANSAAAACYV2AA3JALAAAJAAAAAEAAAAK'
+                 '7EPASDLCDRJD9KQALWAFEZACN999WA99C4XRCC8V4JTNMKTQJL7VP3LC4KPWTPN5M5'
+                 'FCCJXGU4HXPM2JTP7YTTTGWCB27YK2RAJANS8FA8HXSNWEAAF6Q2MU4FF')
 PUB_MINUTE = 1281  # Start of the final Look, with eight people in the pub.
 
 
@@ -109,21 +112,24 @@ def inventory(data):
     return {9600+i: value for i, value in enumerate(struct.unpack_from('>49I', data, 524)) if value}
 
 
-def learned(data):
+def consequences(data):
     # V5 packs only existing abilities in person order. The B6 import had
     # no individual records. Matt gains passively; Lucas has no lock skill
     # for the crowbar, but uses his combat skill once against the guard.
     skills = bytearray(113)
     skills[:4] = bytes([50, 30, 40, 60])  # Matt: locks, safes, electronics, lookout
     skills[58:60] = bytes([176, 101])  # Lucas: driving, combat
-    check(data[1082:] == skills, 'unexpected learned skills for Matt, Lucas or another contact')
+    check(data[1082:1195] == skills, 'unexpected learned skills for Matt, Lucas or another contact')
     # Combat does not count towards the offer.
     check(struct.unpack_from('>H', data, 278)[0] == 181 and
           struct.unpack_from('>H', data, 398)[0] == 177, 'Matt/Lucas capability')
+    check((data[1195], data[1195 + 30], data[1253 + 14]) == (1, 59, 90),
+          'wrong Matt/Lucas recognition or Fiat strike')
+    check(struct.unpack_from('>I', data, 274)[0] == 1 << 14, 'Fiat should still be owned')
 
 
 def unsold(data):
-    learned(data)
+    consequences(data)
     check(inventory(data) == {9618: 1300}, f'expected just the bones; got {inventory(data)}')
     check(struct.unpack_from('>3I', data, 512) == (110, 159, 98), 'premature payment')
     check(data[444:446] == bytes([50, 0]) and data[856] & 2, 'Luthmilla known or absent')
@@ -237,7 +243,7 @@ def talk(game, panel, branch):
 
 
 def sold(data, symbols, sympathy=200):
-    learned(data)
+    consequences(data)
     met(data, sympathy)
     check(not data[856] & 2 and data[861] == 46, 'residence or share')
     check(dict(residents(data, symbols)).get(9842) == 57, 'expected Nirvana')
@@ -465,6 +471,7 @@ def check_offer(core, rom, symbols, hz, accept):
 
 def heist(game, symbols, panel):
     """Continue directly from the accepted offer, without leaving Highgate."""
+    from longplay import fast_play
     for line in symbols.read_text().splitlines():
         fields = line.split()
         if len(fields) == 3 and fields[2].split('.')[0] in ('world', 'editor', 'mission'):
@@ -499,13 +506,12 @@ def heist(game, symbols, panel):
     gx.same_campaign(data, gx.campaign(game), 'editing, review and confirmation prompt')
     game.tap('a')
     committed = clock(game, 970, 0x52c9e496, day=712917)
-    check(not any(committed[1082:]), 'unexpected individual skills before live work')
+    check(not any(committed[1082:1195]), 'unexpected individual skills before live work')
+    check((committed[1195], committed[1195 + 30], committed[1253 + 14]) == (0, 0, 50),
+          'legacy save should start with default recognition and Fiat strike')
     check(world(game)[0][0] == 0 and not inventory(committed),
           'expected 27,153 minutes charged before tick 1, without loot')
-    for _ in range(200):
-        game.frames(16, 'c')
-        if gx.campaign(game)[862] == 2 or gx.campaign(game)[865]:
-            break
+    fast_play(game, lambda: gx.campaign(game)[862] == 2 or gx.campaign(game)[865], 100)
     game.frames(80)
     replay, actors = world(game)
     check(replay == (1119, 0, 0, 0, 8, 0, 0, 1), f'replay clock/flags {replay}')
@@ -513,22 +519,38 @@ def heist(game, symbols, panel):
           actors[1][5:10] == (682, 115, 321, 100, 232) and actors[2][16] == 2,
           f'walk/wait/work, car or guard: {actors}')
     settled = clock(game, 1047, 0xda50738a, day=712917)
-    learned(settled)
+    consequences(settled)
     check(settled[862:866] == bytes([2, 1, 0, 0]), 'police settlement')
     history(home, settled, 1, 63)  # The room and Fahndung finish once.
-    report = gx.ram_bytes(game, 'report', 26)
+    report = gx.ram_bytes(game, 'report', 342)
     check(int.from_bytes(report[:4], 'big') == 373 and report[22:26] == bytes([2, 0, 0, 90]),
           'expected 373 seconds, escaped, nobody caught, Fiat retained with strike 90')
+    check(struct.unpack_from('>7IB', report, 198) == (5, 0, 0, 0, 0, 0, 0, 1) and
+          struct.unpack_from('>7IB', report, 234) == (17, 7, 12, 143, 0, 0, 0, 59),
+          'Matt or Lucas evidence')
     panel.capture(game, 'Fahndung')
-    panel.text(158, 145, 'Zeit (s) 373', panel.gold, 6)
-    panel.heading('Fahndung')
-    panel.text(46, 158, 'Beute ($), unverkauft', panel.paper, 6)
-    panel.text(46, 168, 'Matts Anteil (%)', panel.paper, 6)
-    panel.text(166, 178, 'Auto', panel.paper, 6)
-    panel.text(46, 188, MATT, panel.paper, 6)
-    panel.text(46, 198, LUCAS, panel.paper, 6)
-    for row, value in enumerate(('1300', '46', '90', '1', '59')):
-        panel.text(202, 158 + row * 10, value, panel.gold, 6)
+    panel.heading('Fahndung / Ergebnis')
+    panel.text(46, 156, 'Unbemerkt entkommen.', panel.gold, 6)
+    for y, label, value in ((164, 'Einbruch (Sek.)', '373'), (172, 'Beute ($), unverkauft', '1300'),
+                            (180, 'Matts Anteil (%)', '46'), (188, 'Verdacht gegen Matt', '1'),
+                            (204, 'Ermittlungen (Min.)', '20')):
+        panel.text(46, y, label, panel.paper, 6)
+        panel.text(196, y, value, panel.gold, 6)
+    panel.text(46, 196, 'Wagen nicht erkannt.', panel.paper, 6)
+    taps(game, 'CR2')
+    panel.capture(game, 'Lucas evidence')
+    panel.heading(LUCAS)
+    panel.text(232, 145, '0   -> 59', panel.paper, 6)
+    panel.text(46, 180, 'Kampf', panel.paper, 6)
+    panel.text(196, 180, '143', panel.gold, 6)
+    taps(game, 'R2')
+    panel.capture(game, 'Fiat search')
+    panel.heading('Wagensuche')
+    for y, value in ((166, '50'), (175, '79'), (184, '0'), (202, '90')):
+        panel.text(196, y, value, panel.gold, 6)
+    taps(game, 'B')
+    gx.same_campaign(settled, gx.campaign(game), 'reading Highgate police details')
+    check(gx.ram_bytes(game, 'report', 342) == report, 'reading details changed the report')
     print(f'{game.hz} Hz: 1119 ticks, no alarm, guard KO, both at (100,232); '
           '17:27 Fahndung, 373 seconds, Fiat 90, Matt 1, Lucas 59')
     taps(game, 'A7')
@@ -552,7 +574,7 @@ def check_display(game, title, code):
         panel.text(46, 202, 'Seite 1 / 2', panel.paper, 6)
         taps(game, 'R')
         panel.capture(game, 'hotel password 2')
-        # The sold V5 code spills onto a second line on the last page.
+        # Both V6 codes spill onto a second line on the last page.
         top, pitch = (163, 14) if len(code) > 168 else (169, 16)
         rows = range(140, len(code), 28)
         for row, offset in enumerate(rows):
@@ -632,7 +654,7 @@ def run(core, rom, symbols, hz):
         gx.same_campaign(saved, gx.campaign(game), 'offer: unsold restore')
         paid = visit(game, panel, symbols, 'offer')
         after = gx.password(game)
-        check(len(after) == 170, f'sold password length: {len(after)}')
+        check(after == SOLD_PASSWORD, f'unexpected sale password: {after}')
         check_display(game, title, after)
         taps(game, 'B')
         check(game.screen() == title, 'sale: back to title')

@@ -72,6 +72,7 @@ int campaignPerson(const Campaign *c, uint16_t id, MarketPerson *out)
     if (!base || !out) return 0;
     *out = *base;
     if (!c) return 1;
+    out->knownToPolice = c->recognition[id - MARKET_MATT];
     unsigned offset = skillStart(id);
     for (unsigned k = 0; k < 7; ++k)
         if (base->ability[k])
@@ -102,7 +103,10 @@ void campaignInit(Campaign *c)
     {
         const MarketCar *car = marketCar(MARKET_CAR + i);
         c->cars[i] = (CampaignCar){car->state, car->motor, car->body, car->tyres, car->color};
+        c->carStrike[i] = car->strike;
     }
+    for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+        c->recognition[i] = marketPerson(MARKET_MATT + i)->knownToPolice;
     marketInitContacts(&c->contacts);
     residentsInit(c);
     set(c->taxi, LONDON_STATION, 1);
@@ -318,6 +322,9 @@ uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
     if (!r->timed) campaignAdvance(c, r->minutes); // standalone reports
     while (clock < r->clocks && r->clock[clock].minutes < 60)
         policeTime(c, &r->clock[clock++]);
+    // The paint/body/time adjustment is only for this search. A seized
+    // vehicle keeps its prior raw strike even if it is later restocked.
+    c->carStrike[car - MARKET_CAR] = r->carStrike;
     if (r->carFound) marketSet(&c->shop.owned, car, 0);
     // plPrepareSys sorts the selected burglars by object ID. tcPersonWanted
     // takes both fugitives and prisoners out of London's roaming population.
@@ -327,6 +334,7 @@ uint8_t campaignFinish(Campaign *c, uint32_t id, uint16_t car, uint16_t driver,
         MarketContact *p = &c->contacts.people[j];
         if (!(p->flags & MARKET_CREW)) continue;
         const PoliceEvidence *e = &r->people[slot++];
+        c->recognition[j] = e->knownToPolice;
         p->known = e->known;
         if (e->status != POLICE_CLEAR) leaveLondon(c, MARKET_MATT + j);
         for (unsigned h = 0; h < e->hours && clock < r->clocks; ++h)

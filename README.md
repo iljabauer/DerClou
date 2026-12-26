@@ -32,8 +32,8 @@ at the hotel to see your password and at the title to enter it. You can
 keep one draft until you commit, discard it or turn off the console.
 
 New [passwords](genesis/PASSWORDS.md) save everyone's location (V3),
-changed vehicles (V4) and learned skills (V5). Versions 1 and 2 still
-load, with people at their starting
+changed vehicles (V4), learned skills (V5), and police recognition and
+vehicle suspicion (V6). Versions 1 and 2 still load, with people at their starting
 positions for that checkpoint. The next password screen shows an upgraded
 code. Keep the original if you still play an older ROM.
 
@@ -131,7 +131,12 @@ The register holds another £190. Take the cash and cigars to dealers
 in London. A crowbar opens all three locks. An axe opens the door
 and a hammer opens the register.
 
-After the police report, press **A** to continue. **Start** skips through
+At **Fahndung**, press **C** for details. Use **Left/Right** to check the
+pursuit, each burglar's traces, questioning and the car search. **B**
+returns to the summary. Reading the report takes no game time. Police
+remember people and vehicles between jobs, even after a password restore.
+
+Press **A** on the summary to continue. **Start** skips through
 the first job's dialogue and phone call. You can get a password at the
 hotel before you meet the sailor. Leaving for Holland Street brings up
 his question. **Start** stops there. Choose your answer with Up/Down

@@ -31,12 +31,12 @@ FOUR = ('GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8'
         'UFHA7LMF3WQU4YVS8APF')
 # At the hotel after Briggs's call, before answering the sailor or trading.
 STANDARD_PASSWORD = (
-    'LJAEQ8D9WWFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW9SGJAAAD6APASLKQAJ'
-    'JZ2SD7BG2NRCVK6FMACZTBNERBPUWSLJSLJYVVX7VKZLAWFRLPBTE6UPML3NRLLZNQUK2RAJAP28FA8K535H'
+    'NJAEQ8D9WWFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW9SGJAAAD6APASLKQAJ'
+    'JZ2SD7BG2NRCVK6FMACZTBNERBPUWSLJSLJYVVX7VKZLAWFRLPBTE6UPML3NRLLZNQUK2RAJAP28FA8K53BAA4VS8C6YSYD'
 )
 SAFE_PASSWORD = (
-    'LJAEMDGDWQFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD8APASLKQAJKAEN'
-    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZLWDFKTWJE4AKCJYVVX7VFY38WFQLP2W2YXU27M4KHB6BAB5D2WD3HREA4'
+    'NJAEMDGDWQFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD8APASLKQAJKAEN'
+    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZLWDFKTWJE4AKCJYVVX7VFY38WFQLP2W2YXU27M4KHB6BAB5D2WD3HREEADQQCSMU48D'
 )
 
 
@@ -192,23 +192,70 @@ class Kiosk(Finale):
               f'escape at {tick}: failed inquiry or missing £{loot}')
 
 
+def police_memory(data, roster, recognition, car, strike):
+    # V6 stores one byte per person, then one per car, both in object ID order.
+    actual = tuple(data[1195 + person - 9801] for person in roster)
+    check(actual == recognition, f'{roster}: saved recognition {actual}, expected {recognition}')
+    check(data[1253 + car - 1] == strike, f'car {car}: expected saved suspicion {strike}')
+
+
+def police_pages(game, panel, roster, recognition, car, strike, share, loot, *,
+                 hours=0, trails=None, effective=None, minutes=None):
+    """Read the quiet kiosk report, then return to the same summary."""
+    names = {9801: 'Matt Stuvysunt', 9814: 'Frank Maloya', 9840: 'Justin White', 9845: 'Richard Doil'}
+    previous = {9801: 0, 9814: 110, 9840: 0, 9845: 60}
+    cars = {15: 'Fiat Topolino 1940', 17: 'Morris Minor 1948', 26: 'Fiat 634 N 1936'}
+    before = gx.campaign(game)
+    police_memory(before, roster, recognition, car, strike)
+    summary = game.screen()
+    panel.capture(game, 'Fahndung')
+    panel.text(46, 156, 'Unbemerkt entkommen.', panel.gold, 6)
+    panel.text(46, 172, 'Beute ($), unverkauft', panel.paper, 6)
+    panel.text(46, 180, 'Matts Anteil (%)', panel.paper, 6)
+    for i, value in enumerate((game.ticks() // 3, loot, share, recognition[0])):
+        panel.text(196, 164 + 8*i, f'{value:<3}', panel.gold, 6)
+    vehicle = 'Wagen erkannt, nicht gefunden.' if hours else 'Wagen nicht erkannt.'
+    panel.text(46, 196, vehicle, panel.paper, 6)
+    if minutes is not None:
+        panel.text(196, 204, f'{minutes:<3}', panel.gold, 6)
+    game.tap('c', wait=16)
+    panel.capture(game, 'Flucht')
+    panel.text(46, 177, 'Flucht zum Wagen', panel.paper, 6)
+    panel.text(46, 191, 'Kein Alarm', panel.paper, 6)
+    for i, person in enumerate(roster):
+        game.tap('right', wait=16)
+        panel.capture(game, names[person])
+        change = f'{previous[person]:<4}-> {recognition[i]}'
+        x = 288 - 8*((len(change)*6 + 7)//8)
+        panel.text(x, 145, change, panel.paper, 6)
+        if trails is not None:
+            for row, index in enumerate((0, 1, 2, 3, 4, 6, 5)):  # photos before files
+                panel.text(196, 156 + 8*row, f'{trails[i][index]:<3}', panel.gold, 6)
+    game.tap('right', wait=16)
+    panel.capture(game, 'Verhör')
+    top, pitch = {2: (160, 12), 3: (158, 10), 4: (157, 9)}[len(roster)]
+    for i, person in enumerate(roster):
+        panel.text(46, top + i*pitch, names[person], panel.paper, 6)
+        panel.text(178, top + i*pitch, 'Kein Verhör', panel.gold, 6)
+    game.tap('right', wait=16)
+    panel.capture(game, 'Wagensuche')
+    panel.text(46, 157, cars[car], panel.paper, 6)
+    for row, value in ((1, 120 if car == 26 else 50), (2, effective), (3, hours), (5, strike)):
+        if value is not None:
+            panel.text(196, 157 + 9*row, f'{value:<3}', panel.gold, 6)
+    panel.text(46, 193, vehicle, panel.gold, 6)
+    game.tap('right', 'left', 'b', wait=16)
+    check(game.screen() == summary, 'B did not return to the same police summary')
+    gx.same_campaign(before, gx.campaign(game), 'reading police details')
+
+
 def police(game, panel, case):
     outcome = OUTCOMES[case]
     four = case == 'four'
-    names = ('Matt Stuvysunt', 'Frank Maloya', 'Justin White', 'Richard Doil') if four else (
-        'Matt Stuvysunt', 'Justin White')
-    top, step = (156, 8) if four else (158, 10)
-    panel.capture(game, f'{case} police report')
-    panel.text(158, 145, f'Zeit (s) {game.ticks() // 3}', panel.gold, 6)
-    panel.text(46, top, 'Beute ($), unverkauft', panel.paper, 6)
-    panel.text(202, top, f'{outcome.cash + outcome.cigars:<3}', panel.gold, 6)
-    panel.text(202, top + step, f'{outcome.share:<3}', panel.gold, 6)
-    # The register investigation includes a three-hour search for the Fiat.
-    panel.text(202, top + 2*step, '255' if case == 'register' else '90 ', panel.gold, 6)
-    for i, name in enumerate(names):
-        y = top + (3+i)*step
-        panel.text(46, y, name, panel.paper, 6)
-        panel.text(202, y, f'{outcome.recognition[i]:<3}', panel.gold, 6)
+    roster = (9801, 9814, 9840, 9845) if four else (9801, 9840)
+    police_pages(game, panel, roster, outcome.recognition, 17 if four else 15,
+                 255 if case == 'register' else 90, outcome.share, outcome.cash + outcome.cigars,
+                 hours=3 if case == 'register' else 0)
     data = gx.campaign(game)
     check(data[861] == outcome.share and data[886:890] == rng_after(outcome.draws - 334).to_bytes(4, 'big'),
           f'{case}: police share or RNG')
@@ -380,6 +427,7 @@ def checkpoint(game, case, *, home=False):
     check(cars == 1 << (16 if four else 14), f'{case}: wrong car mask {cars:#x}')
     roster = (9801, 9814, 9840, 9845) if four else (9801, 9840)
     learned_skills(data, roster, outcome.locks)
+    police_memory(data, roster, outcome.recognition, 17 if four else 15, 255 if case == 'register' else 90)
     for person in roster[1:]:
         check(data[281+4*(person-9801)] == 7, f'{case}: crew member {person} not released')
     check(data[730:732] == bytes([0, 1]) and data[862:866] == bytes([1, 1, 0, 0]),
@@ -514,7 +562,7 @@ def london(game, title, case):
     police(game, Panel(title), case)
     state = checkpoint(game, case)
     code = gx.password(game)
-    check(gx.ALPHABET.index(code[0]) >> 1 == 5, f'{case}: expected V5 after learning')
+    check(gx.ALPHABET.index(code[0]) >> 1 == 6, f'{case}: expected V6 with police memory')
     taps(game, 'B')
     check(game.screen() == title, f'{case}: hotel did not return to title')
     print(f'{game.hz} Hz: {case} police {outcome.recognition}, £{outcome.cash}/£{outcome.cigars} unsold, '

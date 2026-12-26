@@ -60,7 +60,7 @@ static unsigned checkpoint(Campaign *c)
     char code[PASSWORD_MAX+1], again[PASSWORD_MAX+1];
     unsigned n = passwordEncode(c, code);
     assert(n && n == strlen(code) && n <= PASSWORD_MAX);
-    assert(code[0] == 'G' || code[0] == 'H'); // high four bits: V3
+    assert(strchr("GHNP", code[0])); // V3 or V6 with changed police memory
     for (unsigned i = 0; i < n; ++i)
     {
         char ch = code[i];
@@ -80,6 +80,8 @@ static unsigned checkpoint(Campaign *c)
     assert(!memcmp(original.residents, c->residents, sizeof c->residents));
     assert(!memcmp(original.placements, c->placements, sizeof c->placements));
     assert(!memcmp(original.cars, c->cars, sizeof c->cars));
+    assert(!memcmp(original.recognition, c->recognition, sizeof c->recognition));
+    assert(!memcmp(original.carStrike, c->carStrike, sizeof c->carStrike));
     assert(c->phase == original.phase && c->inLove == original.inLove && c->jewels == original.jewels);
     assert(c->room == original.room && c->identityCard == original.identityCard);
     assert(c->present == original.present && c->suitcase == original.suitcase);

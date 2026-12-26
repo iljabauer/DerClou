@@ -240,8 +240,17 @@ static void replay(unsigned id, int mask)
     for (unsigned i = 0; i < 2; ++i)
     {
         const uint32_t *e = report.people[i].trail;
+        assert(c.recognition[crew.people[i]-MARKET_MATT] == report.people[i].knownToPolice);
         int hit = i == (id == TUSSAUD);
         assert(e[POLICE_PHOTO] == (hit ? mask ? 170 : 255 : 0));
+        if (hit)
+        {
+            assert(report.people[i].status && !campaignResident(&c, crew.people[i]));
+            if (!trace)
+                printf("D7: %u actor %u mask %d contacts %u photo %u recognition %u status %u confession %u\n",
+                       id,crew.people[i],mask,job.spotTouches[i],e[POLICE_PHOTO],report.people[i].knownToPolice,
+                       report.people[i].status,report.people[i].confessed);
+        }
         if (hit) assert(e[POLICE_WALK] == 255 && e[POLICE_WAIT] == (id == TATE ? 346 : 6061));
         if (trace)
         {

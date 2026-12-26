@@ -8,7 +8,7 @@ import longplay
 from cartridge import check
 from crown import addresses, ram
 from information_ui import CampaignClock, Panel
-from kiosk_ui import FOUR, learned_skills, leave_organization as leave
+from kiosk_ui import FOUR, learned_skills, leave_organization as leave, police_pages
 from longplay import taps
 from profile_rom import HEAP_END, STACK, Profiler, layout
 
@@ -87,29 +87,26 @@ def matt_share(data, roster):
 def report(game, title, roster, clock):
     # Quiet one-second jobs: car strike rises by 40 from 50 (Fiat/Morris)
     # or 120 (Fiat 634 N). Only Justin or Richard leaves a wait trail.
-    strike, delay, share = {2: (90, 9, 61), 3: (160, 0, 10), 4: (90, 9, 1)}[len(roster)]
-    panel = Panel(title)
-    panel.capture(game, 'Fahndung')
-    panel.text(158, 145, 'Zeit (s) 1', panel.gold, 6)
-    top, pitch = {2: (158, 10), 3: (157, 9), 4: (156, 8)}[len(roster)]
-    panel.text(202, top, '0', panel.gold, 6)
-    panel.text(46, top+pitch, 'Matts Anteil (%)', panel.paper, 6)
-    panel.text(202, top+pitch, str(share), panel.gold, 6)
-    panel.text(202, top+2*pitch, str(strike), panel.gold, 6)
+    car, effective, strike, delay, share = {
+        2: (15, 59, 90, 9, 61), 3: (26, 116, 160, 0, 10), 4: (17, 44, 90, 9, 1)
+    }[len(roster)]
     address, = [a & 65535 for a in addresses(gx.SYMBOLS, 'report') if a & 0xff0000 == 0xff0000]
     data = ram(game, address, 198 + 36*len(roster))
     check(struct.unpack_from('>I', data)[0] == 1, 'elapsed seconds')
     check(data[22:26] == bytes([2, 0, 0, strike]), 'escape, arrest, seizure or strike')
     after = gx.campaign(game)
     learned_skills(after, roster, 50)  # passive gains only, including the idle tracks
+    trails = []
     for i, person in enumerate(roster):
         # Only the last burglar waited. Verify the trail and sympathy in track order.
         offset = 198 + 36*i
         trail = (19 if person == 9845 else 24) if person == roster[-1] else 0
-        check(struct.unpack_from('>7IB', data, offset) == (0, trail, 0, 0, 0, 0, 0, trail//3),
+        trails.append((0, trail, 0, 0, 0, 0, 0))
+        check(struct.unpack_from('>7IB', data, offset) == (*trails[-1], trail//3),
               f'{person}: evidence or suspicion')
         check(after[280+4*(person-9801)] == data[offset+32], f'{person}: learned sympathy')
-        panel.text(202, top+(3+i)*pitch, str(trail//3), panel.gold, 6)
+    police_pages(game, Panel(title), roster, tuple(t[1]//3 for t in trails), car, strike, share, 0,
+                 trails=trails, effective=effective, minutes=delay)
     minutes, = struct.unpack_from('>H', data, 18)
     day, minute = struct.unpack_from('>IH', after, 720)
     check(minutes == delay and (day-clock.day)*1440 + minute-clock.minute == 10 + 47 + delay,

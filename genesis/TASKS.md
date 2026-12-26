@@ -111,7 +111,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **D-6 — Handle warnings during playback (D29, D50).** Trigger an alarm,
   lookout call and forced rest at 32×. Check speed resets until C is pressed
   again, urgent display and history for simultaneous reports.
-- [ ] **D-7 — Preserve evidence across jobs (D34, D36).** Compare reuse of a
+- [x] **D-7 — Preserve evidence across jobs (D34, D36).** Compare reuse of a
   crew member and car before and after password restore. Check summary,
   pursuit, per-person traces, questioning, car search and player choices.
 

@@ -2,6 +2,43 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-7 — Police records and optional investigation details — 2026-12-26
+
+- Ordinary inquiries now store recognition for 58 people and raw
+  suspicion for 27 vehicles. Changing paint, selling a car or losing
+  it to the police preserves the underlying record. C opens details,
+  Left/Right changes pages, B returns to the summary and A continues.
+  Browsing uses the resolved report and consumes no time or draws.
+- German Profi SDL and cartridge C: 29 routes, 57 results, 108 person
+  records, 214 evidence sheets and 2,971 ordered draws, including 556
+  resident draws. With identical initial car rolls, retaining the first
+  inquiry changed effective suspicion from 61 to 112 and caused seizure.
+  See [the controls and comparison scope](tests/desktop/d7.md).
+- Genesis Plus GX, 50/60 Hz: both sailor answers, pursuit, all seven
+  traces per person, questioning, car search, wrap and return. After
+  the kiosk Matt/Justin/Fiat were 26/0/255. After Tante Emma: 23/6/255,
+  four-hour search, Fiat seized, £129 wallet and £128 unsold. Direct
+  and cold paths matched all 342 report and 1,280 campaign bytes. A V5
+  import kept the training and started at 0/0/50; that crew kept the car.
+  Forced rest, confession, pursuit loss and deadlock used controlled
+  RAM edits. V6 dense stress: 2,177 symbols; bound 2,233/2,240.
+- Pad-only recovery: buy the Ford Model T and repaint it grey (£101).
+  After job four sell the accumulated loot to Maloya and trade the Ford
+  for the 1936 Fiat. Both endings reached credits and title at both
+  rates. Twenty distinct V6 cold restores per rate matched. Both sets
+  of nine isolated German Profi SDL replays matched through escape.
+  Those replays use stock crew and cars; GX checked the actual purchases
+  and police records. The register, safe, four-seat, alternate and Lucas
+  routes passed. BlastEm checked both inquiries and cold restores at
+  both rates in separate processes under its 3,999-frame limit.
+- Portable suite and ASan/UBSan passwords, settlement, missions, lights
+  and two-job evidence passed. ROM
+  `a8b92f20677c7d060c883b6a8046759449f0597ac0df66fbbfa26f27cf669e83`:
+  2,647,620 linked, 2,752,512 padded. Static RAM 30,660 bytes; 32,314
+  heap arena, 2,560 stack reserve. Details reuse the existing menu.
+- Next: E1. Restore dossiers, ordered Walrus guests, travel after job
+  nine, Southampton actions and alternate endings. Preserve V6 imports.
+
 ## D-6 — Playback warnings and history — 2026-12-26
 
 - X pauses for the current job's last 32 reports, newest first. Up/Down

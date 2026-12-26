@@ -74,6 +74,9 @@ even an empty plan. In London this costs 18 days, 20 hours and 33 minutes.
 Leaving organization without a job costs 7 hours and 23 minutes.
 During a job, Start pauses to offer emergency flight.
 A confirms flight, B resumes. You cannot undo the burglary.
+At Fahndung, press C for details. Left/Right changes pages, B returns
+to the summary and A there continues. Passwords save police recognition
+for each burglar and suspicion for each vehicle.
 Take cash and cigars to dealers in London.
 On the street, use A or Start to take the selected exit. Press X to
 look around or Y to talk. In your room press Z to phone a contact.
