@@ -24,6 +24,7 @@ void streetObserve(int active) { (void)active; }
 void travelScene(unsigned short location) { assert(location == 47); }
 void streetStoryMusic(unsigned long scene) { (void)scene; assert(0); }
 void streetIllustration(unsigned short picture) { (void)picture; assert(0); }
+void streetTimed(unsigned short picture, short ticks) { (void)picture; (void)ticks; assert(0); }
 void label(unsigned short x, unsigned short y, const char *text, unsigned short color)
 {
     (void)x; (void)y; (void)text; (void)color;

@@ -128,7 +128,14 @@ def commit(game, title, plan, roster):
     game.tap('a', wait=7)
     clock.advance(27153)
     clock.verify(game, 'commit before playback')
-    game.frames(150, 'b')
+    # Keep B held through the last tick and the unskippable escape picture.
+    for _ in range(2 * game.hz):
+        if game.ticks() >= 4:
+            break
+        game.frames(1, 'b')
+    check(game.ticks() == 4, 'draft did not reach the escape tick')
+    clock.verify(game, 'draft before escape picture')
+    gx.wait_for_report(game, 80, button='b')
     plan.expect(4)
     flags, calls, _, _, status = struct.unpack_from('=5H', game.ram, plan.clock + 8)
     check(status & 255 == 1 and not flags and not calls, 'quiet playback completion')

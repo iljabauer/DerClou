@@ -73,7 +73,7 @@ def check_choice(game, title, book, key, cursor=0):
         target.text(96, top + row*pitch, line, speech.gold if i == cursor else speech.paper, 6)
 
 
-def finish(game, title, cues, state, clock, label):
+def finish(game, title, cues, state, clock, label, *, family_card=False):
     speech = Panel(title)
     pages = 0
     for book, key in cues:
@@ -88,6 +88,14 @@ def finish(game, title, cues, state, clock, label):
             lines = lines[count:]
             pages += 1
             taps(game, 'A')
+    if family_card:
+        family = speech.pixels[:140*320]
+        card = game.screen()
+        top = memoryview(card).cast('H' if game.pixel_size == 2 else 'I')[:140*320]
+        check(top != family and len(set(top)) > 2, 'missing family THE END overlay')
+        game.frames(2 * game.hz)
+        check(game.screen() == card, 'family end card dismissed without input')
+        taps(game, 'A')
     data = gx.campaign(game)
     # Campaign.burglaries, milestone, phase, ending, then day and minute.
     actual = tuple(data[862:866]), struct.unpack_from('>IH', data, 720)
@@ -124,7 +132,7 @@ def badge_kiosk(game, title):
     gx.start_playback(game)
     longplay.fast_play(game, lambda: game.ticks() >= 215, 16)
     game.expect(route[-1][1]._replace(ticks=215), 'badge kiosk escape', finished=True)
-    game.frames(gx.RESULT_FRAMES)
+    gx.wait_for_report(game)
     gx.arrival(game, 845, 0xe2d1e4cb, day=712897, money=22)
     taps(game, 'ASS')
     pending = gx.arrival(game, 1012, 0x73fce9c3, day=712897, money=22)
@@ -334,6 +342,18 @@ def dart(game, title):
     check(gx.campaign(game)[881:883] == bytes([1, 1]), 'B undid the raid or Dart answer')
 
 
+def visit_sabien(game):
+    """Keep the one-hour wait on the historical walk route."""
+    taps(game, 'ACA')  # continue the report, skip prose, dismiss the suitcase
+    gx.arrival(game, 559, 0xd9756f20, day=712922, money=4779)
+    check(gx.campaign(game)[864] == 1, 'expected interrupted journey in the room')
+    taps(game, 'CACCDADA')  # wait, walk to Holland Street, taxi to Cars & Vans
+    gx.arrival(game, 665, 0xdd77b1ea, day=712922, money=4779)
+    taps(game, 'UACA')  # parking, skip prose, dismiss the Jaguar still
+    gx.arrival(game, 674, 0x2009151f, day=712922, money=4779)
+    taps(game, 'DAUAACC')  # taxi to Lisson Grove, enter the flat, stop at Matt's decision
+
+
 def family(game, title):
     gx.enter(game, WALK)
     scenes(game, 100)
@@ -342,7 +362,7 @@ def family(game, title):
     inquiry = gx.campaign(game)
     check((inquiry[1195], inquiry[1195 + 39], inquiry[1253 + 9]) == (13, 1, 190),
           'wrong Matt/Justin recognition or Jaguar strike after Old Curiosity')
-    longplay.flight(game, True)
+    visit_sabien(game)
     scenes(game, 102, 103)
     gx.arrival(game, 732, 0x2e8b2cfa, day=712922, money=4779)
     check_choice(game, title, 'STORY_1D', 'ST_18_MATT_0')
@@ -351,7 +371,8 @@ def family(game, title):
     check(panel(game) != first, 'missing second confession answer')
     check_choice(game, title, 'STORY_1D', 'ST_18_MATT_0', 1)
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
-    finish(game, title, [('STORY_1D', 'ST_19_OLD_0')], (9, 9, 1, 5), (712922, 766), 'Sabien and family')
+    finish(game, title, [('STORY_1D', 'ST_19_OLD_0')], (9, 9, 1, 5), (712922, 766),
+           'Sabien and family', family_card=True)
     retired = gx.arrival(game, 766, 0x61c0a60b, day=712922, money=4779)
     check(retired[1195:] == inquiry[1195:] and struct.unpack_from('>I', retired, 274)[0] == 1 << 14,
           'expected Fiat alone after the explosion, with police memory retained')
@@ -409,7 +430,7 @@ def flight(game, title, world):
         game.frames(1)
     game.tap('start', wait=25)
     plan.expect(10)
-    game.tap('a', wait=90)
+    game.tap('a', wait=(280 * game.hz + 59) // 60 + 90)
     plan.expect(11)
     flags = struct.unpack_from('=H', game.ram, plan.clock + 8)[0]
     check(flags & 32 and gx.campaign(game)[865] == 2, 'missing emergency flight or prison')

@@ -391,6 +391,7 @@ static void loot(const Campaign *c, uint8_t *items)
             cursor = choice;
             unsigned index = items[cursor];
             const MarketLoot *item = marketLoot(MARKET_LOOT + index);
+            panelInset(item->picture);
             heading(categories[LOOT], 0, 1);
             nameAt(LOOT, index, 2, GOLD);
             field(3, "Wert", c->loot[index], '$');
@@ -398,6 +399,7 @@ static void loot(const Campaign *c, uint8_t *items)
             field(5, "Volumen (cm3)", item->volume, 0);
             label(3, 6, types[item->type], PAPER);
             prompt("B Zur" UE "ck", PAD_A | PAD_START | PAD_B);
+            panelInset(0);
         }
     }
 }

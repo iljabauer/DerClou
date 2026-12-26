@@ -127,20 +127,18 @@ class BlastEm(cart.Console):
 
     def tap(self, *buttons, wait=12):
         if self.fast_steps and wait == 12 and all(key in ('up', 'down', 'left', 'right') for key in buttons):
-            # Shorten just the runs of walking commands in Tante Emma's
-            # editor. Keep two frames down on the password grid:
-            # one can be missed on PAL. Tool actions and undo need full pauses.
-            wait = 3
+            # Make room for escape picture 211 by shortening the gap
+            # between walking commands. Keep two frames down per press.
+            wait = 2
         if wait == 150:  # Skip a day of observation, including resident moves.
             return super().tap(*buttons, wait=wait)
         if self.fast_steps and wait == 100:
             # Undo recomputes 171 ticks. A shorter gap drops the replacement
             # step and silently changes the police draws even with full loot.
             return super().tap(*buttons, wait=wait)
-        if self.fast_steps and wait == 55:
-            # Allow for the longer V7 observation code and a fourth C batch.
-            # Shorten only the menu pauses before and after the second job.
-            wait = 30
+        if self.fast_steps:
+            # Keep the 30-frame mission entry wait for Tante Emma at 60 Hz.
+            wait = min(wait, 30)
         if self.compact:
             # Keep the full kiosk route below the PAL core's frame limit.
             # No change to button holds, replay timing or HUD checks.
@@ -187,7 +185,7 @@ def exercise(game, phase, saved, safe):
         cart.enter(game, saved)
         return cart.sell_register(game, title)
     if phase == 'safe':
-        game.compact = True
+        game.compact = game.fast_steps = True
         cart.enter(game, saved)
         cart.select_kiosk(game)
         code, _ = kiosk_ui.both_job(game, title, *safe, prepared=True)
@@ -227,6 +225,7 @@ def exercise(game, phase, saved, safe):
     if phase == 'baker':
         return information_ui.baker_street(game, saved, title)
     if phase == 'record':
+        game.compact = True
         return campaign(game, title, saved)
     if phase == 'taxi':
         return cart.taxi(game, title)

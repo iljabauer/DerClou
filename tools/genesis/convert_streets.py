@@ -10,10 +10,16 @@ from convert_art import BLACK, DATA, crop_tiles, distance, fit_palettes, read_il
 from convert_intro import chunks, unpack_tile
 
 
-# story.c gfxShow: inset picture -> underlying picture. Only FAMILY uses
-# GFX_OVERLAY (transparent index 0); the others copy the entire rectangle.
-INSETS = {152: 163, 157: 141, 165: 158, 169: 161}
-ROM_LIMIT = 800 * 1024  # all exteriors at native resolution on the 4 MiB cartridge
+# Ordered gfxShow layers. Keep the cracks behind Gludo, and the family
+# behind THEEND. DART replaces the palette after fading the prison scene.
+INSETS = {
+    152: (163, 152), 153: (161, 162, 153), 157: (141, 157), 162: (161, 162),
+    164: (163, 152, 164), 165: (158, 165), 166: (150, 166), 169: (161, 169),
+    170: (140, 170), 172: (141, 172), 174: (173, 174), 176: (27, 176),
+    212: (173, 212), 221: (161, 169, 221)
+}
+OVERLAY = {152, 162, 164, 170, 172, 174}
+ROM_LIMIT = 1100 * 1024  # includes the story stills and interior menu maps
 TILES = 40 * 18
 
 
@@ -45,7 +51,8 @@ def scenes():
         pic, anim = descriptions[key]
         if anim or pic not in pictures:
             pictures[pic] = anim
-    pictures[168] = []  # tcDoneMafia, full screen
+    for pic in (3, 168, 227):  # organization, Mafia, alternate Southampton
+        pictures[pic] = []
     for pic in INSETS:
         pictures[pic] = []
     return pictures
@@ -268,33 +275,89 @@ def telephone(palette, patterns, tilemap, pics, collections):
                 room_map=room, phone_map=call, phone_masks=masks)
 
 
-def encode(pic, anim, pics, collections, phone=None):
-    name = collections[int(pics[INSETS.get(pic, pic)][1])][1].upper()
+def garage(palette, count):
+    """First pose of the two service animations over the visible vehicle."""
+    if count + 80 > TILES:
+        raise ValueError('Garage work overlaps the background')
+    _, colors = read_ilbm('GARAGE', with_palette=True)
+    slots = [tuple((word >> i) & 7 for i in (1, 5, 9)) for word in palette]
+    words, maps = [], []
+    for name in ('REP.ANI', 'LACK.ANI'):
+        sheet = [list(row) for row in animation_sheet(name)]
+        for i, tile in enumerate(crop_tiles(sheet, 0, 0, 80, 64)):
+            candidates = []
+            for bank in (0, 16):
+                # Like GFX_ONE_STEP, overwrite even the dark pixels on the car.
+                lookup = {p: min((distance(colors[p], slots[bank+j]), j) for j in range(1, 16))
+                          for p in set(tile)}
+                candidates.append((sum(lookup[p][0] for p in tile), bank, [lookup[p][1] for p in tile]))
+            _, bank, indices = min(candidates)
+            maps.append((bank << 10) | i)
+            words.extend((a << 12) | (b << 8) | (c << 4) | d
+                         for a, b, c, d in zip(*[iter(indices)] * 4))
+    return dict(service_tiles=words, service_maps=maps)
+
+
+def compose(pic, pics, collections):
+    base, *layers = INSETS.get(pic, (pic,))
+    name = collections[int(pics[base][1])][1].upper()
     image, colors = read_ilbm(name, with_palette=True)
     # WERKZEUG and REZEPTIO lack the rightmost pixel, HOTEL the last row.
     background = [[BLACK] * 320 for _ in range(144)]
     for dest, row in zip(background[:140], image):
         dest[:len(row)] = row
-    if pic in INSETS:
-        coll, sx, sy, width, height, x, y = map(int, pics[pic][1:])
-        inset = read_ilbm(collections[coll][1].upper(), indexed=True)
-        if x + width > 320 or y + height > 140 or sx + width > len(inset[0]) or sy + height > len(inset):
-            raise ValueError(f'Invalid story inset {pic}')
+    if pic == 221:
+        # gfxShow(GFX_BLEND_UP): existing pixels now use the Dart palette.
+        _, colors = read_ilbm('DART', indexed=True, with_palette=True)
+        for dest, row in zip(background, read_ilbm(name, indexed=True)):
+            dest[:] = [colors[i] for i in row]
+    for layer in layers:
+        coll, sx, sy, width, height, x, y = map(int, pics[layer][1:])
+        if layer == 166 and not coll:
+            # German Profi has ZEITUNG, but a zero-sized PICT.LST record.
+            # Use the same centered lower position as the 80x64 Gludo inset.
+            inset = read_ilbm('ZEITUNG', indexed=True)
+            width, height, x, y = 80, 64, 120, 60
+        else:
+            inset = read_ilbm(collections[coll][1].upper(), indexed=True)
+        if layer == 212:
+            # PlayAnim("Sleep", ..., GFX_DONT_SHOW_FIRST_PIC) uses ANIMD.
+            x, y = 100, 30
+        if x + width > 320 or sx + width > len(inset[0]) or sy + height > len(inset):
+            raise ValueError(f'Invalid story inset {layer}')
         # gfxShow without GFX_BLEND_UP keeps the backdrop's palette.
-        for dy, row in enumerate(inset[sy:sy + height], y):
+        # The last six WHISKY lines extend into the desktop's menu.
+        for dy, row in enumerate(inset[sy:sy + min(height, 140-y)], y):
             for dx, index in enumerate(row[sx:sx + width], x):
-                if pic != 152 or index:
+                if layer not in OVERLAY or index:
                     background[dy][dx] = colors[index]
+    return name, background, colors
+
+
+def encode(pic, anim, pics, collections, phone=None):
+    name, background, colors = compose(pic, pics, collections)
     # PlayAnim shows the original backdrop before animator's first tick.
     # Picture 161 is also used without animation in the police office.
     base = crop_tiles(background, 0, 0, 320, 144)
-    if anim:
+    if pic == 176:
+        # SDL first shows PICT 176 at (120,60), then plays both animations
+        # at (150,40). Preserve the exposed portion of the original inset.
+        # Load all three poses together; swap only maps on the timed frames.
+        insets = []
+        rect = (15, 5, 14, 11)
+        for coll, pose in ((95, 4), (96, 0)):
+            sheet = animation_sheet(collections[coll][1].upper())
+            sy, sx = divmod(pose, 4)
+            for dy, row in enumerate(sheet[sy*64:sy*64+64], 40):
+                background[dy][150:230] = [colors[i] for i in row[sx*80:sx*80+80]]
+            insets.append(crop_tiles(background, 120, 40, 112, 88))
+    elif anim:
         sheet = animation_sheet(collections[anim[0]][1].upper())
         insets, rect = frames(background, colors, sheet, *anim[1:-1])
     else:
         insets, rect = [], (0, 0, 0, 0)
     # The warm/cool split leaves an empty bank for these pictures.
-    banks = 1 if name in ('KLOSTER', 'SABIEN', 'SKY23') else 2
+    banks = 1 if name in ('KLOSTER', 'SABIEN', 'SKY23', 'ORGANISA') or pic == 162 else 2
     palette, patterns, tilemap = scene_tiles(base, insets, rect, banks)
     patterns, tilemap = fit_patterns(palette, patterns, tilemap, rect)
     if pic == 173 and phone is not None:
@@ -302,29 +365,35 @@ def encode(pic, anim, pics, collections, phone=None):
             raise ValueError('Telephone needs the static hotel room')
         phone.update(telephone(palette, patterns, tilemap, pics, collections))
     count = len(patterns) // 16
+    if pic == 26 and phone is not None:
+        phone.update(garage(palette, count))
     if count > TILES:
         raise ValueError(f'{name}: {count} tiles exceed VRAM limit of {TILES}')
     words, codes = pack_rows(patterns)
-    maps, rect = trim_frames(tilemap, rect) if anim else ([], rect)
+    if pic == 176:
+        maps = tilemap[TILES:]
+    else:
+        maps, rect = trim_frames(tilemap, rect) if anim else ([], rect)
     data = palette + words + list(pack_map(tilemap)) + maps
-    return data, codes, (count, anim[0] if anim else 0, len(insets), *rect, anim[-1] if anim else 0)
+    return data, codes, (count, anim[0] if anim else 0, len(insets) if anim else 0, *rect, anim[-1] if anim else 0)
 
 
 def generate(folder):
+    from convert_interiors import interiors
     pics, collections = records('PICT.LST'), records('COLL.LST')
+    folder.mkdir(parents=True, exist_ok=True)
     entries = []
     phone = {}
-    size = 0
+    size = interiors(folder)
     for pic, anim in scenes().items():
         data, codes, info = encode(pic, anim, pics, collections, phone)
         entries.append((pic, data, codes, info))
         size += len(data) * 2 + len(codes) + (len(codes) & 1) + 18
-    if not phone:
-        raise ValueError('Missing hotel room for telephone')
+    if not {'phone_tiles', 'service_tiles'} <= phone.keys():
+        raise ValueError('Missing hotel or garage inset')
     size += sum(2 * len(values) for values in phone.values())
     if size > ROM_LIMIT - 2048:  # reserve room for the C loader
         raise ValueError(f'Street art exceeds ROM budget: {size} bytes')
-    folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'telephone_data.h').open('w', encoding='ascii') as out:
         out.write('// Generated by convert_streets.py. Maps relative to each tile bank.\n')
         for name, values in phone.items():

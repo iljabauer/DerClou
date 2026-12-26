@@ -316,23 +316,23 @@ Sources: [desktop story](../src/story/story.c), [meeting people](../src/dialog/d
 | Area | Cartridge presentation |
 |---|---|
 | Screen | The desktop's 320×200 indexed presentation becomes a 320×224 tile display. Main 320×140 pictures retain their width. Each 8×8 tile uses one of four 16-entry palettes with three bits per color component. Expect different shading, transparency edges, padding and fades. Large changes can take several frames. |
-| London | Some interiors reuse exterior art. All 38 animated street locations have converted insets (207 poses). Twelve scenes merge 400 similar static tiles in total to fit the display budget. Matching converted inset pixels doesn't establish an identical background or random animation sequence. |
+| London | The building interiors use 25 floor maps, revealed according to what Matt knows. The kiosk keeps its façade. All 38 animated street locations have converted insets (207 poses). Similar static tiles can be merged to fit. Matching inset pixels doesn't establish an identical background or random animation sequence. |
 | Burglary | The full planner uses a scrolling map and colored pins for burglars, guards, bags and targets in place of the desktop character animations. Art snaps to tile boundaries; markers and collision tests retain finer coordinates. |
 | Text | German text is reflowed into fixed pages, portrait panels and controller prompts. Labels and names can be shortened, and some glyphs change, e.g. `ß` to `ss`. The portrait converter uses Neil's available cell for picture 74 because the listed row lies outside `FACES2`. |
-| Intro and illustrations | Five ANIM reels become precomputed tile and map updates, with a skip hint. Story pictures are shown with dialogue: the Walrus kiss accompanies Matt's narration instead of a separate timed pause. The Jaguar explosion has a sound cue without the timed animation. |
+| Intro and illustrations | The five ANIM reels use precomputed tile and map updates, with a skip hint. The Walrus kiss, sleep transitions and Jaguar explosion use timed stills. Press A, B or Start to advance. The family end card waits for input. Escape pictures retain their fixed delays. |
 | Speech | All dialogue appears as German text. The 148 source WAVs remain available for the SDL game. The cartridge keeps the intro captions visible through short fades and divides the Victoria narration into five pages. |
 | Music | All 31 `.BK` scores are converted from the desktop HSC/OPL arrangement to six YM2612 FM parts with different instrument patches and PSG percussion. One loop of each score gives 25,648 mapped attacks and **3,390 omitted**. Detuning and pitch slides are supported. TITLE first sounds at tick 8 and loops after 2,217 **music** ticks at about 18.2 Hz. |
 | Cue selection | SDL periodically picks one of three street tracks at random. The cartridge fixes Victoria to `STREET3`, defaults ordinary streets to `STREET1` and assigns special locations their own cues. `STREET2` is converted but unused by this selector. Planning plays `HOTEL`; ordinary crew replay changes `BRUCH1` to `BRUCH2` just past 20% of the longest track. Starford uses `FINAL`. The `OK`/`FAILED` result music is used at the kiosk; later ordinary jobs go straight to the report or ending. |
 | Effects | Six intro bell triggers use a separate 11,025 Hz sample. Eleven 6 kHz cues are cut from the VOC library. The kiosk adds tool, door, till and loot sounds made from other recordings. Taxi and room entry trigger taxi and ring sounds; SDL randomizes the taxi sound and ties ringing to calls. No `DARTH`, `BIRTHD1`, `BIRTHD2` or random `WC` sample. |
 | Mixing | DAC playback temporarily masks the sixth FM part (echo); the score continues. One effect can replace another, especially during fast playback. Console listening remains outstanding. |
 
-Several **scripted picture changes** also disappear even though the dialogue
-survives. In the [desktop story](../src/story/story.c) the third job cuts
-to the newspaper (166), Gludo's office scene changes pictures twice (162
-and 153), and the ninth job briefly overlays cracks (174) before the call.
-The [cartridge scripts](src/narrative.c) and [later scenes](src/followup.c)
-omit those transitions. The beautiful morning, dream and rainy evening
-advance the clock without SDL's `Sleep` animation.
+The [picture inventory](PICTURES.md) maps all 253 records, including
+duplicate printed numbers. After job three the cartridge shows the supplied
+newspaper at an inferred position; the corresponding SDL record is empty.
+Gludo's office uses the cracks and portrait overlays, and the suitcase
+appears before the ninth-job call. The garage uses tile-aligned poses.
+The police panel summarizes the chase in place of SDL's animated distance
+bars. See [the picture checks](tests/desktop/README.md#story-pictures-and-timing).
 
 Sources: [art](../tools/genesis/convert_art.py), [streets](../tools/genesis/convert_streets.py),
 [portraits](../tools/genesis/convert_portraits.py), [intro](src/intro.c),

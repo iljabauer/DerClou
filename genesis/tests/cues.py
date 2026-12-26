@@ -35,10 +35,14 @@ def run(core, rom, symbols, hz):
     gx.check(pending is not None and len(pcm) == 11, 'missing sample symbols')
     changes = []
     effects = []
+    exits = []
+    blasts = []
 
     class Listener(gx.Console):
         sample_end = None
         last_button = None
+        since_button = 0
+        exit_frames = 0
 
         def read_long(self, offset):
             high, low = struct.unpack_from('=2H', self.ram, offset)
@@ -47,9 +51,20 @@ def run(core, rom, symbols, hz):
         def frames(self, count, button=None):
             if count and button:
                 self.last_button = button
+                self.since_button = 0
             for _ in range(count):
                 super().frames(1, button)
+                self.since_button += 1
                 track = scores.get(self.read_long(song))
+                # The crew clock is frozen through ACTION. Keep measuring
+                # VBlanks until the replay score gives way to settlement.
+                if track in ('BRUCH2', 'FINAL'):
+                    status = struct.unpack_from('=H', self.ram, self.clock() + 16)[0] & 255
+                    if status == 1:
+                        self.exit_frames += 1
+                elif self.exit_frames:
+                    exits.append((self.ticks(), self.exit_frames))
+                    self.exit_frames = 0
                 if track and (not changes or changes[-1][0] != track):
                     if track == 'BRUCH1':
                         gx.check(self.last_button == 'a', 'burglary music before A confirmation')
@@ -60,6 +75,8 @@ def run(core, rom, symbols, hz):
                 if length and end != self.sample_end:
                     start = max(address for address in pcm if address < end)
                     effects.append((pcm[start], self.ticks()))
+                    if pcm[start] == 'BLAST':
+                        blasts.append((self.last_button, self.since_button))
                 self.sample_end = end if length else None
 
     with patch.object(gx, 'Console', Listener):
@@ -99,6 +116,16 @@ def run(core, rom, symbols, hz):
     chases = [tick for cue, tick in effects if cue == 'CAR']
     gx.check(chases == [duration + 1 for duration in durations[:-1]], f'wrong chase ticks: {chases}')
     gx.check([tick for cue, tick in effects if cue == 'BLAST'] == [359], 'wrong Jaguar explosion')
+    print(f'{hz} Hz: terminal tick and frames to score change {exits}; Jaguar blast {blasts}')
+    gx.check([tick for tick, _ in exits] == [d+1 for d in durations] + [6090],
+             f'wrong terminal ticks during escape: {exits}')
+    gx.check(all(frames >= 2 * hz for _, frames in exits[:-1]) and
+             exits[-1][1] >= (280 * hz + 59) // 60, 'replay music stopped before escape pictures')
+    # C skips the preceding narration. The explosion must sound at the
+    # first flash, before the fire at 350/60 s and before the next page.
+    button, delay = blasts[0]
+    gx.check(button == 'c' and 150 * hz // 60 <= delay < 350 * hz // 60,
+             f'Jaguar blast outside the flash: {blasts}')
 
     # Visit the other five Profi facades by taxi from the V1 walk checkpoint.
     with patch.object(gx, 'Console', Listener), longplay.console(core, rom, symbols, hz) as (game, title):

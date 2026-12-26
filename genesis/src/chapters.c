@@ -4,7 +4,6 @@
 #include "observation_ui.h"
 #include "panel.h"
 #include "random_game.h"
-#include "replay_effects.h"
 #include "residents.h"
 #include "streets.h"
 #include "travel.h"
@@ -91,7 +90,11 @@ static int refusal(void *context, const NarrativeEvent *e)
         campaignOpening(r->commit, e);
         return 0;
     }
-    if (!r->visible && e->text == narrativeText("BRIGGS_MR_WHISKY")) r->visible = 1;
+    if (e->kind == NARRATIVE_PICTURE && e->value == 170)
+    {
+        streetIllustration(170);
+        r->visible = 1;
+    }
     if (!r->visible) return 0;
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
     int answer = narrativePanel(0, e);
@@ -255,8 +258,11 @@ static int display(void *context, const NarrativeEvent *e)
         if (visit->count < sizeof visit->guests) visit->guests[visit->count++] = e->value - MARKET_MATT;
     }
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
-    if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
-    replayStoryEffect(e);
+    if (e->kind == NARRATIVE_PICTURE)
+    {
+        if (e->amount) streetTimed(e->value, e->amount);
+        else streetIllustration(e->value);
+    }
     int answer = narrativeStory(e, &visit->skip, visit->brief);
     if (e->kind == NARRATIVE_CHOICE && answer >= 0)
     {

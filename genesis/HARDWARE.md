@@ -15,6 +15,138 @@ Use `-j 1` for sequential tests. The printed log directory contains the
 individual reports and, on success, `SHA256SUMS` for the ROM, symbols and
 cores. Check the image on the flash cartridge against the ROM hash.
 
+## E2 — Pictures and timed stills
+
+Run these independent checks on each console with a six-button pad in
+port 1. Release Mode before power-on. Skip the intro with Start. At the
+title press C, move with the D-pad, enter each character with A, correct
+with B and submit with Start. At the hotel press C to check the code and
+A to close it. Begin each route on the first row. Use a fresh boot for
+each code. U/D/L/R are directions, S is Start, and a number repeats the
+preceding press. Release between taps and let each page finish drawing.
+
+### Story checkpoints
+
+The numbered and BD passwords are synthetic hotel saves with competing
+events marked as seen. They isolate scenes without editing console RAM.
+To regenerate them after `python3 -B genesis/tests/check.py`, run
+`build/genesis/check-story --pictures` and `build/genesis/check-story --hotel`
+(birthday, BD). See [stills_ui.py](tests/stills_ui.py) and
+[story_ui.py](tests/story_ui.py). Enter only the grouped characters,
+including continuation lines. Omit the two-character labels and spaces.
+PK is the [Pink Villa checkpoint](tests/desktop/seniorenheim.py); RG is a
+hotel save with the passenger's ring.
+
+```text
+68 G2AJ WEAA AACE AABA AFAA AAAA AAAA ASJF AWAF LUXL FLXA SCAA AECS AAAA AAAA
+   AAAA AAAA BUAK JAAA GJAA AAAS DUEJ 4VNG HTKW 8CWS BL2A YECH TV2N LJP6 ASQ
+84 HJAJ S3AE AAAA CEAA BAAF AAAA AAAA AAAS JFAW AFKF LWLX LBAE AAAJ FAAA AAAA
+   AAAA AAAA AADE AUSA AANS AAAA BAHE JTXG 2NRC VK6F KAC2 SJ8G RBTK BZSW F
+87 HJAJ S3AE AAAA CEAA BAAF AAAA AAAA AAAS JFAW AFLT LWLX LBAE AAAJ FAAA AAAA
+   AAAA AAAA AADE AUSA AANS AAAA BAHE JTXG 2NRC VK6F KAC2 SJ8G RBTK BZSU W
+90 HJAJ S3AE AAAA CEAA BAAF AAAA AAAA AAAS JFAW AFLU WWLX LBAE AAAJ FAAA AAAA
+   AAAA AAAA AADE AUSA AANS AAAA BAHE JTXG 2NRC VK6F KAC2 SJ8G RBTK BZSC S
+95 HSAA AB9A SAAA AJSA AEAA WAAA AAAA AAAC BAWC SAXL LXJL XJEA SAAB AWAA AAAA
+   AAAA AAAA AAAN SCLA AABU AAAA AEA6 TCGW 5BT6 LPHS XEAM CBD2 36GF EG8A CZ
+79 HSAA AR9T SAAA AJSA AEAA WAAA AAAA AAAC BAWC SAXL LXJX LWCA JAAA SLAA AAAA
+   AAAA AAAA AAAG JBFA AAA3 AAAA ACAQ JTDL PS28 FGV2 LUAF TAT6 N8DC UDRA WS
+BD RSAA AD9A SAAA AJSA AEAA WAAA AAAA AAAC BAWC SAXL LXJX ABAE AAAJ FAAA AAAA
+   AAAA AAAA AAU2 AUSA AANS ADAA BZEJ TWGA AAWR ACV2 NANA GEFD 2AAB T2WS 52AA
+   AAAA AFVV MBRM DN
+PK G2AK AGY7 TSD5 FAKA APQ2 V2AA 2EBA AAAA AF6A ALRA AF6Y ABJA ABAA AAAA SAAA
+   AWBM B4KL J4D6 A7RS LKQA JJSC JAWE A98L 8EGQ UCF2 YPBN KMC4 5B9U CPHA E2DX
+   FC54 XEE3 3GNP PCJL BW49 KE6H S34
+RG GAEG VHX5 JJJU YAES ASPN 3E48 AAFV PE5W 6E7M HPHT LPQE ABEZ JDME ABAA BTEA
+   WALC GFKC CXTB NJSL UBUZ JQGJ 88KA U7KK 7NXG 2XPL 2KD4 67EV SPH
+```
+
+### Time the visible pictures
+
+After each lead-in below, tap **A once more**, release and wait. Time
+from the first visible still with the text area clear until the next pose,
+restored background or dialogue. Record synchronized video and audio if
+possible. The targets are nominal seconds in either region. Allow for a
+partial first frame and a few frames of panel loading at the end. Sleep
+uses ten 60 Hz ticks per game minute; the times below depend on these saves.
+
+| Code | Lead-in | Picture and sound | Seconds |
+|---|---|---|---:|
+| 84 | `DADAA` | Morning: feet and Zzz over the window, hotel music | 41 |
+| 87 | `DADAA` | Dream: same sleep picture and music | 67⅓ |
+| 95 | `DADA6` | Rain: same sleep picture and music | 107⅓ |
+| 90 | `DAADAAUA4` | Walrus: Sabien kisses Matt, Sabien's theme | 3 |
+| 79 | `A3` | Suitcase: **CRACKS** over the hotel room, hotel music | 2½ |
+
+Check that the hotel or Walrus background returns cleanly. Listen for
+dropouts, clicks or another arrival ring on restoration. Dialogue is
+text-only. On a repeat, hold the triggering A for one second: the picture
+must stay. Release, tap C during the still and check it stays. A fresh A,
+B or Start should end the wait. C can shorten the surrounding dialogue.
+
+**Continue 79 after the suitcase.** Press `A8` to Holland Street, then
+`DA DA UA` for the taxi, Cars & Vans and parking. After Matt's narration
+press A. Expect the yellow Jaguar for 2½ s, explosion for 3⅓ s, then
+fire for 4⅓ s. The last two pictures sit higher and farther right; part
+of the first car remains visible. Listen for the Cars & Vans score and
+**one blast at the first flash**. The burning car stays behind the next
+line. Check for no second blast there. On a repeat, skip the suitcase
+with Start and follow the same route. During the initial Jaguar picture
+press B: expect one blast and a direct cut to the burning pose. Skipping
+after the flash must not replay it.
+
+At the line after the fire press `A`, then `DA UA A C` to take the taxi
+to Lisson Grove and shorten the confession. Check that the choice stays
+open. `DAA` selects **Gut, dann gebe ich meinen Beruf auf.** and shows
+the family. A adds **THE END**. Wait at least two seconds; only a fresh
+advance should dismiss the card. Press A and check the title.
+
+### Picture changes and restoration
+
+- **68:** Tap A seven times, pausing on each page. At Victoria Station a
+  newspaper reader appears in the centre on the first six pages. The
+  seventh restores the station. The original picture record is empty;
+  the cartridge uses the supplied newspaper art at an inferred position.
+- **BD:** `DADAAA` opens the Buckingham Palace file, `B ADAAD3AC` the
+  Tower file. `B UA` reaches the Walrus. Check **HAPPY BIRTHDAY** behind
+  Justin White, Eric Pooly, Ben Riggley and Matt. Advance with A after each;
+  the banner should disappear. `ADADAAABB` returns to title.
+- **RG:** `U2AUA2` selects **Der Ring des Abtes**. A shows the jewellery
+  inset and £320 value. B should restore the room without a border or tint.
+- **B6** (£110 at 15:01, code under [Six-button route](#six-button-route)):
+  `DA ADA4 D4A A` enters Tante Emma. Expect a blank plan at knowledge 0.
+  `DAB` opens **Umsehen** and returns. `UA UA A12 B A C5 DA` leaves,
+  observes, waits and re-enters. Check partial walls at 130 knowledge.
+  Repeat `DAB`: the same walls should return. In step 18 also check the
+  repair and paint pictures over the Fiat. A after painting clears the
+  worker and leaves the blue car. Watch for tile seams and palette changes.
+  Check that the intro and Baker Street (steps 1 and 14) still animate.
+
+### Escape pictures at the Seniorenheim
+
+From **PK**, use `DA ZA D6A` to call Justin. A clears Ben's busy message;
+`ZA D6A A5B BU` hires her and returns. `DAADA U6A UA` starts observation.
+Press C, wait for the full watch, then `AA UA R4UA AABU` to return home.
+`A R2 S` opens **Organisation**. Check the grey room, then `A4 S` to
+start planning. Use `CA R18 CA` for Justin. For Matt enter
+`R105 UA R5 U9 L15 U34 L6 D2 A2 R21 D31 L15 D9 L58`. Check 02:07 and £311.
+
+1. Press Start twice, A to commit. At 02:08 expect the central **VROM**
+   picture (211) alone for 2 s, then **Fahndung** with £311. Time escape
+   pictures separately from playback, including in the kiosk timing test.
+2. Reload PK and repeat, adding `CDL2A` before review. Hold C during
+   playback. At 03:20 check
+   [the interruption](#seniorenheim-interruption). B replaces the left
+   Karate-Opa (217) with runners (213). After 1⅓ s add feet on the right
+   (215); after another 1⅓ s add 211 in the middle for 2 s. The earlier
+   runners and feet remain. Expect 80/80/120 frames at 60 Hz or 67/67/100
+   at 50 Hz. Holding C must not shorten these waits. Listen for audio
+   gaps, check for missing sprite strips and verify all pictures clear
+   before the £311 report.
+
+These routes sample the art and successful building escapes. They do
+not cover every picture or the surrounded and failed escape variants.
+Record console observations separately from emulator frame counts.
+
 ## Planner spotlights
 
 Use the two unmasked synthetic passwords from `build/genesis/check-spots --trace`
@@ -83,8 +215,9 @@ use this earlier B6 checkpoint (£110 at 15:01):
    B cancels to review. Press Start, then A. Hold C, release it while
    opening the door and press B. Check normal speed and continued playback.
    Press Start to pause for flight, then B to resume. On a separate run
-   time normal playback from the confirming A to the result: about 72
-   seconds in either region (215 ticks). Expect £190, 71 seconds and a
+   time normal playback from the confirming A to escape: about 72
+   seconds in either region (215 ticks). Allow two more seconds for
+   picture 211 before the report. Expect £190, 71 seconds and a
    successful escape. Listen for tool, door, till, loot and car sounds.
    Power off and play through to the kiosk again.
    Expect an empty plan.
@@ -183,8 +316,9 @@ use this earlier B6 checkpoint (£110 at 15:01):
    **Meldungen**. Scroll with Down/Up, check Matt's **Warnruf**, then B
    to resume. Release C and hold it again for 32×. At 12:00 check **Alarm!**
    and **Wache**, another return to 1× and the siren. Release and press
-   C again. Expect Matt's flight dialogue at 12:05. A continues to the
-   Starford briefing. Press C to skip the prose, then C again at the
+   C again. Expect Matt's flight dialogue at 12:05. A starts the three
+   escape pictures (about 4⅔ seconds) before the Starford briefing.
+   Press C to skip the prose, then C again at the
    Starford menu to check the 235-character V7 code (page two starts
    `2MCV`). The [draft test](tests/lookout.py) enters the plan
    three times (new, resume, discard and start over); its first warning
@@ -349,5 +483,10 @@ Controller:
 16. Look, Talk, offer pages and one sale:
 17. Telephone, busy line, refusal, acceptance and restored roster:
 18. Garage timing, repaint, cold restore, sale and Start preview:
+Spotlights. Beam positions, colors, flicker, power and contact:
+E2. Sleep 84/87/95, kiss, suitcase (times, skips, music, restoration):
+E2. Jaguar (three times, blast timing/count), choice, family card and title:
+E2. Newspaper, birthday, loot, interior, garage, intro and street animation:
+E2. Seniorenheim normal/delayed (times, sprites, sound, report):
 Issues and evidence:
 ```

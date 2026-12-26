@@ -5,7 +5,7 @@
 
 #if defined(__m68k__) || defined(REPLAY_EFFECTS_TEST)
 #include "effects.h"
-#include "followup.h"
+#include "police.h"
 #include "game.h"
 
 // Keep the kiosk's work cues until the original effects pass (E4).
@@ -59,16 +59,9 @@ static inline void replayCarEffect(const PoliceReport *report)
     if (report->headStart) effectsPlay(SFX_CAR);
 }
 
-static inline void replayStoryEffect(const NarrativeEvent *event)
-{
-    // tcDoneTerror: the Jaguar explodes between the two narration pages.
-    if (event->kind == NARRATIVE_SAY && event->text == followupText("ST_17_OLD_1"))
-        effectsPlay(SFX_BLAST);
-}
 #else
 #define replayTick jobTick
 #define replayCarEffect(report) ((void)0)
-#define replayStoryEffect(event) ((void)0)
 #endif
 
 #endif

@@ -19,6 +19,7 @@ static unsigned previewPrice = 260, previewState = 40;
 extern unsigned short shownPortrait;
 
 void travelScene(unsigned short location) { assert(location < LONDON_COUNT); }
+void streetIllustration(unsigned short picture) { assert(picture == 3); }
 void panelClear(void)
 {
     for (unsigned y = 0; y < 10; ++y) memset(rows[y], ' ', 40);

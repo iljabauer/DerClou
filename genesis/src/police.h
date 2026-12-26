@@ -50,6 +50,11 @@ typedef struct
     PoliceEvidence people[CREW_BURGLARS];
 } PoliceReport;
 
+// Pure pre-chase result for a completed replay. Writes the effective escape
+// bits (including unfinished tracks away from the car); zero time means caught.
+uint32_t policeBuildingTime(const Crew *crew, const BuildingDef *building,
+                            uint32_t startArea, uint16_t *flags);
+
 // Returns the plPlayer result (0 invalid input, 1 caught, 2 escaped). Only
 // escape 2 runs Fahndung; check caught for final imprisonment and minutes for
 // elapsed investigation time. No game state writes. Without randomBelow,

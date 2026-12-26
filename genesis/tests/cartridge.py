@@ -446,6 +446,19 @@ def work_state(game, uses, rng):
     check(actual == rng, f'work draws at tick {game.ticks()}: {actual:#x}')
 
 
+def wait_for_report(game, frames=RESULT_FRAMES, *, emergency=False, button=None):
+    """Wait after the terminal tick, outside the measured replay."""
+    # 211 lasts two seconds. Flight adds 213 and 215 (80/60 s each);
+    # floorEscape carries fractional PAL frames across the three pictures.
+    pictures = (280 * game.hz + 59) // 60 if emergency else 2 * game.hz
+    tick, before = game.ticks(), campaign(game)
+    # Sample during 211, allowing for the last batch of accelerated play.
+    game.frames(pictures - game.hz, button)
+    check(game.ticks() == tick, 'simulation advanced during escape pictures')
+    same_campaign(before, campaign(game), 'settled during escape pictures')
+    game.frames(game.hz + frames, button)
+
+
 def playback(game, route):
     work_state(game, 0, 0)  # recording or leaving review must not train
     start_playback(game)
@@ -478,7 +491,7 @@ def playback(game, route):
             live = campaign(game)
             check(not any(live[1082:1195]), 'practice committed before the inquiry')
             check((live[1195], live[1234], live[1267]) == (0, 0, 50), 'premature police memory')
-    game.frames(RESULT_FRAMES)
+    wait_for_report(game)
     return frames
 
 
@@ -510,7 +523,7 @@ def fast_playback(game, route, *, release=False, pause=False):
         if game.ticks() == result.ticks:
             break
     game.expect(result, 'x32 result', finished=True)
-    game.frames(RESULT_FRAMES, 'c')
+    wait_for_report(game, button='c')
 
 
 def cancel_review(game, route):
@@ -815,16 +828,15 @@ def observe_emma(game):
     return checkpoint(game, OBSERVED, 'observation')
 
 
-def replay_emma(game):
-    # Release and re-press C to rearm fast-forward after a warning. Stop
-    # at settlement: a fresh C on the report opens police details.
-    for _ in range(4):
-        game.frames(64, 'c')
-        game.frames(8)
-        if game.ticks() >= 173:
+def replay_emma(game, end=173):
+    """Stop at the final tick; callers wait for picture 211 and the report."""
+    # Keep D6's 64 frames held / 8 released to rearm after warnings, but
+    # stop within eight frames of the exit even on the shorter PAL replay.
+    for batch in range(4 * 9):
+        game.frames(8, None if batch % 9 == 8 else 'c')
+        if game.ticks() >= end:
             break
-    check(game.ticks() == 173, 'Tante Emma terminal tick')
-    game.frames(60)
+    check(game.ticks() == end, f'Tante Emma terminal tick: expected {end}, got {game.ticks()}')
 
 
 def second_job(game, code, title, expected=None, *, prepared=False):
@@ -869,6 +881,7 @@ def second_job(game, code, title, expected=None, *, prepared=False):
     game.tap('a')
     arrival(game, 1171, 0x5f52e134, day=712917, money=129)
     replay_emma(game)
+    wait_for_report(game, 60)
     work_state(game, 2, 0x6d8eb0d2)
     inquiry = arrival(game, 45, 0xf08d3559, day=712918, money=129)
     learned(inquiry, (70, 40, 50, 70), 133)

@@ -76,7 +76,7 @@ typedef enum {
     NARRATIVE_CASH,                         // signed delta in amount
     NARRATIVE_ROOM, NARRATIVE_CARD,         // value = new state
     NARRATIVE_TAXI, NARRATIVE_VISIT,        // unlock / show LocationNr
-    NARRATIVE_PICTURE,                      // show gfxShow picture ID behind dialogue
+    NARRATIVE_PICTURE,                      // picture ID; amount = 60 Hz ticks, 0 backdrop, -1 wait
     NARRATIVE_RESIDENT,                     // person ID; amount = in London (0/1)
     NARRATIVE_RESTOCK,                      // burglary number for marketRestock
     NARRATIVE_TIME, NARRATIVE_DAY, NARRATIVE_TOMORROW, // extra minutes, set day, next day's minute

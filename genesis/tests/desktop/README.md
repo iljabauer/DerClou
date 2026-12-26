@@ -26,7 +26,7 @@ normal speed, with Justin's track empty. Start opens review, Start asks
 for confirmation and A commits. The count begins after that A press and
 ends on escape at tick 215. The C6 run took 4,301 frames at 60 Hz and
 3,585 at 50 Hz (about 71.7 seconds). The separate `settlement` row includes
-45 frames allowed for the report to appear. The profiler checks **Fahndung**
+the two-second escape picture and 45 frames for the report. The profiler checks **Fahndung**
 for £190 unsold, a 62% share and recognition 26/0, then checks the 17:47
 hotel password before the sailor encounter.
 
@@ -532,6 +532,23 @@ palette index zero. It checks that the surrounding room stays unchanged and
 that `gfxShow(173)` restores the original map and colors without a second
 arrival. This exercises the renderer with simulated VDP transfers.
 
+## Story pictures and timing
+
+The [inventory](../../PICTURES.md) explains the picture numbers, scene
+order and exceptions. After building, run `python3 -B genesis/tests/picture_banks.py`
+to check the linked pointers, decompression, palettes and transparency.
+`desktop/animations.py` compares the original Profi raster against the
+cartridge renderer at knowledge 0, 1, 127, 128, 254 and 255 on 25 starting
+floors (6,720,000 pixels). The SDL probe intercepts the story waits.
+
+After `check.py` builds `check-story`, run `python3 -B genesis/tests/stills_ui.py --hz 60`
+and repeat at 50 Hz. Six synthetic hotel checkpoints exercise the newspaper,
+morning, dream, rainy evening, kiss, suitcase, Jaguar and family ending.
+Check the sound buffers, first flash and return to dialogue. The intended
+durations at 60 Hz are 10 frames per minute asleep, 180 for the kiss, 150
+for the suitcase and 150 + 200 + 260 for the Jaguar. The test counts stable
+frames; the burning car remains visible while the next panel loads.
+
 ## Interior maps
 
 After `python3 -B genesis/tests/check.py`, run `python3 -B genesis/tests/desktop/maps.py`.
@@ -622,8 +639,12 @@ to `capture.py` and use `sabien-gx-60.json` or `sabien-gx-50.json` for
 the comparison. `capture.py` also accepts `--core`, `--rom`
 and `--symbols`. With `--cold-restore`, the script re-enters every distinct
 password displayed during the campaign on a fresh GX boot. It compares all
-1,337 campaign bytes and the regenerated code. `validate.py` compares the
-codes and campaign digests across rates. Omit the option for a faster capture.
+1,337 campaign bytes and the regenerated code. `validate.py` compares both
+regions against the [E1 saves](../reference/checkpoints.json) captured on
+`11e3ca0`, before picture and sound changes. The 15 solo and 14 Sabien
+checkpoints share their first seven codes. This catches changes to the saved
+gameplay RNG even when both regions agree. Omit `--cold-restore` for a faster
+standalone capture.
 The test runs longplay unchanged with a console subclass that reads
 RAM after frame batches. Its offsets depend on the 68000 layouts in `crew.h`,
 `job.h`, `police.h` and `campaign.h`. It records the player tracks, starting
@@ -680,7 +701,11 @@ GX at 50 and 60 Hz checks the edited tracks, playback, positions, individual
 times, report, loot, job completion and restored campaign. It compares all
 5,120 pixels at (20,61) after reducing the live SDL colors to Genesis
 precision. Matt's lines wrap in the planner HUD. A fresh A, B or Start
-continues to settlement; held fast-forward cannot skip the message.
+continues to the escape pictures; held fast-forward cannot skip the message.
+Both routes check the 80×64 crops against SDL. The delayed route adds
+213 and 215 before 211 (80, 80 and 120 frames at 60 Hz; 67, 67 and 100 at
+50 Hz). Normal escape shows just 211. The test presses buttons throughout
+and checks the campaign is unchanged until the last picture clears.
 
 ## Late travel and story branches (E1)
 

@@ -16,6 +16,7 @@ static unsigned dossiers[2];
 static const char *taps;
 void streetObserve(int active) { (void)active; }
 void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
+void streetTimed(unsigned short picture, short ticks) { assert(ticks); streetIllustration(picture); }
 void streetIllustration(unsigned short picture)
 {
     assert(picture < 256);

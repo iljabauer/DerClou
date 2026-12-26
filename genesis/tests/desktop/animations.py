@@ -45,8 +45,8 @@ static int IS_PAL_SYSTEM;
 static u16 tiles[720][16], cells[18][40], loaded;
 static u16 overlay[18][40], cram[48], phoneStart;
 static unsigned transfers, rings, panels, blanks;
-static unsigned updates, maxBytes;
-#define VDP_setEnable(...) (++blanks)
+static unsigned updates, maxBytes, timed, skip, blasts, blastFrame, maps[2], stages;
+#define VDP_setEnable(on) do { ++blanks; if (!(on)) loaded = 0; } while (0)
 #define VDP_clearPlane(...) (++blanks)
 static void PAL_setPalette(int bank, const u16 *src, int mode)
 {
@@ -77,7 +77,7 @@ static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
                                      int x, int y, int w, int h, int pitch, int mode)
 {
     assert(x + w <= 40 && y + h <= 18 && pitch == w);
-    if (mode == DMA_QUEUE && transfers)
+    if (mode == DMA_QUEUE && (transfers || plane == BG_A))
     {
         assert(plane == BG_A || plane == BG_B);
         transfers += 2*w*h;
@@ -94,9 +94,17 @@ static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
     assert(plane == BG_B);
     if (mode == DMA_QUEUE)
     {
-        assert(base == TILE_USER_INDEX && 3936 + 2*w*h <= 4096);
-        maxBytes = max(maxBytes, 2*w*h);
-        ++updates;
+        if (timed)
+        {
+            assert(x == 15 && y == 5 && w == 14 && h == 11 && stages < 2);
+            maps[stages++] = vtimer + 1;
+        }
+        else
+        {
+            assert(base == TILE_USER_INDEX && 3936 + 2*w*h <= 4096);
+            maxBytes = max(maxBytes, 2*w*h);
+            ++updates;
+        }
     }
     else assert(mode == CPU && !base);
     for (int j = y; j < y+h; ++j)
@@ -109,11 +117,17 @@ static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
 }
 #define VDP_setTileMapDataRect(p,s,...) VDP_setTileMapDataRectEx(p,s,0,__VA_ARGS__)
 #include "streets.c"
+PanelBatch panelBatch;
 void audioTick(void) {}
 void audioPlay(Music track) {}
-void effectsPlay(Effect cue) { if (cue == SFX_RING) ++rings; }
+void effectsPlay(Effect cue)
+{
+    if (cue == SFX_RING) ++rings;
+    if (cue == SFX_BLAST) { ++blasts; blastFrame = vtimer + 1; }
+}
 void panelInit(u16 tile, u16 rows) { assert(tile == TILE_USER_INDEX+720 && rows == 10); ++panels; }
-u16 nextFrame(void) { assert(transfers && transfers <= 4096); ++vtimer; return 0; }
+u16 padRead(void) { return vtimer < 3 || vtimer == skip ? PAD_A : 0; }
+u16 nextFrame(void) { assert(timed || (transfers && transfers <= 4096)); ++vtimer; return padRead(); }
 
 static u16 sample(int x, int y)
 {
@@ -190,8 +204,10 @@ static void colors(void)
             int b = (rgb[i*3+2] * 7 + 127) / 255;
             int best = 1000;
             lookup[bank][i] = 0;
-            // Only PUB has no transparent key at index zero.
-            if ((!i && active->picture != 140) || !(r | g | b)) continue;
+            // PUB, PARKING and DART do not key out color zero.
+            int opaque = active->picture == 140 || active->picture == 170 ||
+                         active->picture == 176 || active->picture == 221;
+            if ((!i && !opaque) || !(r | g | b)) continue;
             for (int j = 1; j < 16; ++j)
             {
                 u16 c = active->data[bank*16+j];
@@ -219,6 +235,8 @@ static void pixels(void)
             assert(((word >> (12-4*(x%4))) & 15) == lookup[cell >> 14][index]);
         }
 }
+
+// E2 tests
 
 static uint32_t animations(void)
 {
@@ -269,6 +287,7 @@ static uint32_t animations(void)
         }
         assert(scenes == 38 && poses == 207);
         telephone();
+        pictures(hz);
         printf("Animations: %d Hz, %u locations, %u poses, %u bytes max per update; telephone and restore OK\n",
                hz, scenes, poses, maxBytes);
     }
@@ -283,7 +302,7 @@ if __name__ == '__main__':
     pc.BUILD.mkdir(parents=True, exist_ok=True)
     (pc.BUILD / 'genesis.h').write_text('/* SGDK stubs in probe.c */\n')
     source = pc.BUILD / 'probe.c'
-    source.write_text(PROBE)
+    source.write_text(PROBE.replace('// E2 tests', (pc.HERE / 'pictures.c').read_text()))
     src = pc.ROOT / 'genesis/src'
     pc.build(source, (src / 'london.c', '-I', src, '-I', inc, '-I', pc.BUILD))
     env = dict(os.environ, DERCLOU_ROOTDIR=str(pc.ROOT / 'gamedata'), HOME=str(pc.BUILD),
@@ -291,7 +310,7 @@ if __name__ == '__main__':
                SDL_RENDER_DRIVER='software')
     run = subprocess.run([pc.BUILD / 'play'], cwd=pc.BUILD, env=env, stdout=subprocess.PIPE,
                          check=True, timeout=60)
-    results = [line for line in run.stdout.splitlines() if line.startswith(b'Animations: ')]
-    if len(results) != 2:
+    results = [line for line in run.stdout.splitlines() if line.startswith((b'Animations: ', b'E2: '))]
+    if len(results) != 7:
         raise RuntimeError('incomplete desktop animation run')
     print(b'\n'.join(results).decode())

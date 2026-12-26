@@ -40,15 +40,6 @@ static uint8_t microphone(void *context, const CrewActor *actor)
     return 0;
 }
 
-static int story(void *ctx, const NarrativeEvent *event)
-{
-    unsigned *page = ctx;
-    replayStoryEffect(event);
-    assert(played == (*page ? SFX_BLAST : SFX_COUNT));
-    ++*page;
-    return 0;
-}
-
 static void kiosk(void)
 {
     // Justin works the door and register. A redundant second TAKE is silent.
@@ -123,9 +114,6 @@ int main(void)
     assert(played == SFX_CAR);
     played = SFX_COUNT;
 
-    unsigned page = 0;
-    FollowupView view = {story, &page, 0};
-    assert(followupPlay(&(Campaign){0}, 40108032UL, &view) == 0 && page == 2);
-    puts("Replay: kiosk tools, door, till, loot, siren, police, chase and Jaguar explosion passed");
+    puts("Replay: kiosk tools, door, till, loot, siren, police and chase passed");
     return 0;
 }

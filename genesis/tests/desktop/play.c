@@ -118,8 +118,38 @@ static ubyte acknowledge(const char *text)
     return 0;
 }
 
+// Read the actual NCH4 framebuffer and live palette, including earlier
+// GFX_NO_REFRESH pictures. The repeated crops test cumulative composition.
+static void actionCrop(unsigned id, unsigned left)
+{
+    ubyte palette[GFX_COLORTABLE_SIZE];
+    gfxGetColorTableFromReg(palette);
+    char name[24];
+    snprintf(name, sizeof name, "%u.rgb", id);
+    FILE *f = fopen(name, "wb");
+    if (!f) exit(5);
+    for (unsigned row = 61; row < 125; ++row)
+        for (unsigned col = left; col < left + 80; ++col)
+            fwrite(palette + 3 * gfxNCH4ReadPixel(l_wrp, col, row), 1, 3, f);
+    fclose(f);
+}
+
+static void escapeShow(uword id, uint32_t mode, int32_t delay, int32_t x, int32_t y)
+{
+    gfxShow(id, mode, delay, x, y);
+    if (PD.bldId != Building_Seniorenheim || (id != 211 && id != 213 && id != 215)) return;
+    printf("action %u %u %u\n", PD.timer, id, gfxNCH4GetCurrScrollOffset() - GFX_NCH4_SCROLLOFFSET);
+    actionCrop(id, id == 213 ? 20 : id == 215 ? 220 : 120);
+    if (id == 211 && (Search.EscapeBits & FAHN_ESCAPE))
+    {
+        actionCrop(1213, 20);
+        actionCrop(1215, 220);
+    }
+}
+
 #define Say(source, active, person, text) ((void)(person), acknowledge(text))
-#define inpDelay(ticks) ((void)0)
+#define inpDelay(ticks) do { if ((ticks) == 80 || (ticks) == 120) printf("delay %u\n", (unsigned)(ticks)); } while (0)
+#define gfxShow escapeShow
 #ifdef TRACE_SENIORENHEIM
 #define Present(...) ((void)0)
 #endif
@@ -134,6 +164,9 @@ static ubyte acknowledge(const char *text)
 } while (0)
 #endif
 #include "scenes/evidence.c"
+#undef gfxShow
+#undef inpDelay
+#define inpDelay(ticks) ((void)0)
 #undef tcPersonLearns
 #undef Present
 static int burglaryResult;
@@ -147,14 +180,7 @@ static void show(uword id, uint32_t mode, int32_t delay, int32_t x, int32_t y)
     if (PD.bldId != Building_Seniorenheim || id != 217) return;
     printf("picture %u %u %u %u\n", PD.timer, PD.realTime, id,
            gfxNCH4GetCurrScrollOffset() - GFX_NCH4_SCROLLOFFSET);
-    ubyte palette[GFX_COLORTABLE_SIZE];
-    gfxGetColorTableFromReg(palette);
-    FILE *f = fopen("217.rgb", "wb");
-    if (!f) exit(5);
-    for (unsigned row = 61; row < 125; ++row)
-        for (unsigned col = 20; col < 100; ++col)
-            fwrite(palette + 3 * gfxNCH4ReadPixel(l_wrp, col, row), 1, 3, f);
-    fclose(f);
+    actionCrop(217, 20);
 }
 
 #define gfxShow show

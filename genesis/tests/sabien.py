@@ -97,10 +97,10 @@ def london(game, title, code, before, symbols=gx.SYMBOLS):
             taps(game, 'DAADAA')  # taxi to Lisson Grove
             taps(game, 'A10')  # enter Sabien's flat and finish the visit
             taps(game, 'DAR4UAAA')  # taxi back to Holland, enter the hotel room
-            taps(game, 'A10')
+            taps(game, 'A11')  # includes a fresh A for the dream sleep still
             game.tap('a', wait=115)  # advance residents overnight during the dream
             taps(game, 'AUA3')  # walk from Holland to Victoria and meet Rosenblatt
-            taps(game, 'ADAU2AUA5')  # Holland → taxi to Watling → Walrus
+            taps(game, 'ADAU2AUA6')  # Holland → Watling → Walrus, dismiss the kiss
             taps(game, 'ADAD2AAAB')  # Watling → taxi home
             scenes(game, 84, 85, 87, 88, 90)
             gx.arrival(game, 855, 0xafb390bf, day=712982, money=job.money)
@@ -108,7 +108,7 @@ def london(game, title, code, before, symbols=gx.SYMBOLS):
             scenes(game, 91, 92)
             check(gx.campaign(game)[867] == 1, 'missing tombola present')
             taps(game, 'ADAU2AAA')  # dinner ends at the Walrus; taxi home
-            taps(game, 'A8')  # rainy evening in the hotel room
+            taps(game, 'A9')  # rainy evening in the hotel room, including sleep
             game.frames(130)
             scenes(game, 95)
             taps(game, 'B')

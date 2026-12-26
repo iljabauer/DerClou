@@ -63,8 +63,9 @@ def run(hz, code):
                 struct.pack_into('=2H',game.ram,world+4+42+20,0,5000)
             if case == 'broke':
                 struct.pack_into('=2H',game.ram,base+512,0,0)
-            game.frames(300,'c')
-            game.frames(60)
+            # Even the failed pursuit starts with a successful building exit.
+            gx.replay_emma(game, end=174 if case == 'rest' else 173)
+            gx.wait_for_report(game, 60)
             data = state(game,case)
             gx.contact_order(data, gx.MALOYA_ORDER)
             panel = Screen(title)

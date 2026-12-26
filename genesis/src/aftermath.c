@@ -5,6 +5,7 @@
 #include "panel.h"
 #include "london.h"
 #include "travel.h"
+#include "streets.h"
 
 static void value(unsigned short x, unsigned short y, unsigned long n)
 {
@@ -36,6 +37,9 @@ static int sailor(void *context, const NarrativeEvent *e)
 {
     Inquiry *scene = context;
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+#ifdef __m68k__
+    if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
+#endif
     if (e->kind == NARRATIVE_CHOICE)
     {
         scene->quick = 0;

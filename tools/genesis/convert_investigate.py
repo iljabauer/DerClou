@@ -9,12 +9,13 @@ from collections import Counter
 from pathlib import Path
 
 from convert_art import DATA, distance, make_palette, read_ilbm, write_array
+from convert_intro import chunks
 from convert_buildings import object_data, records, relations, sprite
 from convert_market import label, sections
 from convert_streets import records as catalog
 
 
-def survey_data():
+def survey_data(per_floor=None):
     frames, order = set(), []
     header = (DATA.parent / 'src/data/tcdata.h').read_text('utf-8')
     names = {int(n): s.upper() for s, n in re.findall(r'#define LSArea_(\w+) (\d+)L', header)}
@@ -25,6 +26,7 @@ def survey_data():
     # Match BuildingFloor.firstObject: building number, starting floor, then area ID.
     floors = sorted((a, b != starts[a], b) for a, b, _ in layout[500002])
     for _, _, area in floors:
+        local_frames = set()
         small, medium, large, floor, base = struct.unpack_from('<3H6xH6xI', areas[area])
         sheets = {16: small, 32: medium, 48: large}
         name = names[area]
@@ -39,20 +41,23 @@ def survey_data():
             order.append(indices[n] | (0x8000 if raw[n][13] & 16 else 0))
             kind, size, frame = item[:3]
             if kind != 9261:  # lsShowOneObject omits Item_Sockel
-                frames.add((sheets[size], frame + (state & 3), size))
+                local_frames.add((sheets[size], frame + (state & 3), size))
         for cell in (DATA / 'DATA' / (name + '.LFD')).read_bytes():
             if not cell & 32:
-                frames.add((floor, cell & 15, 32))
+                local_frames.add((floor, cell & 15, 32))
+        frames.update(local_frames)
+        if per_floor is not None:
+            per_floor[area] = local_frames
     return sorted(frames), order
 
 
-def atlas():
+def atlas(per_floor=None):
     catalog = (DATA / 'TEXTS/COLL.LST').read_text('ascii')
     names = {int(n): s.upper() for n, s in re.findall(r'^(\d+),([^,]+),', catalog, re.M)}
     frames = {}
     tables = {}
     counts = Counter()
-    used, order = survey_data()
+    used, order = survey_data(per_floor)
     for sheet, index, size in used:
         name = names[sheet]
         image = sprite(name, size, index)
@@ -143,23 +148,12 @@ def beams(danger):
     return words
 
 
-def karate(arrays):
-    """tcKarateOpa: the 80x64 ACTION crop in the live NCH4 palette."""
-    sheet, sx, sy, w, h, x, y = map(int, catalog('PICT.LST')[217][1:])
-    if (sx, sy, w, h, x, y) != (0, 0, 80, 64, 20, 61):
-        raise ValueError('Unexpected picture 217 rectangle')
-    collections = catalog('COLL.LST')
-    image = read_ilbm(collections[sheet][1].upper(), indexed=True)
-    colors = read_ilbm(collections[137][1].upper(), indexed=True, with_palette=True)[1]
-    area = records('TCBUILD.DAT', 509992)[508011]
-    small, medium, large, floor = struct.unpack_from('<3H6xH', area)
-    # GFX_ONE_STEP copies even index zero from the landscape palette.
-    colors[0] = read_ilbm(collections[medium][1].upper(), indexed=True, with_palette=True)[1][0]
-    palette, words = {}, []
+def action_tiles(image, colors, palette):
+    words = []
     # Six sprites, two rows of 4+4+2 tiles wide. Within each sprite
     # the VDP traverses columns first. PAL3[1:3] still serve the HUD.
     for top in (0, 32):
-        for left in range(0, w, 8):
+        for left in range(0, 80, 8):
             for row in image[top:top + 32]:
                 for start in (left, left + 4):
                     word = 0
@@ -169,25 +163,62 @@ def karate(arrays):
                         word = word << 4 | palette.setdefault(colors[i], 3 + len(palette))
                     words.append(word)
     if len(words) != 80 * 16 or len(palette) > 13:
-        raise ValueError('Picture 217 exceeds sprite or palette budget')
-    # Borrow the atlas tail after the camera stops. No frame on this floor
-    # may point into the borrowed region, even after a door changes state.
-    first = len(arrays['surveyTiles']) // 16 - 80
-    for coll, index, size in survey_data()[0]:
-        if coll not in (small, medium, large, floor):
-            continue
-        offset = arrays['surveyOffsets'][arrays['surveyBases'][coll] + index]
-        tiles = arrays['surveyMap'][offset:offset + (size // 8) ** 2]
-        if any(t != 0xffff and (t & 2047) >= first for t in tiles):
-            raise ValueError('Picture 217 overlaps Seniorenheim tiles')
-    arrays['karatePalette'] = [b << 9 | g << 5 | r << 1 for r, g, b in palette]
-    arrays['karateTiles'] = words
+        raise ValueError('ACTION exceeds sprite or palette budget')
+    return words
+
+
+def actions(arrays, per_floor):
+    # lsInitArea uses the landscape's color zero and ALLMAXI[128:192].
+    # GFX_ONE_STEP is opaque even on sheets with an ILBM transparency key.
+    collections = catalog('COLL.LST')
+    pictures = catalog('PICT.LST')
+    image = read_ilbm('ACTION', indexed=True)
+    colors = read_ilbm(collections[137][1].upper(), indexed=True, with_palette=True)[1]
+    areas = records('TCBUILD.DAT', 509992)
+    # Match BuildingDef.firstFloor. Reserve three disjoint runs per floor,
+    # excluding every ground/object frame drawn on it, including mirrors.
+    # Opening a door or taking loot only omits frames (drawObjects).
+    slots, zeros = [], set()
+    for area, frames in per_floor.items():
+        sheets = struct.unpack_from('<3H6xH', areas[area])
+        path = DATA / 'PICTURES' / collections[sheets[1]][1].upper()
+        rgb = dict(chunks(path.read_bytes()[12:]))[b'CMAP'][:3]
+        zeros.add(tuple((v * 7 + 127) // 255 for v in rgb))
+        busy = set()
+        for coll, index, size in frames:
+            offset = arrays['surveyOffsets'][arrays['surveyBases'][coll] + index]
+            tiles = arrays['surveyMap'][offset:offset + (size // 8) ** 2]
+            busy.update(t & 2047 for t in tiles if t != 0xffff)
+        free = 0
+        count = 0
+        for t in reversed(range(len(arrays['surveyTiles']) // 16)):
+            free = 0 if t in busy else free + 1
+            if free == 80:
+                slots.append(t)
+                free = 0
+                count += 1
+                if count == 3:
+                    break
+        if count != 3 or (area == 508011 and slots[-3] != len(arrays['surveyTiles']) // 16 - 80):
+            raise ValueError(f'No safe ACTION slots for {area}')
+    colors[0], = zeros
+    arrays['actionSlots'] = slots
+    for prefix, crops in [('karate', [(217, 0, 20)]),
+                          ('escape', [(213, 160, 20), (215, 240, 220), (211, 80, 120)])]:
+        palette, words = {}, []
+        for pic, sx, x in crops:
+            if tuple(map(int, pictures[pic][1:])) != (147, sx, 0, 80, 64, x, 61):
+                raise ValueError(f'Unexpected ACTION rectangle {pic}')
+            words.extend(action_tiles([row[sx:sx+80] for row in image[:64]], colors, palette))
+        arrays[prefix + 'Palette'] = [b << 9 | g << 5 | r << 1 for r, g, b in palette]
+        arrays[prefix + 'Tiles'] = words
 
 
 def generate(folder):
-    arrays = atlas()
+    per_floor = {}
+    arrays = atlas(per_floor)
     arrays.update(dangerTiles=beams(True), lightTiles=beams(False))
-    karate(arrays)
+    actions(arrays, per_floor)
     names = sections('TCMAINOD.TXT')
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / 'karate_text.h').open('w', encoding='ascii', newline='\n') as out:

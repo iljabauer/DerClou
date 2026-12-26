@@ -22,6 +22,7 @@ def run(hz):
         gx.contact_order(data, ())
         plan_shop(game)
         gx.replay_emma(game)
+        gx.wait_for_report(game, 60)
         r = report(game)
         data = state(game,'Legacy inquiry')
         gx.arrival(game,1241,0x0105030f,day=712917,money=129)

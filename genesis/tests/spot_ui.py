@@ -106,8 +106,7 @@ def replay(game, building, mask, case, reports):
                 break
             game.frames(1)
         if tick == end:
-            # There is only one VBlank between completion and the first
-            # police draws. Wait for Crew.result, not a fixed frame offset.
+            # Sample Crew.result before the escape pictures and police draws.
             for _ in range(10):
                 if struct.unpack_from('=H', game.ram, game.clock()+16)[0] & 255:
                     break
@@ -121,7 +120,7 @@ def replay(game, building, mask, case, reports):
             beam.snapshot(game, 'Tussaud replay off', tick, [])
         elif not tate and tick == 311:
             beam.snapshot(game, 'Tussaud replay on', tick, beam.TUSSAUD_ON)
-    game.frames(85)
+    gx.wait_for_report(game, 85, emergency=True)
     gx.check(struct.unpack_from('>I', gx.campaign(game), 886)[0] == case['rng'], 'settlement RNG')
     matches = []
     for addr in reports:

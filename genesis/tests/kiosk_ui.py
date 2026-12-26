@@ -191,7 +191,9 @@ class Kiosk(Finale):
             game.frames(16, 'c')
             if self.ticks() >= tick:
                 break
-        game.frames(80)
+        check(self.ticks() == tick, f'expected escape tick {tick}, got {self.ticks()}')
+        clock.verify(game, 'before the inquiry')
+        gx.wait_for_report(game, 80)
         self.expect(tick)
         flags, calls, _, _, status = struct.unpack_from('=5H', game.ram, self.clock + 8)
         check((flags, calls, status & 255) == (0, 0, 1), f'escape at {tick}: {flags}, {calls}, {status}')

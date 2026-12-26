@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "random_game.h"
 #include "travel.h"
+#include "streets.h"
 
 typedef struct {
     Campaign *campaign;
@@ -57,7 +58,8 @@ static int handle(void *context, const NarrativeEvent *e)
 {
     Exchange *x = context;
     if (e->text) return readLine(x, e);
-    if (e->kind == NARRATIVE_PRESENT || e->kind == NARRATIVE_VISIT || e->kind == NARRATIVE_DONE)
+    if (e->kind == NARRATIVE_PRESENT || e->kind == NARRATIVE_VISIT ||
+        e->kind == NARRATIVE_PICTURE || e->kind == NARRATIVE_DONE)
     {
         x->count = 0;
         x->show(x->context, e);
@@ -99,6 +101,7 @@ static int display(void *context, const NarrativeEvent *e)
     // main.c has already shown all five Victoria pages before entering London.
     if (e->text && e->text == narrativeText("ST_30_OLD")) return 0;
     if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT) informationPresent(context, e->value);
     int answer = narrativePanel(0, e);
     // Reception and Gludo start with a choice. Give B somewhere to return

@@ -292,8 +292,9 @@ class Profiler(cart.Console):
         # Check all ten action ends. Measure after the A confirmation edge;
         # exclude both Start presses and the wait for Fahndung.
         elapsed = cart.playback(self, route)
-        self.finish('review + commit', keep=elapsed + cart.RESULT_FRAMES)
-        self.finish('replay', keep=cart.RESULT_FRAMES)
+        tail = 2 * self.hz + cart.RESULT_FRAMES  # escape picture 211 and Fahndung
+        self.finish('review + commit', keep=elapsed + tail)
+        self.finish('replay', keep=tail)
         plan.totals(0, 130, 0, 84)
         plan.totals(1, 0, 0, 0)
         self.finish('settlement')

@@ -262,7 +262,7 @@ def run(core, rom, symbols, hz):
         check(state == (2175, 720, 0x2021, 1), f'unexpected emergency flight: {state}')
         check_rng(plan, 0xab98cc84, entries=3)
         check(gx.campaign(game)[864] == 3, 'settled before confirmation')
-        game.tap('a', wait=90)
+        game.tap('a', wait=(280 * hz + 59) // 60 + 90)
         check_rng(plan, 0xab98cc84, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
         print(f'{hz} Hz: resumed review, discard, 32x reset at warnings 617/2060 and guard alarm 2160, '

@@ -51,6 +51,12 @@ void streetObserve(int active)
 }
 
 void streetIllustration(unsigned short picture) { assert(picture); }
+void streetInterior(unsigned short location, unsigned short knowledge)
+{
+    assert(knowledge <= 255 && londonBuildingId(location + 1));
+    here = location;
+}
+void streetTimed(unsigned short picture, short ticks) { assert(picture && ticks); }
 void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
 void travelScene(unsigned short location)
 {

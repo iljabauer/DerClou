@@ -99,6 +99,15 @@ static int runMission(const CampaignCrew *crew)
     }
     int result = playDraft(&mission, &campaign, IS_PAL_SYSTEM ? 50 : 60, &world);
     nextFrame();
+    if (result)
+    {
+        // tcEscapeFromBuilding precedes the chase and the police report.
+        u16 flags;
+        u32 timeLeft = policeBuildingTime(&world.crew, world.building, world.start->id, &flags);
+        u32 area = world.crew.actors[world.selected].area;
+        floorEscape(area, jobFloorStates(&world, buildingArea(area)), flags & POLICE_EMERGENCY,
+                    timeLeft != 0, IS_PAL_SYSTEM ? 50 : 60);
+    }
     floorEnd();
     if (!result) return 0;
     static PoliceReport report;

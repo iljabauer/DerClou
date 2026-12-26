@@ -48,9 +48,9 @@ JOBS = (
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
         7, 712959, 963, 71, 28, 9602, 439, 0x5a607f15),
-    # 221 B Baker Street
+    # 221 B Baker Street; one extra A to skip the morning sleep still.
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712981, 565, 72, 140, 9611, 10, 0x2e8d75dd),
+        6, 712981, 565, 72, 140, 9611, 10, 0x2e8d75dd),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
         1, 713001, 577, 72, 140, 9602, 1, 0xe8d21c82),
@@ -332,10 +332,11 @@ def start_job(game, number, job):
                  f'job {number}: crew did not use restored skills')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     commit(game)
-    # Busy floors can take several VBlanks to draw at x32. Wait until
-    # settlement updates the burglary count before pressing through the report.
-    fast_play(game, lambda: gx.campaign(game)[862] == number, 100)
-    game.frames(60)
+    # Stop on Crew.result, before picture 211 and the police draws.
+    result = game.clock() + 16
+    fast_play(game, lambda: struct.unpack_from('=H', game.ram, result)[0] & 255, 100)
+    gx.wait_for_report(game, 60)
+    gx.check(gx.campaign(game)[862] == number, f'job {number}: missing settlement')
     if before[1082]:
         data = gx.campaign(game)
         owned, = struct.unpack_from('>I', data, 274)
@@ -345,7 +346,7 @@ def start_job(game, number, job):
 
 def flight(game, together=False):
     """From the report to Southampton or the unconfirmed family decision."""
-    taps(game, 'AC')  # report, skip the call from Allen
+    taps(game, 'ACA')  # report, skip prose, dismiss the suitcase with a fresh A
     room = gx.campaign(game)
     gx.check(room[864] == 1 and struct.unpack_from('>H', room, 724)[0] == 559,
              'expected flight from room 3 at 09:19')
@@ -360,7 +361,9 @@ def flight(game, together=False):
              'wrong taxi arrival at Cars & Vans')
     jaguar = 1 << (10 - 1)
     owned, = struct.unpack_from('>I', cars, 274)
-    taps(game, 'UAC')  # parking, explosion
+    taps(game, 'UAC')  # parking, skip prose up to the Jaguar still
+    # Let the flash and fire play in full, including the blast at tick 150.
+    game.frames((610 * game.hz + 59) // 60)
     after = gx.campaign(game)
     gx.check(owned & jaguar and struct.unpack_from('>I', after, 274)[0] == owned ^ jaguar and
              struct.unpack_from('>H', after, 102 * 2)[0] == 1, 'Jaguar explosion')
@@ -513,7 +516,8 @@ class Finale:
     def replay(self, tick, calls, expected_flags, positions):
         commit(self.game, forced=True)
         fast_play(self.game, lambda: self.ticks() >= tick, 1500)
-        self.game.frames(80)
+        # Matt stays behind at Starford: 213 and 215 precede 211.
+        gx.wait_for_report(self.game, 80, emergency=bool(expected_flags & 0x20))
         self.expect(tick)
         flags, actual, _, _, status = struct.unpack_from('=5H', self.game.ram, self.clock + 8)
         gx.check(status & 255 == 1 and actual == calls and flags == expected_flags,

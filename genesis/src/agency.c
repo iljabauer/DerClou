@@ -1,6 +1,7 @@
 #include "agency.h"
 #include "information.h"
 #include "panel.h"
+#include "streets.h"
 #include "travel.h"
 
 enum { PAGE = 5, CONFIRM = PAD_A | PAD_START };
@@ -543,6 +544,7 @@ int agencyCrewFrom(Campaign *c, uint32_t building, CampaignCrew *crew, const Cam
     if (resume) recall(c, &draft, saved);
     int cursor = 0;
     travelScene(LONDON_ROOM);
+    streetIllustration(3); // RefreshDisplayConfig: ORGANISA under the crew sheet
     for (;;)
     {
         unsigned size = sizeOfTeam(&draft);
@@ -595,5 +597,6 @@ int agencyCrewFrom(Campaign *c, uint32_t building, CampaignCrew *crew, const Cam
         }
         else choosePerson(c, &draft, cursor);
         travelScene(LONDON_ROOM);
+        streetIllustration(3);
     }
 }

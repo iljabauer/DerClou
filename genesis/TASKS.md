@@ -121,7 +121,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   dossiers, Walrus guests, travel after job nine, Southampton Information,
   both Tower outcomes, Starford and full alternate endings. Skips must stop
   at decisions.
-- [ ] **E2 — Restore pictures and timed stills (D39, D41, D42, D43).** List
+- [x] **E2 — Restore pictures and timed stills (D39, D41, D42, D43).** List
   original pictures against converted scenes, check interiors and story
   changes, and time the kiss, explosion and sleep stills with sound. Preserve
   animated intro and streets. Record size before proposing any omission.

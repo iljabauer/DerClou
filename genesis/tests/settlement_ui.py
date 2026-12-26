@@ -96,12 +96,14 @@ def start(game, rom, symbols, case, inspect_report=None, *, panel=None):
     taps(game,'SSB')  # preview, commit prompt, cancel prompt
     gx.same_campaign(before,gx.campaign(game),'review')
     taps(game,'SA')  # commit from preview
-    gx.arrival(game,656,0x10a75839,day=712897,money=money)
+    charged = gx.arrival(game,656,0x10a75839,day=712897,money=money)
     for _ in range(500):
         game.frames(16,'c')
         if plan.ticks() >= ticks:
             break
-    game.frames(80)
+    check(plan.ticks() == ticks, f'{case}: expected escape tick {ticks}, got {plan.ticks()}')
+    gx.same_campaign(charged, gx.campaign(game), f'{case}: before the inquiry')
+    gx.wait_for_report(game, 80)  # 211 precedes the inquiry and its evidence
     plan.expect(ticks)
     for i,expected in enumerate(((44,174),(64,174))):
         check(struct.unpack_from('=2H',game.ram,world+32+42*i)==expected,'car position')

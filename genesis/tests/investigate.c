@@ -71,7 +71,7 @@ static void VDP_setSpriteFull(int i, int x, int y, int size, int tile, int link)
     assert(w <= 4 && h <= 4);
     int ink = tile >> 13;
     tile &= 2047;
-    if (ink == PAPER) assert(tile >= CURSOR - 80 && tile + w*h <= CURSOR);
+    if (ink == PAPER) assert(tile >= ART && tile + w*h <= CURSOR);
     else assert(ink == GOLD && tile >= CURSOR && tile + w*h <= (tile < TRACES ? TRACES : TRACES + 35));
     cache[i] = (struct Sprite){x, y, tile, link, w, h};
 }
@@ -537,6 +537,55 @@ static void karate(void)
     puts("Seniorenheim: picture 217, six sprites, 80 borrowed tiles, palette and viewport passed");
 }
 
+static void escapePictures(void)
+{
+    unsigned input[283] = {0};
+    unsigned floors = 0;
+    for (unsigned b = 0; b < buildingCount(); ++b)
+        for (unsigned f = 0; f < buildingAt(b)->floorCount; ++f, ++floors)
+        {
+            const BuildingFloor *floor = buildingFloor(buildingAt(b), f);
+            uint16_t x = floor->startX[0], y = floor->startY[0];
+            assert(floors == buildingAt(b)->firstFloor + f);
+            for (unsigned slot = 0; slot < 3; ++slot)
+            {
+                unsigned t = actionSlots[3*floors + slot];
+                assert(ART + t + 80 <= CURSOR);
+                if (slot) assert(t + 80 <= actionSlots[3*floors + slot-1]);
+            }
+            for (unsigned hz = 50; hz <= 60; hz += 10)
+                for (unsigned mode = 0; mode < 4; ++mode)
+                {
+                    assert(floorBegin(buildingAt(b)->id));
+                    assert(floorDraw(floor->id, &x, &y, 1, 0, 1, NULL));
+                    spriteBytes = 0;
+                    script = input;
+                    floorEscape(floor->id, NULL, mode & 1, mode & 2, hz);
+                    unsigned count = (mode & 1 ? 2 : 0) + (mode & 2 ? 1 : 0);
+                    unsigned ticks = (mode & 1 ? 160 : 0) + (mode & 2 ? 120 : 0);
+                    assert(script == input + (ticks*hz + 59)/60 + (count ? 2 : 0));
+                    assert(spriteBytes == (count ? 8*(2 + 3*count*(count+1)) : 0));
+                    if (count)
+                    {
+                        assert(!sat[0].link && !sat[0].tile);
+                        assert(!memcmp(palette + 16 * PAPER + 3, roomInk, sizeof roomInk));
+                        for (unsigned i = 0; i < ROWS * COLS; ++i)
+                            for (unsigned j = 0; j < count; ++j)
+                            {
+                                unsigned t = ART + actionSlots[3*floors + j];
+                                assert((ground[i] & 2047) - t >= 80);
+                                assert((overlay[i] & 2047) - t >= 80);
+                            }
+                        assert(floorDraw(floor->id, &x, &y, 1, 0, 1, NULL));
+                        assert(sat[0].tile == CURSOR);
+                    }
+                    floorEnd();
+                }
+        }
+    assert(floors == 38);
+    puts("ACTION: 38 floors x 4 outcomes x 50/60 Hz, tile slots, waits, cleanup and redraw OK");
+}
+
 static void planning(void)
 {
     uint16_t x[8] = {44, 54, 64, 74, 84, 94, 104, 114};
@@ -873,6 +922,7 @@ int main(int argc, char **argv)
     mapData(0);
     planning();
     karate();
+    escapePictures();
     droppedBags();
     spotlights();
     run(509999, (unsigned[]){END_INPUT});

@@ -21,7 +21,12 @@ static const Campaign *current;
 static Campaign charged;
 
 void travelScene(unsigned short location) { here = location; }
+void streetInterior(unsigned short location, unsigned short knowledge)
+{
+    (void)location; (void)knowledge; assert(0);
+}
 void streetStoryMusic(unsigned long scene) { (void)scene; assert(0); }
+void streetTimed(unsigned short picture, short ticks) { (void)picture; (void)ticks; assert(0); }
 void streetObserve(int active) { (void)active; assert(0); }
 static int phone;
 void streetIllustration(unsigned short picture)

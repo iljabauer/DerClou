@@ -154,6 +154,7 @@ typedef struct {
     const char *answers;
     const char *lines[32];
     unsigned count, done, minutes, room, card, fiat, kiosk, ring, taxi, reset;
+    unsigned pictures, id[2], at[2];
     int cash;
 } Trace;
 
@@ -174,6 +175,11 @@ static int collect(void *context, const NarrativeEvent *e)
     }
     switch (e->kind)
     {
+        case NARRATIVE_PICTURE:
+            assert(!e->text && !e->amount && t->pictures < 2);
+            t->at[t->pictures] = t->count;
+            t->id[t->pictures++] = e->value;
+            break;
         case NARRATIVE_TAXI: ++t->taxi; break;
         case NARRATIVE_CASH: t->cash += e->amount; break;
         case NARRATIVE_ROOM: t->room = e->value; break;
@@ -188,6 +194,36 @@ static int collect(void *context, const NarrativeEvent *e)
         default: break;
     }
     return 0;
+}
+
+static void pictureOrder(void)
+{
+    // Positions count desktop Say calls, including the answer prompt.
+    static const struct {
+        uint32_t scene;
+        const char *answers;
+        unsigned first, at, second, then;
+    } cases[] = {
+        {NARRATIVE_BRIGGS, "0", 0,0,0,0},
+        {NARRATIVE_BRIGGS, "11", 170,7,0,0},
+        {25165824, "0", 169,5,0,0},
+        {25165824, "1", 0,0,0,0},
+        {25952256, "", 166,0,150,3},
+        {26738688, "", 169,0,161,1},
+        {27000832, "", 162,7,153,13},
+        {31195136, "0", 169,0,221,4},
+        {31195136, "1", 169,0,161,4},
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i)
+    {
+        Trace t = {.answers = cases[i].answers};
+        assert(narrativePlay(cases[i].scene, 0, collect, &t));
+        assert(t.id[0] == cases[i].first && t.at[0] == cases[i].at);
+        assert(t.id[1] == cases[i].second && t.at[1] == cases[i].then);
+    }
+    Trace t = {0};
+    NarrativeFacts badge = {.identityCard = 1};
+    assert(narrativePlay(31195136, &badge, collect, &t) && !t.pictures);
 }
 
 static void scripts(void)
@@ -236,6 +272,7 @@ int main(void)
     graph();
     reader();
     scripts();
+    pictureOrder();
     puts("Narrative: scene graph, conditions, dialogue, scripts and three-button reader passed");
     return 0;
 }

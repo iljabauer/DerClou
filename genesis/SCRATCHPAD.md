@@ -2,6 +2,47 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## E2 — Interiors, story pictures and escape sequences — 2026-12-26
+
+- [Picture inventory](PICTURES.md): 253 PICT records, 82 locations and
+  79 direct script calls. The linked ROM checks cover 67 street/story
+  maps, 207 animated poses, two Jaguar map swaps and 134 portrait-sized
+  crops, including 39 pictures for 49 loot records. No capacity cuts.
+  The newspaper at (120,60) is inferred from ZEITUNG: SDL row 166 is
+  empty. Garage poses move (+4,−2) to tile boundaries and six whisky
+  lines are clipped. Pursuit is still summarized on the police panel.
+- German Profi SDL and the host renderer matched 6,720,000 pixels on
+  25 entry floors at six knowledge levels, 13 story insets, phone and
+  room restoration, garage poses and the cycles of 38 animated streets.
+  The SDL probe intercepts delays and sound. [Timing tests](tests/desktop/README.md#story-pictures-and-timing)
+  cover the kiss (180 ticks), suitcase (150), sleep (10 per game minute)
+  and Jaguar (150 + 200 + 260). Fresh A/B/Start advances the stills.
+  The last family picture waits for input.
+- Six synthetic checkpoints in GX at 50/60 Hz confirmed the waits,
+  dialogue return, family card, title and nonzero audio. One blast
+  starts within one frame of the first flash. The burning car remains
+  visible through the next panel upload. See [console routes](HARDWARE.md#e2--pictures-and-timed-stills)
+  for reproduction; console testing and listening remain open.
+- After Seniorenheim, GX matched SDL's 80×64 escape pictures. At tick
+  384 picture 211 lasts 100/120 frames (50/60 Hz). After the tick-600
+  interruption, 213/215/211 last 67/67/100 or 80/80/120. The campaign
+  stays fixed until they clear. Both paths retain £311. ASan/UBSan
+  passed follow-up, police and all 38 floors × four outcomes × two rates.
+- Both GX victories at both rates matched the 15 solo and 14 Sabien
+  [E1 saves](tests/reference/checkpoints.json), including every code
+  and all 1,337 campaign bytes after cold boot. Validation now checks
+  this baseline as well as regional agreement. All 18 isolated SDL
+  replays and the separate Crown route passed. The Tower lookout's
+  emergency pictures retained the same timings and live RNG. BlastEm
+  matched all 14 cold restores per rate through Tante Emma.
+- Patched ROM `fb167988898ef37891e8f17ed26b4c6c5df4c30c22de08b6d02eabf52acc4d17`,
+  checksum `35EB`, 2,988,896 linked, 3,014,656 padded, 1,205,408 bytes
+  free before padding. Static RAM 30,792 bytes (+16). The interiors
+  reuse the panel buffer and 720 street tiles. Escape pictures borrow
+  three disjoint sets of 80 unused tiles per floor. The beam stress
+  test still uses 1,525/1,536 patterns and up to 20 sprites per line.
+- Next: E3, compare openings, harmony, rhythm and loops for all 31 scores.
+
 ## E1 — Travel after job nine and story branches — 2026-12-26
 
 - Choose where to go and when to wait after job nine. B in the hotel

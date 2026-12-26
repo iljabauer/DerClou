@@ -517,8 +517,9 @@ def heist(game, symbols, panel):
           'legacy save should start with default recognition and Fiat strike')
     check(world(game)[0][0] == 0 and not inventory(committed),
           'expected 27,153 minutes charged before tick 1, without loot')
-    fast_play(game, lambda: gx.campaign(game)[862] == 2 or gx.campaign(game)[865], 100)
-    game.frames(80)
+    fast_play(game, lambda: game.ticks() >= 1119, 100)
+    gx.same_campaign(committed, gx.campaign(game), 'Highgate before the chase')
+    game.frames(2 * game.hz + 80)  # picture 211, then settlement and police report
     replay, actors = world(game)
     check(replay == (1119, 0, 0, 0, 8, 0, 0, 1), f'replay clock/flags {replay}')
     check(actors[0][5:10] == (28, 0, 0, 100, 232) and

@@ -134,8 +134,35 @@ static void hotel(void)
     puts(code);
 }
 
+// Isolate each still for stills_ui.py. Mark competing interrupts as read,
+// keep only Watling and Holland taxi stops and enter with the normal pad.
+static void pictures(void)
+{
+    const uint8_t scenes[] = {68, 84, 87, 90, 95, 79};
+    const uint8_t prior[] = {55,60,65,66,71,72,81,82,83,84,85,87,88,89,90,91,92,95,96,97,98,99,100,101,106,113};
+    for (unsigned i = 0; i < sizeof scenes; ++i)
+    {
+        unsigned scene = scenes[i];
+        Campaign c;
+        unsigned completed = scene == 68 ? 7 : scene == 79 ? 511 : scene == 95 ? 63 : 31;
+        int pending = scene == 68 || scene == 79;
+        assert(campaignCheckpoint(&c, completed, pending, CAMPAIGN_LONDON, scene == 79, 1));
+        c.choices.briggs = 1;
+        for (unsigned j = 0; j < sizeof prior; ++j)
+            if (prior[j] != scene) c.history.count[prior[j]] = 1;
+        memset(c.taxi, 0, sizeof c.taxi);
+        c.taxi[0] = 5;
+        c.minute = 100;
+        c.rng = 68;
+        char code[PASSWORD_MAX+1];
+        assert(passwordEncode(&c, code) && passwordDecode(code, &c));
+        printf("%u %s\n", scene, code);
+    }
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--pictures")) { pictures(); return 0; }
     if (argc == 2 && !strcmp(argv[1], "--hotel")) { hotel(); return 0; }
     mode = "solo"; journey(0, 0, 1);
     mode = "love"; journey(1, 0, 1);

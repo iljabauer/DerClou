@@ -117,6 +117,9 @@ void travelScene(unsigned short location)
 
 void streetStoryMusic(unsigned long scene) { (void)scene; }
 void streetObserve(int active) { (void)active; }
+// Panel diagnostic only: retain the exterior and show the initial still.
+void streetInterior(unsigned short location, unsigned short knowledge) { (void)knowledge; travelScene(location); }
+void streetTimed(unsigned short picture, short ticks) { (void)ticks; streetIllustration(picture); }
 
 void streetIllustration(unsigned short picture)
 {

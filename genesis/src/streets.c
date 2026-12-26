@@ -17,11 +17,21 @@ typedef struct
 #include "street_data.h"
 #include "telephone_data.h"
 
+typedef struct
+{
+    u16 left, right;
+    u8 top, bottom, color, threshold;
+} RasterSpan;
+#include "interior_data.h"
+
+_Static_assert(sizeof raster_tiles == 720 * 32, "AUTOMAP must fit the street tile bank");
+
 static const Street *active;
 static const u16 *insets;
 static u16 phase, delay, lastFrame, animSeed;
 static u16 currentLocation = LONDON_NONE;
 static int currentMusic = -1;
+static u16 currentKnowledge;
 
 static Music locationMusic(u16 location)
 {
@@ -90,20 +100,28 @@ void streetStop(void)
     currentMusic = -1;
 }
 
-void travelScene(u16 location)
+static int drawLocation(u16 location, u16 knowledge);
+
+void streetInterior(u16 location, u16 knowledge)
 {
     // Menus redraw their own panels. Keep the backdrop, animation phase and
     // arrival sounds intact, including on static streets where active is null.
-    if (location != LONDON_NONE && location == currentLocation) return;
+    if (location != LONDON_NONE && location == currentLocation && currentKnowledge == knowledge) return;
     VDP_setEnable(FALSE);
     VDP_clearPlane(BG_A, TRUE);
     VDP_clearPlane(BG_B, TRUE);
-    if (streetDraw(location)) currentLocation = location;
+    if (drawLocation(location, knowledge)) currentLocation = location;
+    currentKnowledge = knowledge;
     panelInit(TILE_USER_INDEX + 720, 10);
     playMusic(locationMusic(location));
     if (location == LONDON_TAXI) effectsPlay(SFX_TAXI);
     if (location == LONDON_ROOM) effectsPlay(SFX_RING);
     VDP_setEnable(TRUE);
+}
+
+void travelScene(u16 location)
+{
+    streetInterior(location, 0);
 }
 
 // Expand directly into a small DMA batch, never a full screen in work RAM.
@@ -200,12 +218,54 @@ static int drawPicture(u16 picture, u16 animation)
     return 0;
 }
 
-int streetDraw(unsigned short location)
+// Fill a single 8-row strip directly in tile order. The source rectangles
+// have inclusive bounds. Never allocate a full 320x140 image in work RAM.
+static void raster(u16 index, u16 knowledge)
+{
+    const u16 *offset = raster_offsets + index * 18;
+    u16 *strip = panelBatch.words;
+    u32 frame = vtimer;
+    PAL_setPalette(PAL0, raster_colors, CPU);
+    for (u16 y = 0; y < 18; ++y)
+    {
+        const u16 *source = raster_tiles + 640*y;
+        for (u16 i = 0; i < 640; ++i) strip[i] = source[i];
+        for (const RasterSpan *s = raster_spans + offset[y]; s < raster_spans + offset[y+1]; ++s)
+        {
+            if (s->threshold > knowledge) continue;
+            const u16 color = s->color * 0x1111u;
+            for (u16 x = s->left & ~3u; x <= s->right; x += 4)
+            {
+                u16 mask = 0xffff;
+                if (x < s->left) mask >>= 4*(s->left-x);
+                if (x+3 > s->right) mask &= 0xffffu << (4*(x+3-s->right));
+                u16 *word = strip + (x/8)*16 + ((x/4)&1);
+                for (u16 row = s->top; row <= s->bottom; ++row)
+                    word[2*row] = (word[2*row] & ~mask) | (color & mask);
+            }
+            if (frame != vtimer) { frame = vtimer; audioTick(); }
+        }
+        u16 first = TILE_USER_INDEX + 40*y;
+        VDP_loadTileData((const u32 *)strip, first, 40, DMA);
+        for (u16 x = 0; x < 40; ++x) strip[x] = first + x;
+        VDP_setTileMapDataRect(BG_B, strip, 0, y, 40, 1, 40, CPU);
+        if (frame != vtimer) { frame = vtimer; audioTick(); }
+    }
+}
+
+static int drawLocation(u16 location, u16 knowledge)
 {
     const LondonLocation *loc = londonLocation(location);
     if (!loc) return drawPicture(0, 0);
-    // Prison is a composite in story.c, not a regular ANIMD entry. Building
-    // interiors (including Starford 65) have a single exit to their facade.
+    // DoneInsideHouse replaces the empty ANIMD entry with picture 154
+    // and lsShowRaster. The kiosk has no such handler.
+    for (u16 i = 0; i < sizeof raster_locations; ++i)
+        if (raster_locations[i] == location)
+        {
+            drawPicture(0, 0);
+            raster(i, knowledge);
+            return 1;
+        }
     u16 picture = location == 64 ? 169 : loc->picture;
     if (!picture && loc->exitCount == 1)
     {
@@ -213,6 +273,11 @@ int streetDraw(unsigned short location)
         if (outside) picture = outside->picture;
     }
     return drawPicture(picture, loc->animation);
+}
+
+int streetDraw(unsigned short location)
+{
+    return drawLocation(location, 0);
 }
 
 void streetIllustration(unsigned short picture)
@@ -238,6 +303,67 @@ void streetIllustration(unsigned short picture)
     VDP_clearPlane(BG_A, TRUE);
     drawPicture(picture, 0);
     VDP_setEnable(TRUE);
+}
+
+void streetService(u16 pose)
+{
+    if (pose > 2 || currentLocation != LONDON_GARAGE) return;
+    // Center on the nearest tile to ANIMD (60,50). Borrow the last 80
+    // patterns of GARAGE. The car stays in the hidden menu bank.
+    static const u16 blank[80] = {0};
+    u16 first = TILE_USER_INDEX + 720 - 80;
+    if (pose)
+    {
+        u16 offset = (pose - 1) * 80;
+        VDP_loadTileData((const u32 *)(service_tiles + offset * 16), first, 80, DMA_QUEUE);
+        VDP_setTileMapDataRectEx(BG_A, service_maps + offset, first, 8, 6, 10, 8, 10, DMA_QUEUE);
+    }
+    else VDP_setTileMapDataRect(BG_A, blank, 8, 6, 10, 8, 10, DMA_QUEUE);
+}
+
+void streetTimed(u16 picture, short ticks)
+{
+    if (!ticks) return;
+    u16 held = padRead();
+    u16 location = currentLocation;
+    streetIllustration(picture);
+    // Time only the visible still. nextFrame services audio and the pad;
+    // a held button from the previous page must not skip the sequence.
+    u16 hz = IS_PAL_SYSTEM ? 50 : 60;
+    u16 frames = ticks < 0 ? 0 : ((u32)ticks * hz + 30) / 60;
+    u16 blast = (150 * hz + 30) / 60, fire = (350 * hz + 30) / 60;
+    for (u16 elapsed = 0; !frames || elapsed < frames; ++elapsed)
+    {
+        // tcDoneTerror: one sample at the first flash. Both 14x11 maps
+        // are resident, so there is no decompression gap between stages.
+        if (picture == 176 && (elapsed+1 == blast || elapsed+1 == fire))
+        {
+            if (elapsed+1 == blast) effectsPlay(SFX_BLAST);
+            VDP_setTileMapDataRectEx(BG_B, insets + (elapsed+1 == fire ? 154 : 0),
+                                     TILE_USER_INDEX, 15, 5, 14, 11, 14, DMA_QUEUE);
+        }
+        u16 now = nextFrame();
+        if (now & ~held & (PAD_A | PAD_START | PAD_B))
+        {
+            if (picture == 176 && elapsed+1 < fire)
+            {
+                if (elapsed+1 < blast) effectsPlay(SFX_BLAST);
+                VDP_setTileMapDataRectEx(BG_B, insets + 154, TILE_USER_INDEX,
+                                         15, 5, 14, 11, 14, DMA_QUEUE);
+                nextFrame();
+            }
+            break;
+        }
+        held = now;
+    }
+    if (picture == 157) streetIllustration(141);
+    if (picture == 174 || picture == 212)
+    {
+        streetIllustration(173);
+        // A restored hotel is already the static location backdrop. Avoid
+        // reloading it (and replaying the arrival ring) on the next menu.
+        if (location == LONDON_ROOM) currentLocation = location;
+    }
 }
 
 void streetAnimate(void)

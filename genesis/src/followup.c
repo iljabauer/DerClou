@@ -49,12 +49,17 @@ int followupRead(const char *key)
     return speak(0, followupText(key));
 }
 
-static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count)
+static int still(const FollowupView *view, unsigned picture, int16_t ticks)
 {
-    // Keep the SDL illustrations on the existing pages. Its timed kiss
-    // follows the narration; here it accompanies that same narration.
+    if (!ticks || !view || !view->sink) return 0;
+    NarrativeEvent event = {NARRATIVE_PICTURE, 0, picture, ticks};
+    return view->sink(view->context, &event);
+}
+
+static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count, unsigned minute)
+{
     static const uint8_t pictures[FOLLOWUP_SECTIONS] = {
-        [F_ST_3_OLD_0] = 157, [F_ST_13_OLD_0] = 165,
+        [F_ST_13_OLD_0] = 165,
         [F_ST_19_OLD_0] = 152, [F_ST_25_PATE_0] = 168
     };
     for (unsigned i = 0; i < count; ++i)
@@ -62,6 +67,21 @@ static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count
         uint8_t pic = pictures[ids[i]];
         if (pic && show(view, NARRATIVE_PICTURE, 0, pic) < 0) return FOLLOWUP_CANCEL;
         if (speak(view, followupSection(ids[i])) < 0) return FOLLOWUP_CANCEL;
+        // tcAsTimeGoesBy waits ten ticks per minute, including midnight
+        // rollover. The earlier 187 minutes precede the morning narration.
+        int result = 0;
+        switch (ids[i])
+        {
+            case F_MORNING_MATT_0: result = still(view, 212, 10*((1440+546-187-minute)%1440)); break;
+            case F_ST1_OLD_0: result = still(view, 212, 10*((1440+517-minute)%1440)); break;
+            case F_ST_8_OLD_0: result = still(view, 212, 10*(1440+424-1220)); break;
+            case F_ST_3_OLD_0: result = still(view, 157, 180); break;
+            case F_ST_11_OLD_0: result = show(view, NARRATIVE_PICTURE, 0, 141); break;
+            case F_ST_13_OLD_0: result = show(view, NARRATIVE_PICTURE, 0, 158); break;
+            case F_ST_17_OLD_0: result = still(view, 176, 150+200+260); break;
+            case F_ST_19_OLD_0: result = still(view, 164, -1); break;
+        }
+        if (result < 0) return FOLLOWUP_CANCEL;
     }
     return 0;
 }
@@ -70,11 +90,12 @@ static int sequence(const FollowupView *view, const uint8_t *ids, unsigned count
 // constants are generated from the source keys; no second set of ROM strings.
 #define LINES(...) do { \
     static const uint8_t ids[] = {__VA_ARGS__}; \
-    if (sequence(view, ids, sizeof(ids)) < 0) return FOLLOWUP_CANCEL; \
+    if (sequence(view, ids, sizeof(ids), c->minute) < 0) return FOLLOWUP_CANCEL; \
 } while (0)
 
 static int birthday(const Campaign *c, const FollowupView *view)
 {
+    if (show(view, NARRATIVE_PICTURE, 0, 172) < 0) return FOLLOWUP_CANCEL;
     uint8_t indices[MARKET_PEOPLE - 1];
     unsigned count = campaignAcquaintances(c, indices);
     for (unsigned i = 0; i < count; ++i)
@@ -99,7 +120,7 @@ int followupPlay(const Campaign *c, uint32_t scene, const FollowupView *view)
     if (scene == 43515904UL) scene = 37748736UL; // both missed dates use the same letter
     for (unsigned i = 0; i < sizeof(scripts) / sizeof(*scripts); ++i)
         if (scripts[i].scene == scene)
-            return sequence(view, cues + scripts[i].first, scripts[i].count);
+            return sequence(view, cues + scripts[i].first, scripts[i].count, c->minute);
     switch (scene)
     {
         case 29360128UL: // ninth job, before campaignScene snapshots the suitcase
@@ -107,6 +128,7 @@ int followupPlay(const Campaign *c, uint32_t scene, const FollowupView *view)
                 LINES(F_ST_15_OLD_0);
             else
                 LINES(F_ST_15_OLD_NOT_0, F_ST_15_MATT_NOT_0, F_ST_15_OLD_NOT_1);
+            if (still(view, 174, 150) < 0) return FOLLOWUP_CANCEL;
             LINES(F_ST_15_OLD_1, F_ST_15_ALLEN_0);
             return 0;
         case 36175872UL: // dinner
@@ -175,6 +197,7 @@ int followupEnding(const Campaign *c, int starford, const FollowupView *view)
         case CAMPAIGN_PRISON:
             if (starford) LINES(F_ST_28_OLD_1);
             if (show(view, NARRATIVE_VISIT, 0, 7) < 0) return FOLLOWUP_CANCEL;
+            if (show(view, NARRATIVE_PICTURE, 0, 169) < 0) return FOLLOWUP_CANCEL;
             LINES(F_THE_END_PRISON);
             break;
         case CAMPAIGN_DEADLOCK:

@@ -20,6 +20,7 @@ static unsigned flags(unsigned person) { return marketContact(&c.contacts, perso
 static int has(unsigned item) { return marketHas(&c.shop.owned, item); }
 
 void travelScene(unsigned short location) { backdrop = location; }
+void streetIllustration(unsigned short picture) { assert(picture == 170); }
 void panelClear(void) { memset(rows, 0, sizeof rows); }
 void label(unsigned short x, unsigned short y, const char *s, unsigned short color)
 {
@@ -92,6 +93,8 @@ static int show(void *context, const NarrativeEvent *e)
             assert(c.minute == 1420 && c.rng == 0xa184465d);
         }
     }
+    else if (e->kind == NARRATIVE_PICTURE)
+        assert(e->value == 170 && backdrop == LONDON_PUB && c.choices.briggs == 2);
     else if (e->kind == NARRATIVE_DONE)
     {
         state("done", backdrop, e->value >> 18);

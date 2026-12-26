@@ -376,6 +376,7 @@ static uint32_t briggs(Stream *s)
     else
     {
         say(s, "BRIGGS_BRIGGS_5");
+        effect(s, NARRATIVE_PICTURE, 170, 0);
         say(s, "BRIGGS_MR_WHISKY");
         effect(s, NARRATIVE_TIME, 793, 0);
         effect(s, NARRATIVE_VISIT, 60, 0);
@@ -431,9 +432,11 @@ static uint32_t burglary(Stream *s, unsigned job)
     if (job == 1) say(s, "LOBHUDEL");
     if (job == 3)
     {
+        effect(s, NARRATIVE_PICTURE, 166, 0);
         say(s, "READ_TIMES_0");
         say(s, "READ_TIMES_GLUDO");
         say(s, "READ_TIMES_1");
+        effect(s, NARRATIVE_PICTURE, 150, 0);
     }
     effect(s, NARRATIVE_RESET, NARRATIVE_SEARCH, 0);
     return destination(job == 4 ? 7 : job == 3 ? 58 : 3);
@@ -540,6 +543,7 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             say(s, "SAILOR_GLUDO_2");
             effect(s, NARRATIVE_DAY, 719792UL, 0);
             effect(s, NARRATIVE_VISIT, 7, 0);
+            effect(s, NARRATIVE_PICTURE, 169, 0);
             say(s, "THE_END_PRISON");
             effect(s, NARRATIVE_VISIT, 60, 0);
             say(s, "PRISON_MONASTERY");
@@ -552,8 +556,10 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             say(s, "CALL_BRIGGS_1");
             return destination(3);
         case 26738688UL: // arrest
+            effect(s, NARRATIVE_PICTURE, 169, 0);
             effect(s, NARRATIVE_TIME, 1439, 0);
             say(s, "IN_PRISON_OLD_0");
+            effect(s, NARRATIVE_PICTURE, 161, 0);
             return destination(7);
         case 27000832UL: // Gludo burns the office
             say(s, "5TH_OLD_1");
@@ -563,12 +569,14 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             say(s, "5TH_GLUDO_1");
             say(s, "5TH_OLD_3");
             say(s, "5TH_GLUDO_2");
+            effect(s, NARRATIVE_PICTURE, 162, 0);
             say(s, "5TH_OLD_4");
             say(s, "5TH_GLUDO_3");
             say(s, "5TH_OLD_5");
             say(s, "5TH_MATT_1");
             say(s, "5TH_GLUDO_4");
             say(s, "5TH_OLD_6");
+            effect(s, NARRATIVE_PICTURE, 153, 0);
             say(s, "5TH_GLUDO_5");
             say(s, "5TH_OLD_7");
             return destination(2);
@@ -586,12 +594,14 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             return destination(f->identityCard ? 3 : 7);
         case 31195136UL: // Dart Jäger
             if (f->identityCard) return destination(7);
+            effect(s, NARRATIVE_PICTURE, 169, 0);
             effect(s, NARRATIVE_KNOW, 9831, 0);
             say(s, "DART_GRULL_0");
             if (say(s, "DART_MATT_1") == 0)
             {
                 say(s, "DART_GRULL_1");
                 say(s, "DART_JAEGER_0");
+                effect(s, NARRATIVE_PICTURE, 221, 0);
                 say(s, "DART_JAEGER_1");
                 effect(s, NARRATIVE_VISIT, 60, 0);
                 say(s, "THE_END_MONASTERY");
@@ -599,6 +609,7 @@ static uint32_t run(Stream *s, const NarrativeScene *scene, const NarrativeFacts
             }
             say(s, "DART_GRULL_2");
             say(s, "DART_OLD_MATT_0");
+            effect(s, NARRATIVE_PICTURE, 161, 0);
             return destination(7);
         default: return 0;
     }

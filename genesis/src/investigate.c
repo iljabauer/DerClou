@@ -1021,11 +1021,10 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
     return 1;
 }
 
-unsigned short floorKarateOpa(void)
+static unsigned short actionView(void)
 {
-    // tcKarateOpa hides all livings and resets the viewport. Flush the
-    // 3,200-byte maps before repurposing the inactive room colors and the
-    // last 80 atlas tiles (checked by convert_investigate.py).
+    // Both SDL handlers hide livings and reset the viewport. Flush the
+    // maps before borrowing inactive room colors and unused atlas slots.
     Survey *s = &plan.view;
     s->left = s->top = 0;
     s->room = -1;
@@ -1033,19 +1032,66 @@ unsigned short floorKarateOpa(void)
     drawObjects(s);
     VDP_clearSprites();
     VDP_updateSprites(1, DMA_QUEUE);
-    uint16_t held = nextFrame();
-    PAL_setColors(16 * PAPER + 3, karatePalette, sizeof karatePalette / 2, DMA_QUEUE);
-    VDP_loadTileData((const uint32_t *)karateTiles, CURSOR - 80, 80, DMA_QUEUE);
+    return nextFrame();
+}
+
+static void actionPicture(unsigned n, int x, const uint16_t *tiles)
+{
+    Survey *s = &plan.view;
+    unsigned first = ART + actionSlots[3 * (s->job->firstFloor + s->level) + n];
+    VDP_loadTileData((const uint32_t *)tiles, first, 80, DMA_QUEUE);
     for (unsigned i = 0; i < 6; ++i)
     {
         int col = i % 3, row = i / 3;
-        int tile = CURSOR - 80 + row * 40 + col * 16;
-        VDP_setSpriteFull(i, 20 + col * 32, 61 + row * 32, SPRITE_SIZE(col == 2 ? 2 : 4, 4),
-                          TILE_ATTR_FULL(PAPER, 1, 0, 0, tile), i + 1);
+        unsigned tile = first + row * 40 + col * 16, slot = 6 * n + i;
+        VDP_setSpriteFull(slot, x + col * 32, 61 + row * 32, SPRITE_SIZE(col == 2 ? 2 : 4, 4),
+                          TILE_ATTR_FULL(PAPER, 1, 0, 0, tile), slot + 1);
     }
-    VDP_setSpriteLink(5, 0);
-    VDP_updateSprites(6, DMA_QUEUE);
+    if (n) VDP_setSpriteLink(6 * n - 1, 6 * n);
+    VDP_setSpriteLink(6 * n + 5, 0);
+    VDP_updateSprites(6 * (n + 1), DMA_QUEUE);
+}
+
+unsigned short floorKarateOpa(void)
+{
+    uint16_t held = actionView();
+    PAL_setColors(16 * PAPER + 3, karatePalette, sizeof karatePalette / 2, DMA_QUEUE);
+    actionPicture(0, 20, karateTiles);
     return held;
+}
+
+void floorEscape(unsigned long area, const unsigned char *states, int emergency, int escaped, unsigned hz)
+{
+    if (!emergency && !escaped) return;
+    // The last tick can change floors or open a door after the last draw.
+    if ((!plan.view.floor || plan.view.floor->id != area) && !selectArea(area)) return;
+    updateObjects(states);
+    panelClear();
+    panelShow();
+    actionView();
+    PAL_setColors(16 * PAPER + 3, escapePalette, sizeof escapePalette / 2, DMA_QUEUE);
+    // tcEscapeFromBuilding: 213, 215 on flight, then 211 on building
+    // success. GFX_NO_REFRESH retains earlier pictures. inpDelay is not
+    // skippable; carry fractional PAL frames between waits.
+    unsigned phase = 0, n = 0;
+    for (unsigned i = emergency ? 0 : 2; i < (escaped ? 3u : 2u); ++i)
+    {
+        actionPicture(n++, i == 0 ? 20 : i == 1 ? 220 : 120, escapeTiles + 80 * 16 * i);
+        unsigned limit = (i == 2 ? 120 : 80) * hz;
+        while (phase < limit)
+        {
+            nextFrame();
+            phase += 60;
+        }
+        phase -= limit;
+    }
+    // End the last wait on a VBlank, even if settlement takes several.
+    VDP_clearSprites();
+    VDP_updateSprites(1, DMA_QUEUE);
+    PAL_setColors(16 * PAPER + 3, roomInk, 13, DMA_QUEUE);
+    nextFrame();
+    plan.count = 0;
+    plan.view.floor = 0; // invalidate cached maps and pins
 }
 
 void floorEnd(void)

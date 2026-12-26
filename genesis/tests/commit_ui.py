@@ -26,6 +26,18 @@ def run(hz):
     def job_rng():
         return struct.unpack('>I', ram(game, offset + JOB_RNG, 4))[0]
 
+    def finish(expected, charge, *, flight=False):
+        # Stop on the terminal tick, before 211 (or 213, 215 and 211).
+        if flight:
+            game.tap('a', wait=7)
+        for _ in range(240):
+            if game.ticks() >= expected[0]:
+                break
+            game.frames(1, None if flight else 'b+c')
+        assert state() == expected and clock() == charge, (state(), clock())
+        gx.wait_for_report(game, 80, emergency=bool(expected[1] & 32))
+        assert state() == expected
+
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, emma)
         taps(game, 'A6SR19U4AU2SS')
@@ -64,8 +76,7 @@ def run(hz):
         assert tick == 5
         game.frames(hz)
         assert state() == (tick,0,44+2*tick,174)
-        taps(game, 'A')
-        assert state() == (tick+1,32,46+2*tick,174)
+        finish((tick+1,32,46+2*tick,174), clock(), flight=True)
         assert clock() == (712898,572,0xd9b7b6a6), clock()
         assert gx.campaign(game)[862:866] == bytes([1,0,0,0])
         print(hz, 'three exits, draft resume, commit, B, flight:', clock(), state(), flush=True)
@@ -97,13 +108,9 @@ def run(hz):
                     game.frames(30)
                     assert state()[0] == 10 and clock() == charge, (state(), clock())
                     assert paused_rng != charge[2] and job_rng() == paused_rng
-                    taps(game, 'A')
-                else:
-                    game.frames(240, 'b+c')
-                game.frames(80)
+                finish(expected, charge, flight=route == 'f')
                 print(hz, 'Emma' if later else 'kiosk', route or 'blank', clock(), state(),
                       list(gx.campaign(game)[861:866]), flush=True)
-                assert state() == expected
                 assert gx.campaign(game)[862:866] == bytes([1+later,int(later),0,0])
                 taps(game, 'AB')
                 saved = gx.campaign(game)
@@ -136,9 +143,7 @@ def run(hz):
         taps(game, 'SS')
         game.tap('a', wait=7)
         assert clock() == (712897,656,0x10a75839)
-        game.frames(240, 'b+c')
-        game.frames(80)
-        assert state() == (1,0,44,174)
+        finish((1,0,44,174), clock())
         taps(game, 'AB')
         before = gx.arrival(game, 713, 0xd038480e, day=712897, money=12)
         assert before[861:866] == bytes([61,1,0,0,0])

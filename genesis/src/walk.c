@@ -1,4 +1,5 @@
 #include "walk.h"
+#include "streets.h"
 #include "agency.h"
 #include "chapters.h"
 #include "conversation.h"
@@ -256,7 +257,10 @@ void walkLondon(Campaign *c, unsigned short here)
         {
             // StdDone refreshes the hosts only outside tcWait.
             if (!wait.hours && residentsMenu(c, here) && standard) actions |= campaignActions(c, LONDON_TALK);
-            travelScene(here);
+            uint32_t building = interior(here);
+            const CampaignBuilding *info = building ? campaignBuilding(c, building) : 0;
+            if (info) streetInterior(here, info->exactlyness);
+            else travelScene(here);
             unsigned key = menu(c, here, items, count, cursor, wait.hours, notices, actions);
             if (key & PAD_B)
             {

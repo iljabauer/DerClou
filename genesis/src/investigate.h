@@ -38,6 +38,9 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
 // Terminal Seniorenheim view. Flushes the maps, returns held buttons and
 // queues picture 217 for the same VBlank as the flight panel.
 unsigned short floorKarateOpa(void);
+// Terminal campaign sequence, after any flight acknowledgement and before
+// settlement. Only a same-floor result redraw or floorEnd may follow.
+void floorEscape(unsigned long area, const unsigned char *states, int emergency, int escaped, unsigned hz);
 void floorEnd(void);
 
 #endif

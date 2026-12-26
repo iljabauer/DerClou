@@ -12,6 +12,16 @@ int streetDraw(unsigned short location);
 // In travelScene(LONDON_ROOM), use 175 to show the phone and 173 to restore.
 void streetIllustration(unsigned short picture);
 
+// Use the original first-floor raster on an interior's entry menu.
+void streetInterior(unsigned short location, unsigned short knowledge);
+
+// Queue one work pose over the car (1 repair, 2 paint, 0 clear).
+void streetService(unsigned short pose);
+
+// Synchronous presentation only. Duration in desktop 60 Hz ticks; -1 waits
+// for a fresh advance. Does not advance the campaign clock or draw RNG.
+void streetTimed(unsigned short picture, short ticks);
+
 // Apply any explicit story music after loading the location's backdrop.
 void streetStoryMusic(unsigned long scene);
 

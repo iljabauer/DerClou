@@ -81,6 +81,7 @@ def plan_shop(game):
 def second(game, title, display):
     plan_shop(game)
     gx.replay_emma(game)
+    gx.wait_for_report(game, 60)
     data = state(game, 'Tante Emma report')
     result = report(game)
     gx.arrival(game,45,0xf08d3559,day=712918,money=129)

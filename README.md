@@ -184,7 +184,9 @@ a record. During crew
 playback with a radio, press **Up** to pause and choose a message.
 
 In story scenes marked **C Kürzen**, press **C** to skip dialogue up
-to the next decision. After the ninth burglary you still choose where
+to the next decision. During a timed story picture, press **A**, **B**
+or **Start** to advance. Escape pictures play through automatically.
+After the ninth burglary you still choose where
 to go and when to wait. In your room, **B** opens the menu to save or
 resume the journey. In Southampton, **Nachdenken (Information)** lets
 you check records without passing time. Once the Tower assignment

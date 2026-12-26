@@ -45,16 +45,28 @@ def desktop(delay):
                 'speech 7 200 ' + ' '.join(LINES), 'flags 600 32'] if delay else []
     expected += ['inquiry 1 0', 'practice 2', 'training 0 55 30 40 60 121 62']
     check(events == expected, f'wrong SDL interruption or inquiry: {events}')
+    actions = [s for s in lines if s.startswith(('action ', 'delay '))]
+    expected = ['action 600 213 0', 'delay 80', 'action 600 215 0', 'delay 80'] if delay else []
+    check(actions == expected + [f"action {job['ticks']} 211 0", 'delay 120'], str(actions))
+    if delay:
+        for i in (213, 215):
+            check((directory / f'{i}.rgb').read_bytes() == (directory / f'1{i}.rgb').read_bytes(),
+                  f'SDL did not retain {i}')
+    print('Profi SDL:', ', '.join(actions))
     print(f"Profi SDL: {job['ticks']} ticks, escape {job['escape_bits']:#04x}, £311, Fahndung")
     return job, (directory / '217.rgb').read_bytes() if delay else None
 
 
-def picture(game, rgb):
-    frame = game.screen()
+def crop(game, frame, left):
     # GX normal intensity, high three bits of each RGB565 / XRGB8888 channel.
     pixels = memoryview(frame).cast('H' if game.pixel_size == 2 else 'I')
     shifts = (13, 8, 2) if game.pixel_size == 2 else (21, 13, 5)
-    actual = bytes((pixels[y*320+x] >> s) & 7 for y in range(61, 125) for x in range(20, 100) for s in shifts)
+    return bytes((pixels[y*320+x] >> s) & 7 for y in range(61, 125) for x in range(left, left+80) for s in shifts)
+
+
+def picture(game, rgb):
+    frame = game.screen()
+    actual = crop(game, frame, 20)
     check(actual == bytes((v*7 + 127) // 255 for v in rgb), 'GX picture 217 differs from SDL')
     font, = addresses(gx.SYMBOLS, 'speech_font')
     glyphs = gx.ROM.read_bytes()[font:font + 98*7]
@@ -63,6 +75,46 @@ def picture(game, rgb):
         hud(frame, glyphs, 1, row, line.replace('ü', '\x81'))
     game.frames(game.hz, 'c')
     check(game.screen() == frame, 'held C dismissed the event')
+
+
+def escape(game, delayed, before):
+    directory = pc.BUILD / ('delayed' if delayed else 'short')
+    expected = [(213, 20, 80), (215, 220, 80)] if delayed else []
+    expected.append((211, 120, 120))
+    target = {n: bytes((v*7+127)//255 for v in (directory / f'{n}.rgb').read_bytes())
+              for n, _, _ in expected}
+    old = None
+    counts = []
+    for i in range(320):
+        game.capture = True
+        game.frames(1, 'b' if delayed and i < 2 else 'c+a' if i % 8 < 4 else 'c')
+        game.capture = False
+        frame = game.image
+        if frame != old:
+            visible = [n for n, x, _ in expected if crop(game, frame, x) == target[n]]
+            if not visible:
+                if counts:
+                    break
+                old = frame
+                continue
+            check(visible == [n for n, _, _ in expected[:len(counts)+1]],
+                  f'wrong ACTION composition: {visible}, counts {counts}')
+            (directory / f'{game.hz}-{visible[-1]}.raw').write_bytes(frame)
+            counts.append(0)
+            old = frame
+        if counts:
+            counts[-1] += 1
+            gx.same_campaign(before, gx.campaign(game), 'settled during ACTION')
+    ticks = frames = 0
+    durations = []
+    for _, _, wait in expected:
+        ticks += wait
+        end = (ticks * game.hz + 59) // 60
+        durations.append(end - frames)
+        frames = end
+    check(counts == durations, f'{game.hz} Hz: expected {durations}, saw {counts}')
+    print(f'{game.hz} Hz GX: ACTION {list(target)} matched SDL pixels, frames {counts}')
+    game.frames(80)
 
 
 def plan(game):
@@ -93,16 +145,16 @@ def play(hz, job, rgb):
         before = gx.campaign(game)
         check(not any(before[1082:1195]), 'V3 checkpoint should use default skills')
         check((before[1195],before[1234],before[1267]) == (0,0,50), 'V3 police defaults')
-        for _ in range(150):
-            game.frames(16, 'c')
+        for i in range(3000):
+            game.frames(1, 'c' if i % 240 < 232 else None)
             if ticks() >= job['ticks']:
                 break
-        game.frames(60, 'c')
         check(ticks() == job['ticks'], f'wrong playback length: {ticks()}')
         if rgb:
+            game.frames(60, 'c')
             picture(game, rgb)
             gx.same_campaign(before, gx.campaign(game), 'settled before acknowledgement')
-            game.tap('b', wait=80)
+        escape(game, bool(rgb), before)
         after = gx.campaign(game)
         check(after[862:866] == bytes([4, 3, 0, 0]) and after[748:752] == bytes([255, 255, 0, 1]),
               'missing job four settlement')

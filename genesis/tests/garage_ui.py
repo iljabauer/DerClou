@@ -53,9 +53,12 @@ def repair(game, title, code):
         game.tap('b', wait=30)
         expected.verify(game, 'stop without an extra payment')
     taps(game, 'DAAADA')  # approve £8; Hellgrün → Blau
-    blue = game.screen()[:size]
+    painting = game.screen()[:size]
+    taps(game, 'A')
+    blue = game.screen()[:size]  # compare the entire vehicle after the pose clears
+    gx.check(painting != blue, 'missing paint service picture')
     gx.check(blue != original, 'missing repaint')
-    taps(game, 'AB')
+    taps(game, 'B')
     expected.advance(137)
     expected.advance(9)
     data[FIAT+4] = 8

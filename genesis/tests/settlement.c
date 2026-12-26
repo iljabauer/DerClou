@@ -23,6 +23,8 @@ static unsigned policeDraws, bids;
 void streetObserve(int active) { (void)active; }
 void streetStoryMusic(unsigned long id) { assert(narrativeScene(id)); }
 void streetIllustration(unsigned short picture) { assert(picture); }
+void streetTimed(unsigned short picture, short ticks) { (void)picture; (void)ticks; assert(0); }
+void streetInterior(unsigned short location, unsigned short knowledge) { (void)location; (void)knowledge; assert(0); }
 void investigate(unsigned long id) { (void)id; assert(0); }
 void investigateInterior(unsigned long id, unsigned char n) { (void)id; (void)n; assert(0); }
 void travelScene(unsigned short location) { assert(location < LONDON_COUNT); }

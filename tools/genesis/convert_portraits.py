@@ -17,6 +17,9 @@ def portraits():
     # Say overrides: magician, narrator, sailor, phone, letter, monk, beard.
     ids = {struct.unpack_from('<H', data)[0] for obj, data in records('TCMAIN.DAT')
            if 9801 <= obj <= 9858 or 9501 <= obj <= 9528} | {124, 125, 126, 144, 151, 155, 223}
+    ids.update(struct.unpack('<HHIHH', data)[-1] for obj, data in records('TCMAIN.DAT')
+               if 9600 <= obj <= 9648)
+    ids.update((73, 96, 119))  # Other available cells without Profi object assignments.
     ids.discard(0)  # Tool 9528 has no picture.
     pictures, collections = list_rows('PICT.LST'), list_rows('COLL.LST')
     sheets = {}
@@ -26,7 +29,7 @@ def portraits():
         if name not in sheets:
             sheets[name] = read_ilbm(name, indexed=True, with_palette=True)
         sheet, colors = sheets[name]
-        if number == 74:  # FACES2 has only one row; Neil is in the third cell.
+        if number in (73, 74):  # FACES2 has only one row.
             y = 0
         if (w, h) != (62, 67) or x + w > len(sheet[0]) or y + h > len(sheet) + 1:
             raise ValueError(f'Bad picture {number} in {name}')

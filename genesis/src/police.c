@@ -29,28 +29,27 @@ static int32_t distance(int32_t a, int32_t b)
 // player.c:plPlayer, support.c:plLivingsPosAtCar, dataappl.c:tcCalcEscapeTime.
 // Arrival requires either axis in the band, but emergency flight uses both
 // axes and the *unshifted* car origin. The slowest actor determines the time.
-static uint32_t leaveBuilding(PoliceReport *r, const PoliceJob *j)
+uint32_t policeBuildingTime(const Crew *crew, const BuildingDef *b, uint32_t startArea, uint16_t *flags)
 {
-    const Crew *crew = j->crew;
-    const BuildingDef *b = j->building;
-    if (r->flags & CREW_SURROUNDED) return 0;
+    *flags = crew->flags;
+    if (*flags & CREW_SURROUNDED) return 0;
     uint32_t longest = 0;
     for (int i = 0; i < crew->job->burglars; ++i)
     {
         const CrewActor *a = &crew->actors[i];
-        if (a->area != j->startArea || (distance(a->x, b->carX + 8L) > 16 &&
+        if (a->area != startArea || (distance(a->x, b->carX + 8L) > 16 &&
                                         distance(a->y, b->carY + 8L) > 16))
-            r->flags |= POLICE_EMERGENCY;
+            *flags |= POLICE_EMERGENCY;
         int32_t d = distance(a->x, b->carX) + distance(a->y, b->carY);
         uint32_t seconds = adjust(d, 65535, 255, 20) / 4 / 4;
         if (seconds > longest) longest = seconds;
     }
-    if (!(r->flags & (CREW_ALARM | CREW_QUIET)))
+    if (!(*flags & (CREW_ALARM | CREW_QUIET)))
     {
-        if (!(r->flags & POLICE_EMERGENCY)) r->flags |= POLICE_STANDARD;
+        if (!(*flags & POLICE_EMERGENCY)) *flags |= POLICE_STANDARD;
         return INT32_MAX;
     }
-    uint32_t spent = r->seconds - crew->alarmSecond + longest;
+    uint32_t spent = crew->ticks / 3 - crew->alarmSecond + longest;
     return spent < b->policeSeconds ? b->policeSeconds - spent : 0;
 }
 
@@ -272,9 +271,9 @@ int policeEscape(PoliceReport *r, const PoliceJob *j)
         j->driver < -1 || j->driver > 255) return POLICE_INVALID;
     for (int i = 0; i < count; ++i) if (!j->people[i]) return POLICE_INVALID;
 
-    *r = (PoliceReport){.seconds = c->ticks / 3, .flags = c->flags, .carStrike = j->car->strike};
+    *r = (PoliceReport){.seconds = c->ticks / 3, .carStrike = j->car->strike};
     r->oldStrike = r->carStrike;
-    r->timeLeft = leaveBuilding(r, j);
+    r->timeLeft = policeBuildingTime(c, b, j->startArea, &r->flags);
     r->escape = !r->timeLeft ? POLICE_NOT_ESCAPED : skipChase ? POLICE_ESCAPED : chase(r, j);
     r->caught = r->escape != POLICE_ESCAPED;
     return r->escape;

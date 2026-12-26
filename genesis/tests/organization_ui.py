@@ -9,6 +9,7 @@ from crown import addresses, ram
 from information_ui import CampaignClock, Panel
 from longplay import console, taps
 from lookout import hud
+from password_ui import read_ilbm
 
 
 PUB = 'A11DA10U2A14'  # Goldberg, Mami, Briggs, kiosk and Fiat
@@ -132,9 +133,19 @@ def organize(name, game, rows, before, glyphs, title):
         return gx.password(game), bytes(clock.data), None
     org = next(r[2:] for r in rows if r[:2] == [name, 'org'] and r[4] == '5')
     car, driver, share = map(int, (org[4], org[5], org[8]))
-    taps(game, 'A2DAA')
+    taps(game, 'A2')
+    # Picture 3 uses just four shades. Compare the entire crew backdrop in
+    # the VDP's three-bit channels, including after the driver chooser.
     panel = Panel(title)
+    panel.capture(game, f'{name}: crew')
+    shifts = (13, 8, 2) if game.pixel_size == 2 else (21, 13, 5)
+    backdrop = panel.pixels[:320*140]
+    actual = bytes((pixel >> shift) & 7 for pixel in backdrop for shift in shifts)
+    expected = bytes(c for row in read_ilbm('ORGANISA') for pixel in row for c in pixel)
+    gx.check(actual == expected, f'{name}: wrong organization picture')
+    taps(game, 'DAA')
     panel.capture(game, f'{name}: agency share')
+    gx.check(panel.pixels[:320*140] == backdrop, f'{name}: crew backdrop not restored')
     panel.text(160, 193, 'Matt', panel.paper, 6)
     panel.text(250, 193, f'{share}%', panel.gold, 6)
     clock.verify(game, f'{name}: unconfirmed selection')

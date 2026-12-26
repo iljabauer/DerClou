@@ -25,6 +25,12 @@ static unsigned empty, result, refused;
 void streetObserve(int active) { (void)active; }
 void streetStoryMusic(unsigned long id) { assert(narrativeScene(id)); }
 void streetIllustration(unsigned short picture) { assert(picture); }
+void streetTimed(unsigned short picture, short ticks) { assert(picture && ticks); }
+void streetInterior(unsigned short location, unsigned short knowledge)
+{
+    assert(knowledge <= 255);
+    scene = location;
+}
 void investigate(unsigned long id) { (void)id; assert(0); }
 void investigateInterior(unsigned long id, unsigned char n) { (void)id; (void)n; assert(0); }
 void travelScene(unsigned short location) { scene = location; }

@@ -3,6 +3,7 @@
 #include "conversation.h"
 #include "panel.h"
 #include "garage_text.h"
+#include "streets.h"
 
 #ifdef __m68k__
 #include <genesis.h>
@@ -63,7 +64,7 @@ static void field(unsigned row, const char *name, uint32_t value)
 
 // A click and a timeout can arrive on the same input tick. In that case
 // the current repair increment is paid before the player leaves.
-static unsigned waitFor(unsigned frames, const char *hint)
+static unsigned waitFor(unsigned frames, const char *hint, unsigned pose)
 {
     unsigned mask = PAD_A | PAD_B | PAD_START;
     unsigned held = padRead();
@@ -72,10 +73,21 @@ static unsigned waitFor(unsigned frames, const char *hint)
 #endif
     unsigned buffered = panelMenu(MENU_NORMAL, hint);
 #ifdef __m68k__
+    if (pose)
+    {
+        // Flush the car map before the 2720-byte work inset. Include this
+        // frame in the existing interval and preserve a click during upload.
+        unsigned now = nextFrame();
+        buffered |= now & ~held;
+        held = now;
+        streetService(pose);
+    }
     // Include the menu DMA in a half-second repair interval. A disconnected
     // controller can stall a transfer; never charge that entire pause.
     uint32_t elapsed = vtimer - start;
     if (elapsed < frames) frames -= elapsed;
+#else
+    (void)pose;
 #endif
     do
     {
@@ -101,7 +113,7 @@ static unsigned progress(void *context, const GarageRepair *r)
     field(3, *lines++, car->state);
     field(5, *lines++, r->spent);
     field(6, *lines, c->wallet.money);
-    return waitFor(IS_PAL_SYSTEM ? 25 : 30, "A Anhalten  B Anhalten");
+    return waitFor(IS_PAL_SYSTEM ? 25 : 30, "A Anhalten  B Anhalten", !r->spent);
 }
 
 static int selectPaint(void *context, uint8_t current)
@@ -116,7 +128,10 @@ static int selectPaint(void *context, uint8_t current)
         panelClear();
         label(1, 0, marketCar(id)->name, GOLD);
         label(3, 4, paints[color], PAPER);
-        waitFor(IS_PAL_SYSTEM ? 150 : 180, "A Weiter");
+        waitFor(IS_PAL_SYSTEM ? 150 : 180, "A Weiter", 2);
+#ifdef __m68k__
+        streetService(0);
+#endif
         panelCar(0, 0);
     }
     return color;
@@ -137,6 +152,9 @@ static void repair(Campaign *c, unsigned id, unsigned choice)
         !approve(GENERAL_OVERHOUL, garageQuote(id, choice), GENERAL_OVERHOUL_QUEST)) return;
     panelCar(id, c->cars[id - MARKET_CAR].color);
     int status = garageRepair(c, id, choice, progress, c);
+#ifdef __m68k__
+    if (status & (GARAGE_READY | GARAGE_STOPPED | GARAGE_NO_MONEY)) streetService(0);
+#endif
     panelCar(0, 0);
     if (status & GARAGE_NO_MONEY) conversationSay(MARKET_MATT, NO_MONEY);
     if (status & GARAGE_READY) conversationSay(MARKET_MARC, REP_READY);
