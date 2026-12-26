@@ -43,8 +43,11 @@ static inline int starfordReference(Campaign *c, Mission *m, Job *job)
     c->phase = CAMPAIGN_SOUTH;
     campaignEnterSouth(c, 0, 0);
     for (unsigned i = 0; i < 11; ++i) campaignSouth(c, 210);
-    if (!campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0) ||
-        !missionPrepare(m, c, campaignForced(c)) || m->slots[0].size) return 0;
+    if (!campaignFinal(c, CAMPAIGN_TOWER, POLICE_ESCAPED, 0)) return 0;
+    // Extras is a fixed demonstration. Start its live draw stream here,
+    // independently of the synthetic London history used to set it up.
+    c->rng = 1;
+    if (!missionPrepare(m, c, campaignForced(c)) || m->slots[0].size) return 0;
     m->slots[0].data = matt;
     m->slots[0].size = sizeof matt;
     return jobInit(job, &m->plan);

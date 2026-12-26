@@ -33,8 +33,11 @@ int lookoutInit(Lookout *s, const struct JobPlan *plan);
 enum { CALL_PRAISE, CALL_PUSH, CALL_HURRY, CALL_CALM, CALL_GLUDO, CALL_COUNT };
 int lookoutCall(Lookout *s, Crew *crew, unsigned message, unsigned slot);
 
-// Observe every jobTick, including the terminal tick, before drawing or
-// batching another. Returns PLAYER_WATCHDOG slots as bits, Matt = bit 0.
+// Live jobs call this at the end of each burglar's turn, with the current
+// quiet-alarm flag. Clear quietMask before dispatch and OR the warning bits.
+uint8_t lookoutActor(Lookout *s, const Crew *c, unsigned slot, int quiet);
+// Finish every tick, including the terminal one. Standalone observers with
+// no afterAction hook also get the PLAYER_WATCHDOG bits here, Matt = bit 0.
 // Neither the warning nor the flight request changes Crew, alarms or time.
 uint8_t lookoutTick(Lookout *s, const Crew *crew);
 

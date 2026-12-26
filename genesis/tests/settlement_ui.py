@@ -42,19 +42,21 @@ def police(game, symbols, case, ticks):
     game.symbols['report'] = offset
     data = gx.ram_bytes(game,'report',270)
     expected,delays = {
-        'register': (((41,0,39,26),(0,0,0,0)), (3,5)),
-        'axe': (((0,23,0,7),(19,0,46,21)), (4,4,6)),
-        'both': (((36,0,46,27),(0,31,0,10)), (2,5,3))
+        'register': (((41,0,39,26),(0,0,0,0)), (3,4,60,60,60)),
+        'axe': (((0,23,0,7),(19,0,46,21)), (5,9,4)),
+        'both': (((36,0,46,27),(0,31,0,10)), (5,3))
     }[case]
     check(struct.unpack_from('>I',data)[0] == ticks//3, 'elapsed seconds')
-    check(data[22:26] == bytes([2,0,0,90]), 'escape, arrest, seizure or Fiat strike')
+    # Register: the police spend three hours searching and miss the Fiat.
+    strike = 255 if case == 'register' else 90
+    check(data[22:26] == bytes([2,0,0,strike]), 'escape, arrest, seizure or Fiat strike')
     check(data[31:33] == bytes([1,len(delays)]) and
           tuple(data[33:33+3*len(delays):3]) == delays, 'investigation clock')
     for i,(walk,wait,work,recognition) in enumerate(expected):
         actual = struct.unpack_from('>7IB',data,198+36*i)
         check(actual == (walk,wait,work,0,0,0,0,recognition), f'actor {i} evidence: {actual}')
     print(f'{game.hz} Hz: {case} recognition {expected[0][3]}/{expected[1][3]}, '
-          f'Fiat strike 90, delays {delays}', flush=True)
+          f'Fiat strike {strike}, delays {delays}', flush=True)
 
 
 def start(game, rom, symbols, case):
@@ -93,6 +95,9 @@ def start(game, rom, symbols, case):
         plan.totals(i,*times)
     police(game,symbols,case,ticks)
     inquiry = gx.campaign(game)
+    locks = {'register': 55, 'axe': 50, 'both': 59}[case]
+    check(inquiry[1082:1086] == bytes([locks,30,40,60]) and inquiry[1162] == 121,
+          f'{case}: Matt or Justin did not learn from the live job')
     check(inquiry[861:866] == bytes([share,1,0,0,0]), f'{case}: inquiry {inquiry[861:866]}')
     balance(inquiry,money,0,0,cash,cigars)
     taps(game,'ASS')  # close Fahndung; fast advance job-one and the phone call
@@ -106,9 +111,12 @@ def start(game, rom, symbols, case):
     check(day == 712897 and minute == struct.unpack_from('>H',inquiry,724)[0]+167, 'phone clock')
     print(f'{game.hz} Hz: {case} {ticks} ticks, {share}%, £{cash}/£{cigars}, '
           f'room {minute}, RNG {data[886:890].hex()}', flush=True)
-    if case == 'both':
-        gx.arrival(game,890,0xdd7de424,day=712897,money=12)
-    return gx.password(game), data
+    minute, rng = {'register': (1067,0x4b29234a), 'axe': (898,0xfba81b2d),
+                   'both': (888,0x16330e8e)}[case]
+    gx.arrival(game,minute,rng,day=712897,money=money)
+    code = gx.password(game)
+    check(gx.ALPHABET.index(code[0]) >> 1 == 5, 'missing learned skills')
+    return code, data
 
 
 def resume(args, save, branch):
@@ -138,7 +146,7 @@ def resume(args, save, branch):
             check(game.screen()==title, 'show goods: expected title after prison and monastery')
             data = gx.campaign(game)
             check(data[865]==2 and data[877]==1 and data[884]==0,'show goods ending')
-            check(struct.unpack_from('>IH',data,720)==(719792,927),'show goods clock')
+            check(struct.unpack_from('>IH',data,720)==(719792,925),'show goods clock')
             print(f'{hz} Hz: sailor show -> prison, monastery, title',flush=True)
             return
         taps(game,'DAA')
@@ -154,14 +162,14 @@ def resume(args, save, branch):
         cash = 0 if branch in ('sell','cash') else 280
         cigars = 0 if branch in ('sell','cigars') else 100
         gross,net = struct.unpack_from('>II',after,516)
-        amounts = {'cash':(229,144), 'cigars':(89,56), 'sell':(318,200)}
+        amounts = {'cash':(261,164), 'cigars':(93,58), 'sell':(354,222)}
         check((gross,net) == amounts.get(branch,(0,0)), 'dealer prices')
         sold = branch not in ('keep','decline')
         check(bool(net)==sold and after[884]==int(sold),'sale state')
         balance(after,12+net,gross,net,cash,cigars)
         minute = struct.unpack_from('>H',after,724)[0]
-        check(minute == (938 if branch=='keep' else 971),'trip time')
-        check(after[886:890].hex() == ('394d0cd3' if branch=='keep' else '11198b3d'),'trip RNG')
+        check(minute == (936 if branch=='keep' else 969),'trip time')
+        check(after[886:890].hex() == ('cfcd5cb9' if branch=='keep' else 'ada3b21c'),'trip RNG')
         code = gx.password(game)
         taps(game,'B')
         check(game.screen()==title,'hotel did not return to title')

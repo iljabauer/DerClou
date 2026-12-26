@@ -150,6 +150,15 @@ static ubyte replay(void)
         printf("vault %u %u %u\n", !!CHECK_STATE(lsGetObjectState(450158), Const_tcOPEN_CLOSE_BIT),
                !!CHECK_STATE(lsGetObjectState(450167), Const_tcON_OFF),
                !!CHECK_STATE(lsGetObjectState(450168), Const_tcON_OFF));
+        if (crown)
+            for (unsigned i = 0; i < BurglarsNr; ++i)
+            {
+                uint32_t id = OL_NR(GetNthNode(PersonsList, i));
+                printf("practice %u %u %u", id, Search.KillTime[i], ((Person)dbGetObject(id))->Health);
+                for (unsigned skill = 173; skill <= 179; ++skill)
+                    printf(" %u", learned(id, skill) ? learnedGet(id, skill) : 0);
+                puts("");
+            }
     }
     positions("end");
     for (unsigned i = 0; i < BurglarsNr; ++i)

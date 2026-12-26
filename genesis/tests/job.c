@@ -198,7 +198,7 @@ static void guards(void)
     assert(jobActionAt(&job, 0, 508500, 1, &action, 0) && action.param == 9525);
     assert(!jobActionAt(&job, 0, 508500, 2, &action, 0));
     work(CREW_USE, 508500, 9501);
-    assert(g->guardState == CREW_KO && !g->waitTicks && job.killTicks[0] == matt->workTicks);
+    assert(g->guardState == CREW_KO && !g->waitTicks && job.killSeconds[0] == matt->workTicks / 3);
     assert(!jobInReach(&job, 0, 508500));
     assert(!jobActionAt(&job, 0, 508500, 0, &action, 0));
 
@@ -309,8 +309,8 @@ static void exhaustion(void)
     run(128);
     uint8_t value = matt->exhaustion;
     uint32_t expected = plan.rng;
-    // Each walk/work tick and each three-tick patrol check uses a draw.
-    for (unsigned i = 0; i < 128 + 128 / 3; ++i) gameDraw(&expected, 1);
+    // Plus the crowbar danger and timing checks on first use.
+    for (unsigned i = 0; i < 128 + 128 / 3 + 2; ++i) gameDraw(&expected, 1);
     assert(value && job.plan.rng == expected && plan.rng == 42);
     assert(jobInit(&job, &plan) && !matt->exhaustion && job.plan.rng == 42);
     run(128);

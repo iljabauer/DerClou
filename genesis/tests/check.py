@@ -99,6 +99,9 @@ if __name__ == '__main__':
     run('job', 'job', 'market', 'crew', 'buildings')
     run('patrols', 'patrols', 'job', 'market', 'crew', 'buildings')
     run('mission', 'mission', 'job', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings', 'crew')
+    # d3 includes job.c for the isolated SDL pair probes.
+    run('d3', 'mission', 'patrols', 'campaign', 'market', 'narrative', 'police', 'buildings',
+        'crew', 'lookout', 'password')
     run('police', 'police', 'market', 'crew', 'buildings')
     for pal in (0, 1):
         run('starford', 'starford', 'crew', flags=[f'-DIS_PAL_SYSTEM={pal}'])

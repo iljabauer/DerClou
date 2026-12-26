@@ -4,10 +4,10 @@
 // All versions use Profidisk table order and scripted compression defaults.
 // Changing either requires a new version. V3 adds ordered person/location
 // relations to V2's exact visits, confirmed answers and gameplay RNG. V4
-// adds changed vehicles only when needed, keeping factory campaigns at V3.
+// adds changed vehicles. V5 appends individual skills after the vehicle list.
 // Skip I, O, 0 and 1. Two symbols carry a CRC-10 over the padded payload.
 const char passwordAlphabet[33] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-enum { VERSION = 4, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680 };
+enum { VERSION = 5, V1_MAX = 1040, V2_MAX = 1600, V3_MAX = 1680, V4_MAX = 1960 };
 enum { FIRST_DAY = 712878, TOWER = 18, STARFORD = 19 };
 static Campaign stage;
 
@@ -21,7 +21,12 @@ enum { V3_BITS = 366 + 32 + 27 + 2 + 1 + LONDON_COUNT + 1 + 20 * NARRATIVE_SCENE
                  1 + 6 + 8 * sizeof stage.placements };
 _Static_assert(5 * (V3_MAX - 2) >= V3_BITS, "V3 password buffer");
 _Static_assert(MARKET_CARS <= 32, "car index");
-_Static_assert(5 * (PASSWORD_MAX - 2) >= V3_BITS + 42 * MARKET_CARS + 1, "V4 password buffer");
+enum { V4_BITS = V3_BITS + 42 * MARKET_CARS + 1,
+       V5_BITS = V4_BITS + 5 + MARKET_PEOPLE + 8 * CAMPAIGN_SKILLS };
+_Static_assert(5 * (V4_MAX - 2) >= V4_BITS, "V4 password buffer");
+_Static_assert(MARKET_PEOPLE <= 64 && 1 + 3 * 9 < 32, "V5 participant encoding");
+_Static_assert(5 * (PASSWORD_MAX - 2) >= V5_BITS + 9 * (MARKET_PEOPLE + MARKET_CARS),
+               "reserve D7 recognition and car strike bytes with presence masks");
 
 // Compression defaults from the Justin/Maloya tutorial route (driver.json).
 // Using a fixed reference saves ~20 characters even many jobs later. The
@@ -317,12 +322,12 @@ static int factoryCar(const Campaign *c, unsigned i)
 
 // V4 requires at least one changed record. Preserve State independently:
 // in TCMAIN it need not equal the average of the three part conditions.
-static int cars(Bits *b, const Campaign *src, unsigned i)
+static int cars(Bits *b, const Campaign *src, unsigned i, int optional)
 {
     for (unsigned count = 0;; ++count)
     {
         i = next(b, i, MARKET_CARS, 5);
-        if (i == MARKET_CARS) return count && !b->error;
+        if (i == MARKET_CARS) return (optional || count) && !b->error;
         const CampaignCar *p = &src->cars[i];
         CampaignCar *q = &stage.cars[i];
         q->state = field(b, p->state, 8);
@@ -334,6 +339,92 @@ static int cars(Bits *b, const Campaign *src, unsigned i)
         ++i;
         if (b->out) while (i < MARKET_CARS && factoryCar(src, i)) ++i;
     }
+}
+
+// Zero means the original ROM profile. Each trained person has all their
+// original relations, including passive gains. No relation can be created.
+static unsigned trained(const Campaign *src, uint8_t present[8])
+{
+    unsigned n = 0, offset = 0;
+    for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+    {
+        const MarketPerson *p = marketPerson(MARKET_MATT + i);
+        unsigned changed = 0;
+        for (unsigned k = 0; k < 7; ++k)
+            if (p->ability[k])
+            {
+                if (offset >= CAMPAIGN_SKILLS) return UINT16_MAX;
+                changed |= src->skills[offset++];
+            }
+        if (changed)
+        {
+            present[i / 8] |= 1u << (i % 8);
+            ++n;
+        }
+    }
+    return offset == CAMPAIGN_SKILLS ? n : UINT16_MAX;
+}
+
+// Sorted six-bit person indices until a bitmap is cheaper. Matt participates
+// every time; at most three new partners can be introduced per burglary.
+static int skills(Bits *b, const Campaign *src, unsigned count, const uint8_t present[8])
+{
+    count = field(b, count, 5);
+    if (!count || !stage.burglaries || count > 1u + 3u * stage.burglaries) return 0;
+    unsigned dense = count * 6 >= MARKET_PEOPLE;
+    unsigned offset = 0, records = 0, index = MARKET_PEOPLE;
+    for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+    {
+        unsigned selected = (present[i / 8] >> (i % 8)) & 1;
+        if (dense) selected = field(b, selected, 1);
+        else
+        {
+            if (records < count && index == MARKET_PEOPLE && (!b->out || selected))
+            {
+                index = field(b, i, 6);
+                if (index < i || index >= MARKET_PEOPLE) return 0;
+            }
+            selected = index == i;
+            if (selected) index = MARKET_PEOPLE;
+        }
+        if (!i && !selected) return 0;
+        const MarketPerson *p = marketPerson(MARKET_MATT + i);
+        unsigned start = offset, capability = 1;
+        for (unsigned k = 0; k < 7; ++k)
+        {
+            unsigned base = p->ability[k];
+            if (!base) continue;
+            if (offset >= CAMPAIGN_SKILLS) return 0;
+            if (selected)
+            {
+                unsigned value = field(b, src->skills[offset], 8);
+                unsigned minimum = marketGrowth(base, 0);
+                if (value < minimum) return 0;
+                if (k == 0 || k == 5)
+                {
+                    // Driving and lookout gain passively only.
+                    unsigned n = 0;
+                    while (n < stage.burglaries && base < value)
+                    {
+                        base = marketGrowth(base, 0);
+                        ++n;
+                    }
+                    if (base != value) return 0;
+                }
+                // Before a second passive gain is possible, only an exact
+                // first-job practice increment (or saturation) can explain it.
+                else if (value != minimum && value != 255 &&
+                         (stage.burglaries == 1 || value < marketGrowth(minimum, 0)) &&
+                         (value - base - 7) % 4) return 0;
+                if (k != 6) capability += value;
+                stage.skills[offset] = value;
+            }
+            ++offset;
+        }
+        if (selected && (offset == start || ++records > count ||
+                         capability != stage.contacts.people[i].capability)) return 0;
+    }
+    return !b->error && records == count && offset == CAMPAIGN_SKILLS;
 }
 
 // A confirmed opening answer must agree with the restored history. V1
@@ -359,12 +450,16 @@ static int transfer(Bits *b, const Campaign *src)
 {
     unsigned first = 0;
     if (b->out) while (first < MARKET_CARS && factoryCar(src, first)) ++first;
-    unsigned version = field(b, first == MARKET_CARS ? 3 : VERSION, 4);
+    uint8_t present[8] = {0};
+    unsigned count = b->out ? trained(src, present) : 0;
+    unsigned version = field(b, count ? VERSION : first == MARKET_CARS ? 3 : 4, 4);
     if (b->out && version == 3) b->limit = (V3_MAX - 2) * 5;
+    if (b->out && version == 4) b->limit = (V4_MAX - 2) * 5;
     if (!version || version > VERSION ||
         (version == 1 && b->limit > (V1_MAX - 2) * 5) ||
         (version == 2 && b->limit > (V2_MAX - 2) * 5) ||
-        (version == 3 && b->limit > (V3_MAX - 2) * 5)) return 0;
+        (version == 3 && b->limit > (V3_MAX - 2) * 5) ||
+        (version == 4 && b->limit > (V4_MAX - 2) * 5)) return 0;
     uint32_t completed = 0;
     if (b->out)
         for (unsigned i = 0; i < 28; ++i)
@@ -466,7 +561,8 @@ static int transfer(Bits *b, const Campaign *src)
     stage.shop.stock.tools ^= mask(b, src->shop.stock.tools ^ stage.shop.stock.tools, MARKET_TOOLS);
     extras(b, src);
     if (b->error || (version >= 3 && !placements(b, src)) || !residentsValid(&stage)) return 0;
-    if (version >= 4 && !cars(b, src, first)) return 0;
+    if (version >= 4 && !cars(b, src, first, version >= 5)) return 0;
+    if (version >= 5 && !skills(b, src, count, present)) return 0;
     const CampaignCrew *forced = campaignForced(&stage);
     return stage.day >= FIRST_DAY && stage.minute < 1440 && openingValid() &&
            (!pending || !narrativeCount(&stage.history, campaignPending(&stage))) &&

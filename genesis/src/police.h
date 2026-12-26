@@ -20,7 +20,7 @@ typedef struct
     const MarketCar *car;
     const MarketPerson *people[CREW_BURGLARS]; // current stats, same order as crew
     uint32_t startArea; // startsWith area ID for plLivingsPosAtCar
-    uint16_t killTicks[CREW_BURGLARS]; // Search.KillTime, in addition to WorkTime
+    uint16_t killSeconds[CREW_BURGLARS]; // Search.KillTime, credited on first fight tick
     uint8_t spots[CREW_BURGLARS];      // Search.SpotTouchCount
     int16_t driver; // Ability_Autos (0..255, -1 for no relation)
     uint8_t carId, carAge, buildingStrike, teamMood, jobOffers;

@@ -72,19 +72,20 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Justin and cancel. Check 21:46 and a changed code. Restore the original
    14:23 checkpoint. `A2 DAAS` confirms Justin
    with the sole Fiat. Play the reference route with Justin's track empty.
-   At **Fahndung** check 71 seconds, £190 unsold, Matt 62%, car 90
-   and suspicion 26/0. Press `ASS` to reach the hotel at 14:48.
+   At **Fahndung** check 71 seconds, £190 unsold, Matt 62%, car 255
+   and suspicion 26/0. Press `ASS` to reach the hotel at 17:47.
    Save with C before the sailor. `DAAS` reaches his question. Start
    must leave it open; `BS` must return to the same question. On one
    run choose the first reply and follow prison and monastery to title.
    Restore, repeat `DAAS`, then `DAA` to deny. Use `D3ADADA` at
-   Maloya, check the £154 offer and £95 share, then `A2 BUAAAB` to
-   sell and return at 16:09. Press C in the hotel menu.
+   Maloya, check the £190 offer and £117 share, then `A2 BUAAAB` to
+   sell and return at 19:08. Press C in the hotel menu.
    Copy the password. Move the hotel cursor; check for flashes or repeated
    ringing. Power off. On a cold boot press C at the title, select characters
    with the D-pad and enter with A. Add a wrong final character and press Start;
-   expect an error. B deletes it. Correct it and press Start. Verify £107,
-   one burglary, the crowbar, Fiat and the same password. Hire Justin
+   expect an error. B deletes it. Correct it and press Start. Verify £129,
+   one burglary, the crowbar, Fiat and the same password. Check Matt's
+   locks at 55 and Justin's driving at 121 in their files. Hire Justin
    again by telephone, redialling if busy.
    At Tante Emma choose **Beobachten**, finish with C and return home.
    Choose the Fiat and Justin. Enter `R3 CACDA CX`.
@@ -94,8 +95,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    with X. Reopen and confirm discard with `CYA`. Select the car and
    driver again and verify both tracks are empty. Repeat
    password entry on the other region's console. For the reference route
-   the V3 password is
-   `GJAF 8QRV 8HFA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAKZ UJ46 VJM7 8AGS JFEZ ABAH 4CZT AY7B JWY3 TMUH MPAG GE6T YRHG 5RLW LBMJ G6QG PFF4 XKE6 HS8E`.
+   the V5 password after selling the cash is
+   `LJAG ELT5 BWFA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAK2 9BAK 8AGS JFEZ ABM2 SMQS YGMM QJ7P ZFT7 KVLJ W4TP W32K 49RL WLBM JJ4L BWUQ D2CA DQHT JHUQ 8JKR`.
    Also load `CJAE 8BG5 6EBH 2ASF EZAA KT` from V1. Check £129, the
    same equipment and a new V3 code with legacy history.
 5. From the title press **C → A ← A ↑** three times, releasing each
@@ -168,10 +169,10 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Left ×5, Down ×37, Left ×23 returns Matt to the car. C, A selects
     Justin. Press C, Down, Left ×3, A for a one-minute wait. Press Start twice, A and
     hold C to replay. Expect 90 seconds, £280 in cash and £100 in cigars.
-    Check 63% and suspicion 27/10. Use `ASS` to return at 14:50.
-    `DAAS DAA D3ADADA AA ADA BUA AAB` denies, accepts £229 for the
-    cash, keeps the cigars and returns home at 16:11 with £156.
-    Restore `GJAE JTVC 37FA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAKZ U3HE 6WUB 9AGS JFEZ AEWG JJAT RUZT AY4P WEYY 5A4H MQ8F J24E CPAK C4QQ VFJL 66PU 28WX RKE6 HSN7`
+    Check 63% and suspicion 27/10. Use `ASS` to return at 14:48.
+    `DAAS DAA D3ADADA AA ADA BUA AAB` denies, accepts £261 for the
+    cash, keeps the cigars and returns home at 16:09 with £176.
+    Restore `LJAG Y4HN S6FA KAAN SD2A AYAW SJSP E2W3 MGZS ACE5 KG7H BJFJ KLPQ EAKZ UKNF AECU UH6A 4BAW U6AU S3BA CF8L 8EC5 ZYSY UMPP J7P6 5LWD NPCB GSET VFYX AW5T KU3N QX7E VS8A SA7T 6LB6 VZUL L`
     and check **Information → Beute → Einzelposten** for the £100 cigars.
 12. Try [the handoff](tests/desktop/README.md#kiosk-editor-and-playback).
     Check the marker when Matt drops the bag and when Justin collects it.
@@ -199,17 +200,19 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Walk home (`A3B`). At 00:56 press C to copy the V3 password. Restore it after power off.
 16. Play the [Lucas route](tests/desktop/README.md#looking-around-talking-and-selling-marxs-bones)
     or restore the [Highgate checkpoint](tests/grave.py):
-    `GSBS GYPB E2KF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA K6G2 P4K8 GE4S FKNC UMSC UJFC TGR9 94AR 9FRC C8V4 JC5K 9DW4 6YQZ U4EQ 4PBF LXXH ELZS UNEL 22VJ FYL8 YPEV S8AA U`.
-    The final U is on page two. At 17:58 press `DA`, tap C four times,
+    `LSBS FYAK RUSF AKAA PRAA C3GA ABUA AAAA LT3J ALAA AJAA AAAE AAAA K6FJ P4K8 GEZA FKNC UMSC UJFC TGR9 94AR 9TPL ZTBR K7EJ YEY4 VQKF 66T5 KWEX LZEL ZSUN EMRP WNNK XASQ HPUZ XVKE 6HSE AGJR CSRD 42GL 2J`.
+    Page two starts with `6HSE`. At 17:46 press `DA`, tap C three times,
     then `XB DAA XB AD4A`. At Fat Man's, press `XB` twice.
-    At 22:33 use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**
-    (fourth row). Leave **Umsehen** at 22:34. Press Y, choose Luthmilla
-    and ask about the police, England,
-    **Polen** and Bierut in order. Check that B on page two of the offer
-    goes back one page. Leave with **Bis bald.** at 22:41.
-    Take the first exit three times to reach the room at 23:07. Check
-    the sale dialogue, £1,170 balance and empty inventory. Copy the
-    password, reboot and press `DADAA`. At 23:20 check for duplicate payment.
+    At 21:21 use X to read **Umgebung** and **Leute → Luthmilla Nervesaw**
+    (fourth row). On page two, **Genug gesehen.** is below John Gludo.
+    Leave **Umsehen** at 21:22. Press Y, choose Luthmilla and ask about
+    the police, England, **Polen** and Bierut in order. Check that B on
+    page two of the offer goes back one page. Leave with **Bis bald.** at 21:29.
+    Take the first exit three times to reach the room at 21:55. Check
+    the sale dialogue and copy the 170-character V5 password, including
+    the final `QU` on its own line. Reboot, restore and press `DADAA`.
+    At 22:08 check for an empty inventory and just one £920 payment
+    (£1,030 balance).
 17. From B6 at 15:01, press Down, A.
     Press Z in the room. Advance with A, check both pages with Right and
     Left, then choose Justin White. Check the busy message at 15:05.

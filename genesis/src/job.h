@@ -45,12 +45,13 @@ typedef struct
     const BuildingDef *building;
     const BuildingFloor *start;
     JobBag bags[JOB_BAGS];
-    uint16_t killTicks[CREW_BURGLARS], skipped;
+    uint16_t killSeconds[CREW_BURGLARS], skipped;
     uint8_t states[JOB_OBJECTS], owner[JOB_LINKS];
     uint8_t selected; // SDL CurrentPerson. jobInit selects Matt; set to the viewed slot before ticking.
     Lookout lookout;
     uint8_t warnings; // bit per burglar on the most recent tick
     CrewFatigue fatigue;
+    uint8_t health[CREW_BURGLARS], injuries; // warning mask 29 ticks after damage
     MarketPractice practice[CREW_BURGLARS];
     uint8_t motion; // last tick's walking actors; retained for emergency flight
 } Job;

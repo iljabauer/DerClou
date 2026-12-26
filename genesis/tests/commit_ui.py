@@ -1,7 +1,9 @@
 """C5: exercise the six-button commitment and flight controls on the patched ROM."""
+import argparse
 import struct
 
 import cartridge as gx
+from crown import JOB_RNG, ram
 from longplay import console, taps, world_offset
 
 # Frank checkpoint with crowbar and Fiat, and a later Tante Emma checkpoint.
@@ -19,6 +21,9 @@ def run(hz):
         # GX exposes the live Crew as native 16-bit words: tick, flags and Matt's position.
         hi, lo, _, _, flags = struct.unpack_from('=5H', game.ram, offset + 340)
         return hi * 65536 + lo, flags, *struct.unpack_from('=2H', game.ram, offset + 32)
+
+    def job_rng():
+        return struct.unpack('>I', ram(game, offset + JOB_RNG, 4))[0]
 
     with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
         gx.enter(game, emma)
@@ -66,20 +71,22 @@ def run(hz):
                 if route:
                     taps(game, ('R19U4AU2' if later else 'R23') if route == 'f' else route)
                 taps(game, 'SS')
-                assert start == clock()
+                assert start == clock() and job_rng() == 0
                 assert state() == (0,0,44,172 if later else 174), state()
                 game.tap('a', wait=7)
                 charge = (712917,779,0x0b740274) if later else (712897,612,0x93d21a1e)
-                assert clock() == charge, clock()
+                assert clock() == charge and job_rng() == charge[2], (clock(), job_rng())
                 if route == 'f':
                     for _ in range(600):
                         if state()[0] >= 10:
                             break
                         game.frames(1, 'b')
                     assert state()[0] == 10, state()
+                    paused_rng = job_rng()
                     game.frames(8, 'start')
                     game.frames(30)
                     assert state()[0] == 10 and clock() == charge, (state(), clock())
+                    assert paused_rng != charge[2] and job_rng() == paused_rng
                     taps(game, 'A')
                 else:
                     game.frames(240, 'b+c')
@@ -110,5 +117,8 @@ def run(hz):
 
 
 if __name__ == '__main__':
-    for hz in (60, 50):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--hz', type=int, choices=(50, 60), help='default: both regions')
+    rate = parser.parse_args().hz
+    for hz in ((rate,) if rate else (60, 50)):
         run(hz)

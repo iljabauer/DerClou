@@ -127,7 +127,7 @@ class BlastEm(cart.Console):
     def tap(self, *buttons, wait=12):
         if self.fast_steps and wait == 12 and all(key in ('up', 'down', 'left', 'right') for key in buttons):
             # Shorten just the runs of walking commands in Tante Emma's
-            # editor. Keep two frames down on the longer V3 password grid:
+            # editor. Keep two frames down on the V5 password grid:
             # one can be missed on PAL. Tool actions and undo need full pauses.
             wait = 3
         if wait == 150:  # Skip a day of observation, including resident moves.
@@ -150,12 +150,12 @@ def campaign(game, title, saved):
     route = cart.read_route()
     cart.record(game, route)
     cart.cancel_review(game, route)
-    cart.fast_playback(game, route, release=True)
+    cart.fast_playback(game, route, release=True, pause=True)
     code = cart.register_pending(game)
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
     print(f'{game.hz} Hz: undo, cancel review, x32 £190 escape at tick 215, '
-          'Justin released, sailor pending at 14:48 and title OK', flush=True)
+          'Justin released, sailor pending at 17:47 and title OK', flush=True)
     return code
 
 
@@ -184,18 +184,15 @@ def exercise(game, phase, saved, safe):
         check(code == kiosk_ui.SAFE_PASSWORD, 'safe password differs from Genesis Plus GX')
         return code
     if phase == 'recruit':
-        from phone_ui import rehire
         cart.enter(game, saved, typo=True)
-        rehire(game)
-        cart.arrival(game, 973, 0x547aa54a, day=712897, money=107)
-        code = cart.checkpoint(game, cart.HIRED, 'Justin')
+        cart.register_result(cart.campaign(game))
+        code = cart.hire_driver(game)
         game.tap('b', wait=45)
         check(game.screen() == title, 'phone did not return to title')
         return code
-    if phase == 'emma':
+    if phase == 'watch':
         cart.enter(game, saved)
-        cart.observe_emma(game)
-        return cart.checkpoint(game, cart.OBSERVED, 'observation')
+        return cart.observe_emma(game)
     if phase == 'restore':
         game.fast_steps = True
         return cart.second_job(game, saved, title, prepared=True)
@@ -324,7 +321,7 @@ def main():
     pending = cold_restore('record', prepared)
     kiosk = cold_restore('sale', pending)
     hired = cold_restore('recruit', kiosk)
-    observed = cold_restore('emma', hired)
+    observed = cold_restore('watch', hired)
     cold_restore('restore', observed)
     for phase in ('wait', 'streets', 'observe', 'day'):
         cold_restore(phase, KIOSK_PASSWORD)

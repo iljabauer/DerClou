@@ -1,0 +1,581 @@
+survey	person	9801	210	80	220	-1	40	-1	20	30	50	-1
+survey	fatigue	9801	100	78
+survey	person	9802	210	160	228	160	20	-1	-1	-1	-1	50
+survey	fatigue	9802	100	78
+survey	person	9803	130	10	149	-1	-1	-1	-1	-1	255	250
+survey	fatigue	9803	101	86
+survey	person	9804	80	50	69	-1	-1	220	-1	-1	150	170
+survey	fatigue	9804	102	90
+survey	person	9805	160	10	148	-1	230	140	240	-1	200	-1
+survey	fatigue	9805	101	86
+survey	person	9806	220	130	255	-1	30	-1	-1	170	-1	-1
+survey	fatigue	9806	100	75
+survey	person	9807	230	150	243	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9807	100	76
+survey	person	9808	120	190	107	-1	-1	-1	200	90	-1	-1
+survey	fatigue	9808	101	90
+survey	person	9809	100	40	98	100	210	-1	-1	-1	190	150
+survey	fatigue	9809	101	90
+survey	person	9810	230	70	255	-1	90	-1	-1	220	60	-1
+survey	fatigue	9810	100	75
+survey	person	9811	170	70	200	70	-1	180	-1	-1	-1	130
+survey	fatigue	9811	100	80
+survey	person	9812	130	90	163	-1	-1	-1	-1	140	-1	230
+survey	fatigue	9812	101	84
+survey	person	9813	190	110	243	130	-1	-1	-1	-1	-1	200
+survey	fatigue	9813	100	76
+survey	person	9814	110	20	110	20	-1	-1	-1	-1	240	-1
+survey	fatigue	9814	101	89
+survey	person	9815	200	40	249	-1	190	-1	-1	150	-1	-1
+survey	fatigue	9815	100	76
+survey	person	9816	180	100	199	220	40	-1	-1	-1	-1	170
+survey	fatigue	9816	100	81
+survey	person	9817	90	10	65	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9817	102	90
+survey	person	9818	200	40	245	140	130	-1	-1	170	-1	-1
+survey	fatigue	9818	100	76
+survey	person	9819	160	190	166	130	-1	-1	-1	-1	-1	110
+survey	fatigue	9819	100	84
+survey	person	9820	140	80	118	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9820	101	89
+survey	person	9821	170	125	173	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9821	100	83
+survey	person	9822	170	0	195	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9822	100	81
+survey	person	9823	100	0	89	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9823	101	90
+survey	person	9824	160	150	143	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9824	101	86
+survey	person	9825	200	210	178	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9825	100	83
+survey	person	9826	90	50	65	-1	-1	220	60	-1	-1	-1
+survey	fatigue	9826	102	90
+survey	person	9827	130	120	107	-1	-1	100	30	-1	-1	-1
+survey	fatigue	9827	101	90
+survey	person	9828	150	40	120	-1	140	-1	100	-1	-1	-1
+survey	fatigue	9828	101	88
+survey	person	9829	180	90	216	180	-1	-1	-1	80	-1	-1
+survey	fatigue	9829	100	79
+survey	person	9830	150	70	184	-1	120	-1	120	130	100	-1
+survey	fatigue	9830	100	82
+survey	person	9831	180	230	251	160	-1	-1	-1	-1	-1	90
+survey	fatigue	9831	100	75
+survey	person	9832	58	200	54	210	-1	-1	-1	-1	-1	-1
+survey	fatigue	9832	102	90
+survey	person	9833	140	150	168	-1	170	-1	-1	-1	120	120
+survey	fatigue	9833	100	84
+survey	person	9834	170	90	171	-1	130	-1	220	-1	70	-1
+survey	fatigue	9834	100	83
+survey	person	9835	160	170	162	230	-1	-1	-1	-1	-1	140
+survey	fatigue	9835	101	84
+survey	person	9836	100	130	95	-1	90	-1	40	70	-1	-1
+survey	fatigue	9836	101	90
+survey	person	9837	150	40	162	200	-1	-1	-1	230	-1	-1
+survey	fatigue	9837	101	84
+survey	person	9838	130	60	135	-1	200	-1	-1	-1	170	160
+survey	fatigue	9838	101	87
+survey	person	9839	160	90	179	-1	170	-1	-1	-1	130	170
+survey	fatigue	9839	100	83
+survey	person	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+survey	fatigue	9840	100	82
+survey	person	9841	160	90	166	-1	200	-1	80	180	-1	-1
+survey	fatigue	9841	100	84
+survey	person	9842	200	210	158	-1	-1	-1	-1	-1	200	-1
+survey	fatigue	9842	101	85
+survey	person	9843	230	220	248	-1	-1	-1	60	-1	50	-1
+survey	fatigue	9843	100	76
+survey	person	9844	190	140	205	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9844	100	80
+survey	person	9845	130	80	150	-1	-1	-1	110	-1	90	-1
+survey	fatigue	9845	101	85
+survey	person	9846	230	200	204	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9846	100	80
+survey	person	9847	200	100	255	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9847	100	75
+survey	person	9848	160	15	132	-1	-1	100	120	-1	100	-1
+survey	fatigue	9848	101	87
+survey	person	9849	200	120	255	-1	120	-1	-1	30	-1	180
+survey	fatigue	9849	100	75
+survey	person	9850	120	195	102	195	-1	-1	130	-1	200	210
+survey	fatigue	9850	101	90
+survey	person	9851	105	25	93	100	-1	-1	-1	-1	240	-1
+survey	fatigue	9851	101	90
+survey	person	9852	60	170	35	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9852	102	90
+survey	person	9853	80	200	81	150	-1	-1	-1	-1	-1	-1
+survey	fatigue	9853	101	90
+survey	person	9854	160	200	169	-1	200	-1	180	-1	-1	-1
+survey	fatigue	9854	100	84
+survey	person	9855	240	135	243	130	-1	-1	-1	80	100	150
+survey	fatigue	9855	100	76
+survey	person	9856	180	210	194	200	-1	180	-1	-1	-1	-1
+survey	fatigue	9856	100	81
+survey	person	9857	140	160	128	160	150	-1	130	-1	-1	-1
+survey	fatigue	9857	101	88
+survey	person	9858	0	0	0	-1	-1	-1	-1	-1	-1	-1
+survey	fatigue	9858	102	90
+survey	pair	9201	9501	45	150	70	9802	50	65	77	2	71	136	7	7	102	90
+survey	pair	9201	9502	18	10	10	9830	120	22	25	2	24	0	150	184	100	82
+survey	pair	9201	9504	30	40	150	9801	255	31	37	1	37	42	147	154	101	85
+survey	pair	9201	9510	15	30	50	9801	255	15	17	1	17	0	210	220	100	78
+survey	pair	9201	9525	30	120	70	9802	50	43	50	2	46	109	49	53	102	90
+survey	pair	9202	9512	30	40	150	9830	120	37	43	2	41	0	150	184	100	82
+survey	pair	9202	9513	75	20	10	9830	120	97	115	2	110	0	150	184	100	82
+survey	pair	9202	9522	20	10	253	9827	100	28	32	2	31	0	130	107	101	90
+survey	pair	9202	9523	22	130	230	9808	200	26	31	2	31	141	0	0	102	90
+survey	pair	9203	9510	8	40	72	9801	255	8	9	1	9	42	147	154	101	85
+survey	pair	9204	9510	8	40	72	9801	255	8	9	1	9	42	147	154	101	85
+survey	pair	9204	9514	6	20	42	9801	255	6	7	1	7	0	210	220	100	78
+survey	pair	9205	9505	380	55	160	9808	200	464	552	2	541	60	69	62	102	90
+survey	pair	9205	9515	1050	65	110	9808	200	1284	1530	2	1500	70	60	54	102	90
+survey	pair	9205	9516	660	60	120	9808	200	807	961	2	942	65	65	58	102	90
+survey	pair	9205	9517	480	10	10	9808	200	587	698	2	685	0	120	107	101	90
+survey	pair	9205	9522	55	30	253	9827	100	75	89	2	84	0	130	107	101	90
+survey	pair	9207	9505	500	50	160	9808	200	612	727	2	713	55	74	66	102	90
+survey	pair	9207	9515	1350	70	120	9808	200	1651	1966	2	1927	76	56	50	102	90
+survey	pair	9207	9516	960	60	130	9808	200	1173	1398	2	1371	65	65	58	102	90
+survey	pair	9207	9517	540	10	10	9808	200	660	786	2	771	0	120	107	101	90
+survey	pair	9207	9522	75	30	253	9827	100	102	122	2	115	0	130	107	101	90
+survey	pair	9210	9520	74	30	20	9801	30	112	132	2	132	0	210	220	100	78
+survey	pair	9211	9520	37	30	20	9801	30	72	84	2	84	0	210	220	100	78
+survey	pair	9212	9520	114	30	10	9801	30	261	311	2	311	0	210	220	100	78
+survey	pair	9213	9520	25	30	20	9801	30	38	44	2	44	0	210	220	100	78
+survey	pair	9228	9505	240	50	140	9808	200	294	348	2	342	55	74	66	102	90
+survey	pair	9228	9511	750	110	170	9808	200	916	1091	2	1070	120	18	17	102	90
+survey	pair	9228	9515	600	60	100	9808	200	735	874	2	857	65	65	58	102	90
+survey	pair	9228	9516	270	55	110	9808	200	329	391	2	384	60	69	62	102	90
+survey	pair	9228	9522	50	30	253	9827	100	69	82	2	78	0	130	107	101	90
+survey	pair	9234	9501	15	210	200	9802	50	21	24	2	23	190	0	0	102	90
+survey	pair	9234	9503	13	90	200	9801	255	13	15	1	15	95	68	71	102	90
+survey	pair	9234	9504	14	90	190	9801	255	14	16	1	16	95	68	71	102	90
+survey	pair	9234	9524	50	20	10	9801	255	54	63	1	63	0	210	220	100	78
+survey	pair	9240	9510	6	30	55	9801	255	6	7	1	7	0	210	220	100	78
+survey	pair	9243	9501	9	180	170	9802	50	12	14	2	13	163	0	0	102	90
+survey	pair	9243	9503	7	76	175	9801	255	7	8	1	8	80	91	96	101	90
+survey	pair	9243	9504	8	70	175	9801	255	8	9	1	9	74	99	104	101	90
+survey	pair	9243	9510	7	40	70	9801	255	7	8	1	8	42	147	154	101	85
+survey	pair	9243	9524	30	20	10	9801	255	31	37	1	37	0	210	220	100	78
+survey	pair	9250	9502	20	10	10	9830	120	25	29	2	28	0	150	184	100	82
+survey	pair	9250	9510	15	30	50	9801	255	15	17	1	17	0	210	220	100	78
+survey	pair	9254	9510	60	85	70	9801	255	65	77	1	77	90	76	79	101	90
+survey	pair	9262	9503	15	40	80	9801	255	15	17	1	17	42	147	154	101	85
+survey	pair	9262	9510	10	36	70	9801	255	10	11	1	11	0	210	220	100	78
+survey	pair	9266	9528	2	1	10	9801	255	2	2	1	2	0	210	220	100	78
+survey	pair	9272	9501	15	210	100	9802	50	21	24	2	23	-1	210	228	100	78
+survey	pair	9272	9509	25	100	30	9802	50	36	42	2	39	-1	210	228	100	78
+survey	pair	9272	9525	10	190	160	9802	50	13	15	2	14	-1	210	228	100	78
+survey	pair	9276	9510	28	35	60	9801	255	29	35	1	35	0	210	220	100	78
+survey	pair	9277	9503	18	30	85	9801	255	18	21	1	21	0	210	220	100	78
+survey	pair	9277	9510	8	32	65	9801	255	8	9	1	9	0	210	220	100	78
+survey	pair	9288	9510	9	30	55	9801	255	9	10	1	10	0	210	220	100	78
+survey	pair	9301	9510	5	25	25	9801	255	5	5	1	5	0	210	220	100	78
+survey	pair	9304	9510	11	40	65	9801	255	11	12	1	12	42	147	154	101	85
+skills	tool	9501	179	4294967295
+skills	tool	9502	174	40
+skills	tool	9503	0	255
+skills	tool	9504	0	255
+skills	tool	9505	176	20
+skills	tool	9506	0	255
+skills	tool	9507	0	255
+skills	tool	9508	0	255
+skills	tool	9509	179	4294967295
+skills	tool	9510	174	255
+skills	tool	9511	176	20
+skills	tool	9512	174	40
+skills	tool	9513	174	40
+skills	tool	9514	174	255
+skills	tool	9515	176	20
+skills	tool	9516	176	20
+skills	tool	9517	176	20
+skills	tool	9518	0	255
+skills	tool	9519	0	255
+skills	tool	9520	177	30
+skills	tool	9521	0	255
+skills	tool	9522	175	4294967295
+skills	tool	9523	176	20
+skills	tool	9524	174	255
+skills	tool	9525	179	4294967295
+skills	tool	9526	0	255
+skills	tool	9527	0	255
+skills	tool	9528	0	255
+skills	draw	0	tcPersonLearns	4	6	4
+skills	draw	0	tcPersonLearns	8	10	8
+skills	missing	9840	200	80	181	121	-1	-1	-1	-1	-1	-1
+skills	draw	0	tcPersonLearns	4	6	4
+skills	draw	0	tcPersonLearns	8	10	8
+skills	draw	0	tcPersonLearns	8	10	8
+skills	cap	9801	210	64	220	-1	255	-1	30	40	60	-1
+jobs	option	0	9202	9513	0
+jobs	option	0	9202	9512	0
+jobs	option	0	9212	9520	261
+jobs	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+jobs	begin	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+jobs	start	24	9801	40029	9201	9510	45	45
+jobs	draw	24	tcGetDanger	40	255	254
+jobs	danger	24	9801	0	210
+jobs	draw	24	tcGuyUsesToolInPlayer	0	230	0
+jobs	duration	24	9801	15	15
+jobs	state	24	9801	0	0	23	0	1	0	0	220	210	0
+jobs	counts	24	9801	0	1	0	0	0	0	0
+jobs	changes	68	1
+jobs	start	90	9801	40079	9262	9510	30	30
+jobs	draw	90	tcGetDanger	40	255	254
+jobs	danger	90	9801	0	210
+jobs	draw	90	tcGuyUsesToolInPlayer	0	230	0
+jobs	duration	90	9801	10	10
+jobs	state	91	9840	1	0	0	90	0	0	0	181	200	0
+jobs	counts	91	9840	0	0	0	0	0	0	0
+jobs	changes	119	2
+jobs	changes	120	3
+jobs	state	173	9801	1	0	88	0	84	0	0	220	210	0
+jobs	counts	173	9801	0	2	0	0	0	0	0
+jobs	end	173	163	90	0	0
+jobs	result	509001	2	128	57
+jobs	trails	9801	32	0	44	0
+jobs	evidence	9801	210	80	220	-1	40	-1	20	30	50	-1
+jobs	draw	173	tcPersonLearns	4	6	4
+jobs	draw	173	tcPersonLearns	8	10	8
+jobs	draw	173	tcPersonLearns	8	10	8
+jobs	trained	9801	210	64	220	-1	55	-1	30	40	60	-1
+jobs	trails	9840	0	22	0	0
+jobs	evidence	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+jobs	draw	173	tcPersonLearns	4	6	4
+jobs	draw	173	tcPersonLearns	8	10	8
+jobs	trained	9840	200	80	181	121	-1	-1	-1	-1	-1	-1
+jobs	settled	509001	0	62
+jobs	counts	173	9801	0	0	0	0	0	0	0
+jobs	counts	173	9840	0	0	0	0	0	0	0
+jobs	option	173	9202	9513	110
+jobs	option	173	9202	9512	0
+jobs	option	173	9212	9520	256
+jobs	begin	9801	210	64	220	-1	55	-1	30	40	60	-1
+jobs	begin	9840	200	80	181	121	-1	-1	-1	-1	-1	-1
+jobs	state	19	9840	1	0	18	0	0	0	0	181	200	0
+jobs	counts	19	9840	0	0	0	0	0	0	0
+jobs	start	55	9801	100074	9201	9510	45	45
+jobs	draw	55	tcGetDanger	40	255	254
+jobs	danger	55	9801	0	210
+jobs	draw	55	tcGuyUsesToolInPlayer	0	230	0
+jobs	duration	55	9801	15	15
+jobs	state	55	9801	0	0	54	0	1	0	0	220	210	0
+jobs	counts	55	9801	0	1	0	0	0	0	0
+jobs	changes	99	1
+jobs	start	148	9801	100153	9204	9510	24	24
+jobs	draw	148	tcGetDanger	40	255	254
+jobs	danger	148	9801	0	210
+jobs	draw	148	tcGuyUsesToolInPlayer	0	230	0
+jobs	duration	148	9801	8	8
+jobs	changes	171	2
+jobs	changes	172	3
+jobs	state	244	9801	1	0	165	0	78	0	0	220	210	0
+jobs	counts	244	9801	0	2	0	0	0	0	0
+jobs	end	244	252	0	0	0
+jobs	result	509004	2	128	81
+jobs	trails	9801	46	0	31	0
+jobs	evidence	9801	210	64	220	-1	55	-1	30	40	60	-1
+jobs	draw	244	tcPersonLearns	4	6	4
+jobs	draw	244	tcPersonLearns	8	10	8
+jobs	draw	244	tcPersonLearns	8	10	8
+jobs	trained	9801	210	52	220	-1	70	-1	40	50	70	-1
+jobs	trails	9840	5	0	0	0
+jobs	evidence	9840	200	80	181	121	-1	-1	-1	-1	-1	-1
+jobs	draw	244	tcPersonLearns	4	6	4
+jobs	draw	244	tcPersonLearns	8	10	8
+jobs	trained	9840	200	64	181	133	-1	-1	-1	-1	-1	-1
+jobs	settled	509004	0	66
+jobs	counts	244	9801	0	0	0	0	0	0	0
+jobs	counts	244	9840	0	0	0	0	0	0	0
+jobs	option	244	9202	9513	106
+jobs	option	244	9202	9512	41
+jobs	option	244	9212	9520	249
+reset	option	0	9202	9513	0
+reset	option	0	9202	9512	0
+reset	option	0	9212	9520	261
+reset	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+reset	begin	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+reset	start	24	9801	40029	9201	9510	45	45
+reset	draw	24	tcGetDanger	40	255	254
+reset	danger	24	9801	0	210
+reset	draw	24	tcGuyUsesToolInPlayer	0	230	0
+reset	duration	24	9801	15	15
+reset	state	24	9801	0	0	23	0	1	0	0	220	210	0
+reset	counts	24	9801	0	1	0	0	0	0	0
+reset	changes	68	1
+reset	start	90	9801	40079	9262	9510	30	30
+reset	draw	90	tcGetDanger	40	255	254
+reset	danger	90	9801	0	210
+reset	draw	90	tcGuyUsesToolInPlayer	0	230	0
+reset	duration	90	9801	10	10
+reset	state	91	9840	1	0	0	90	0	0	0	181	200	0
+reset	counts	91	9840	0	0	0	0	0	0	0
+reset	changes	119	2
+reset	changes	120	3
+reset	state	173	9801	1	0	88	0	84	0	0	220	210	0
+reset	counts	173	9801	0	2	0	0	0	0	0
+reset	end	173	163	90	0	0
+reset	result	509001	2	128	57
+reset	trails	9801	32	0	44	0
+reset	evidence	9801	210	80	220	-1	40	-1	20	30	50	-1
+reset	draw	173	tcPersonLearns	4	6	4
+reset	draw	173	tcPersonLearns	8	10	8
+reset	draw	173	tcPersonLearns	8	10	8
+reset	trained	9801	210	64	220	-1	55	-1	30	40	60	-1
+reset	trails	9840	0	22	0	0
+reset	evidence	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+reset	draw	173	tcPersonLearns	4	6	4
+reset	draw	173	tcPersonLearns	8	10	8
+reset	trained	9840	200	80	181	121	-1	-1	-1	-1	-1	-1
+reset	settled	509001	0	62
+reset	counts	173	9801	0	0	0	0	0	0	0
+reset	counts	173	9840	0	0	0	0	0	0	0
+reset	option	173	9202	9513	111
+reset	option	173	9202	9512	0
+reset	option	173	9212	9520	258
+reset	begin	9801	210	80	220	-1	55	-1	30	40	60	-1
+reset	begin	9840	200	100	181	121	-1	-1	-1	-1	-1	-1
+reset	state	19	9840	1	0	18	0	0	0	0	181	200	0
+reset	counts	19	9840	0	0	0	0	0	0	0
+reset	start	55	9801	100074	9201	9510	45	45
+reset	draw	55	tcGetDanger	40	255	254
+reset	danger	55	9801	0	210
+reset	draw	55	tcGuyUsesToolInPlayer	0	230	0
+reset	duration	55	9801	15	15
+reset	state	55	9801	0	0	54	0	1	0	0	220	210	0
+reset	counts	55	9801	0	1	0	0	0	0	0
+reset	changes	99	1
+reset	start	148	9801	100153	9204	9510	24	24
+reset	draw	148	tcGetDanger	40	255	254
+reset	danger	148	9801	0	210
+reset	draw	148	tcGuyUsesToolInPlayer	0	230	0
+reset	duration	148	9801	8	8
+reset	changes	171	2
+reset	changes	172	3
+reset	state	244	9801	1	0	165	0	78	0	0	220	210	0
+reset	counts	244	9801	0	2	0	0	0	0	0
+reset	end	244	252	0	0	0
+reset	result	509004	2	128	81
+reset	trails	9801	46	0	31	0
+reset	evidence	9801	210	80	220	-1	55	-1	30	40	60	-1
+reset	draw	244	tcPersonLearns	4	6	4
+reset	draw	244	tcPersonLearns	8	10	8
+reset	draw	244	tcPersonLearns	8	10	8
+reset	trained	9801	210	64	220	-1	70	-1	40	50	70	-1
+reset	trails	9840	5	0	0	0
+reset	evidence	9840	200	100	181	121	-1	-1	-1	-1	-1	-1
+reset	draw	244	tcPersonLearns	4	6	4
+reset	draw	244	tcPersonLearns	8	10	8
+reset	trained	9840	200	80	181	133	-1	-1	-1	-1	-1	-1
+reset	settled	509004	0	66
+reset	counts	244	9801	0	0	0	0	0	0	0
+reset	counts	244	9840	0	0	0	0	0	0	0
+reset	option	244	9202	9513	108
+reset	option	244	9202	9512	42
+reset	option	244	9212	9520	254
+injury	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+injury	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+injury	start	14	9802	40029	9201	9501	195	195
+injury	draw	14	tcGetDanger	40	255	40
+injury	draw	14	tcGetDanger	0	10	1
+injury	danger	14	9802	136	7
+injury	draw	14	tcGuyUsesToolInPlayer	0	230	229
+injury	draw	14	tcGuyUsesToolInPlayer	0	2	0
+injury	duration	14	9802	65	65
+injury	state	14	9802	2	0	13	0	1	0	0	7	7	0
+injury	counts	14	9802	0	0	0	0	0	0	1
+injury	say	43	PLAYER_VERLETZUNG	1
+injury	state	91	9801	1	0	0	90	0	0	0	220	210	0
+injury	counts	91	9801	0	0	0	0	0	0	0
+injury	end	91	14	90	0	0
+injury	say	91	PLAYER_NOT_FINISHED	0
+injury	result	509001	2	32	30
+injury	trails	9801	119	34	0	0
+injury	evidence	9801	210	80	220	-1	40	-1	20	30	50	-1
+injury	draw	91	tcPersonLearns	4	6	4
+injury	draw	91	tcPersonLearns	8	10	8
+injury	draw	91	tcPersonLearns	8	10	8
+injury	trained	9801	210	64	220	-1	50	-1	30	40	60	-1
+injury	trails	9802	119	0	0	0
+injury	evidence	9802	7	160	7	160	20	-1	-1	-1	-1	50
+injury	draw	91	tcPersonLearns	4	6	4
+injury	draw	91	tcPersonLearns	8	10	8
+injury	trained	9802	210	128	228	176	30	-1	-1	-1	-1	61
+injury	settled	509001	0	39
+injury	counts	91	9801	0	0	0	0	0	0	0
+injury	counts	91	9802	0	0	0	0	0	0	0
+alone	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+alone	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+alone	state	4	9801	1	0	0	3	0	0	0	220	210	0
+alone	counts	4	9801	0	0	0	0	0	0	0
+alone	start	14	9802	40029	9201	9501	195	195
+alone	draw	14	tcGetDanger	40	255	40
+alone	draw	14	tcGetDanger	0	10	1
+alone	danger	14	9802	136	7
+alone	draw	14	tcGuyUsesToolInPlayer	0	230	229
+alone	draw	14	tcGuyUsesToolInPlayer	0	2	0
+alone	duration	14	9802	65	65
+alone	state	14	9802	2	0	13	0	1	0	0	7	7	0
+alone	counts	14	9802	0	0	0	0	0	0	1
+alone	end	14	14	3	0	0
+alone	say	14	PLAYER_NOT_FINISHED	0
+alone	result	509001	2	32	4
+miss	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+miss	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+miss	start	14	9802	40029	9201	9501	195	195
+miss	draw	14	tcGetDanger	40	255	40
+miss	draw	14	tcGetDanger	0	10	0
+miss	danger	14	9802	0	210
+miss	draw	14	tcGuyUsesToolInPlayer	0	230	229
+miss	draw	14	tcGuyUsesToolInPlayer	0	2	0
+miss	duration	14	9802	65	65
+miss	state	14	9802	0	0	13	0	1	0	0	228	210	0
+miss	counts	14	9802	0	0	0	0	0	0	1
+miss	state	91	9801	1	0	0	90	0	0	0	220	210	0
+miss	counts	91	9801	0	0	0	0	0	0	0
+miss	changes	208	1
+miss	state	222	9802	1	0	26	0	195	0	0	228	210	0
+miss	counts	222	9802	0	0	0	0	0	0	1
+miss	end	222	221	90	0	0
+miss	result	509001	2	128	74
+clamp	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+clamp	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+clamp	start	14	9802	40029	9201	9501	195	195
+clamp	draw	14	tcGetDanger	40	255	40
+clamp	draw	14	tcGetDanger	0	10	0
+clamp	danger	14	9802	0	210
+clamp	draw	14	tcGuyUsesToolInPlayer	0	230	229
+clamp	draw	14	tcGuyUsesToolInPlayer	0	2	1
+clamp	duration	14	9802	65	65
+clamp	state	14	9802	0	0	13	0	1	0	0	228	210	0
+clamp	counts	14	9802	0	0	0	0	0	0	1
+clamp	state	91	9801	1	0	0	90	0	0	0	220	210	0
+clamp	counts	91	9801	0	0	0	0	0	0	0
+clamp	changes	208	1
+clamp	state	222	9802	1	0	26	0	195	0	0	228	210	0
+clamp	counts	222	9802	0	0	0	0	0	0	1
+clamp	end	222	221	90	0	0
+clamp	result	509001	2	128	74
+short	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+short	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+short	state	91	9801	1	0	0	90	0	0	0	220	210	0
+short	counts	91	9801	0	0	0	0	0	0	0
+short	start	194	9802	40029	9201	9501	180	195
+short	draw	194	tcGetDanger	40	255	40
+short	draw	194	tcGetDanger	0	10	0
+short	danger	194	9802	0	210
+short	draw	194	tcGuyUsesToolInPlayer	0	230	229
+short	draw	194	tcGuyUsesToolInPlayer	0	2	0
+short	duration	194	9802	60	65
+short	state	194	9802	0	0	13	180	1	0	0	228	210	25
+short	counts	194	9802	0	0	0	0	0	0	1
+short	changes	388	1
+short	state	402	9802	1	0	26	180	195	0	0	228	210	25
+short	counts	402	9802	0	0	0	0	0	0	1
+short	end	402	221	270	25	0
+short	result	509001	2	128	134
+discount	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+discount	begin	9802	210	160	228	160	20	-1	-1	-1	-1	50
+discount	state	91	9801	1	0	0	90	0	0	0	220	210	0
+discount	counts	91	9801	0	0	0	0	0	0	0
+discount	start	194	9802	40029	9201	9501	180	195
+discount	draw	194	tcGetDanger	40	255	40
+discount	draw	194	tcGetDanger	0	10	0
+discount	danger	194	9802	0	210
+discount	draw	194	tcGuyUsesToolInPlayer	0	230	229
+discount	draw	194	tcGuyUsesToolInPlayer	0	2	1
+discount	duration	194	9802	60	60
+discount	state	194	9802	0	0	13	180	1	0	0	228	210	0
+discount	counts	194	9802	0	0	0	0	0	0	1
+discount	changes	373	1
+discount	state	387	9802	1	0	26	180	180	0	0	228	210	0
+discount	counts	387	9802	0	0	0	0	0	0	1
+discount	end	387	206	270	0	0
+discount	result	509001	2	128	129
+ignored	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+ignored	begin	9840	200	100	181	110	-1	-1	-1	-1	-1	-1
+ignored	start	24	9801	40029	9201	9510	45	45
+ignored	draw	24	tcGetDanger	40	255	254
+ignored	danger	24	9801	0	210
+ignored	draw	24	tcGuyUsesToolInPlayer	0	230	0
+ignored	duration	24	9801	15	15
+ignored	state	24	9801	0	0	23	0	1	0	0	220	210	0
+ignored	counts	24	9801	0	1	0	0	0	0	0
+ignored	changes	68	1
+ignored	start	69	9801	40029	9201	9510	45	45
+ignored	say	69	PLAYER_IGNORE_2	0
+ignored	start	91	9801	40079	9262	9510	30	30
+ignored	draw	91	tcGetDanger	40	255	254
+ignored	danger	91	9801	0	210
+ignored	draw	91	tcGuyUsesToolInPlayer	0	230	0
+ignored	duration	91	9801	10	10
+ignored	state	91	9840	1	0	0	90	0	0	0	181	200	1
+ignored	counts	91	9840	0	0	0	0	0	0	0
+ignored	changes	120	2
+ignored	changes	121	3
+ignored	state	174	9801	1	0	88	0	85	0	0	220	210	1
+ignored	counts	174	9801	0	2	0	0	0	0	0
+ignored	end	174	164	90	1	0
+ignored	result	509001	2	128	58
+fatigue	begin	9801	210	80	220	-1	40	-1	20	30	50	-1
+fatigue	begin	9832	58	200	54	210	-1	-1	-1	-1	-1	-1
+fatigue	state	4	9801	1	0	0	3	0	0	0	220	210	0
+fatigue	counts	4	9801	0	0	0	0	0	0	0
+fatigue	state	120	9832	0	0	120	0	0	0	240	54	58	0
+fatigue	counts	120	9832	0	0	0	0	0	0	0
+fatigue	state	121	9832	0	0	121	0	0	0	242	54	58	0
+fatigue	counts	121	9832	0	0	0	0	0	0	0
+fatigue	say	122	PLAYER_UTW_EXHAUST	1
+fatigue	say	122	PLAYER_BAD_PLANING	0
+fatigue	state	122	9832	0	0	121	1	0	0	232	54	58	3
+fatigue	counts	122	9832	0	0	0	0	0	0	0
+fatigue	state	123	9832	0	0	122	1	0	0	234	54	58	3
+fatigue	counts	123	9832	0	0	0	0	0	0	0
+fatigue	say	128	PLAYER_UTW_EXHAUST	1
+fatigue	state	131	9832	1	0	128	2	0	0	236	54	58	6
+fatigue	counts	131	9832	0	0	0	0	0	0	0
+fatigue	end	131	128	5	6	0
+fatigue	result	509001	2	128	43
+win	combat	250	250
+win	begin	9801	210	80	220	-1	210	-1	20	251	50	-1
+win	begin	9805	160	10	148	-1	230	140	240	-1	200	-1
+win	begin	9812	130	90	163	-1	-1	-1	-1	140	-1	250
+win	begin	9832	58	200	54	255	-1	-1	-1	-1	-1	-1
+win	start	646	9812	508501	9272	9509	87	87
+win	draw	646	tcGuyUsesToolInPlayer	0	230	0
+win	duration	646	9812	29	29
+win	state	646	9812	0	1	126	519	1	29	127	163	130	0
+win	counts	646	9812	0	0	0	0	0	0	1
+win	changes	646	5
+win	state	732	9812	0	2	126	519	87	29	213	163	130	0
+win	counts	732	9812	0	0	0	0	0	0	1
+win	state	733	9812	1	2	126	519	87	29	213	163	130	0
+win	counts	733	9812	0	0	0	0	0	0	1
+win	state	901	9801	1	2	0	900	0	0	0	220	210	0
+win	counts	901	9801	0	0	0	0	0	0	0
+win	state	901	9805	1	2	0	900	0	0	0	148	160	0
+win	counts	901	9805	0	0	0	0	0	0	0
+win	state	901	9832	1	2	0	900	0	0	0	54	58	0
+win	counts	901	9832	0	0	0	0	0	0	0
+win	end	901	213	3219	0	0
+win	result	509018	2	128	300
+loss	combat	250	249
+loss	begin	9801	210	80	220	-1	210	-1	20	251	50	-1
+loss	begin	9805	160	10	148	-1	230	140	240	-1	200	-1
+loss	begin	9812	130	90	163	-1	-1	-1	-1	140	-1	249
+loss	begin	9832	58	200	54	255	-1	-1	-1	-1	-1	-1
+loss	start	646	9812	508501	9272	9509	87	87
+loss	draw	646	tcGuyUsesToolInPlayer	0	230	0
+loss	duration	646	9812	29	29
+loss	state	646	9812	0	1	126	519	1	29	127	163	130	0
+loss	counts	646	9812	0	0	0	0	0	0	1
+loss	changes	646	5
+loss	say	732	PLAYER_GUARD_ALARM_5	5
+loss	state	732	9812	32	3	126	519	87	29	213	16	13	122
+loss	counts	732	9812	0	0	0	0	0	0	1
+loss	state	901	9801	1	3	0	900	0	0	0	220	210	122
+loss	counts	901	9801	0	0	0	0	0	0	0
+loss	state	901	9805	1	3	0	900	0	0	0	148	160	122
+loss	counts	901	9805	0	0	0	0	0	0	0
+loss	state	901	9832	1	3	0	900	0	0	0	54	58	122
+loss	counts	901	9832	0	0	0	0	0	0	0
+loss	end	901	213	3219	122	8193
+loss	result	509018	2	8193	300

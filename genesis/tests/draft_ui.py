@@ -8,7 +8,7 @@ import longplay
 from cartridge import check
 from crown import addresses, ram
 from information_ui import CampaignClock, Panel
-from kiosk_ui import FOUR, leave_organization as leave
+from kiosk_ui import FOUR, learned_skills, leave_organization as leave
 from longplay import taps
 from profile_rom import HEAP_END, STACK, Profiler, layout
 
@@ -101,6 +101,7 @@ def report(game, title, roster, clock):
     check(struct.unpack_from('>I', data)[0] == 1, 'elapsed seconds')
     check(data[22:26] == bytes([2, 0, 0, strike]), 'escape, arrest, seizure or strike')
     after = gx.campaign(game)
+    learned_skills(after, roster, 50)  # passive gains only, including the idle tracks
     for i, person in enumerate(roster):
         # Only the last burglar waited. Verify the trail and sympathy in track order.
         offset = 198 + 36*i

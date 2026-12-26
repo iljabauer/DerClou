@@ -288,13 +288,14 @@ __attribute__((noinline))
 static void crewDetails(const Campaign *c, unsigned category, unsigned index, unsigned page)
 {
     const CampaignCrew *crew = campaignForced(c);
-    const MarketPerson *who = category == CARS ? 0 : marketPerson(MARKET_MATT + index);
+    const MarketPerson *who = 0;
     MarketPerson people[CREW_BURGLARS];
     MarketCar cadillac;
     if (category == CARS) campaignCar(c, MARKET_CAR + index, &cadillac);
     if (crew && (category != CARS || crew->car == MARKET_CAR + index))
     {
-        for (unsigned i = 0; i < CREW_BURGLARS; ++i) people[i] = *marketPerson(crew->people[i]);
+        for (unsigned i = 0; i < CREW_BURGLARS; ++i)
+            if (!campaignPerson(c, crew->people[i], &people[i])) return;
         if (category != CARS) campaignCar(c, crew->car, &cadillac);
         campaignPrepare(crew, people, &cadillac);
         if (category != CARS)
@@ -302,7 +303,11 @@ static void crewDetails(const Campaign *c, unsigned category, unsigned index, un
                 if (crew->people[i] == MARKET_MATT + index) who = &people[i];
     }
     if (category == CARS) car(index, &cadillac, page);
-    else person(c, index, who, page);
+    else
+    {
+        if (!who && !campaignPerson(c, MARKET_MATT + index, people)) return;
+        person(c, index, who ? who : people, page);
+    }
 }
 
 uint32_t informationEstimate(int32_t base, uint8_t knowledge, uint8_t draw)

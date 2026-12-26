@@ -54,6 +54,45 @@ uint16_t campaignActions(const Campaign *c, uint16_t actions)
     return c->phase == CAMPAIGN_FLIGHT ? actions & (LONDON_GO | LONDON_WAIT) : actions;
 }
 
+// Called on preparation, opening a profile and settlement, never per tick.
+static unsigned skillStart(uint16_t id)
+{
+    unsigned offset = 0;
+    for (uint16_t i = MARKET_MATT; i < id; ++i)
+    {
+        const MarketPerson *p = marketPerson(i);
+        for (unsigned k = 0; k < 7; ++k) offset += p->ability[k] != 0;
+    }
+    return offset;
+}
+
+int campaignPerson(const Campaign *c, uint16_t id, MarketPerson *out)
+{
+    const MarketPerson *base = marketPerson(id);
+    if (!base || !out) return 0;
+    *out = *base;
+    if (!c) return 1;
+    unsigned offset = skillStart(id);
+    for (unsigned k = 0; k < 7; ++k)
+        if (base->ability[k])
+        {
+            if (offset >= CAMPAIGN_SKILLS) return 0;
+            if (c->skills[offset]) out->ability[k] = c->skills[offset];
+            ++offset;
+        }
+    return 1;
+}
+
+void campaignLearn(Campaign *c, uint16_t id, const MarketPractice *practice)
+{
+    MarketPerson person;
+    if (!c || !campaignPerson(c, id, &person)) return;
+    c->contacts.people[id - MARKET_MATT].capability = marketTrain(&person, practice);
+    unsigned offset = skillStart(id);
+    for (unsigned k = 0; k < 7; ++k)
+        if (person.ability[k]) c->skills[offset++] = person.ability[k];
+}
+
 void campaignInit(Campaign *c)
 {
     *c = (Campaign){.day = 712878UL, .minute = 543, .share = 100, .wallet.money = 3,

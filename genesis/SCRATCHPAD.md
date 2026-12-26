@@ -2,6 +2,32 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-3 — Work risks and individual learning — 2026-12-26
+
+- Restored live work rolls, injury, fight damage, fatigue and practice
+  for the acting burglar. V5 saves individual skills. V1–4 retain their
+  offer totals and start with original skills. Health and panic reset
+  each job. The dense V5 test used 2,022 of 2,240 characters.
+- German Profi SDL: 581 rows in 14 controlled cases. Seven kiosk plans
+  matched 84 actions, 1,504 paired snapshots, 3,580 ordered playback
+  draws and 293 chase/evidence draws per rate. The combat threshold
+  case uses 87 ticks at zero knowledge; the watched Tower uses 75.
+  Portable suite and ASan/UBSan checks of work, planner, mission,
+  settlement and password handling passed.
+- Genesis Plus GX, 50/60 Hz: 20 kiosk cold restores per rate, organization,
+  drafts, both sailor replies, sales, Lucas, lookout and rest passed.
+  On the register route Matt's locks rose 40 → 55 → 70 and Justin's
+  driving 110 → 121 → 133 through Tante Emma. Maloya paid £190 gross,
+  £117 net. Both endings and alternate routes passed. Nine solo captures
+  and the watched Crown matched across regions and in isolated Profi
+  SDL replays. The replays start from supplied plans and clocks.
+- ROM `2f16b42494dea7eb15120bfb83ea8f75f1582673ca784b915ad57f5016ed34f4`:
+  2,618,232 linked, 2,621,440 padded, 30,004 bytes static RAM. No
+  additional VRAM allocation. Runtime check passed. The standalone
+  Starford example uses seed 1; campaign jobs use the saved generator.
+- Next: D-4 moving spotlights. Car and person suspicion still reset
+  between jobs until D-7. Physical checks remain outstanding.
+
 ## D-2 — Interior maps and patrols — 2026-12-26
 
 - **Umsehen**: Z opens the selected object's contents. X cycles known

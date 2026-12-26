@@ -22,6 +22,7 @@ typedef struct {
 } CampaignBuilding;
 
 typedef struct { uint8_t state, motor, body, tyres, color; } CampaignCar;
+enum { CAMPAIGN_SKILLS = 113 }; // nonzero German Profi has(Ability) relations
 
 // Last confirmed response to each prompt: 0 = unanswered/unknown (including
 // V1 imports), otherwise 1 + the zero-based narrative response. kioskDealer
@@ -53,12 +54,16 @@ typedef struct Campaign {
     uint32_t rng; // Nonzero gameplay state; previews and cosmetics use separate draws.
     uint8_t placements[MARKET_PEOPLE - 1]; // newest person/location tokens, zero tail
     CampaignCar cars[MARKET_CARS]; // id - MARKET_CAR, retained across sales
+    uint8_t skills[CAMPAIGN_SKILLS]; // person, then skill order; zero uses ROM
 } Campaign;
 
 // Begin before Arrival. Feed committed narrativePlay effects through Briggs
 // to campaignOpening (text, choices and presentation stay with the caller).
 // For normal location visits record history and advance time in the caller.
 void campaignInit(Campaign *c);
+// Current abilities with fresh health/panic. Only train after reaching evidence.
+int campaignPerson(const Campaign *c, uint16_t id, MarketPerson *out);
+void campaignLearn(Campaign *c, uint16_t id, const MarketPractice *practice);
 // Copy the car with its current condition and paint. NULL campaign previews
 // the factory record. Invalid IDs and a missing output return zero.
 static inline int campaignCar(const Campaign *c, uint16_t id, MarketCar *out)

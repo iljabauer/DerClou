@@ -444,7 +444,9 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
         }
         if (count)
         {
-            const uint8_t *a = marketPerson(ids[cursor])->ability;
+            MarketPerson current;
+            if (!campaignPerson(c, ids[cursor], &current)) return;
+            const uint8_t *a = current.ability;
             label(1, 7, "Auto     Safe     Elekt.     Kampf", PAPER);
             label(1, 8, "Schloss     Spreng.     Aufpassen", PAPER);
             amount(8, 7, a[0], 0, GOLD);

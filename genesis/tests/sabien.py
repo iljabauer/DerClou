@@ -48,11 +48,11 @@ def london(game, title, code, before):
 
         # Same loot and crew as longplay, different dates and follow-ups.
         if number == 6:
-            job = job._replace(pages=7, day=713002, minute=275, rng=0xedd94cee)  # dinner and tombola
+            job = job._replace(pages=7, day=713001, minute=275, rng=0x3e1cb213)
         elif number == 7:
-            job = job._replace(pages=3, day=713023, minute=595, rng=0x96243f45)  # Sabien calls
+            job = job._replace(pages=3, day=713022, minute=592, rng=0x24a5e005)
         elif number == 8:
-            job = job._replace(day=713043, minute=1114, rng=0x91d520c1)
+            job = job._replace(day=713042, minute=1110, rng=0x41be6b89)
         elif number == 9:
             taps(game, 'A20')  # police report through to ST_18_MATT_0
             scenes(game, 102, 103)  # explosion and decision to visit Sabien
@@ -62,7 +62,7 @@ def london(game, title, code, before):
             check(not game.screen().endswith(choice), 'missing family ending choice')
             game.tap('up', wait=55)
             check(game.screen().endswith(choice), 'could not reselect "Das kann ich nicht."')
-            job = job._replace(pages=29, day=713542, minute=705, rng=0x1e7e4263)  # Southampton
+            job = job._replace(pages=30, day=713539, minute=652, rng=0xe224b4d9)
         longplay.finish_job(game, number, job, strike)
 
         if number == 5:
@@ -77,7 +77,7 @@ def london(game, title, code, before):
             taps(game, 'ADAU2AUA5')  # Holland → taxi to Watling → Walrus
             taps(game, 'ADAD2AAAB')  # Watling → taxi home
             scenes(game, 84, 85, 87, 88, 90)
-            gx.arrival(game, 855, 0x6ece3aca, day=712981, money=job.money)
+            gx.arrival(game, 855, 0x92fe47fe, day=712980, money=job.money)
         elif number == 6:
             scenes(game, 91, 92)
             check(gx.campaign(game)[867] == 1, 'missing tombola present')
@@ -86,19 +86,19 @@ def london(game, title, code, before):
             game.frames(130)
             scenes(game, 95)
             taps(game, 'B')
-            gx.arrival(game, 616, 0xf08e65ff, day=713003, money=job.money)
+            gx.arrival(game, 616, 0x1ea99b0b, day=713002, money=job.money)
         elif number == 7:
             scenes(game, 97)
             taps(game, 'DAADARA3')  # taxi to Lisson Grove, reunion inside
             scenes(game, 98)
             taps(game, 'DAR3UAAAB')
-            gx.arrival(game, 1051, 0xcf720bbf, day=713023, money=job.money)
+            gx.arrival(game, 1048, 0x97daa1f2, day=713022, money=job.money)
         elif number == 8:
             check(not gx.campaign(game)[868], 'inLove set before the walk')
             taps(game, 'DAADARA2')  # this time the walk starts on arrival
             check(gx.campaign(game)[868] == 1, 'walk did not set inLove')
             taps(game, 'DAR3UAAAB')
-            gx.arrival(game, 1420, 0xa7f3b19f, day=713043, money=job.money)
+            gx.arrival(game, 1416, 0x9f9dfd2a, day=713042, money=job.money)
         code = restore(game, title)
         if number == 8:
             scenes(game, 85, 87, 88, 90, 91, 92, 97, 98, 100)
@@ -176,12 +176,12 @@ def run(core, rom, symbols, hz):
         longplay.tower(game, world)
         taps(game, 'A15')
         code = restore(game, title)
-        data = gx.arrival(game, 1132, 0xeb81364e, day=713542, money=4757)
+        data = gx.arrival(game, 1079, 0x552476fa, day=713539, money=4779)
         check(data[864:866] == bytes([4, 0]) and data[868] and not data[870],
               'expected Starford with Sabien and without the Crown')
         print(f'{hz} Hz: Tower tick 2120, Starford restored: {code}', flush=True)
-        longplay.starford(game, world)
-        gx.arrival(game, 1149, 0xa3c02d00, day=713542, money=4757)
+        longplay.starford(game, world, (0, 47, 13, 22))
+        gx.arrival(game, 1096, 0x42d8005f, day=713539, money=4779)
         print(f'{hz} Hz: Starford tick 6090, 17 calls OK', flush=True)
         ending(game, title, style, solo, footer)
 

@@ -145,7 +145,9 @@ hotel room to telephone someone Matt knows. Each call takes four minutes.
 You can redial immediately if the line is busy. Ask about a **Job**,
 choose the group size including Matt, and accept or decline the share.
 Only people who agreed appear in organization. Hire the driver again
-after a job.
+after a job. Tools can injure a burglar during playback. Practice improves
+the skills of the person doing the work, even if a partner carries the
+loot. Passwords save those gains. Health and panic reset for each job.
 
 Outside a target, choose **Beobachten** to follow patrols and events.
 **A** or **Start** advances the three-entry log. **B** requests a stop;

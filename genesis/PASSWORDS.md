@@ -30,13 +30,16 @@ scripted jobs and skip both London charges.
 | V2 (`E` or `F` first) | Restore the saved visit counts, replies, room, taxi destinations and random state along with the campaign. |
 | V3 (`G` or `H` first) | Also restore where people are and their exact order in the Talk list. |
 | V4 (`J` or `K` first) | Also restore changed car condition and paint, including vehicles sold back to Marc. |
+| V5 (`L` or `M` first) | Also restore learned abilities by person, including driving, lookout and combat. |
 
 V1 and V2 lack movement history. Both start people at the scripted checkpoint
 positions without advancing the clock or consuming gameplay draws. V1–V3
-start every car at its factory values. The game writes V3 while every car
-matches those values and V4 as soon as any car differs. Reverting all cars
-to factory condition and color restores V3 output. Keep the original code
-for an older ROM.
+start every car at its factory values. Until someone learns, the game writes
+V3 for factory cars and V4 if any car differs. Once someone learns, the game
+writes V5. V1–4 preserve the old offer totals. They have no individual skill
+history, so each person starts with ROM skills until their first new job.
+That investigation recalculates their offer total from the new values.
+Health and panic start fresh on every job. Keep the original code for an older ROM.
 Two routes with identical balances may produce different codes.
 For example, the Goldberg trip on foot leaves the free taxi ride available.
 A V1 kiosk checkpoint may already have counted it.
@@ -91,8 +94,8 @@ first, beginning with a four-bit version. The payload is zero-padded to
 five-bit symbols, followed by two CRC-10 symbols. The decoder checks the
 checksum, bounds, version, phase and padding in scratch storage before
 replacing the live campaign. The maximum length including the checksum is
-1,040 characters for V1, 1,600 for V2, 1,680 for V3 and 1,960 for V4
-(14 pages of 140).
+1,040 characters for V1, 1,600 for V2, 1,680 for V3, 1,960 for V4 and
+2,240 for the expanded buffer (16 pages of 140).
 
 V2 uses the scripted checkpoint as a compression reference. The history
 stores every differing 16-bit counter, including counters cleared by play.
@@ -131,11 +134,33 @@ in `TCMAIN.DAT` cars 4, 6 and 10 differ from the truncated mean of their
 parts. The extension adds at most 27 × 42 + 1 = 1,135 bits, for a total
 payload bound of 9,412 bits before padding and CRC.
 
+V5 keeps V4's car list, allowing just the terminator for factory cars. Then
+write a five-bit count of trained profiles, including Matt, at most one plus
+three per completed burglary. For counts 1–9, each profile begins with a
+strictly increasing six-bit person index (0–57). For larger counts, scan all
+58 people and write one presence bit per person. In either form immediately
+follow each selected person with one byte per existing German Profi ability,
+in order 173–179. Zero in the RAM array selects the original value and is
+never a valid saved gain. Do not write counts of tool uses, injuries, panic,
+exhaustion or pending warnings.
+
+The decoder checks membership, minimum gains, possible first increments,
+passive driving and lookout progression, and the offer total (one plus
+abilities 173–178). These checks cannot reconstruct the exact sequence of
+past tool uses. All 113 ability bytes plus the count and largest index
+representation add at most 967 bits. The conservative bound is 10,379 bits
+or 2,078 symbols including CRC. The buffer leaves 811 payload bits for
+future state; a presence bit and byte for each of 58 people and 27 cars
+would cost 765. Any such change needs its own version.
+
 `tests/reference/passwords.tsv` lists exact migrations. Each nonempty V1
 or V2 cell must produce the V3 password on that row. `tests/passwords.c`
 checks them alongside all placement tokens, Talk order, subsequent movement,
 all ten paint colors, invalid input with recomputed checksums and a dense
 synthetic campaign (1,652 characters in V3; 1,879 with all 27 cars changed).
+The V5 dense stress case adds 28 profiles (83 abilities) for 2,022 characters.
+`tests/d3.c` compares controlled work and training with `tests/desktop/d3.tsv`,
+including a password between the two jobs.
 
 When adding persistent state, update the size bound, codec, host
 round-trip and invalid-input cases in `tests/chapters.c`, and the 68000

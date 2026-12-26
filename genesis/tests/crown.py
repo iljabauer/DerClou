@@ -26,6 +26,13 @@ finally:
 # V1 after job nine, before observing the Tower.
 SOUTHAMPTON = 'DSMCAB5GVYBZJCSPSGTFL23BEDCN659999UEQJTEJAGLCJBZCGEYT4A9JUAFEYAWJB9634ZSEM'
 
+# SGDK Job layout. CrewJob.afterAction adds a pointer before the tracks.
+JOB_RNG = 792 + 40  # Job.plan + JobPlan.rng
+JOB_KILL_SECONDS = 940
+JOB_LOOKOUT = 1864
+JOB_HEALTH = 1944
+JOB_PRACTICE = 1949
+
 
 def ram(game, address, size):
     # GX exposes work RAM as native-endian words; all addresses here are even.
@@ -59,7 +66,12 @@ def tower(game, world):
                   f'expected Matt taking the Crown from its case, got {action}')
         if tick in (862, 5551, 4890, 5603):
             print(f'{game.hz} Hz: Tower slot {slot} tick {tick}', flush=True)
+    check(not any(ram(game, world + JOB_RNG, 4)), 'preview started live draws')
     plan.replay(5604, 0, 0, [(104, 232)] * 4 + [(57, 120), (115, 126)])
+    rng, = struct.unpack('>I', ram(game, world + JOB_RNG, 4))
+    warnings = struct.unpack('>IH', ram(game, world + JOB_LOOKOUT, 6))
+    check((rng, warnings) == (0xbc20cf1e, (105, 2)),
+          f'unexpected Crown draw sequence: {rng:08x}, deviation/count {warnings}')
     guards = ram(game, world + 4 + 4 * 42, 2 * 42)
     check((guards[40], guards[82]) == (0, 2), 'expected first guard patrolling, second knocked out')
 
@@ -133,6 +145,7 @@ def run(core, rom, symbols, hz):
               and not any(before[656:660]), 'expected unknown Tower without Crown')
         check(watch_tower(game) == (713523, 759, 255, 219, 1, 0), 'unexpected Tower watch')
         before = gx.campaign(game)
+        check(struct.unpack_from('>I', before, 886)[0] == 0x3e3b33c7, 'Tower watch RNG')
         observed = gx.password(game)
         game.tap('b', wait=55)
         gx.enter(game, observed)
@@ -140,6 +153,7 @@ def run(core, rom, symbols, hz):
         tower(game, world)
         escape(game, symbols)
         after = gx.campaign(game)
+        check(after[1082:1195] == before[1082:1195], 'forced Tower job trained the crew')
         expected = before[524:656] + struct.pack('>I', 850000) + before[660:720]
         check(after[524:720] == expected, 'expected only the £850000 Crown added to inventory')
         # tcDoneMafia advances 420 minutes, then SouthHampton charges seven.

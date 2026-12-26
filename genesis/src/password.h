@@ -6,10 +6,11 @@
 
 // Each character holds five bits. Allow even a full inventory of unsold
 // goods, without allocating a second copy of the encoded data on the stack.
-enum { PASSWORD_MAX = 1960 }; // 14 pages of 140 symbols, including the CRC
+enum { PASSWORD_MAX = 2240 }; // 16 pages of 140 symbols, including the CRC
 extern const char passwordAlphabet[33];
 
-// Write V4 for modified cars, otherwise V3. V1..V3 restore factory cars.
+// V5 for learned skills, otherwise V4 for modified cars or V3.
+// V1..4 preserve their aggregate offers and start with ROM skill values.
 // V1 restores its original scripted history, with
 // unknown answers and the initial RNG. V1/V2 inherit checkpoint placements
 // without consuming gameplay draws. The codec also accepts a fresh

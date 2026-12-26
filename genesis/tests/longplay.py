@@ -44,27 +44,47 @@ class Job(NamedTuple):
 JOBS = (
     # Pink Villa
     Job(509004, 'U6', 'R2', 'R18', 'R53UAR7U41A2LD30L12D9L10D',
-        7, 712937, 1087, 62, 107, 9608, 20, 0x95cb62aa),
+        7, 712937, 1381, 69, 129, 9608, 20, 0xcb40ed01),
     # Seniorenheim
     Job(509005, 'U6', 'R2', 'R18', 'R105UAR5U9L15U34L6D2A2R21D31L15D9L58',
-        7, 712958, 1118, 62, 107, 9602, 439, 0x0d2e79bc),
+        7, 712959, 247, 71, 129, 9602, 439, 0x433fc7f3),
     # 221 B Baker Street
     Job(509101, 'U6', 'L5', 'D70', 'R4D25RD3RU2RU22RA2LD71',
-        5, 712980, 565, 62, 107, 9611, 10, 0xcf5e8dc9),
+        5, 712979, 565, 72, 129, 9611, 10, 0xaf7226ab),
     # Madame Tussaud
     Job(509102, 'D4', 'L5', 'L20', 'U3LU16A2D6LDLD12',
-        1, 713000, 569, 63, 107, 9602, 440, 0xe1223deb),
+        1, 712999, 558, 72, 129, 9602, 440, 0xea2c7e14),
     # Downing Street 10
     Job(509104, 'RD3', 'L3', 'D15', 'R4U8RUR4U8R34U18AD17L18DL8D25',
-        1, 713020, 624, 63, 107, 9600, 50, 0x673caf7e),
+        1, 713019, 535, 73, 129, 9600, 50, 0x2aca668d),
     # Victoria & Albert Museum
     Job(509016, 'RU', 'L6', 'R18', 'R53U3RUR6U27A2D3L2DL12D9L9D18',
-        5, 713040, 616, 63, 15107, 9607, 1000, 0x7ff246de),
+        5, 713039, 509, 74, 15129, 9607, 1000, 0xdfb1765c),
     # Old Curiosity Shop. The A presses include the flight and Southampton.
     Job(509003, 'U2', 'R', 'R18', 'R86U2AR7U10L8U48A2R8D47L56D11',
-        38, 713538, 1011, 25, 4757, 9606, 150, 0x07238579),
+        38, 713537, 973, 25, 4779, 9606, 150, 0x2a4a147f),
 )
 V1_SOUTHAMPTON = JOBS[-1]._replace(day=713521, minute=771, money=4779)
+
+
+def skills(data):
+    # V5 stores existing abilities only: Matt's locks, safes, electronics,
+    # lookout and Justin's driving. Crowbar practice affects locks.
+    return (*data[1082:1086], data[1162])
+
+
+def learned(game, number):
+    # Continue cartridge.py's register and Tante Emma checks through London.
+    matt, justin = (
+        ((85, 50, 60, 80), 146),
+        ((100, 60, 70, 90), 160),
+        ((110, 70, 80, 100), 176),
+        ((121, 80, 90, 110), 193),
+        ((133, 90, 100, 121), 212),
+        ((146, 100, 110, 133), 233),
+        ((161, 110, 121, 146), 255),
+    )[number - 3]
+    gx.learned(gx.campaign(game), matt, justin)
 
 
 def taps(game, route, wait=55):
@@ -218,14 +238,19 @@ def start_job(game, number, job):
     taps(game, 'UA')  # Beobachten → taxi
     taps(game, 'R4UAA')  # last page → Holland Street → lobby
     if number == 7 and not gx.campaign(game)[867]:
-        # After angry Briggs the first hotel visit misses the present.
-        # Go through the room and Holland Street, then try reception again.
-        taps(game, 'A6')
+        taps(game, 'A3')  # angry Briggs and the present if we missed the tombola
         gx.check(gx.campaign(game)[867], 'missing hotel present')
     taps(game, 'ABU')  # room → hotel
-    gx.check(job.building_state(gx.campaign(game)) == (255, strike, 1, 0),
+    before = gx.campaign(game)
+    gx.check(job.building_state(before) == (255, strike, 1, 0),
              f'job {number}: missing observation at {job.building}')
     taps(game, 'A' + job.target + 'SA4S')
+    if before[1082]:  # alternate.py also starts job nine from a V1 password
+        people = gx.ram_bytes(game, 'mission', 264)[204:]
+        gx.check(people[8::30] == bytes([210, 200]) and people[18::30] == bytes([80, 100]),
+                 f'job {number}: health or panic carried into the next job')
+        gx.check((people[23], *people[25:28], people[52]) == skills(before),
+                 f'job {number}: crew did not use restored skills')
     taps(game, 'CA' + job.justin + 'CA' + job.matt, wait=12)
     commit(game)
     # Busy floors can take several VBlanks to draw at x32. Wait until
@@ -241,6 +266,7 @@ def start_job(game, number, job):
 
 
 def finish_job(game, number, job, strike):
+    learned(game, number)
     taps(game, f'A{job.pages}')
     if number == 3:
         taps(game, 'AAAB')  # Victoria Station → Holland Street → lobby → room
@@ -358,7 +384,7 @@ def tower(game, world):
     plan.replay(2120, 0, 0, [(104, 232)])
 
 
-def starford(game, world):
+def starford(game, world, exhaustion):
     # starford_world.c: follow Briggs through the window, change both power
     # panels and disable the alarm. Matt must stay here, not return to the car.
     plan = Finale(game, world, True)
@@ -378,6 +404,13 @@ def starford(game, world):
     plan.route('CDRA', 5804)  # Briggs at tick 5790
     # Matt stays behind. The planner sets CREW_EMERGENCY before settlement.
     plan.replay(6090, 17, 0x62, [(203, 81), (299, 232), (289, 235), (275, 234)])
+    # CrewActor ends with the guardState:exhaustion word. Ken, Briggs and
+    # Marc tire on their fixed tracks; the draws depend on the London route.
+    actual = tuple(struct.unpack_from('=H', game.ram, world + 4 + 42*i + 40)[0] & 255
+                   for i in range(4))
+    gx.check(actual == exhaustion, f'Starford: expected exhaustion {exhaustion}, got {actual}')
+    learned(game, 9)  # forced missions do not run the London investigation
+    print(f'{game.hz} Hz: Starford exhaustion {actual}, retained skills {skills(gx.campaign(game))}')
 
 
 def inspect_final_job(game, starford):
@@ -408,7 +441,7 @@ def final_jobs(game, codes, title, world):
     # planning with zero knowledge, keeping the original quiet escape route.
     gx.enter(game, codes[-1])
     end = inspect_final_job(game, False)
-    gx.check(end == (713540, 979, 255, 242, 1, 0), f'unexpected Tower watch: {end}')
+    gx.check(end == (713539, 1135, 255, 232, 1, 0), f'unexpected Tower watch: {end}')
     before = gx.campaign(game)
     observed = gx.password(game)
     game.tap('b', wait=55)
@@ -419,7 +452,7 @@ def final_jobs(game, codes, title, world):
     gx.check(gx.campaign(game)[800:804] == bytes([0, 0, 1, 0]), 'expected unknown Tower')
     tower(game, world)
     taps(game, 'A15')  # no-Crown briefing
-    before = gx.arrival(game, 1438, 0xe1fb8711, day=713538, money=4757)
+    before = gx.arrival(game, 1400, 0x054809cf, day=713537, money=4779)
     codes.append(gx.password(game))
     game.tap('b', wait=55)
     gx.enter(game, codes[-1])
@@ -430,8 +463,8 @@ def final_jobs(game, codes, title, world):
              'expected Tower complete without jewels and Starford available')
     print(f'{game.hz} Hz: Tower quiet escape at tick 2120, Starford briefing OK', flush=True)
     inspect_final_job(game, True)
-    starford(game, world)
-    data = gx.arrival(game, 15, 0x01913b8b, day=713539, money=4757)
+    starford(game, world, (0, 45, 17, 26))
+    data = gx.arrival(game, 1417, 0xb4640ca3, day=713537, money=4779)
     gx.check(data[807] and data[865] == 6 and not data[868], 'expected solo Starford ending')
     epilogue = game.screen()
     game.tap('start', wait=55)

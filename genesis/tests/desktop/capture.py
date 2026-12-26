@@ -49,6 +49,10 @@ def snapshot(ram, world, reports, crown=False):
     escape_bits, escape = matches[0]
     gx.check((burglars, guards) == (4, 2) if building == TOWER else burglars == 2 and guards <= 4,
              f'unexpected roster at {building}: {burglars}, {guards}')
+    # CrewJob ends with a pointer to live CrewFatigue. A preview has none.
+    fatigue, = struct.unpack_from('>I', data, scheduler + 62)
+    if not fatigue:
+        return None
     actors = []
     for i in range(burglars + guards):
         actor = world + 4 + i * 42
@@ -58,10 +62,22 @@ def snapshot(ram, world, reports, crown=False):
         if i < burglars:
             pos = stream & 65535
             entry.update(times=[walk, wait, work], actions=list(decode(data[pos:pos + size])))
+            if not crown:
+                entry.update(condition=data[(fatigue & 65535) + i], exhaustion=data[actor + 41])
         actors.append(entry)
     job = dict(building=building, ticks=ticks, alarm=alarm, flags=flags, calls=calls,
                escape_bits=escape_bits, escape=escape, actors=actors)
     if crown:
+        from crown import JOB_HEALTH, JOB_KILL_SECONDS, JOB_PRACTICE
+
+        # Fight time is in seconds. Practice is seven bytes per burglar,
+        # independent of who ultimately carries an item or gets paid.
+        kills = struct.unpack_from('>4H', data, world + JOB_KILL_SECONDS)
+        job['practice'] = []
+        for i in range(burglars):
+            start = world + JOB_PRACTICE + 7 * i
+            job['practice'].append([actors[i]['id'], kills[i], data[world + JOB_HEALTH + i],
+                                    *data[start:start + 7]])
         clocks, = struct.unpack_from('>I', data, scheduler + 8)
         ident, _, remaining = struct.unpack_from('>IHH', data, clocks & 65535)
         gx.check(ident == 420155, f'unexpected Tower clock {ident}')
@@ -110,11 +126,18 @@ def run(args):
                     # The cartridge carries unsold goods forward. Compare
                     # each isolated desktop scene with this burglary's gain.
                     old = struct.unpack_from('>49I', self.before, 524)
-                    new = struct.unpack_from('>49I', gx.campaign(self), 524)
+                    after = gx.campaign(self)
+                    new = struct.unpack_from('>49I', after, 524)
                     job['loot'] = {str(9600 + i): n - old[i] for i, n in enumerate(new) if n != old[i]}
                     # The final replay frame can expose the police report
                     # before the campaign has received the loot.
                     if job['loot'] or (building == TOWER and not args.crown):
+                        if building != TOWER:
+                            # missionFinish retains loot before applying training.
+                            if after[862] != self.before[862] + 1:
+                                return
+                            job['skills_before'] = longplay.skills(self.before)
+                            job['skills_after'] = longplay.skills(after)
                         jobs[building] = job
                         self.before = None
                         print(f'{building}: knowledge {knowledge}, strike {strike}', flush=True)

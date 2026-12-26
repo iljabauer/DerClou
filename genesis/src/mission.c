@@ -46,11 +46,10 @@ int missionPrepare(Mission *m, Campaign *c, const CampaignCrew *crew)
     {
         uint16_t id = m->crew.people[i];
         if (!id) continue;
-        const MarketPerson *p = marketPerson(id);
-        if (!p || i != count || (i && id <= m->crew.people[i - 1])) return 0;
+        if (i != count || (i && id <= m->crew.people[i - 1]) ||
+            !campaignPerson(c, id, &m->people[i])) return 0;
         if (id == crew->driver) driver = 1;
         m->slots[i] = (CrewTrack){.id = id};
-        m->people[i] = *p;
         m->people[i].known = c->contacts.people[id - MARKET_MATT].known;
         m->plan.people[i] = &m->people[i];
         ++count;
@@ -145,7 +144,7 @@ static int resolve(const Mission *m, Campaign *c, Job *j, PoliceReport *r)
     {
         const MarketPerson *p = &m->people[i];
         police.people[i] = p;
-        police.killTicks[i] = j->killTicks[i];
+        police.killSeconds[i] = j->killSeconds[i];
         if (m->crew.people[i] == m->crew.driver && p->ability[0]) police.driver = p->ability[0];
     }
     police.teamMood = j->lookout.mood;
@@ -196,7 +195,10 @@ uint8_t missionFinish(Mission *m, Campaign *c, Job *j, PoliceReport *r)
         (j->crew.result != CREW_FINISHED && j->crew.result != CREW_CAUGHT)) return LONDON_NONE;
     // Police learning and questioning start from the live radio calls.
     for (unsigned i = 0; i < m->plan.burglars; ++i)
+    {
         m->people[i].known = j->lookout.known[i];
+        m->people[i].health = j->health[i]; // trail uses the injury before healing
+    }
     int escape = resolve(m, c, j, r);
     if (escape == POLICE_INVALID) return LONDON_NONE;
     m->ready = 0;
@@ -221,12 +223,8 @@ uint8_t missionFinish(Mission *m, Campaign *c, Job *j, PoliceReport *r)
         c->contacts.people[i].flags &= (uint8_t)~MARKET_CREW;
     for (unsigned i = 0; i < m->plan.burglars; ++i)
     {
-        MarketContact *contact = &c->contacts.people[m->crew.people[i] - MARKET_MATT];
-        contact->flags |= MARKET_CREW;
-        // C2 stores aggregate capability only. D3's campaignLearn replaces
-        // this first-job adapter with persistent individual abilities.
-        if (escape == POLICE_ESCAPED && !c->burglaries)
-            contact->capability = marketTrain(&m->people[i], &j->practice[i]);
+        c->contacts.people[m->crew.people[i] - MARKET_MATT].flags |= MARKET_CREW;
+        if (escape == POLICE_ESCAPED) campaignLearn(c, m->crew.people[i], &j->practice[i]);
     }
     uint8_t states[MARKET_CARS];
     for (unsigned i = 0; i < MARKET_CARS; ++i) states[i] = c->cars[i].state;

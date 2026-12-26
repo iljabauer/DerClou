@@ -116,7 +116,7 @@ int crewInit(Crew *c, const CrewJob *j)
         if (!validTrack(j, i)) return 0;
 
     *c = (Crew){.job = j};
-    if (j->fatigue) j->fatigue->unable = j->fatigue->exhausted = 0;
+    if (j->fatigue) j->fatigue->unable = j->fatigue->exhausted = j->fatigue->ignored = 0;
     for (int i = 0; i < j->burglars + j->guards; ++i)
     {
         CrewActor *a = &c->actors[i];
@@ -304,11 +304,21 @@ static void work(Crew *c, uint8_t slot)
         alert(c, a);
 
     if (!guard && type != CREW_USE) a->noise = door ? 14 : 5;
+    // Busy retries do not enter SDL's ACTION_USE. Otherwise exert before
+    // the hazard draw: an injury must not affect its own first tick.
+    if (!guard && type == CREW_USE && (a->elapsed != 1 || !(state & CREW_BUSY))) exert(c, slot);
     int effect = j->work ? j->work(j->context, c, slot) : CREW_OK;
     if (effect == CREW_RETRY) { waitTick(c, slot); return; }
-    // plPlayerAction charges even the first tick of an ignored USE.
-    if (!guard && type == CREW_USE) exert(c, slot);
-    if (effect == CREW_SKIP) { a->elapsed = a->action.ticks; return; }
+    if (effect == CREW_SKIP)
+    {
+        if (!guard && type == CREW_USE && j->fatigue)
+        {
+            ++a->workTicks;
+            j->fatigue->ignored |= (uint8_t)(1u << slot);
+        }
+        a->elapsed = a->action.ticks;
+        return;
+    }
     if (!guard)
     {
         ++a->workTicks;
@@ -336,7 +346,7 @@ static void work(Crew *c, uint8_t slot)
         else
         {
             alert(c, &c->actors[victim]);
-            a->ended = 1;
+            a->ended = 32;
         }
     }
     else if (type == CREW_OPEN) ++c->changes;
@@ -374,7 +384,7 @@ int crewStep(Crew *c, uint8_t *motion)
     uint16_t x[CREW_BURGLARS + CREW_GUARDS], y[CREW_BURGLARS + CREW_GUARDS];
     if (c->result != CREW_RUNNING) return c->result;
     ++c->ticks;
-    if (j->fatigue) j->fatigue->exhausted = 0;
+    if (j->fatigue) j->fatigue->exhausted = j->fatigue->ignored = 0;
     security(c);
     if (c->result == CREW_RUNNING && j->flee && j->flee(j->context, c))
     {
@@ -386,7 +396,12 @@ int crewStep(Crew *c, uint8_t *motion)
     {
         CrewActor *a = &c->actors[i];
         int guard = i >= j->burglars;
-        if (a->ended) { a->noise = 5; continue; }
+        if (a->ended)
+        {
+            a->noise = 5;
+            if (a->ended >= 2 && a->ended < 32) ++a->ended;
+            continue;
+        }
         if (a->guardState || !advance(a, &j->tracks[i], guard)) continue;
         if (guard)
         {
@@ -433,6 +448,7 @@ int crewStep(Crew *c, uint8_t *motion)
             case CREW_SIGNAL: case CREW_WAIT_SIGNAL: radio(c, i); break;
             default: work(c, i); break;
         }
+        if (!guard && j->afterAction) j->afterAction(j->context, c, i);
     }
     // livDoAnims commits movement together, after all guards checked sight.
     // PLANING_PLAYER_ESCAPE ends the handlers before this final tick, so

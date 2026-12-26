@@ -3,6 +3,7 @@
 #include "mission.h"
 #include "panel.h"
 #include "planner.h"
+#include "random_game.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,13 +24,25 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     (void)x; (void)y; (void)text; (void)color;
 }
 
+static unsigned moves;
 static uint16_t draw(void *context, uint16_t limit)
 {
-    const Job *j = context;
+    Job *j = context;
     assert(j == &world && limit && frame >= length);
+    // Keep an actual advancing job-local state for missionFinish. Only
+    // override the returned value, leaving previews and the campaign alone.
+    assert(j->plan.rng);
+    gameDraw(&j->plan.rng, limit);
     unsigned tick = j->crew.ticks;
     unsigned value = limit == 15 || limit == 4 ? tick % limit : limit - 1u;
-    printf("draw %u 0 %u %u\n", tick, limit, value);
+    if (j->crew.result == CREW_RUNNING)
+    {
+        // tcGetDanger is the only nonzero lower bound in these tracks.
+        unsigned lo = limit == 215 ? 40 : 0;
+        printf("draw %u %u %u %u\n", tick, lo, lo + limit, lo + value);
+    }
+    else if (limit == MARKET_PEOPLE - 1) ++moves;
+    else printf("review %u %u %u\n", tick, limit, value);
     return value;
 }
 
@@ -58,6 +71,13 @@ static void snapshot(const Job *j)
         const CrewAction *act = &a->action;
         printf("action %u %u %u %u %u %u\n", tick, j->tracks[i].id, act->type,
                act->ticks, act->target, act->param);
+        if (act->type == CREW_USE)
+        {
+            int index = buildingObjectIndex(j->start, act->target);
+            assert(index >= 0);
+            printf("use %u %u %u %u %u %u\n", tick, j->tracks[i].id, act->target, act->param,
+                   act->ticks, buildingItem(buildingObject(j->start, index))->id);
+        }
     }
     printf("state %u", tick);
     for (unsigned i = 0; i < 2; ++i)
@@ -65,7 +85,9 @@ static void snapshot(const Job *j)
         const CrewActor *a = &j->crew.actors[i];
         printf(" %u %u %u %u %u %u %u %u %u %u", j->tracks[i].id, a->area, a->x, a->y,
                a->walkTicks, a->waitTicks, a->workTicks, a->exhaustion,
-               held(j, i, CASH), held(j, i, CIGARS));
+                held(j, i, CASH), held(j, i, CIGARS));
+        printf(" %u %u", j->health[i], j->fatigue.condition[i]);
+        for (unsigned k = 0; k < 7; ++k) printf(" %u", j->practice[i].uses[k]);
     }
     printf(" %u %u %u\n", !!(jobState(j, DOOR) & CREW_OPENED),
            !!(jobState(j, SAFE) & CREW_OPENED), !!(jobState(j, TILL) & CREW_OPENED));
@@ -227,4 +249,25 @@ int main(int argc, char **argv)
     assert(!!missionHasLoot(&world) == (route != EMPTY));
     assert(m.ready == MISSION_LIVE && m.plan.rng == c.rng);
     printf("finish %u %u %u\n", world.crew.ticks, jobLoot(&world, CASH), jobLoot(&world, CIGARS));
+    PoliceReport report;
+
+    assert(missionFinish(&m, &c, &world, &report) == LONDON_ROOM);
+    assert(!report.caught && !report.carFound && !m.ready && report.timed);
+    assert(moves == 2u * report.clocks);
+    // The room departure is between chase and inquiry. The last two
+    // resident draws are for scene 94, after the inquiry.
+    uint32_t expected = world.plan.rng;
+    for (unsigned i = 0; i < 2; ++i) gameDraw(&expected, MARKET_PEOPLE - 1);
+    assert(c.rng == expected);
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        unsigned id = world.tracks[i].id;
+        MarketPerson p;
+        assert(campaignPerson(&c, id, &p));
+        const PoliceEvidence *e = &report.people[i];
+        printf("trained %u %u %u %u", id, e->known, e->panic, e->knownToPolice);
+        for (unsigned k = 0; k < 7; ++k) printf(" %u", p.ability[k]);
+        puts("");
+    }
+    printf("settled %u %u\n", c.share, report.minutes);
 }

@@ -2,7 +2,6 @@
 """Record kiosk plans in the original Profi editor, then play the saved tracks."""
 
 import argparse
-from collections import defaultdict
 from itertools import zip_longest
 import os
 import shlex
@@ -53,29 +52,27 @@ def match(what, expected, actual):
             raise ValueError(f'{what} row {index}: expected {want}, got {got}')
 
 
-def by_tick(draws):
-    rows = defaultdict(list)
-    for tick, lo, hi, value in draws:
-        rows[tick].append((lo, hi, value))
-    return rows
-
-
 def compare_host(directory, lines, exe):
     route = directory.name
     actions = saved_actions(directory / 'job.pln')
     uses = [(t, actor, target, tool, ticks)
             for t, actor, kind, ticks, target, tool in actions if kind == 5]
-    match(route + ' SDL player tool use vs plan', uses, numbers(lines, 'use'))
+    played = numbers(lines, 'use')
+    match(route + ' SDL player tool use vs plan', uses, [row[:-1] for row in played])
     result, = [row.split() for row in lines if row.startswith('result ')]
     finish = tuple(int(result[result.index(k) + 1]) for k in ('ticks', 'cash', 'cigars'))
     states = numbers(lines, 'state')
     match(route + ' SDL ticks', range(finish[0] + 1), [s[0] for s in states])
     draws = numbers(lines, 'draw')
-    # D-3: player.c calls tcGetDanger and tcGuyUsesToolInPlayer once per USE.
-    # The current Genesis work callback still omits those two draws.
+    # These tools have timing skill 255. The high controlled danger roll
+    # prevents injury; both initial checks still consume a draw on every USE.
     risk = [(t, lo, hi, hi - 1) for t, *_ in uses for lo, hi in ((40, 255), (0, 230))]
     match(route + ' SDL tool draws', risk, [d for d in draws if d[1] or d[2] == 230])
-    common = [d for d in draws if not d[1] and d[2] != 230]
+    # The police callback uses offsets from the original lower bound.
+    review = [(t, hi - lo, value - lo) for t, lo, hi, value in numbers(lines, 'review')]
+    trained = numbers(lines, 'trained')
+    match(route + ' evidence roster', [9801, 9840], [row[0] for row in trained])
+    settled, = numbers(lines, 'settled')
     for hz in (50, 60):
         log = directory / f'host-{hz}.log'
         with log.open('wb') as out:
@@ -84,25 +81,16 @@ def compare_host(directory, lines, exe):
         if p.returncode:
             raise RuntimeError(f'{route} host failed: see {log}')
         host = log.read_text().splitlines()
-        # Fine adjustment lets the pad enter even the nine-tick wait as one record.
-        match(f'{log} actions vs job.pln', actions, sorted(numbers(host, 'action')))
+        match(f'{log} actions vs job.pln', actions, numbers(host, 'action'))
+        match(f'{log} draws vs SDL', draws, numbers(host, 'draw'))
+        match(f'{log} tool use vs SDL', played, numbers(host, 'use'))
         match(f'{log} state vs SDL', states, numbers(host, 'state'))
         match(f'{log} finish vs SDL', [finish], numbers(host, 'finish'))
-        # SDL checks a waiting actor's lookout inline; Genesis does so after
-        # both actors. Compare the full multiset per tick, report order drift.
-        actual = numbers(host, 'draw')
-        match(f'{log} draws vs SDL', sorted(common), sorted(actual))
-        reordered = 0
-        order = by_tick(actual)
-        for tick, expected in by_tick(common).items():
-            if expected == order[tick]:
-                continue
-            if route not in ('safe', 'axe') or [d[1] for d in expected[-4:]] != [4, 255, 2500, 15]:
-                raise ValueError(f'{log}: unexpected draw order at tick {tick}')
-            match(f'{log} order at {tick}', expected[:-3] + expected[-1:] + expected[-3:-1], order[tick])
-            reordered += 1
-        print(f'  {hz} Hz: {len(actions)} actions, {len(states)} states, {len(common)} draws; '
-              f'{len(risk)} SDL-only tool draws, {reordered} ticks with different draw order')
+        match(f'{log} chase/evidence draws vs SDL', review, numbers(host, 'review'))
+        match(f'{log} learning vs SDL', trained, numbers(host, 'trained'))
+        match(f'{log} settlement vs SDL', [settled], numbers(host, 'settled'))
+        print(f'  {hz} Hz: {len(actions)} actions, {len(states)} states, {len(draws)} ordered draws '
+              f'({len(risk)} tool), {len(review)} chase/evidence draws, Matt {settled[0]}%')
 
 
 if __name__ == '__main__':

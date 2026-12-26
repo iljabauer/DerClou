@@ -23,6 +23,9 @@ static unsigned roundTrip(const Campaign *c, Campaign *restored)
     assert(!memcmp(c->placements, restored->placements, sizeof c->placements));
     assert(!memcmp(c->residents, restored->residents, sizeof c->residents));
     assert(!memcmp(c->cars, restored->cars, sizeof c->cars));
+    assert(!memcmp(c->skills, restored->skills, sizeof c->skills));
+    for (unsigned i = 0; i < MARKET_PEOPLE; ++i)
+        assert(c->contacts.people[i].capability == restored->contacts.people[i].capability);
     assert(c->rng && c->rng == restored->rng);
     assert(passwordEncode(restored, again) == n && !strcmp(again, code));
     return n;
@@ -175,6 +178,7 @@ static void migrations(void)
             Campaign c;
             assert(*fields[i] && passwordDecode(fields[i], &c) && residentsValid(&c));
             factoryCars(&c);
+            assert(!memcmp(c.skills, (uint8_t[CAMPAIGN_SKILLS]){0}, sizeof c.skills));
             assert((unsigned)(strchr(passwordAlphabet, fields[i][0]) - passwordAlphabet) / 2 == i);
             assert(passwordEncode(&c, code) && !strcmp(code, fields[3]));
             assert(!memcmp(c.placements, c.milestone == 9 ? late : initial, sizeof c.placements));
@@ -326,6 +330,61 @@ static void vehicles(void)
     printf("V4: factory and modified cars, all ten colors, sparse restore and malformed records\n");
 }
 
+static void learning(void)
+{
+    Campaign c, restored;
+    char code[PASSWORD_MAX+2];
+    campaignInit(&c);
+    campaignLearn(&c, MARKET_MATT, NULL);
+    assert(!passwordEncode(&c, code)); // no completed job
+    assert(campaignCheckpoint(&c, 2, 0, CAMPAIGN_LONDON, 0, 0));
+    campaignLearn(&c, 9802, &(MarketPractice){.uses = {[6] = 1}});
+    assert(!passwordEncode(&c, code)); // Matt must be present
+    campaignLearn(&c, MARKET_MATT, NULL);
+    assert(passwordEncode(&c, code));
+    assert(!strcmp(code, "LJJGRDQ8P3AAAAAEAALH6APUAAAAAEAJYXAUGRAEAGJRCSRAG2B6RJ2A"));
+    assert(roundTrip(&c, &restored) == strlen(code));
+    assert(c.skills[0] == 50 && c.skills[3] == 60 && c.skills[4] == 176 && c.skills[6] == 61);
+    assert(c.contacts.people[0].capability == 181 && c.contacts.people[1].capability == 207);
+    MarketPerson paul;
+    assert(campaignPerson(&restored, 9802, &paul) && paul.ability[6] == 61 &&
+           paul.ability[0] == 176 && !paul.ability[5] && paul.health == 210 && paul.panic == 160);
+    // 73-bit suffix: count, Matt + four bytes, Paul + three bytes.
+    unsigned n = strlen(code)-2, at = 194;
+    reject(&restored, code, 0, 4, 4); // no car records in this V5
+    reject(&restored, code, at, 5, 0);
+    reject(&restored, code, at, 5, 5); // at most four burglars in job one
+    reject(&restored, code, at+5, 6, 1); // missing Matt
+    reject(&restored, code, at+11, 8, 0); // absent lock gain
+    reject(&restored, code, at+11, 8, 55); // valid growth, wrong capability
+    reject(&restored, code, at+43, 6, 0); // duplicate
+    reject(&restored, code, at+43, 6, 58); // past end
+    reject(&restored, code, at+43, 6, 43); // no relations
+    reject(&restored, code, at+49, 8, 177); // driving only grows passively
+    reject(&restored, code, at+65, 8, 50); // unchanged combat
+    reject(&restored, code, at+65, 8, 62); // impossible first gain
+    code[n+1] = 0;
+    reject(&restored, code, 0, 0, 0); // truncated payload with valid checksum
+    c.skills[6] = 0;
+    assert(!passwordEncode(&c, code));
+    c.skills[6] = 255;
+    c.skills[4] = 177;
+    ++c.contacts.people[1].capability;
+    assert(!passwordEncode(&c, code));
+    c = restored;
+    c.cars[26].color ^= 1;
+    roundTrip(&c, &restored);
+    c.contacts.people[0].capability++;
+    assert(!passwordEncode(&c, code));
+    campaignLearn(&c, 9803, NULL);
+    campaignLearn(&c, 9804, NULL);
+    --c.contacts.people[0].capability;
+    roundTrip(&c, &restored);
+    campaignLearn(&c, 9805, NULL);
+    assert(!passwordEncode(&c, code));
+    puts("V5: sparse skills, changed car, membership, growth, totals and CRC-correct rejections");
+}
+
 static void dense(void)
 {
     Campaign c, restored;
@@ -353,7 +412,45 @@ static void dense(void)
         c.cars[i] = (CampaignCar){255-i, i, 0, 255, i%10};
     n = roundTrip(&c, &restored);
     assert(n == 1879);
-    printf("V4: dense synthetic checkpoint %u/%u characters\n", n, PASSWORD_MAX);
+    printf("V4: dense synthetic checkpoint %u/1960 characters\n", n);
+    // Pack the largest profiles first, exercising both index and bitmap forms.
+    unsigned count = 0, values = 0;
+    for (unsigned size = 7; size; --size)
+        for (unsigned i = 0; i < MARKET_PEOPLE && count < 28; ++i)
+        {
+            unsigned skills = 0;
+            const MarketPerson *p = marketPerson(MARKET_MATT+i);
+            for (unsigned k = 0; k < 7; ++k) skills += p->ability[k] != 0;
+            if (size != skills) continue;
+            campaignLearn(&c, MARKET_MATT+i, NULL);
+            ++count;
+            values += skills;
+            if (count == 9 || count == 10) roundTrip(&c, &restored);
+        }
+    assert(count == 28 && values == 83 && c.skills[0]);
+    n = roundTrip(&c, &restored);
+    assert(n == 2022);
+    assert(n + (9*(MARKET_PEOPLE+MARKET_CARS)+4)/5 <= PASSWORD_MAX);
+    char code[PASSWORD_MAX+1];
+    assert(passwordEncode(&c, code) == n);
+    // Locate the dense suffix without assuming a fixed amount of padding.
+    unsigned at = 5*(n-2) - (5 + MARKET_PEOPLE + values*8);
+    for (unsigned pad = 0;; ++pad, --at)
+    {
+        assert(pad < 5);
+        unsigned bits = 0;
+        for (unsigned k = at; k < at+5; ++k)
+        {
+            unsigned x = strchr(passwordAlphabet, code[k/5]) - passwordAlphabet;
+            bits = 2*bits + ((x >> (4-k%5)) & 1);
+        }
+        if (bits == count) break;
+    }
+    reject(&restored, code, at, 5, 27); // bitmap selects more than declared
+    reject(&restored, code, at, 5, 29); // more than nine four-person jobs allow
+    reject(&restored, code, at+5, 1, 0); // Matt missing from bitmap
+    reject(&restored, code, 0, 4, 4); // V4 retains its original length limit
+    printf("V5: dense %u people / %u values, %u/%u characters before D-7\n", count, values, n, PASSWORD_MAX);
 }
 
 int main(void)
@@ -363,6 +460,7 @@ int main(void)
     malformed();
     ordered();
     vehicles();
+    learning();
     dense();
     return 0;
 }

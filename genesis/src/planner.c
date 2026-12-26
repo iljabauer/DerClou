@@ -44,7 +44,7 @@ typedef struct
     uint16_t phase, waitTicks, adjusted;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
     uint8_t actionIndex, actionCount, releaseDirection, unfinished;
-    uint8_t warningFrames, speaker, exhausted, pendingFatigue;
+    uint8_t warningFrames, speaker, exhausted, pendingFatigue, pendingInjury;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -126,7 +126,7 @@ static int restart(Planner *p, int mode)
     else ready(p);
     p->menu = 0;
     p->warningFrames = 0;
-    p->pendingFatigue = 0;
+    p->pendingFatigue = p->pendingInjury = 0;
     p->phase = 0;
     p->message = 0;
     return 1;
@@ -837,7 +837,13 @@ static void draw(const Planner *p, int fast)
         if (p->warningFrames)
         {
             hudIcon(1, 2, HUD_ALARM);
-            if (p->exhausted)
+            if (p->exhausted == 2)
+            {
+                // PLAND.TXT PLAYER_VERLETZUNG, shortened to two HUD rows.
+                label(3, 2, "Aaaahhhh! Hab' mich verletzt.", GOLD);
+                label(3, 3, "Vergesst mich. Ich kann nicht mehr.", PAPER);
+            }
+            else if (p->exhausted)
             {
                 // PLAND.TXT PLAYER_UTW_EXHAUST, with MENU.FNT's ss spelling.
                 label(3, 2, "Uff, ich muss eine Pause machen. Bin", GOLD);
@@ -1103,6 +1109,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                 // One frame at 32x may consume two ticks. Keep each speaker
                 // until there is room, giving lookout reports priority.
                 p.pendingFatigue |= world->fatigue.exhausted;
+                p.pendingInjury |= world->injuries;
                 if (world->warnings)
                 {
                     p.speaker = firstSpeaker(world->warnings);
@@ -1123,11 +1130,12 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                     return 1;
                 }
             }
-            if (!p.warningFrames && p.pendingFatigue)
+            if (!p.warningFrames && (p.pendingFatigue || p.pendingInjury))
             {
-                p.speaker = firstSpeaker(p.pendingFatigue);
-                p.pendingFatigue &= (uint8_t)~(1u << p.speaker);
-                p.exhausted = 1;
+                uint8_t *pending = p.pendingInjury ? &p.pendingInjury : &p.pendingFatigue;
+                p.exhausted = p.pendingInjury ? 2 : 1;
+                p.speaker = firstSpeaker(*pending);
+                *pending &= (uint8_t)~(1u << p.speaker);
                 p.warningFrames = 2 * hz;
                 change = 1;
             }

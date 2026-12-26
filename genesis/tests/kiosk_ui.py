@@ -31,12 +31,12 @@ FOUR = ('GAFU2588CFABAAESEVEVMN6FKX2SAAZAAUNSB44ADAMSE5QC2TBV5S5F2E7JKPK8'
         'UFHA7LMF3WQU4YVS8APF')
 # At the hotel after Briggs's call, before answering the sailor or trading.
 STANDARD_PASSWORD = (
-    'GJAEY8NDEFFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW5SGJAAAD6APASLKQAJ'
-    'JZ2VNGHTKW8CXSBM2SYCHSY6EUFWU3VX6VKZK6WFRLTCTG6UPMG4EDT7ML7TWTKE6HSY2'
+    'LJAEQ8D9WWFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVW9SGJAAAD6APASLKQAJ'
+    'JZ2SD7BG2NRCVK6FMACZTBNERBPUWSLJSLJYVVX7VKZLAWFRLPBTE6UPML3NRLLZNQUK2RAJAP28FA8K535H'
 )
 SAFE_PASSWORD = (
-    'GJAHQZ53BEFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP7AGJAAAD8APASLKQAJKAEN'
-    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZA3LNPCBGSCJUFW67RN3PYRXBMUVQFGFXNYHXFM4KHB6WJ'
+    'LJAEMDGDWQFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD8APASLKQAJKAEN'
+    'KJNSSBC9E5BT6LPHSXNAL8EFST6FZLWDFKTWJE4AKCJYVVX7VFY38WFQLP2W2YXU27M4KHB6BAB5D2WD3HREA4'
 )
 
 
@@ -48,6 +48,7 @@ class Outcome(NamedTuple):
     minute: int     # pending sailor decision
     draws: int      # cumulative from Victoria
     gross: int      # later sale of cash only
+    locks: int      # Matt: 50 passive, 55 or 59 after two or three crowbar uses
 
     @property
     def payout(self):
@@ -56,18 +57,31 @@ class Outcome(NamedTuple):
 
 # Keep the desktop/kiosk.c takes separate from the seeded cartridge outcomes.
 OUTCOMES = {
-    'bag':      Outcome(190,   0, (27,  0), 62,  889, 1825,   0),  # show Gludo the cash
-    'standard': Outcome(190,   0, (26, 15), 62, 1335, 2020, 179),  # left organization once
-    'driver':   Outcome(190,   0, ( 0, 21), 61,  893, 1860, 168),
-    'register': Outcome(190,   0, (26,  0), 62,  888, 1802, 154),
-    'safe':     Outcome( 90, 100, (11, 20), 61,  901, 2291,  78),
-    'both':     Outcome(280, 100, (27, 10), 63,  890, 2041, 229),
-    'handoff':  Outcome(280, 100, (28, 17), 63,  921, 2157, 239),
-    'axe':      Outcome(190,   0, ( 7, 21), 61,  894, 2380, 155),
-    'cigars':   Outcome(  0, 100, (26, 13), 62,  907, 1983,   0),
-    'empty':    Outcome(  0,   0, ( 6,  0), 61,  800, 1203,   0),
-    'four':     Outcome(  0,   0, (0, 0, 0, 6), 1, 762, 968, 0),
+    'bag':      Outcome(190,   0, (27,  0), 62,  893, 1830,   0, 55),  # show Gludo the cash
+    'standard': Outcome(190,   0, (26, 15), 62, 1343, 2025, 175, 55),  # left organization once
+    'driver':   Outcome(190,   0, ( 0, 21), 61,  888, 1863, 163, 50),
+    'register': Outcome(190,   0, (26,  0), 62, 1067, 1816, 190, 55),
+    'safe':     Outcome( 90, 100, (11, 20), 61,  901, 2291,  78, 50),
+    'both':     Outcome(280, 100, (27, 10), 63,  888, 2045, 261, 59),
+    'handoff':  Outcome(280, 100, (28, 17), 63,  907, 2160, 249, 59),
+    'axe':      Outcome(190,   0, ( 7, 21), 61,  898, 2385, 158, 50),
+    'cigars':   Outcome(  0, 100, (26, 13), 62,  893, 1986,   0, 55),
+    'empty':    Outcome(  0,   0, ( 6,  0), 61,  800, 1203,   0, 50),
+    'four':     Outcome(  0,   0, (0, 0, 0, 6), 1, 762, 968, 0, 50),
 }
+
+
+def learned_skills(data, roster, locks):
+    # First-job gains in the 113 packed ability relations. Only Matt can
+    # train locks here; Frank's passive lookout gain saturates at 255.
+    expected = bytearray(113)
+    expected[:4] = bytes([locks, 30, 40, 60])
+    expected[80] = 121  # Justin: driving
+    if 9814 in roster:
+        expected[34:36] = bytes([30, 255])
+    if 9845 in roster:
+        expected[87:89] = bytes([121, 100])
+    check(data[1082:1195] == expected, f'{roster}: expected Matt locks {locks} and passive gains')
 
 
 def rng_after(draws):
@@ -189,7 +203,8 @@ def police(game, panel, case):
     panel.text(46, top, 'Beute ($), unverkauft', panel.paper, 6)
     panel.text(202, top, f'{outcome.cash + outcome.cigars:<3}', panel.gold, 6)
     panel.text(202, top + step, f'{outcome.share:<3}', panel.gold, 6)
-    panel.text(202, top + 2*step, '90 ', panel.gold, 6)  # car strike
+    # The register investigation includes a three-hour search for the Fiat.
+    panel.text(202, top + 2*step, '255' if case == 'register' else '90 ', panel.gold, 6)
     for i, name in enumerate(names):
         y = top + (3+i)*step
         panel.text(46, y, name, panel.paper, 6)
@@ -363,7 +378,9 @@ def checkpoint(game, case, *, home=False):
     expected = sum(1 << (tool - 9501) for tool in (9501, 9525, *bought))  # hand, foot, purchases
     check(tools == expected, f'expected tools {expected:#x}, got {tools:#x}')
     check(cars == 1 << (16 if four else 14), f'{case}: wrong car mask {cars:#x}')
-    for person in ((9814, 9840, 9845) if four else (9840,)):
+    roster = (9801, 9814, 9840, 9845) if four else (9801, 9840)
+    learned_skills(data, roster, outcome.locks)
+    for person in roster[1:]:
         check(data[281+4*(person-9801)] == 7, f'{case}: crew member {person} not released')
     check(data[730:732] == bytes([0, 1]) and data[862:866] == bytes([1, 1, 0, 0]),
           'expected completed kiosk and first London milestone')
@@ -497,6 +514,7 @@ def london(game, title, case):
     police(game, Panel(title), case)
     state = checkpoint(game, case)
     code = gx.password(game)
+    check(gx.ALPHABET.index(code[0]) >> 1 == 5, f'{case}: expected V5 after learning')
     taps(game, 'B')
     check(game.screen() == title, f'{case}: hotel did not return to title')
     print(f'{game.hz} Hz: {case} police {outcome.recognition}, £{outcome.cash}/£{outcome.cigars} unsold, '

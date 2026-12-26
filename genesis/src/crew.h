@@ -62,13 +62,14 @@ typedef struct
     CrewAction action;
     uint32_t area, walkTicks, waitTicks, workTicks;
     uint16_t x, y, next, elapsed;
-    uint8_t facing, noise, sending, ended, guardState, exhaustion;
+    uint8_t facing, noise, sending, ended, guardState, exhaustion; // ended: 1 done, 2..31 injured, 32 stunned
 } CrewActor;
 
 typedef struct
 {
-    uint8_t condition[CREW_BURGLARS]; // tcGetGuyState, fixed for this job
+    uint8_t condition[CREW_BURGLARS]; // tcGetGuyState, recomputed on damage
     uint8_t unable, exhausted; // slot masks: UnableToWork latch, new PLAYER_UTW_EXHAUST
+    uint8_t ignored; // ignored USE still costs one tick of work and fatigue
 } CrewFatigue;
 
 typedef struct Crew Crew;
@@ -106,6 +107,8 @@ typedef struct
     int (*work)(void *context, Crew *crew, uint8_t slot);
     // Test morale after dispatch and before any action for this tick.
     int (*flee)(void *context, const Crew *crew);
+    // Finish this actor's lookout draws before dispatching the next actor.
+    void (*afterAction)(void *context, const Crew *crew, uint8_t slot);
     CrewFatigue *fatigue; // caller-owned, requires randomBelow; null during planning
 } CrewJob;
 

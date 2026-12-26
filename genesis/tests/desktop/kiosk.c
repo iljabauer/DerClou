@@ -48,7 +48,13 @@ static ubyte message(const char *text)
 #define Say(source, active, person, text) ((void)(person), message(text))
 #include "organisa/organisa.c"
 #define inpDelay(ticks) ((void)0)
+#define Present(...) ((void)0)
+// Account for review time without running London's unrelated NPC turns.
+static unsigned reviewMinutes;
+#define AddVTime(minutes) (reviewMinutes += (minutes))
 #include "scenes/evidence.c"
+#undef AddVTime
+#undef Present
 #undef inpDelay
 #undef Say
 
@@ -70,6 +76,9 @@ static uint32_t press(void)
 #undef inpWaitFor
 #undef Menu
 #undef Bubble
+
+// Inspect the same private condition calculation used by exertion and rest.
+#include "data/dataappl.c"
 
 // Each call makes one choice in plAction, including its nested menus, then
 // returns. A rejected choice must leave the track unchanged.
@@ -272,7 +281,7 @@ static uint32_t useTool(unsigned tick, unsigned target, uint32_t person, Buildin
                         uint32_t tool, uint32_t item, uint32_t seconds)
 {
     uint32_t actual = tcGuyUsesToolInPlayer(person, building, tool, item, seconds);
-    if (tracing) printf("use %u %u %u %u %u\n", tick, person, target, tool, actual * 3);
+    if (tracing) printf("use %u %u %u %u %u %u\n", tick, person, target, tool, actual * 3, item);
     return actual;
 }
 
@@ -297,7 +306,7 @@ uint32_t CalcRandomNr(uint32_t lo, uint32_t hi)
     CHECK(hi > lo);
     unsigned value = hi - 1;
     if (!lo && (hi == 15 || hi == 4)) value = PD.timer % hi;
-    printf("draw %u %u %u %u\n", PD.timer, lo, hi, value);
+    printf("%s %u %u %u %u\n", tracing == 1 ? "draw" : "review", PD.timer, lo, hi, value);
     return value;
 }
 
@@ -316,7 +325,10 @@ static void snapshot(void)
         printf(" %u %u %u %u %u %u %u %u %u %u", id, livWhereIs(Planing_Name[i]),
                livGetXPos(Planing_Name[i]), livGetYPos(Planing_Name[i]),
                Search.WalkTime[i], Search.WaitTime[i], Search.WorkTime[i], Search.Exhaust[i],
-               held(id, Loot_Geld), held(id, Loot_Zigarren));
+                held(id, Loot_Geld), held(id, Loot_Zigarren));
+        printf(" %u %d", ((Person)dbGetObject(id))->Health, tcGetGuyState(id));
+        for (unsigned skill = 173; skill <= 179; ++skill)
+            printf(" %u", learned(id, skill) ? learnedGet(id, skill) : 0);
     }
     printf(" %u %u %u\n", !!CHECK_STATE(lsGetObjectState(DOOR), Const_tcOPEN_CLOSE_BIT),
            !!CHECK_STATE(lsGetObjectState(SAFE), Const_tcOPEN_CLOSE_BIT),
@@ -348,7 +360,7 @@ static ubyte replay(unsigned bits)
             CHECK(!plObjectInReach(0, BAG) && plObjectInReach(1, BAG));
         }
     }
-    tracing = 0;
+    if (tracing) tracing = 2; // plPlayer still has to resolve the chase
     for (unsigned i = 0; i < 2; ++i)
     {
         printf("end %u %u %u walk %u wait %u work %u\n", i, livGetXPos(Planing_Name[i]),
@@ -417,6 +429,21 @@ static uint32_t scene(void)
     RemoveList(tcMakeLootList(matt, Relation_has));
     CompleteLoot inventory = dbGetObject(CompleteLoot_LastLoot);
     CHECK(inventory->Geld == cash && inventory->Delikates == cigars);
+    if (tracing)
+    {
+        CHECK(!tcStartEvidence());
+        tracing = 0;
+        for (unsigned i = 0; i < 2; ++i)
+        {
+            unsigned id = i ? justin : matt;
+            Person p = dbGetObject(id);
+            printf("trained %u %u %u %u", id, p->Known, p->Panic, p->KnownToPolice);
+            for (unsigned skill = 173; skill <= 179; ++skill)
+                printf(" %u", has(id, skill) ? hasGet(id, skill) : 0);
+            puts("");
+        }
+        printf("settled %u %u\n", ((Player)dbGetObject(Player_Player_1))->MattsPart, reviewMinutes);
+    }
     printf("Kiosk: %s, %u ticks, cash %u, cigars %u\n", name, PD.timer, cash, cigars);
     return SCENE_THE_END;
 }

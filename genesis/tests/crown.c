@@ -204,6 +204,22 @@ static void run(unsigned rate)
     waitIndex = 1;
     assert(playDraft(&mission, &campaign, hz, &world) == 1 && frame == length && pickup);
     assert(campaign.day == 713523 && campaign.minute == 759);
+    // Keep the live post-watch sequence. Two false reports add deviation
+    // but no alarm or extra elapsed ticks. Tower skips ordinary training.
+    assert(campaign.rng == 0x3e3b33c7 && world.plan.rng == 0xbc20cf1e);
+    assert(world.lookout.warningCount == 2 && world.lookout.deriTime == 105);
+    const MarketPractice practice[4] = {
+        {.uses = {[1] = 7, [4] = 3}}, // three braces, four crowbars and three electronics kits
+        {.uses = {[3] = 1}},          // Briggs opens the vault
+        {.uses = {[6] = 1}},          // Mohammed uses chloroform
+        {.uses = {0}}
+    };
+    assert(!memcmp(world.practice, practice, sizeof practice));
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        assert(world.killSeconds[i] == (i == 2 ? 25 : 0));
+        assert(world.health[i] == mission.people[i].health);
+    }
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 5604);
     assert(!world.skipped && !world.crew.flags && !world.crew.calls && jobAtCar(&world));
     const CrewActor *guards = &world.crew.actors[4];
@@ -218,7 +234,10 @@ static void run(unsigned rate)
         assert(world.crew.actors[i].x == 104 && world.crew.actors[i].y == 232);
 
     PoliceReport report;
+    uint8_t skills[CAMPAIGN_SKILLS];
+    memcpy(skills, campaign.skills, sizeof skills);
     assert(missionFinish(&mission, &campaign, &world, &report) == 63);
+    assert(!memcmp(skills, campaign.skills, sizeof skills));
     assert(campaign.day == 713523 && campaign.minute == 1186);
     assert(report.escape == POLICE_ESCAPED && report.flags == POLICE_STANDARD);
     assert(mission.retained == 850000 && !mission.discarded);

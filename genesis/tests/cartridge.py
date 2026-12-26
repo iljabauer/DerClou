@@ -33,23 +33,23 @@ PAD_3_BUTTON = 257
 PAD_6_BUTTON = 513
 SYSTEM_RAM = 2
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-PASSWORD_MAX = 1960
+PASSWORD_MAX = 2240
 INITIAL_RNG = 0x9e3779b9
 RESULT_FRAMES = 45  # let the police calculation and result panel finish
 
 # Six-button Victoria route. Keep historical migration and street passwords separate.
 PREPARED = ('GAGTGDHESFABAAESDNBKATA4KUUPRAADKYUP4QCW46JAAPRSGGJAPASLKQACWTBM2'
             'SYEJN86CUCQSU5LL4L3ELKMUSUC8GEVDVVTKV2AK')
-PENDING = ('GJAFCN38TAFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVP6AGJAAAD6APASLK'
-           'QAJJZ2SD7BG2NRCVK6FMACZTBNERBP3DN8QVAK39MUEPY8XJWCJL4BYGLVT23WWYSC4XLUK2RAXD')
-REGISTER = ('GJAF8QRV8HFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZUJ46VJM'
-            '78AGSJFEZABAH4CZTAY7BJWY3TMUHMPAGGE6TYRHG5RLWLBMJG6QGPFF4XKE6HS8E')
-HIRED = ('GJAFLHXKLLFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAKZVJ46VJM'
-         '78ALWAFEZABAH4CZTBV5SMQSWLMN2X3DXYSDDCQJ5HVVPZXLFAXWDQHDGUU7LWUQD2AW')
-OBSERVED = ('GJAG4EQH62FAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAWTQBX3GSZ56A'
-            'XJALKQAEH999JB8SX6JN86C5KYSXWMQQXQJ5424VVL4ECX4SQLZWSEUF28CGU5FEVS8AP2')
-EMMA = ('GSAJECHQLWMFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAVZ3246VJM'
-        '78ALWAFEZAEEJASZ997AH9UZTBVWQBPWSX7LV7N3CVKP348YGW64YTAXA6XRCKC6RBDKPUUK2RAUK')
+PENDING = ('LJAFFUUJ4LFABAAESDEBKATA4KUUPRAADKYUP4QCSUW46JAVSXSGJAAAD6APASLKQAJJ'
+           'Z2VNGHTKW8CXSBM2SYCHSY8HXGPKCVLFYVHBHJFRP48XJWCJL4CGGLVUPFAXXKE6HSEAG6RCSRE76SNQ')
+REGISTER = ('LJAGELT5BWFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK29BAK8AGSJFEZ'
+            'ABM2SMQSYGMMQJ7PZFT7KVLJW4TPW32K49RLWLBMJJ4LBWUQD2CADQHTJHUQ8JKR')
+HIRED = ('LJAE83AE4EFAKAANSD2AAYAWSJSPE2W3MGZSACE5KG7HBJFJKLPQEAK3ABAK8ALWAFEZ'
+         'ABM2S372FZJMDFXZEQY5U28W3XELPJY4N6E7RZXLFAXWEPFA4KHB6BABZD2WD3HREJY')
+OBSERVED = ('LJAFQ6BZPGFAKAAPQ2VSJAAAAAAAZD2ABMFABJAABAAAAAASAAAAWXTCAV6AXJALKQAE'
+            'H99BL8EGRQBP53PFBX6Y3DL4JSTGXKGVNJZGWCX2VQKT6NWC3PGUK2RAJAP28FA8K53MB')
+EMMA = ('LSAJHFEM43CFAKAAPRAAD6K2EAAAAAAAMT6AAXUSAWAAASAAAAAJAAAAV35BALCALWAF'
+        'EZAEEJASZ96FAH9267M2S34HEJNMPZELW5UZU4LDM3PUGXWTBCPVMGWCX2VNRDFAYMKWUQD2CAENLBUJ4RBJWF')
 
 # Both old versions in a row migrate to the same host V3 password.
 with (TESTS / 'reference/passwords.tsv').open(encoding='ascii') as fixtures:
@@ -88,7 +88,7 @@ def read_route():
 
 
 def read_symbols(path):
-    names = {'world', 'campaign', 'passwordText', 'joyState', 'joyType', 'row'}
+    names = {'world', 'mission', 'campaign', 'passwordText', 'joyState', 'joyType', 'row'}
     offsets = {}
     for line in path.read_text().splitlines():
         fields = line.split()
@@ -424,11 +424,33 @@ def start_playback(game):
     game.expect(START, 'start playback')
 
 
+def work_state(game, uses, rng):
+    """Matt and Justin: only Matt practices locks, and neither gets injured."""
+    data = ram_bytes(game, 'world', 1963)
+    practice = bytearray(2 * 7)  # ability 173..179 for the two active burglars
+    practice[1] = uses
+    check(data[1949:1963] == practice, f'wrong practice at tick {game.ticks()}')
+    check(data[1937:1939] == bytes([220, 181]) and data[1944:1946] == bytes([210, 200]) and not data[1948],
+          f'condition, health or injury at tick {game.ticks()}')
+    actual, = struct.unpack_from('>I', data, 832)  # Job.plan.rng, separate until settlement
+    check(actual == rng, f'work draws at tick {game.ticks()}: {actual:#x}')
+
+
 def playback(game, route):
+    work_state(game, 0, 0)  # recording or leaving review must not train
     start_playback(game)
     result = route[-1][1]._replace(ticks=215)
     frames = 0
-    for _, end in route + [(None, result)]:
+    # Sample both sides of the first USE tick for the door and register.
+    # These ticks consume three and four draws respectively, including work risk.
+    work = {28: (0, 0xf1b451fb), 29: (1, 0xb8caea43),
+            110: (1, 0x3439932c), 111: (2, 0xf643950e)}
+    samples = []
+    for _, end in route:
+        samples.append(end)
+        if end.ticks in (28, 110):
+            samples.append(end._replace(ticks=end.ticks + 1))
+    for end in samples + [result]:
         # Map redraws and music changes can cross a VBlank. Verify every
         # action boundary and bound total drift against the 3 Hz clock.
         nominal = (end.ticks * game.hz + 2) // 3
@@ -441,6 +463,9 @@ def playback(game, route):
             game.frames(1)
             frames += 1
         game.expect(end, f'playback frame {frames}', finished=end == result)
+        if end.ticks in work:
+            work_state(game, *work[end.ticks])
+            check(not any(campaign(game)[1082:]), 'practice committed before the inquiry')
     game.frames(RESULT_FRAMES)
     return frames
 
@@ -578,7 +603,8 @@ def campaign(game):
     # 68000 Campaign: history, shop, contacts, wallet, loot, clock, buildings,
     # taxi/residents, flags, answers, word-aligned RNG, 57 placements and
     # 27 five-byte cars (state, motor, body, tyres, color) at offset 947.
-    return ram_bytes(game, 'campaign', 947 + 27 * 5)
+    # V5: 113 skill bytes after cars. Exclude the final alignment byte.
+    return ram_bytes(game, 'campaign', 947 + 27 * 5 + 113)
 
 
 def same_campaign(before, after, label):
@@ -606,7 +632,7 @@ def password_text(game):
     check(3 <= len(code) <= PASSWORD_MAX and all(ch in ALPHABET for ch in code),
           'invalid or unterminated password')
     # Four version bits at the high end of the first five-bit symbol.
-    check(ALPHABET.index(code[0]) >> 1 in (3, 4), f'expected a V3 or V4 password: {code}')
+    check(ALPHABET.index(code[0]) >> 1 in (3, 4, 5), f'expected a V3..5 password: {code}')
     return code
 
 
@@ -623,7 +649,7 @@ def password(game):
 
 def enter(game, code, typo=False):
     version = ALPHABET.index(code[0]) >> 1
-    check(version in (1, 2, 3, 4), f'unknown input version {version}')
+    check(version in (1, 2, 3, 4, 5), f'unknown input version {version}')
     game.tap('c', wait=35)
     # Flip the last checksum bit. The two symbols are horizontal neighbours.
     last = ALPHABET.index(code[-1])
@@ -669,12 +695,25 @@ def checkpoint(game, expected, label):
     return code
 
 
+def learned(data, matt, justin):
+    """Check all saved abilities and both offer totals on this two-person route."""
+    skills = bytearray(113)
+    skills[:4] = bytes(matt)  # locks, safes, electronics, lookout
+    skills[80] = justin      # driving
+    check(data[1082:1195] == skills, f'wrong learned skills: {data[1082:1086]}, {data[1162]}')
+    check(struct.unpack_from('>H', data, 278)[0] == 1 + sum(matt) and
+          struct.unpack_from('>H', data, 434)[0] == 1 + justin, 'wrong crew capabilities')
+
+
 def register_pending(game):
     from longplay import taps
-    inquiry = arrival(game, 721, 0x94025283, day=712897, money=12)
+    work_state(game, 2, 0xbd39eb9a)
+    inquiry = arrival(game, 900, 0x29146331, day=712897, money=12)
+    learned(inquiry, (55, 30, 40, 60), 121)
     check(inquiry[861:866] == bytes([62, 1, 0, 0, 0]), 'missing police inquiry')
     taps(game, 'ASS')  # close the report, skip first-job speech and Briggs's call
-    data = arrival(game, 888, 0x44ccfa20, day=712897, money=12)
+    data = arrival(game, 1067, 0x4b29234a, day=712897, money=12)
+    learned(data, (55, 30, 40, 60), 121)
     check(data[861:866] == bytes([62, 1, 1, 0, 0]) and data[437] == 7, 'milestone or Justin')
     check(inquiry[512:720] == data[512:720] and
           struct.unpack_from('>5I', data, 516) == (0, 0, 0, 0, 190) and not any(data[536:720]),
@@ -684,9 +723,10 @@ def register_pending(game):
 
 
 def register_result(data):
-    check(struct.unpack_from('>III', data, 512) == (107, 154, 95) and data[861] == 62, 'post-learning payout')
-    check(struct.unpack_from('>IH', data, 720) == (712897, 969), 'hotel after Maloya at 16:09')
-    check(struct.unpack_from('>I', data, 886)[0] == 0x7ce7cfc7, 'wrong kiosk handoff draw count')
+    learned(data, (55, 30, 40, 60), 121)
+    check(struct.unpack_from('>III', data, 512) == (129, 190, 117) and data[861] == 62, 'post-learning payout')
+    check(struct.unpack_from('>IH', data, 720) == (712897, 1148), 'hotel after Maloya at 19:08')
+    check(struct.unpack_from('>I', data, 886)[0] == 0x88a8ec34, 'wrong kiosk handoff draw count')
     check(not any(data[524:720]), 'sold cash remained in inventory')
     kiosk_history(data)
 
@@ -695,17 +735,17 @@ def sell_register(game, title):
     from longplay import taps
     pending = campaign(game)
     taps(game, 'DAASDAA')  # leave, skip speech, deny showing the goods
-    street = arrival(game, 925, 0x3d96435e, day=712897, money=12)
+    street = arrival(game, 1104, 0x506970f2, day=712897, money=12)
     check(street[877] == 2, 'sailor denial missing')
     taps(game, 'D3ADADAA')  # Maloya → Handel → offer
-    offer = arrival(game, 933, 0x08a2e90d, day=712897, money=12)
+    offer = arrival(game, 1112, 0xe8c314ff, day=712897, money=12)
     check(offer[512:720] == pending[512:720] and not offer[884], 'premature sale')
     taps(game, 'ABUAAAB')  # accept, leave and return to the hotel
     register_result(campaign(game))
     code = checkpoint(game, REGISTER, 'Maloya')
     game.tap('b', wait=45)
     check(game.screen() == title, 'adventure did not return after settlement')
-    print(f'{game.hz} Hz: sailor denial, Maloya £154 gross, £95 net, wallet £107 OK', flush=True)
+    print(f'{game.hz} Hz: sailor denial, Maloya £190 gross, £117 net, wallet £129 OK', flush=True)
     return code
 
 
@@ -717,57 +757,81 @@ def adventure(game, route, title):
     return sell_register(game, title)
 
 
+def hire_driver(game):
+    from phone_ui import rehire
+    rehire(game)
+    arrival(game, 1152, 0x3d901344, day=712897, money=129)
+    return checkpoint(game, HIRED, 'Justin')
+
+
 def observe_emma(game):
+    from information_ui import home_from_emma
     from longplay import taps
     from observation_ui import observe_target
     # Dan already greeted Matt on the way to Mary's shop.
     taps(game, 'DAADAD4A')
-    observe_target(game, 509001)
-    taps(game, 'UAR2UAAABU')
-    arrival(game, 1116, 0xb4471f98, day=712898, money=107)
+    arrival(game, 1190, 0x44f2f207, day=712897, money=129)
+    check(observe_target(game, 509001) == 225, 'wrong Tante Emma strike')
+    arrival(game, 1342, 0x8d2ed3c9, day=712898, money=129)
+    home_from_emma(game, 'UA')
+    taps(game, 'U')
+    arrival(game, 1378, 0x5dc0dda6, day=712898, money=129)
+    return checkpoint(game, OBSERVED, 'observation')
 
 
 def second_job(game, code, title, expected=None, *, prepared=False):
-    # Load the continuing campaign. A full watch removes the knowledge
-    # penalty; choose the Fiat and Justin, then give her 30s at the car.
+    # Earn full knowledge, choose the Fiat and Justin, then give her 30s at the car.
     enter(game, code, typo=not prepared)
     if expected is not None:
         same_campaign(expected, campaign(game), 'kiosk cold restore')
     if not prepared:
-        from phone_ui import rehire
-        rehire(game)
-        arrival(game, 973, 0x547aa54a, day=712897, money=107)
-        checkpoint(game, HIRED, 'Justin')
+        register_result(campaign(game))
+        hire_driver(game)
         observe_emma(game)
-        checkpoint(game, OBSERVED, 'observation')
     else:
         check(code == OBSERVED, 'unexpected observation password')
-    check(campaign(game)[437] == 14, 'missing Justin after recruitment')
+    before = campaign(game)
+    learned(before, (55, 30, 40, 60), 121)
+    check(before[437] == 14, 'missing Justin after recruitment')
     from longplay import taps
-    check(campaign(game)[732:736] == bytes([255, 255, 1, 0]), 'missed Tante Emma observation')
+    check(before[732:736] == bytes([255, 225, 1, 0]), 'missed Tante Emma observation')
     taps(game, 'A6S')
+    # Mission.people: 30 bytes each. Carry skills forward, reset health and panic.
+    people = ram_bytes(game, 'mission', 264)[204:]
+    check(people[8::30] == bytes([210, 200]) and people[18::30] == bytes([80, 100]),
+          'second job started with altered health or panic')
+    check(people[22:29] == bytes([0, 55, 0, 30, 40, 60, 0]) and
+          people[52:59] == bytes([121, 0, 0, 0, 0, 0, 0]), 'mission lost learned abilities')
     game.tap('c', 'a', 'c', 'down', 'right', 'right', 'right', 'a', 'c', 'a')
     for button, count in [('right', 19), ('up', 4), ('a', 1), ('up', 2),
                           ('right', 10), ('up', 9), ('a', 2), ('down', 1),
                           ('left', 10), ('down', 14), ('left', 19)]:
         game.tap(*([button] * count))
     game.tap('b', 'left', wait=100)  # undo and re-record from RAM
-    game.tap('start', 'start', 'a')
-    arrival(game, 909, 0x20e26c3b, day=712917, money=107)
+    check(game.ticks() == 172, 'Tante Emma undo or replacement step')
+    work_state(game, 0, 0)
+    game.tap('start', 'start')
+    same_campaign(before, campaign(game), 'Tante Emma planning and review')
+    game.tap('a')
+    arrival(game, 1171, 0x5f52e134, day=712917, money=129)
     game.frames(260, 'c')
     game.frames(60)
-    arrival(game, 980, 0x645d838f, day=712917, money=107)
+    work_state(game, 2, 0xc9b9163f)
+    inquiry = arrival(game, 1241, 0x0105030f, day=712917, money=129)
+    learned(inquiry, (70, 40, 50, 70), 133)
+    check(inquiry[861:866] == bytes([66, 2, 1, 0, 0]), 'second inquiry / share')
     check(game.ticks() == 173, 'Tante Emma terminal tick')
     game.tap(*(['a'] * 7), wait=55)
-    data = arrival(game, 999, 0x04772a8b, day=712917, money=107)
-    check(struct.unpack_from('>II', data, 516) == (154, 95), 'changed Maloya totals')
-    check(data[861:866] == bytes([62, 2, 2, 0, 0]), 'second milestone / share')
+    data = arrival(game, 1260, 0xca45eb22, day=712917, money=129)
+    learned(data, (70, 40, 50, 70), 133)
+    check(struct.unpack_from('>II', data, 516) == (190, 117), 'changed Maloya totals')
+    check(data[861:866] == bytes([66, 2, 2, 0, 0]), 'second milestone / share')
     check(struct.unpack_from('>I', data, 532)[0] == 128, 'Tante Emma loot')
-    check(data[732:736] == bytes([255, 255, 0, 1]), 'observation or job incomplete')
+    check(data[732:736] == bytes([255, 225, 0, 1]), 'observation or job incomplete')
     code = checkpoint(game, EMMA, 'Tante Emma')
     game.tap('b', wait=55)
     check(game.screen() == title, 'Tante Emma did not return to title')
-    print(f'{game.hz} Hz: password, full watch, Justin, Tante Emma £128 OK', flush=True)
+    print(f'{game.hz} Hz: full watch, locks 55→70, driving 121→133, Tante Emma £128 OK', flush=True)
     return code
 
 
@@ -895,7 +959,7 @@ def extras(game, title, style):
     check(game.screen() == title, 'Starford did not return to title')
 
 
-def exercise(game, saved):
+def exercise(game, saved, *, verify_only=False):
     game.ram = game.memory(SYSTEM_RAM)
     check(len(game.ram) == 65536, 'expected 64 KiB of work RAM')
     game.frames(120)
@@ -910,7 +974,10 @@ def exercise(game, saved):
         restored = hotel_cursor(game, title, saved)
         locked_paths(game, title)
         print(f'{game.hz} Hz: cold boot and password restore kept extras locked', flush=True)
-        return second_job(game, saved, title), restored
+        if verify_only:
+            learned(restored, (70, 40, 50, 70), 133)
+            return restored
+        return restored, second_job(game, saved, title), campaign(game)
     password_attempts(game, title)
     game.tap('down')  # start on Intro; the last Up must select New Game
     title = unlock(game, title)
@@ -961,6 +1028,7 @@ def boot(path, rom, symbols, hz, saved, phase):
         try:
             loaded = core.retro_load_game(C.byref(info))
             check(loaded, f'could not load {rom}')
+            check(core.retro_get_memory_size(0) == 0, 'unexpected cartridge save RAM')
             six = phase != 'pad3'
             core.retro_set_controller_port_device(0, PAD_6_BUTTON if six else PAD_3_BUTTON)
             check(core.retro_get_region() == (hz == 50), f'core did not select {hz} Hz')
@@ -981,7 +1049,7 @@ def boot(path, rom, symbols, hz, saved, phase):
                     game.frames(15)
                     check(game.screen() == title, 'controller change lost title or accepted held A')
                 return
-            return exercise(game, saved)
+            return exercise(game, saved, verify_only=phase == 'emma')
         finally:
             if loaded:
                 core.retro_unload_game()
@@ -1003,7 +1071,7 @@ def main():
         cli.error(str(exc))
     for hz in (60, 50):
         saved = None
-        for phase in ('pad3', 'pad6', 'record', 'restore'):
+        for phase in ('pad3', 'pad6', 'record', 'restore', 'emma'):
             # Only the human-readable password crosses the power cycle.
             with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
                 job = pool.submit(boot, args.core.resolve(), args.rom.resolve(), symbols, hz, saved, phase)
@@ -1012,9 +1080,13 @@ def main():
                     if phase == 'record':
                         saved, before = result
                     elif phase == 'restore':
-                        _, restored = result
+                        restored, emma, after = result
                         same_campaign(before, restored, 'GX kiosk cold restore')
-                        print(f'{hz} Hz: {len(saved)} characters, exact GX campaign restore OK')
+                        print(f'{hz} Hz: {len(saved)} characters, exact GX kiosk restore OK')
+                        saved, before = emma, after
+                    elif phase == 'emma':
+                        same_campaign(before, result, 'GX Tante Emma cold restore')
+                        print(f'{hz} Hz: {len(saved)} characters, exact GX Tante Emma restore OK')
                 except (RuntimeError, ValueError, OSError) as exc:
                     cli.error(f'{hz} Hz {phase}: {exc}')
 

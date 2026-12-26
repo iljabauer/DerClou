@@ -170,11 +170,14 @@ static void largest(void)
     #define TEN(k) k k k k k k k k k k
     run(&pair, TEN("R") TEN("R") "RRRUUUUUA.CX", 0);
     assert(world.crew.ticks == 73);
+    assert(!world.plan.rng && !world.plan.randomBelow && !world.practice[0].uses[1]);
     run(&pair, "." TEN("U") TEN("U") TEN("U") "UURRRRRA.A.CX", 0);
     assert(world.crew.ticks == 149 && jobLoot(&world, 0) == 190);
+    assert(!world.plan.rng && !world.plan.randomBelow && !world.practice[0].uses[1]);
     run(&pair, ".LLLLL" TEN("D") TEN("D") TEN("D") "DDDDDDD" TEN("L") TEN("L") "LLLSSA!", 1);
     #undef TEN
     assert(!plannerCrew() && world.crew.ticks == 215 && jobAtCar(&world) && jobLoot(&world, 0) == 190);
+    assert(world.plan.rng && world.practice[0].uses[1] == 2 && !world.practice[1].uses[1]);
 }
 
 static void kioskCrew(void)

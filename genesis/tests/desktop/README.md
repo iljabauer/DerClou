@@ -27,7 +27,7 @@ for confirmation and A commits. The count begins after that A press and
 ends on escape at tick 215. The C6 run took 4,301 frames at 60 Hz and
 3,585 at 50 Hz (about 71.7 seconds). The separate `settlement` row includes
 45 frames allowed for the report to appear. The profiler checks **Fahndung**
-for £190 unsold, a 62% share and recognition 26/0, then checks the 14:48
+for £190 unsold, a 62% share and recognition 26/0, then checks the 17:47
 hotel password before the sailor encounter.
 
 Run `python3 -B genesis/tests/cues.py --hz 60` and repeat with `--hz 50`.
@@ -40,6 +40,12 @@ The Tower goes from `OK` to `SOUTH` at tick 2120. Starford uses `FINAL`.
 The test reads score changes and pending PCM requests from RAM, including
 the kiosk tools, door, till, loot, nine chases and Jaguar explosion.
 Check audible transitions and overlapping effects separately on hardware.
+
+## Work risks and learning
+
+Run `python3 -B genesis/tests/desktop/d3.py` to check the [German Profi
+work and training traces](d3.md). The 14 cases cover tool duration,
+injury, guard fights, fatigue, and two jobs with and without a panic reset.
 
 ## Kiosk editor and playback
 
@@ -59,8 +65,9 @@ then saves both tracks with the original serializers. `tcBurglary` loads
 the plan in `plPlayer`. Its menu callback runs `plPlayerAction` directly.
 The test checks the return to the car, standard escape (`2`, `0x80`),
 loss of kiosk access, transition to `SCENE_FAHNDUNG` and dealer inventory
-categories. Story travel, recruitment, purchases, investigation and dealer
-prices are outside this probe. The timings below use Linux arm64, glibc,
+categories. The controlled comparison also runs `tcStartEvidence`.
+Story travel, recruitment, purchases and dealer prices are outside this
+probe. The timings below use Linux arm64, glibc,
 `srand(1)` and SDL dummy drivers.
 
 | Case | Editor actions | End tick | Cash (9602) | Cigars (9610) |
@@ -144,10 +151,18 @@ with controlled draws at 50 and 60 Hz. The pad route leaves with **C**,
 before replay. Each rate covers
 84 actions, 1,504 paired actor snapshots and 14 tool uses. In `handoff`,
 Justin's three-second wait is a single nine-tick action.
-The comparator checks all 3,552 shared draws. SDL also rolls twice per
-tool use for danger and duration (D-3). On 162 ticks each of `safe` and
-`axe`, the port processes the second burglar's fatigue before Matt's
-lookout check. This difference can affect sequential random draws.
+The comparator checks all 3,580 playback draws in order, including 14
+danger rolls and 14 duration rolls. On `safe` and `axe`, Matt recovers
+and checks his surroundings before Justin acts. Each snapshot includes
+both actors' health, condition and seven practice counts. Crowbars train
+locks even on the safe. Transferring a bag leaves practice with the person
+who used the tool.
+
+The controlled run continues through the chase and evidence review.
+`review` compares 293 draws per rate in call order. `trained` records
+Known, panic, recognition and abilities 173–179. `settled` compares
+Matt's share and review minutes. SDL counts the delays without advancing
+London residents here. The host checks resident draws separately.
 
 To exercise three simultaneous targets in `kiosk_ui.py`, take and drop
 each safe item separately, then walk Left twice,
@@ -326,7 +341,7 @@ The GX checks use the cartridge's own draws. `settlement_ui.py` plays the
 register, axe and both-container plans, then cold-loads the hotel before
 the sailor. The £380 route has £280 cash and £100 cigars. Test the first
 reply, denial, keeping both items, refusing both offers and selling one or
-both. Matt receives 63% rounded down per item: £144 plus £56. `kiosk_ui.py`
+both. Matt receives 63% rounded down per item: £164 plus £58. `kiosk_ui.py`
 also checks the report pixels and all ten continuing routes before and
 after travel. `draft_ui.py` checks crew capacity and calculated shares
 with two, three and four seats.
@@ -386,18 +401,20 @@ Digits repeat the preceding button; S means Start.
 4. Press Start to review, Start again for confirmation, then A to commit.
    The 27,153-minute charge takes the clock from 19:37 to 16:10 on day
    712917 before tick one. Hold C to accelerate. Expect 1,119 ticks
-   (1,125 with Matt in SDL), no alarm, £1,300 in unsold loot and a 53% share.
+   (1,125 with Matt in SDL), no alarm and £1,300 in unsold loot.
+   Matt's 52% preview becomes 46% after the crew gains skills.
    GX checks 373 seconds in RAM and on screen.
-   Expect suspicion 90 for the Fiat, 1 for Matt and 155 for Lucas.
-   Press A seven times to reach the hotel at 17:58 with £110.
+   At 17:27 expect suspicion 90 for the Fiat, 1 for Matt and 59 for Lucas.
+   Press A seven times to reach the hotel at 17:46 with £110.
 
 Continue with [hardware step 16](../../HARDWARE.md). GX checks the German
 text on screen, keeps the bones if Talk is cancelled and verifies that a
 greeting suffices for the sale. **Polen → Bierut** reveals the price but
-adds no acceptance flag. Matt gets £1,060 at 53%. The test restores the
-141-character and 152-character passwords before and after the sale,
-checks the visit and milestone history and revisits the room to rule
-out a second payment.
+adds no acceptance flag. At 21:55 Matt gets £920 of £2,000. The test
+restores the 158-character and 170-character V5 passwords before and after
+the sale. It checks Matt's locks, safes, electronics and lookout skills
+(50, 30, 40, 60), Lucas's driving and combat (176, 101), and the visit
+and milestone history. Returning at 22:08 leaves the balance at £1,030.
 
 ## Telephone and recruitment
 
@@ -578,16 +595,15 @@ printed separately and do not by themselves fail the comparison.
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
 saved random state. In both routes Matt leaves Justin's kiosk track
-empty. The £190 register job finishes at tick 215. Save at 14:48 before
-meeting the sailor. After denial Maloya offers £154; Matt keeps £95
-and has £107 at 16:09. Justin answers all eight rehire calls on the first
-try in both runs. Baker Street requires two full watches. On the solo route,
-Madame Tussaud reaches 252 after one watch; stop at the next report for 255.
+empty. The £190 register job finishes at tick 215. Save at 17:47 before
+meeting the sailor. After denial Maloya offers £190; Matt keeps £117
+and has £129 at 19:08. Rehire Justin by phone before each London job.
+After Tante Emma, check Matt's locks at 70 and Justin's driving at 133.
 Matt observes each London target to full knowledge and returns to the hotel
 before planning. Both routes use Justin's original 18 steps at Old Curiosity.
-The solo route reaches Southampton on day 713538 at 16:51 after 38 A
+The solo route reaches Southampton on day 713537 at 16:13 after 38 A
 presses from the Old Curiosity police report, including the Southampton
-choices. Sabien's route arrives on day 713542 at 11:45. The solo route
+choices. Sabien's route arrives on day 713539 at 10:52. The solo route
 checks the Tower watch and restores the earlier Southampton password to
 play the quiet escape at zero knowledge. The capture samples the clock
 after confirmation, before fast playback starts.
@@ -632,8 +648,13 @@ tests with `genesis/tests/check.py`, add `--verify-port` to feed every
 lookout draw into the same plan in `check-tower` at 50 and 60 Hz. Both
 reproduce the warning, deviation and final mood of 124 with these draws.
 Other C libraries can produce different draws from the same seed.
-[lookout.py](../lookout.py) tests the on-screen message and subsequent
-forced escape in GX using a different plan and the cartridge generator.
+[lookout.py](../lookout.py) uses a separate V2 checkpoint and the cartridge
+generator. Matt waits 2,250 ticks and Briggs 1,620. Each actor rolls recovery
+and checks the surroundings before the next acts. Matt's false reports at
+620 and 2060 add 25 and 76 seconds of deviation. The guard raises the alarm
+at 2160 and the team flees at 2175. [fatigue.py](../fatigue.py) changes
+only Matt's exhaustion byte after the first step. The next live draw gives
+one rest tick and recovery from 241 to 219 at condition 220.
 
 ## Tower with the Crown
 
@@ -660,6 +681,21 @@ second guard was knocked out, Briggs opened the vault, both panels were
 disabled and Matt took £850,000 at tick 4890 (508043, 292,54). GX returned
 all four to (104,232) at tick 5604 with a standard escape. `security` records
 both guard states, alarm minutes and clock 420155 seconds: `[0,2,7,37]`.
+
+The `practice` rows compare person, fight seconds, health and counts for
+abilities 173–179 before leaving the job. Matt gets seven lock and three
+electronics uses, Briggs one safe use and Mohammed one combat use. With
+full knowledge chloroform takes 75 ticks (25 seconds). The forced job skips
+ordinary skill gains. The [controlled combat cases](d3.md) use the same
+approach with zero knowledge and a separately timed 87-tick action.
+
+GX uses the post-watch gameplay sequence. Its two false reports add 105
+seconds of deviation without delaying the plan. The SDL comparison keeps
+`srand(3)` and normal hazard, duration, fatigue and patrol rolls. Compare
+the recorded outcomes; the two generators can issue different warnings.
+For spotlight checks, use a dark floor with contact-enabled Profi lamps.
+The Tower's visible lights have no contact area. Sampling light positions
+must preserve the job's draw order.
 
 The first route on `6b279acc` stalled on desktop. At tick 4909
 Matt tried left from (290,84). `lsIsCollision` reads color 65 at (286,84)

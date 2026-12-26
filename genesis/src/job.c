@@ -178,22 +178,22 @@ int jobInReach(const Job *j, unsigned slot, uint32_t id)
     return inReach(j, slot, id, &t);
 }
 
-// TCMAIN.REL 11/13 (break seconds, sound) joined by (item, tool).
+// TCMAIN.REL 11/13/12 (break seconds, sound, hurt) joined by (item, tool).
 // Keep the 56 valid combinations rather than a matrix of mostly empty cells.
-typedef struct { uint16_t item, tool, seconds; uint8_t noise; } ToolUse;
+typedef struct { uint16_t item, tool, seconds; uint8_t noise, hurt; } ToolUse;
 static const ToolUse uses[] = {
-    {9201,9510,15,50}, {9201,9502,18,10}, {9201,9504,30,150}, {9201,9501,45,70}, {9201,9525,30,70},
-    {9202,9512,30,150}, {9202,9513,75,10}, {9202,9522,20,253}, {9202,9523,22,230},
-    {9203,9510,8,72}, {9204,9510,8,72}, {9204,9514,6,42},
-    {9205,9505,380,160}, {9205,9515,1050,110}, {9205,9516,660,120}, {9205,9517,480,10}, {9205,9522,55,253},
-    {9207,9505,500,160}, {9207,9515,1350,120}, {9207,9516,960,130}, {9207,9517,540,10}, {9207,9522,75,253},
-    {9210,9520,74,20}, {9211,9520,37,20}, {9212,9520,114,10}, {9213,9520,25,20},
-    {9228,9505,240,140}, {9228,9511,750,170}, {9228,9515,600,100}, {9228,9516,270,110}, {9228,9522,50,253},
-    {9234,9524,50,10}, {9234,9503,13,200}, {9234,9504,14,190}, {9234,9501,15,200},
-    {9240,9510,6,55}, {9243,9510,7,70}, {9243,9503,7,175}, {9243,9504,8,175}, {9243,9524,30,10}, {9243,9501,9,170},
-    {9250,9502,20,10}, {9250,9510,15,50}, {9254,9510,60,70}, {9262,9510,10,70}, {9262,9503,15,80},
-    {9266,9528,2,10}, {9272,9509,25,30}, {9272,9501,15,100}, {9272,9525,10,160},
-    {9276,9510,28,60}, {9277,9503,18,85}, {9277,9510,8,65}, {9288,9510,9,55}, {9301,9510,5,25}, {9304,9510,11,65}
+    {9201,9510,15,50,30}, {9201,9502,18,10,10}, {9201,9504,30,150,40}, {9201,9501,45,70,150}, {9201,9525,30,70,120},
+    {9202,9512,30,150,40}, {9202,9513,75,10,20}, {9202,9522,20,253,10}, {9202,9523,22,230,130},
+    {9203,9510,8,72,40}, {9204,9510,8,72,40}, {9204,9514,6,42,20},
+    {9205,9505,380,160,55}, {9205,9515,1050,110,65}, {9205,9516,660,120,60}, {9205,9517,480,10,10}, {9205,9522,55,253,30},
+    {9207,9505,500,160,50}, {9207,9515,1350,120,70}, {9207,9516,960,130,60}, {9207,9517,540,10,10}, {9207,9522,75,253,30},
+    {9210,9520,74,20,30}, {9211,9520,37,20,30}, {9212,9520,114,10,30}, {9213,9520,25,20,30},
+    {9228,9505,240,140,50}, {9228,9511,750,170,110}, {9228,9515,600,100,60}, {9228,9516,270,110,55}, {9228,9522,50,253,30},
+    {9234,9524,50,10,20}, {9234,9503,13,200,90}, {9234,9504,14,190,90}, {9234,9501,15,200,210},
+    {9240,9510,6,55,30}, {9243,9510,7,70,40}, {9243,9503,7,175,76}, {9243,9504,8,175,70}, {9243,9524,30,10,20}, {9243,9501,9,170,180},
+    {9250,9502,20,10,10}, {9250,9510,15,50,30}, {9254,9510,60,70,85}, {9262,9510,10,70,36}, {9262,9503,15,80,40},
+    {9266,9528,2,10,1}, {9272,9509,25,30,100}, {9272,9501,15,100,210}, {9272,9525,10,160,190},
+    {9276,9510,28,60,35}, {9277,9503,18,85,30}, {9277,9510,8,65,32}, {9288,9510,9,55,30}, {9301,9510,5,25,25}, {9304,9510,11,65,40}
 };
 
 static uint16_t openTicks(uint16_t item)
@@ -249,9 +249,9 @@ static int32_t adjust(int32_t value, int factor, int percent)
 
 // dataappl.c:tcGetGuyState. Each CalcValue clamps independently, including
 // the stamina adjustment before strength can lower the result again.
-static uint8_t condition(const MarketPerson *p)
+static uint8_t condition(const MarketPerson *p, uint8_t health)
 {
-    int32_t state = adjust(p->health, p->stamina, 50);
+    int32_t state = adjust(health, p->stamina, 50);
     state = adjust(state > 255 ? 255 : state, p->strength, 15);
     return state > 255 ? 255 : (uint8_t)state;
 }
@@ -263,7 +263,7 @@ static int32_t penalty(int32_t value, int stat, int percent)
 
 // tcGuyUsesTool, deterministic planner time. Preserve integer truncation
 // between adjustments (notably 15s and 10s for Matt with the crowbar).
-static uint16_t useTicks(const Job *j, unsigned slot, const ToolUse *u)
+static uint16_t useTicks(const Job *j, unsigned slot, const ToolUse *u, uint8_t *timing)
 {
     const MarketPerson *p = j->plan.people[slot];
     int32_t v = u->seconds;
@@ -295,6 +295,7 @@ static uint16_t useTicks(const Job *j, unsigned slot, const ToolUse *u)
             v = penalty(penalty(v, p->intelligence, 10), p->skill, 10);
             break;
     }
+    if (timing) *timing = ability;
     v = penalty(v, ability, 50);
     if (u->item == 9211 || u->item == TOP) v = adjust(v, 255, u->item == TOP ? 50 : 30);
     v = adjust(v, 120 + j->plan.uncertainty / 2, 20);
@@ -419,7 +420,7 @@ static uint16_t workTicks(const Job *j, unsigned slot, const Target *t, uint8_t 
     }
     if (type != CREW_USE) return 0;
     const ToolUse *u = toolUse(j, slot, item, param);
-    return u ? useTicks(j, slot, u) : 0;
+    return u ? useTicks(j, slot, u, 0) : 0;
 }
 
 uint16_t jobWorkTicks(const Job *j, unsigned slot, uint8_t type, uint32_t id, uint32_t param)
@@ -591,6 +592,41 @@ static int togglePanel(Job *j, const Target *t)
     return CREW_CHANGED;
 }
 
+static uint8_t byteValue(int32_t value)
+{
+    return value < 0 ? 0 : value > 255 ? 255 : (uint8_t)value;
+}
+
+static void damage(Job *j, unsigned slot, int factor)
+{
+    j->health[slot] = byteValue(adjust(j->health[slot], factor, 90));
+    j->fatigue.condition[slot] = condition(j->plan.people[slot], j->health[slot]);
+}
+
+static int injury(Job *j, unsigned slot, const ToolUse *u)
+{
+    const MarketPerson *p = j->plan.people[slot];
+    unsigned danger = byteValue(adjust(u->hurt, 255 - p->skill, 30));
+    danger = byteValue(adjust(danger, 255 - p->stamina, 10));
+    danger = byteValue(adjust(danger, p->panic, 5));
+    if (danger <= 40u + j->plan.randomBelow(j->plan.context, 215) ||
+        j->plan.randomBelow(j->plan.context, 10) != 1) return 0;
+    damage(j, slot, 127 - (int)danger);
+    return (int)danger;
+}
+
+// tcGuyUsesToolInPlayer only discounts the recomputed estimate, never
+// the saved minimum. Even a matching plan consumes the same draws.
+static uint16_t liveTicks(Job *j, unsigned slot, const ToolUse *u, uint16_t saved)
+{
+    uint8_t ability;
+    uint16_t seconds = useTicks(j, slot, u, &ability) / 3;
+    if (ability < j->plan.randomBelow(j->plan.context, 230) && ability >= 20 &&
+        j->plan.randomBelow(j->plan.context, ability / 20) == 1)
+        seconds = (uint16_t)adjust(seconds, ability / 2, 10);
+    return saved > 3u * seconds ? saved : (uint16_t)(3u * seconds);
+}
+
 // Different from the timing skill: e.g. crowbars always train locks.
 static void practice(MarketPractice *p, uint16_t tool)
 {
@@ -614,7 +650,7 @@ static int work(void *ctx, Crew *c, uint8_t slot)
     CrewAction *action = &a->action;
     uint32_t id = action->target;
     int first = a->elapsed == 1;
-    Target t;
+    Target t = {0};
     int object = find(j, id, &t);
     if (slot >= j->plan.burglars)
     {
@@ -632,11 +668,30 @@ static int work(void *ctx, Crew *c, uint8_t slot)
         if (!ticks) { ++j->skipped; return CREW_SKIP; }
         if (action->type == CREW_USE)
         {
-            if (action->ticks < ticks) action->ticks = ticks;
             if (object && t.item == STAIRS) a->area = destination(&t);
             const ToolUse *u = toolUse(j, slot, object ? t.item : GUARD, action->param);
             a->noise = useNoise(j->plan.people[slot], u);
-            if (j->plan.randomBelow && u) practice(&j->practice[slot], u->tool);
+            if (j->plan.randomBelow && object && t.item == WINDOW && !action->param)
+            {
+                // Climbing through an open window is a tool-less ACTION_USE.
+                // No hurt/break relation, but both first rolls still run.
+                j->plan.randomBelow(j->plan.context, 215);
+                j->plan.randomBelow(j->plan.context, 230);
+                if (action->ticks < ticks) action->ticks = ticks;
+            }
+            else if (j->plan.randomBelow && u)
+            {
+                if (object && injury(j, slot, u)) a->ended = 2;
+                action->ticks = liveTicks(j, slot, u, action->ticks);
+                practice(&j->practice[slot], u->tool);
+                if (a->ended) return CREW_OK; // touch still checked, no busy reservation
+            }
+            else if (action->ticks < ticks) action->ticks = ticks;
+            if (!object)
+            {
+                uint32_t total = (uint32_t)j->killSeconds[slot] + action->ticks / 3;
+                j->killSeconds[slot] = total > UINT16_MAX ? UINT16_MAX : (uint16_t)total;
+            }
         }
         if (object && t.item != STAIRS) j->states[t.index] |= BUILDING_BUSY;
         if (bag(id)) j->bags[id - JOB_FIRST_BAG].busy = 1;
@@ -649,9 +704,8 @@ static int work(void *ctx, Crew *c, uint8_t slot)
     }
     if (!object)
     {
-        // Search.KillTime is in seconds in player.c; police.h consumes ticks.
-        uint32_t total = (uint32_t)j->killTicks[slot] + action->ticks;
-        j->killTicks[slot] = total > UINT16_MAX ? UINT16_MAX : (uint16_t)total;
+        if (j->plan.randomBelow && j->tracks[slot].combat < j->scheduler.guardStrength)
+            damage(j, slot, 0);
         return CREW_OK; // crew.c resolves the held guard
     }
     uint8_t *s = &j->states[t.index];
@@ -746,6 +800,12 @@ static int flee(void *context, const Crew *crew)
     return lookoutClock(&j->lookout, crew);
 }
 
+static void afterAction(void *context, const Crew *crew, uint8_t slot)
+{
+    Job *j = context;
+    j->warnings |= lookoutActor(&j->lookout, crew, slot, crew->flags & CREW_QUIET);
+}
+
 int jobInit(Job *j, const JobPlan *plan)
 {
     if (!j || !plan || plan->guards > CREW_GUARDS || plan->burglars > CREW_BURGLARS) return 0;
@@ -770,13 +830,14 @@ int jobInit(Job *j, const JobPlan *plan)
         {
             if (t->id > UINT16_MAX || !marketPerson((uint16_t)t->id)) return 0;
             if (!j->plan.people[i]) j->plan.people[i] = marketPerson((uint16_t)t->id);
-            j->fatigue.condition[i] = condition(j->plan.people[i]);
+            j->health[i] = j->plan.people[i]->health;
+            j->fatigue.condition[i] = condition(j->plan.people[i], j->health[i]);
+            j->practice[i] = (MarketPractice){0};
             if (!t->combat) t->combat = j->plan.people[i]->ability[6];
             t->area = j->start->id;
             t->x = j->start->startX[i];
             t->y = j->start->startY[i];
-            j->killTicks[i] = 0;
-            j->practice[i] = (MarketPractice){0};
+            j->killSeconds[i] = 0;
         }
         else if (!placeGuard(j, t)) return 0;
     }
@@ -789,13 +850,13 @@ int jobInit(Job *j, const JobPlan *plan)
         .context = j, .randomBelow = j->plan.randomBelow ? randomBelow : 0,
         .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work,
         .flee = j->plan.randomBelow ? flee : 0,
+        .afterAction = j->plan.randomBelow ? afterAction : 0,
         .fatigue = j->plan.randomBelow ? &j->fatigue : 0
     };
     for (unsigned i = 0; i < JOB_BAGS; ++i) j->bags[i] = (JobBag){0};
     j->skipped = 0;
     j->selected = 0;
-    j->warnings = 0;
-    j->motion = 0;
+    j->warnings = j->injuries = j->motion = 0;
     return lookoutInit(&j->lookout, &j->plan) &&
            loadFloors(j) && crewInit(&j->crew, &j->scheduler);
 }
@@ -809,8 +870,17 @@ void jobFlee(Job *j)
 
 int jobTick(Job *j)
 {
+    if (j->crew.result != CREW_RUNNING) return j->crew.result;
+    j->warnings = j->lookout.quietMask = 0;
     int result = crewStep(&j->crew, &j->motion);
-    if (j->scheduler.flee) j->warnings = lookoutTick(&j->lookout, &j->crew);
+    j->injuries = 0;
+    for (unsigned i = 0; i < j->plan.burglars; ++i)
+        if (j->crew.actors[i].ended == 31)
+        {
+            j->injuries |= (uint8_t)(1u << i);
+            j->crew.actors[i].ended = 32;
+        }
+    if (j->scheduler.flee) j->warnings |= lookoutTick(&j->lookout, &j->crew);
     return result;
 }
 
@@ -818,7 +888,7 @@ int jobStart(Job *j, unsigned slot, CrewAction action)
 {
     if (slot >= j->plan.burglars || j->tracks[slot].size || j->crew.result != CREW_RUNNING || !action.ticks) return 0;
     CrewActor *a = &j->crew.actors[slot];
-    if (a->elapsed != a->action.ticks) return 0;
+    if (a->ended >= 2 || a->elapsed != a->action.ticks) return 0;
     switch (action.type)
     {
         case CREW_WAIT: break;

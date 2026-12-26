@@ -48,6 +48,12 @@ typedef struct {
     uint8_t ability[7]; // 173..179: cars, locks, explosives, safes, electronics, lookout, combat
 } MarketPerson;
 
+// player.c:plPersonLearns counts accepted uses per actor, not completed tools.
+// Driving and lookout only receive the passive gain at investigation.
+typedef struct { uint8_t uses[7]; } MarketPractice;
+uint8_t marketGrowth(uint8_t skill, uint8_t uses);
+uint16_t marketTrain(MarketPerson *person, const MarketPractice *practice);
+
 typedef struct {
     uint16_t person;
     uint8_t location, base[MARKET_TYPES]; // LocationNr, not object ID
@@ -98,8 +104,6 @@ typedef struct {
     MarketContact people[MARKET_PEOPLE];
     uint8_t jobOffers, popularity;
 } MarketContacts;
-typedef struct { uint8_t uses[7]; } MarketPractice;
-uint16_t marketTrain(MarketPerson *p, const MarketPractice *practice);
 void marketInitContacts(MarketContacts *contacts);
 MarketContact *marketContact(MarketContacts *contacts, uint16_t id);
 void marketMeet(MarketContacts *contacts, uint16_t id); // one DynamicTalk greeting

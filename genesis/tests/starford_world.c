@@ -85,6 +85,18 @@ static void run(unsigned tick)
 // with Matt selected. Tick 6090: 17 calls, flags 0x62, result 2, KaserneOk=1.
 int main(void)
 {
+    // The old Extras starting state now intercepts the third signal.
+    // Keep that live outcome alongside the successful demonstration.
+    assert(starfordReference(&campaign, &mission, &world));
+    campaign.rng = mission.plan.rng = 4245953299UL;
+    assert(jobInit(&world, &mission.plan));
+    run(414);
+    assert(!world.crew.flags);
+    run(415);
+    assert(world.crew.calls == 3 && world.crew.flags == (CREW_QUIET | CREW_RADIO));
+    run(953);
+    assert(jobTick(&world) == CREW_CAUGHT && (world.crew.flags & CREW_SURROUNDED));
+
     assert(starfordReference(&campaign, &mission, &world));
     assert(mission.plan.burglars == 4 && mission.plan.guards == 3 && mission.slots[0].size);
     assert(!world.selected);

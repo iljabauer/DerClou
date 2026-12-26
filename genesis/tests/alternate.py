@@ -22,10 +22,12 @@ BAKER = 'DJAKBPAE7WCXDLJCRSFALKQAJKAG53ACUMALEA98N7F2ABH'
 WALK = 'DSMCABVBVZ5S5JF6ZXHNNV8CBCUMSCABUSUAP2T4A9JUAFEYAWJB9634V3Y2SA6Z'
 STARFORD = ('DSMCAB5KVZ5S567ALDHSCEXMDEEUGEH3Z9999EJ6TC'
             'JSANWESDQENKPDWB8TEALKNBJSD93F4234ZTY2SAK3')
-BADGE_PENDING = ('GJAE28BRG2JJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR6AMJAAAA'
-                 'WAPA2LKQAJJZ2VN8KET6WENLPHSX6JMBD236GFEG8MQNLBM4WZTWWLE5UKXNU3PCB35D3DBDQXKMYGUCSWS832MB')
-BADGE_SOLD = ('GJAHFWTEE4JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCKBJU8AK'
-              'BJA4BSWU6AE5HUMERFBDCZTBV2NLJP6Y8QWGJU46UHMQXWMGFRLU8GUE4PYTA6RBDQL7TXBKB7VS6S')
+BADGE_PENDING = ('LJAF3934QDJJTAAFY3HSABJAAAAAAAAT6AAP4VPAJAABAAAAAASAAAAVR4AMJAAAA'
+                 'WAPA2LKQAJJZ2VN8KET6WENLPHSX6JMBD236GFEG8MQNLBM4WZTWWLE5UKXNU3'
+                 'PCB35D3DBDPXKMYGUCSWS832CADQHTJHS4HZ9N7')
+BADGE_SOLD = ('LJAFGRD7E8JJ3AAPYKHSABJAAAAAAABNHSACHLPWCSAACAAAAABAAAABHCFBJU6SK'
+              'BJA4BSWU6AE5HUMERFBDCZTBV2NLJP6Y3NWFPEQ262X7LM24LFCP3E5PCB35D3DB'
+              'DPXKMXBKB7VSEAG6RCSRBWRR8Q7')
 
 
 def panel(game):
@@ -80,17 +82,18 @@ def badge_kiosk(game, title):
     route = gx.read_route()
     gx.record(game, route)  # Matt takes the cash; Frank's track stays empty
     gx.fast_playback(game, route)
-    gx.arrival(game, 849, 0x5781b58f, day=712897, money=22)
+    gx.arrival(game, 845, 0xe2d1e4cb, day=712897, money=22)
     taps(game, 'ASS')
-    pending = gx.arrival(game, 1016, 0x31e0bcd8, day=712897, money=22)
+    pending = gx.arrival(game, 1012, 0x73fce9c3, day=712897, money=22)
+    check(pending[1082:1086] == bytes([55, 30, 40, 60]), 'Matt lost his kiosk training')
     check(pending[861:866] == bytes([10, 1, 1, 0, 0]) and not pending[877] and not pending[884]
           and struct.unpack_from('>5I', pending, 516) == (0, 0, 0, 0, 190), 'expected unsold register cash')
     check(restore(game, title) == BADGE_PENDING, 'badge pending password')
     taps(game, 'DAASDAAD3ADADAA')  # deny Gludo, visit Maloya and read the quote
-    offer = gx.arrival(game, 1061, 0xcca4ece7, day=712897, money=22)
+    offer = gx.arrival(game, 1057, 0xb8e616da, day=712897, money=22)
     check(offer[512:720] == pending[512:720] and offer[877] == 2 and not offer[884], 'premature trade')
     taps(game, 'ABUAAAB')
-    after = gx.arrival(game, 1097, 0xcb48909a, day=712897, money=40)
+    after = gx.arrival(game, 1093, 0x4cf1f49e, day=712897, money=40)
     check(after[270:278] == data[270:278] and after[frank] == 7 and after[861] == 10,
           'wrong inventory, driver release or share after the kiosk')
     check(not any(after[524:720]), 'sold cash remained in inventory')
@@ -152,7 +155,7 @@ def badge(game, title):
               'wrong taxi, lobby, Holland or reception count after detour')
         expected = [2, 0, 4, 1, 2, 1, 0, 0, 0, 0, 0, 1] if accept else [2, 0, 4, 1, 0, 2, 2, 3, 0, 0, 0, 0]
         check(data[873:885] == bytes(expected), 'lost badge route answers or dealer')
-        check(struct.unpack_from('>III', data, 512) == ((40, 188, 18) if accept else (13, 0, 0)),
+        check(struct.unpack_from('>III', data, 512) == ((40, 185, 18) if accept else (13, 0, 0)),
               'wrong balance after Danner and hotel payment')
         check(struct.unpack_from('>I', data, 524 + 34*4)[0] == (0 if accept else 320), 'ring')
         # A second walk through Holland and reception cannot repeat the call or letter.
@@ -163,10 +166,10 @@ def badge(game, title):
         check(after[860] == 1 and after[873:885] == data[873:885], 'lost badge detour on return')
         check(after[512:720] == data[512:720], 'hotel return changed money or loot')
         if accept:
-            gx.arrival(game, 1118, 0x33c1b866, day=712897, money=40)
+            gx.arrival(game, 1114, 0xc2a1a805, day=712897, money=40)
             check(code == BADGE_SOLD and returned ==
-                  'GJAE36DQDGJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTRAWKRAESWAPA2L'
-                  'KQACPV3FUHUSTTM2S36GFEG8MQSXWMQQUF3ERL4FVCZXKRDKCPG5JSQHSTZFQ24SWS832C2',
+                  'LJAHBLDLAFJJ3AAPZSABNV2AAWAAAAAAAAYV2ABHXG4BJAABAAAAAASAAAAVTPAWKQJESWAPA2L'
+                  'KQACPV3FUHUSTTM2S36GFEG8MQSW4ML4J7T3TM4WZTWWLE5UYTA67T6TSTY4WX4SWS832CADQHTJHS4HZ9ZA',
                   'badge sale or return password')
         else:
             gx.arrival(game, 626, 0x8b83c5c0, day=712880, money=13)
@@ -188,7 +191,7 @@ def sailor(game, title):
     taps(game, 'A3')
     check(game.screen() != title, 'skipped monastery')
     taps(game, 'A')
-    after = gx.arrival(game, 925, 0xb47c7fc8, day=719792, money=12)
+    after = gx.arrival(game, 1104, 0x6cb40574, day=719792, money=12)
     check(game.screen() == title and after[865] == 2 and after[877] == 1 and not after[884],
           'showing goods did not lead to prison, monastery and title')
     print(f'{game.hz} Hz: sailor replay and showing goods → prison, monastery and title OK', flush=True)
@@ -286,7 +289,7 @@ def family(game, title):
     check(panel(game) != first, 'missing second confession answer')
     taps(game, 'A')  # give up burglary; ST_19_OLD_0
     finish(game, title, 2, (9, 9, 1, 5), (712922, 605), 'Sabien and family')
-    gx.arrival(game, 605, 0xf4ec077e, day=712922, money=4779)
+    gx.arrival(game, 605, 0xf47c529f, day=712922, money=4779)
     scenes(game, 104)
     check(gx.campaign(game)[883] == 2, 'lost retirement answer')
     check(not gx.campaign(game)[872], 'retirement continued to Southampton')
@@ -311,7 +314,7 @@ def prison(game, title, world):
     scenes(game, 115)
     # ST_28_OLD_1, THE_END_PRISON, THE_END_MONASTERY.
     finish(game, title, 3, (9, 9, 4, 2), (719792, 977), 'Starford prison at tick 6090')
-    gx.arrival(game, 977, 0x724cfad2, day=719792, money=4779)
+    gx.arrival(game, 977, 0x1cc3d2a7, day=719792, money=4779)
 
 
 def flight(game, title, world):
@@ -348,7 +351,7 @@ def flight(game, title, world):
     check(flags & 32 and gx.campaign(game)[865] == 2, 'missing emergency flight or prison')
     taps(game, 'A3')
     check(game.screen() == title, 'flight did not return to title')
-    gx.arrival(game, 977, 0x6a6bb394, day=719792, money=4779)
+    gx.arrival(game, 977, 0x976eb1b8, day=719792, money=4779)
     print(f'{game.hz} Hz: partner view, live B, pause, resume and flight OK')
 
 

@@ -99,7 +99,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   through observation. Check the three-entry log, A/B/C and Palace exception.
 - [x] **D-2 — Restore map details (D23, D40).** Check known-object limits,
   contents, alarm and power links, patrol routes and pins on multiple floors.
-- [ ] **D-3 — Restore work risk and learning (D31, D35).** Compare tool time,
+- [x] **D-3 — Restore work risk and learning (D31, D35).** Compare tool time,
   injuries, combat and fatigue using controlled draws. Verify learned skills
   persist across jobs and passwords while health and panic reset.
 - [ ] **D-4 — Restore moving spotlights (D32).** Check all 115 paths across

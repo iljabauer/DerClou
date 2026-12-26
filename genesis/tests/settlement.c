@@ -92,7 +92,7 @@ static void restore(void)
     assert(!strcmp(code,again) && c.day == saved.day && c.minute == saved.minute);
     assert(c.rng == saved.rng && c.share == saved.share && c.identityCard == saved.identityCard);
 #define SAME(field) assert(!memcmp(&c.field,&saved.field,sizeof c.field))
-    SAME(history); SAME(choices); SAME(contacts); SAME(shop); SAME(wallet);
+    SAME(history); SAME(choices); SAME(contacts); SAME(shop); SAME(wallet); SAME(skills);
     SAME(loot); SAME(placements); SAME(residents); SAME(taxi); SAME(cars); SAME(buildings);
 #undef SAME
 }
@@ -222,6 +222,10 @@ static void compare(void)
     for (unsigned i=0; i<delays; ++i) assert(report.clock[i].minutes == wait[i]);
     assert(!!marketHas(&c.shop.owned,car)==owned);
     assert(c.share==share && c.contacts.people[0].capability==131+locks);
+    MarketPerson trained;
+    assert(campaignPerson(&c, MARKET_MATT, &trained));
+    assert(trained.ability[1]==locks && trained.ability[3]==30 &&
+           trained.ability[4]==40 && trained.ability[5]==60);
     assert(c.burglaries==1 && !campaignTaxi(&c,LONDON_KIOSK) && !c.buildings[0].has);
     assert(c.wallet.money==money && !c.wallet.stolen && !c.wallet.myStolen);
     assert(c.loot[2]==cash && c.loot[10]==cigars && m.retained==cash+cigars);

@@ -84,7 +84,7 @@ def run(job, seed):
             rows[key].append(' '.join(fields))
         elif key in ('start', 'end', 'times', 'work', 'floor', 'panel', 'ticks', 'terminal',
                      'result', 'flags', 'warnings', 'loot', 'pickup', 'security', 'vault',
-                     'patrol', 'blocked', 'pixels', 'offscreen'):
+                     'patrol', 'blocked', 'pixels', 'offscreen', 'practice'):
             rows[key].append(list(map(int, fields)))
     return rows
 
@@ -117,7 +117,7 @@ def compare(job, rows):
             expected.update(floor=[[756, 508042], [1976, 508043], [5117, 508042], [5330, 508041]],
                             panel=[[848, 2], [998, 66], [1013, 64]],
                             pickup=[[4890, 508043, 292, 54]], security=[job['security']],
-                            vault=[[1, 1, 1]])
+                            vault=[[1, 1, 1]], practice=job['practice'])
         expected['say'].extend(['ST_25_OLD_0' if crown else 'ST_25O_OLD_0',
                                 'ST_25_PATE_0', 'ST_25_OLD_1', 'ST_25_BRIGGS_0',
                                 'ST_25_MATT_0', 'ST_25_OLD_2', 'ST_26_OLD_0', 'ST_26_PATE_0',
@@ -143,6 +143,8 @@ def main(args):
         if (len(jobs) != 1 or jobs[0]['building'] != TOWER or 'security' not in jobs[0]
                 or jobs[0]['knowledge'] != 255 or jobs[0]['loot'] != {'9633': 850000}):
             raise ValueError('expected Crown route after a full watch')
+        if len(jobs[0].get('practice', [])) != 4:
+            raise ValueError('recapture the Crown with desktop/capture.py --crown for D-3 practice')
     elif [job['building'] for job in capture['jobs']] != list(NAMES):
         raise ValueError('incomplete or unexpected GX route')
     seed = args.seed if args.seed is not None else (3 if args.crown else 1)

@@ -672,6 +672,38 @@ static void exhaustion(unsigned rate)
     assert(!world.lookout.warningCount && world.lookout.deriTime == 3);
 }
 
+static uint16_t wound(void *context, uint16_t exclusive)
+{
+    assert(playing);
+    if (exclusive == 215) return 0;
+    if (exclusive == 10) return 1;
+    return roll(context, exclusive);
+}
+
+static void injury(unsigned rate)
+{
+    // Keep an idle third track running past Paul's warning; Matt stays
+    // editable at the car. A lost crew member must not restart the editor.
+    uint8_t paul[19], wait[3];
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9802, .data = paul, .size = sizeof paul},
+                        {.id = 9840, .data = wait, .size = sizeof wait}};
+    assert(crewWrite(paul, 4, (CrewAction){CREW_GO, 9, CREW_RIGHT, 0}) == 4);
+    assert(crewWrite(paul+4, 4, (CrewAction){CREW_GO, 4, CREW_UP, 0}) == 4);
+    assert(crewWrite(paul+8, 11, (CrewAction){CREW_USE, 195, 40029, 9501}) == 11);
+    assert(crewWrite(wait, 3, (CrewAction){CREW_WAIT, 90, 0, 0}) == 3);
+    JobPlan plan = {.building = 509001, .tracks = cast, .burglars = 3, .randomBelow = wound};
+    begin(rate);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
+    hold(0, (43 * rate + 2) / 3);
+    check(0, 43, 0, "Hab' mich verletzt.");
+    shown(3, "Ich kann nicht mehr.");
+    shown(4, "Paul O Conner");
+    hold(PAD_C, rate);
+    run(&plan, 1);
+    assert(world.crew.ticks == 91 && world.health[1] == 7 && world.practice[1].uses[6] == 1);
+    assert(world.crew.flags == CREW_EMERGENCY);
+}
+
 static void moraleFlight(unsigned rate)
 {
     MarketPerson matt = *marketPerson(MARKET_MATT);
@@ -734,6 +766,8 @@ int main(void)
     encouragement(60);
     exhaustion(50);
     exhaustion(60);
+    injury(50);
+    injury(60);
     moraleFlight(50);
     moraleFlight(60);
     longWait();

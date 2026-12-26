@@ -251,6 +251,19 @@ static void contacts(void)
         }
     }
     assert(skills == 113 && lookouts == 19);
+    Campaign c;
+    assert(campaignCheckpoint(&c, 2, 0, CAMPAIGN_LONDON, 0, 0));
+    campaignLearn(&c, MARKET_MATT, &(MarketPractice){.uses = {[1] = 2}});
+    campaignLearn(&c, 9802, &(MarketPractice){.uses = {[6] = 1}});
+    for (unsigned i = 1; i < MARKET_PEOPLE; ++i) c.contacts.people[i].flags &= ~MARKET_KNOWS;
+    c.contacts.people[1].flags |= MARKET_KNOWS | MARKET_FILE;
+    play(&c, "AASARAB");
+    expect(3, 3, "55");
+    expect(3, 6, "60");
+    play(&c, "DDAAASRABB");
+    expect(4, 4, "210");
+    expect(5, 3, "176");
+    expect(5, 5, "61");
 }
 
 static void estimates(void)

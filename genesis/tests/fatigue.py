@@ -3,10 +3,11 @@
 
 import argparse
 import struct
+import sys
 
 import cartridge as gx
 from cartridge import check
-from crown import addresses, ram
+from crown import JOB_HEALTH, addresses, ram
 from longplay import Finale, console, world_offset
 from lookout import LOOKOUT, check_rng, hud
 
@@ -21,7 +22,12 @@ def run(hz):
         plan.route('L11', 11)
         plan.wait(540)
         check_rng(plan, 0)
-        game.tap('start', 'start', 'a', wait=30)
+        game.tap('start', 'start', wait=30)
+        game.tap('a', wait=8)
+        for _ in range(hz):
+            if plan.ticks():
+                break
+            game.frames(1)
         matt = world + 4
 
         def state():
@@ -31,9 +37,20 @@ def run(hz):
         # only exhaustion; recovery and the lookout use the live V2 sequence.
         walk, wait, x, y, guard, fatigue = state()
         check(walk == plan.ticks() == 1 and not (wait or guard or fatigue), f'unexpected start: {state()}')
+        # Job.fatigue is a seven-byte CrewFatigue immediately before health.
+        condition = world + JOB_HEALTH - 7
+        check(ram(game, world + JOB_HEALTH, 2)[0] == 210, 'unexpected starting health')
+        check(game.ram[condition ^ (sys.byteorder == 'little')] == 220, 'unexpected starting condition')
         check_rng(plan, 0x2211418e)
-        # GX exposes native-endian words; the last is guardState:exhaustion.
-        struct.pack_into('=H', game.ram, matt + 40, 241)
+        # GX exposes native-endian words; leave the guard state untouched.
+        game.ram[(matt + 41) ^ (sys.byteorder == 'little')] = 241
+        for _ in range(hz):
+            if plan.ticks() >= 2:
+                break
+            game.frames(1)
+        # Recovery, then both lookout rolls before another step is possible.
+        check(plan.ticks() == 2 and state() == (1, 1, x, y, 0, 219), f'forced rest: {state()}')
+        check_rng(plan, 0xc4bfbf74)
         for _ in range(24):
             game.frames(1, 'c')
             if plan.ticks() >= walk + 3:

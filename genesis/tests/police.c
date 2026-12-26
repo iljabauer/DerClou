@@ -80,7 +80,7 @@ static void twoActors(void)
     MarketPerson paul = {.skill = 170, .stamina = 130, .health = 210, .strength = 210, .panic = 160,
                          .known = 55, .intelligence = 130, .popularity = 220, .loyalty = 170, .knownToPolice = 10};
     PoliceJob j = {.crew = &crew, .building = &b, .car = &car, .people = {&matt, &paul},
-                   .startArea = 508001, .killTicks = {1}, .spots = {0, 1}, .driver = -1, .carId = 15,
+                   .startArea = 508001, .killSeconds = {1}, .spots = {0, 1}, .driver = -1, .carId = 15,
                    .carAge = 13, .buildingStrike = 35, .teamMood = 110, .gloves = 1, .mask = 1};
     PoliceReport r;
     assert(policeResolve(&r, &j) == POLICE_NOT_ESCAPED);

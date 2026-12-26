@@ -108,6 +108,8 @@ static void replay(const CrewAction *actions, unsigned count, unsigned ticks, un
     assert(report.seconds == ticks / 3 && report.escape == POLICE_ESCAPED && !report.caught);
     assert(report.flags == POLICE_STANDARD && report.people[0].trail[POLICE_WORK]);
     assert(!m.ready && c.burglaries == 1 && c.share < 100 && c.share > 0);
+    assert(c.skills[0] == 55 && c.skills[4] == 176 && c.skills[5] == 30 && c.skills[6] == 60);
+    assert(c.contacts.people[0].capability == 186 && c.contacts.people[1].capability == 207);
     assert(campaignBuilding(&c, m.crew.building)->completed && campaignPending(&c));
     assert(m.retained + m.discarded == loot && c.loot[2] == m.retained);
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE && c.loot[2] == m.retained);
@@ -154,6 +156,7 @@ static void finals(void)
     assert(jobTick(&world) == CREW_FINISHED);
     uint32_t end = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == 63);
+    assert(!memcmp(c.skills, (uint8_t[CAMPAIGN_SKILLS]){0}, sizeof c.skills));
     // Neither final job investigates. The Tower passes 420 individual
     // minutes before completing its scene, then hands off to Starford.
     uint32_t starford = afterAdvances(end, 420 + 1);
@@ -183,6 +186,7 @@ static void finals(void)
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(world.plan.rng == end && c.rng == afterAdvances(end, 1)); // Starford scene only
     assert(c.ending == CAMPAIGN_ALONE && !report.traitor && !report.minutes);
+    assert(!memcmp(c.skills, (uint8_t[CAMPAIGN_SKILLS]){0}, sizeof c.skills));
 }
 
 static void radio(void)
@@ -252,6 +256,7 @@ int main(void)
     uint32_t arrested = world.plan.rng;
     assert(missionFinish(&m, &c, &world, &report) == LONDON_NONE);
     assert(c.ending == CAMPAIGN_PRISON && report.escape == POLICE_NOT_ESCAPED);
+    assert(!memcmp(c.skills, (uint8_t[CAMPAIGN_SKILLS]){0}, sizeof c.skills));
     assert(world.plan.rng == afterAdvances(arrested, 1) && c.rng == afterAdvances(arrested, 2));
     radio();
     finals();

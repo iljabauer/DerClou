@@ -122,9 +122,9 @@ static void evidence(PoliceReport *r, const PoliceJob *j, int i)
     PoliceEvidence *e = &r->people[i];
     const MarketPerson *p = j->people[i];
     const CrewActor *a = &j->crew->actors[i];
-    // Search has 16-bit counters in plan ticks, not whole seconds.
+    // Search.KillTime alone is in seconds; the others count plan ticks.
     uint16_t ticks[] = {(uint16_t)a->walkTicks, (uint16_t)a->waitTicks,
-                        (uint16_t)a->workTicks, j->killTicks[i]};
+                        (uint16_t)a->workTicks, j->killSeconds[i]};
     int guarded = capped(j->building->guardRate + j->buildingStrike / 7);
     int divisor = j->spots[i] ? 1 : 380;
     for (int k = POLICE_WALK; k <= POLICE_KILL; ++k)

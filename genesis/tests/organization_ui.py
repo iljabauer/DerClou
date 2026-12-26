@@ -36,6 +36,7 @@ def compare(name, game, rows, scene_ids):
     fields = {r[0]: r[1:] for r in details}
     data = gx.arrival(game, int(request[3]), int(request[18], 16),
                       day=int(request[2]), money=int(request[4]))
+    gx.check(data[1082:1195] == bytes(113), f'{name}: learned skills before the first job')
     visits = struct.unpack_from('>131H', data)
     history = [f'{scene}:{n}' for scene, n in zip(scene_ids, visits) if n]
     gx.check(history == fields['history'], f'{name}: scene history {history}')
@@ -88,9 +89,15 @@ def check_mission(game, car, driver):
     start = 947 + 5 * (car - 1)
     gx.check(m[342:346] + m[338:339] == data[start:start+5] and m[346] == 2,
              'getaway car condition, paint or seats')
+    people, = addresses(gx.SYMBOLS, 'marketPeople')
+    rom = gx.ROM.read_bytes()
     for slot, person in enumerate((9801, driver)):
         gx.check(struct.unpack_from('>I', m, 44 + 20*slot)[0] == person and
                  m[204 + 30*slot + 15] == data[280 + 4*(person-9801)], 'track or sympathy')
+        base, current = people + 30*(person-9801), 204 + 30*slot
+        gx.check(m[current+22:current+29] == rom[base+22:base+29] and
+                 m[current+8] == rom[base+8] and m[current+18] == rom[base+18],
+                 f'{person}: initial skills, health or panic')
 
 
 def organize(name, game, rows, before, glyphs, title):

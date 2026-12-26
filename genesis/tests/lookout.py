@@ -8,19 +8,18 @@ import struct
 
 import cartridge as gx
 from cartridge import check
-from crown import addresses, ram
+from crown import JOB_LOOKOUT, JOB_RNG, addresses, ram
 from longplay import Finale, console, taps, world_offset
 
 
-# V2 Southampton, before surveying the Tower. The saved sequence gives Matt
-# one false warning at tick 2069, before the guard spots the crew.
+# V2 Southampton, before watching the Tower. The saved sequence gives Matt
+# two false warnings before the guard spots the crew.
 LOOKOUT = ('FSMCAB5GSAAAJ2JAAAAAUP4SLSUT4W4XC3L3U4L5L6JJCSPSGTFL6Z2QW3BEDCN659999UEQ'
            'JTEJAGLCJBZCGEYT4A9JUAFEYAWSH9AXAH92ZKG26RUVK5FKCC2TJ7GRHX7B7AUL')
 
 
 def check_rng(plan, live, *, settled=False):
-    # 68000 Job.plan starts at 788; its last longword is the replay RNG.
-    job, = struct.unpack('>I', ram(plan.game, plan.world + 828, 4))
+    job, = struct.unpack('>I', ram(plan.game, plan.world + JOB_RNG, 4))
     saved, = struct.unpack_from('>I', gx.campaign(plan.game), 886)
     expected = live if settled else 0x000008c2
     if settled:
@@ -55,10 +54,10 @@ def encouragement(game, title, world, glyphs):
     check(gx.campaign(game)[296] == 120, 'unexpected initial Briggs sympathy')
     taps(game, 'S2AU')
     paused = plan.ticks()
-    sequence = ram(game, world + 828, 4)
+    sequence = ram(game, world + JOB_RNG, 4)
     game.frames(game.hz)
     check(plan.ticks() == paused, 'clock advanced in radio menu')
-    check(ram(game, world + 828, 4) == sequence, 'radio menu consumed gameplay draws')
+    check(ram(game, world + JOB_RNG, 4) == sequence, 'radio menu consumed gameplay draws')
     hud(game.screen(), glyphs, 1, 1, 'Funken an alle')
     taps(game, 'B', wait=25)
     check(ram(game, plan.clock + 10, 2) == bytes(2), 'cancel sent a radio call')
@@ -123,26 +122,27 @@ def run(core, rom, symbols, hz):
             game.frames(8)  # let the queued HUD reach the screen
             return game.screen()
 
-        before = advance(2050)
-        hud(before, glyphs, 11, 0, 'Herbert Briggs')
-        hud(before, glyphs, 1, 7, 'Stimmung  158')
-        # A single 32x update can include the following tick as well.
-        for _ in range(hz * 2):
-            if plan.ticks() >= 2069:
-                break
-            game.frames(1, 'c')
-        tick = plan.ticks()
-        check(tick in (2069, 2070), f'missed lookout warning: tick {tick}')
-        check_rng(plan, 0xe4b01bf1 if tick == 2069 else 0xbe2c4af4)
-        # Job.lookout starts with deviation seconds and the warning count.
-        check(struct.unpack('>IH', ram(game, world + 1860, 6)) == (76, 1),
-              f'expected one false warning by tick {tick}')
-        warning = advance(2090)
-        hud(warning, glyphs, 3, 2, 'Achtung, Leute! Ich glaube,')
-        hud(warning, glyphs, 3, 3, 'hier stimmt etwas nicht!')
-        hud(warning, glyphs, 1, 4, 'Matt Stuvysunt')
-        hud(warning, glyphs, 1, 7, 'Stimmung  121')
-        check(ram(game, plan.clock + 4, 6) == bytes(6), 'false warning dispatched police')
+        # Matt now rolls recovery and lookout before Briggs rolls recovery.
+        # Approach at 32x, then sample the exact warning tick at normal speed.
+        for count, tick, rng, deviation, mood in ((1, 620, 0x3ab07048, 25, 158),
+                                                 (2, 2060, 0xe4b01bf1, 101, 132)):
+            before = advance(tick - 12)
+            hud(before, glyphs, 11, 0, 'Herbert Briggs')
+            hud(before, glyphs, 1, 7, f'Stimmung  {mood}')
+            for _ in range(6 * hz):
+                if plan.ticks() >= tick:
+                    break
+                game.frames(1)
+            check(plan.ticks() == tick, f'missed lookout warning: tick {plan.ticks()}')
+            check_rng(plan, rng)
+            check(struct.unpack('>IH', ram(game, world + JOB_LOOKOUT, 6)) == (deviation, count),
+                  f'expected {count} false warnings by tick {tick}')
+            warning = advance(tick + 30)
+            hud(warning, glyphs, 3, 2, 'Achtung, Leute! Ich glaube,')
+            hud(warning, glyphs, 3, 3, 'hier stimmt etwas nicht!')
+            hud(warning, glyphs, 1, 4, 'Matt Stuvysunt')
+            check(ram(game, plan.clock + 4, 6) == bytes(6), 'false warning dispatched police')
+        hud(warning, glyphs, 1, 7, 'Stimmung  93')
 
         # Also sample the emulator's mixed output while the siren is active.
         audio = bytearray()
@@ -167,12 +167,12 @@ def run(core, rom, symbols, hz):
         hud(flight, glyphs, 1, 5, 'hauen wir ab...')
         state = struct.unpack('>IIH7xB', ram(game, plan.clock, 18))
         check(state == (2175, 720, 0x2021, 1), f'unexpected emergency flight: {state}')
-        check_rng(plan, 0x762f7a49)
+        check_rng(plan, 0xab98cc84)
         check(gx.campaign(game)[864] == 3, 'settled before confirmation')
         game.tap('a', wait=90)
-        check_rng(plan, 0x762f7a49, settled=True)
+        check_rng(plan, 0xab98cc84, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
-        print(f'{hz} Hz: resumed review, discard, Matt warning, mood 158 to 121, '
+        print(f'{hz} Hz: resumed review, discard, Matt warnings at 620/2060, mood 158 to 93, '
               'siren, emergency flight at 2175 and Starford OK')
 
 

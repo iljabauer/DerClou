@@ -136,7 +136,7 @@ static int warning(Lookout *s, unsigned skill, int quiet)
     return skill > sum && draw(s, 40) == 1;
 }
 
-// An ignored action jumps to its end without a work tick. A missed guard
+// An ignored action jumps to its end. A missed guard
 // has a different penalty. Compare successful USE extensions with the
 // immutable 11-byte crewWrite record; live editor actions have no record.
 static void workDeviation(Lookout *s, const Crew *c, unsigned slot, int worked)
@@ -164,10 +164,42 @@ static void workDeviation(Lookout *s, const Crew *c, unsigned slot, int worked)
     }
 }
 
+uint8_t lookoutActor(Lookout *s, const Crew *c, unsigned i, int quiet)
+{
+    const CrewActor *a = &c->actors[i];
+    if (a->ended && a->ended != 2) return 0; // include injury tick's timing adjustment
+    unsigned type = a->action.type;
+    uint8_t mask = 0;
+    if (a->waitTicks != s->waitTicks[i])
+    {
+        s->waitTicks[i] = a->waitTicks;
+        // UnableToWork is not called for generic busy USE/TAKE/DROP retries.
+        int blocked = type == CREW_GO || type == CREW_OPEN || type == CREW_CLOSE;
+        if (!blocked && type != CREW_WAIT && type != CREW_WAIT_SIGNAL) return 0;
+        if (warning(s, s->skill[i], quiet))
+        {
+            mask = (uint8_t)(1u << i);
+            if (quiet) s->quietMask |= mask;
+            deviation(s, c->ticks / 3 / (6 + draw(s, 4)));
+            if (s->warningCount < UINT16_MAX) ++s->warningCount;
+        }
+        if (blocked) deviation(s, 3);
+    }
+    else if (type >= CREW_USE && type <= CREW_CLOSE)
+    {
+        int ignored = c->job->fatigue && (c->job->fatigue->ignored & (1u << i));
+        workDeviation(s, c, i, !ignored && a->workTicks != s->workTicks[i]);
+        s->workTicks[i] = a->workTicks;
+    }
+    return mask;
+}
+
 uint8_t lookoutTick(Lookout *s, const Crew *c)
 {
-    s->quietMask = 0;
-    if (c->ticks == s->ticks || lookoutClock(s, c)) return 0;
+    if (!c->job->afterAction) s->quietMask = 0;
+    // The live scheduler sampled morale before dispatch. A warning during
+    // this turn must only affect the next five-second sample.
+    if (c->ticks == s->ticks || s->fled || (!c->job->flee && lookoutClock(s, c))) return 0;
     s->ticks = c->ticks;
     uint16_t fresh = c->flags & ~s->flags;
     s->flags = c->flags;
@@ -178,33 +210,13 @@ uint8_t lookoutTick(Lookout *s, const Crew *c)
     if ((fresh & CREW_QUIET) && (fresh & CREW_RADIO) &&
         !(fresh & (CREW_LOUD | CREW_PATROL | CREW_TIMER))) quiet = 0;
     uint8_t mask = 0;
-    for (unsigned i = 0; i < c->job->burglars; ++i)
+    for (unsigned i = 0; !c->job->afterAction && i < c->job->burglars; ++i)
     {
         const CrewActor *a = &c->actors[i];
-        if (a->ended) continue;
+        if (a->ended && a->ended != 2) continue; // include injury tick's timing adjustment
         unsigned type = a->action.type;
         if ((fresh & CREW_RADIO) && type == CREW_SIGNAL && a->elapsed == 1) quiet = 1;
-        if (a->waitTicks != s->waitTicks[i])
-        {
-            s->waitTicks[i] = a->waitTicks;
-            // UnableToWork is not called for generic busy USE/TAKE/DROP retries.
-            int blocked = type == CREW_GO || type == CREW_OPEN || type == CREW_CLOSE;
-            if (!blocked && type != CREW_WAIT && type != CREW_WAIT_SIGNAL) continue;
-            if (warning(s, s->skill[i], quiet))
-            {
-                uint8_t bit = (uint8_t)(1u << i);
-                mask |= bit;
-                if (quiet) s->quietMask |= bit;
-                deviation(s, c->ticks / 3 / (6 + draw(s, 4)));
-                if (s->warningCount < UINT16_MAX) ++s->warningCount;
-            }
-            if (blocked) deviation(s, 3);
-        }
-        else if (type >= CREW_USE && type <= CREW_CLOSE)
-        {
-            workDeviation(s, c, i, a->workTicks != s->workTicks[i]);
-            s->workTicks[i] = a->workTicks;
-        }
+        mask |= lookoutActor(s, c, i, quiet);
     }
     // Other audible sources arise during handlers, after this tick's mood
     // sample. Only the first alarm of each kind adds PLANING_DERI_ALARM.

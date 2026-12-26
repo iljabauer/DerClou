@@ -16,7 +16,8 @@ static inline void kioskSound(const Crew *crew, const uint32_t *before)
     for (unsigned i = 0; i < crew->job->burglars; ++i)
     {
         const CrewActor *actor = &crew->actors[i];
-        if (actor->workTicks == before[i]) continue;
+        if (actor->workTicks == before[i] ||
+            (crew->job->fatigue && (crew->job->fatigue->ignored & (1u << i)))) continue;
         const CrewAction *a = &actor->action;
         if (actor->elapsed == 1 && a->type == CREW_USE) effectsPlay(SFX_TOOL);
         else if (actor->elapsed != a->ticks) continue;

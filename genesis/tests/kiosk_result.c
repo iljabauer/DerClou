@@ -92,13 +92,13 @@ static void sequence(void)
     world.crew.alarmSecond = 20;
     reject(&game); // a lost chase publishes neither playback nor police draws
     world.crew.flags = world.crew.alarmSecond = 0;
-    for (unsigned i = 0; i < 490; ++i) gameDraw(&expected, 1);
+    for (unsigned i = 0; i < 494; ++i) gameDraw(&expected, 1);
     assert(world.plan.rng == expected);
     assert(kioskFinishPlan(&game, &world));
     reject(&game);
     assert(game.policeRng == expected && !policeKioskCommit(&game, expected));
-    for (unsigned i = 0; i < 43u; ++i) gameDraw(&expected, 1);
-    assert(expected == 0x5f3208d2UL && opening.rng == expected);
+    for (unsigned i = 0; i < 42u; ++i) gameDraw(&expected, 1);
+    assert(expected == 0x7c8a7f3dUL && opening.rng == expected);
     // Both the inquiry and chapter import read the original report, even
     // when another gameplay draw intervenes (for example a dealer quote).
     for (unsigned review = 0; review < 2; ++review)
@@ -106,7 +106,7 @@ static void sequence(void)
         PoliceReport report;
         uint8_t share;
         assert(policeKioskResult(&report, &game, &share) == POLICE_ESCAPED);
-        assert(!report.caught && !report.carFound && share == 62 && report.minutes == 13);
+        assert(!report.caught && !report.carFound && share == 62 && report.minutes == 19);
         assert(opening.rng == expected);
         if (!review)
         {

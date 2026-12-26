@@ -170,6 +170,13 @@ including their contribution to the connection count. Lines use an
 eight-pixel grid. Guard and burglar pins keep their position within each
 tile. See the [map comparisons](tests/desktop/README.md#interior-maps).
 
+**Six-button update (D-3):** Live work now rolls for danger and duration.
+The recorded time is a minimum, so a discount alone cannot shorten a
+matching plan. Injuries and fights change health and fatigue during the
+job. The campaign keeps each person's learned abilities; health and
+panic reset between jobs. See the [controlled SDL traces](tests/desktop/d3.md)
+and [V5 passwords](PASSWORDS.md).
+
 **Three-button baseline:**
 
 - **Beobachten** follows the original schedules. SDL's timed bubbles become
