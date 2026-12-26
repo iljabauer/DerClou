@@ -116,6 +116,8 @@ static void VDP_setTileMapDataRectEx(int plane, const u16 *src, u16 base,
         }
 }
 #define VDP_setTileMapDataRect(p,s,...) VDP_setTileMapDataRectEx(p,s,0,__VA_ARGS__)
+#define CUES_TEST
+#include "cues.c"
 #include "streets.c"
 PanelBatch panelBatch;
 void audioTick(void) {}
@@ -148,7 +150,7 @@ static void telephone(void)
     u8 rgb[768];
     loaded = rings = panels = 0;
     travelScene(LONDON_ROOM);
-    assert(loaded && !active && currentMusic == MUSIC_HOTEL);
+    assert(loaded && !active && current == MUSIC_HOTEL);
     memcpy(original, cells, sizeof cells);
     memcpy(colors, cram, sizeof cram);
     for (int y = 0; y < 144; ++y)
@@ -183,7 +185,7 @@ static void telephone(void)
                 for (int x = 0; x < 40; ++x) assert(!overlay[y][x]);
             travelScene(LONDON_ROOM);
         }
-        assert(!blanks && panels == 1 && rings == 1 && currentMusic == MUSIC_HOTEL);
+        assert(!blanks && panels == 1 && !rings && current == MUSIC_HOTEL);
     }
     transfers = 0;
     streetStop();

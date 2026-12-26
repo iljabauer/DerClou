@@ -57,6 +57,7 @@ typedef struct
     uint8_t motion; // last tick's walking actors; retained for emergency flight
     uint8_t spotTouches[CREW_BURGLARS]; // Search.SpotTouchCount wraps at 256
     uint8_t spotPhase[JOB_SPOTS], spotFloor;
+    uint8_t openedWC; // completed OPEN actions this tick; includes patrols
 } Job;
 
 // Copies descriptors; keep streams, current stats and RNG context alive.

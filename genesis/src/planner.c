@@ -8,11 +8,9 @@
 #include "reports.h"
 #include "investigate_data.h" // surveyItems: same German names as the floor map
 #include "karate_text.h"
+#include "cues.h"
 #ifdef __m68k__
-#include "audio.h"
 #include "investigate.h"
-#else
-#define audioPlay(track) ((void)0)
 #endif
 
 static Editor editor;
@@ -122,7 +120,6 @@ static int restart(Planner *p, int mode)
         for (unsigned i = 0; i < editor.burglars; ++i)
             if (editor.actors[i].ticks > longest) longest = editor.actors[i].ticks;
         p->musicTick = final ? 0 : longest / 5 + 1;
-        audioPlay(final ? MUSIC_FINAL : MUSIC_BRUCH1);
     }
     else if (mode == REVIEW) p->mode = REVIEW;
     else if (!editable(p, p->slot)) p->mode = STUCK;
@@ -977,7 +974,8 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
     Planner p = {.config = configuration, .job = world, .wait = 1, .waitTicks = waits[1], .slot = draft.slot};
     if (!editable(&p, 0)) p.slot = partner(&p, 0, 0, 1);
     if (!restart(&p, READY)) return 0;
-    audioPlay(MUSIC_HOTEL);
+    // Tower explicitly selects HOTEL. Starford keeps its street theme.
+    if (configuration->building != CAMPAIGN_STARFORD) cuePlay(MUSIC_HOTEL);
     unsigned held = padRead(), repeat = 0;
     uint32_t lastDraw = 0;
     draw(&p, 0);
@@ -999,6 +997,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                 p.slot = p.editSlot;
                 if (!restart(&p, PLAY)) return 0;
                 if (mission && !missionCommit(mission, campaign, world)) return 0;
+                cuePlay(configuration->building == CAMPAIGN_STARFORD ? MUSIC_FINAL : MUSIC_BRUCH1);
                 // Invalidate only the draft; the streams remain bound for
                 // playback and settlement. No branch from PLAY resets them.
                 draft.crew.building = 0;
@@ -1094,7 +1093,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
             while (p.phase >= hz)
             {
                 p.phase -= hz;
-                if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
+                if (world->crew.ticks + 1 == p.musicTick) cuePlay(MUSIC_BRUCH2);
                 int result = replayTick(world);
                 if (result == CREW_CAUGHT) return -1;
                 if (result == CREW_RUNNING && reportsCollect(world, hz, fast))

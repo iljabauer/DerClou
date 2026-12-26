@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "audio.h"
+#include "cues.h"
 #include "panel.h"
 #include "streets.h"
 #include "panel_font.h"
@@ -627,6 +628,7 @@ u16 nextFrame(void)
 {
     streetAnimate();
     SYS_doVBlankProcess();
+    cueTick();
     audioTick();
     return padRead();
 }

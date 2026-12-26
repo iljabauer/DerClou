@@ -10,12 +10,21 @@ from crown import addresses, ram
 from longplay import console, taps
 
 
-def still(game, label, ticks):
+def still(game, label, ticks, *, skip=False):
     hz = game.hz
     pending, = addresses(gx.SYMBOLS, 'pending')
     blast, = addresses(gx.SYMBOLS, 'pcm_BLAST')
-    music, = addresses(gx.SYMBOLS, 'currentMusic')
-    runs, pcm, sound = [], [], []
+    music, = addresses(gx.SYMBOLS, 'song')
+    score = {'kiss': 'SABIEN', 'Jaguar': 'CARS'}.get(label, 'HOTEL')
+    expected, = addresses(gx.SYMBOLS, 'score_' + score)
+    voc = (gx.TESTS.parents[1] / 'gamedata/SAMPLES/EXPLOSIO.VOC').read_bytes()
+    end = blast + (len(voc) - 33) * (256 - voc[30]) * 6000 // 1000000
+    runs, pcm, sound, tracks = [], [], [], {}
+
+    def observe(frame):
+        source, left = struct.unpack('>IH', ram(game, pending & 65535, 6))
+        if source + left == end and left:
+            pcm.append((frame, source, left))
 
     @C.CFUNCTYPE(C.c_size_t, C.c_void_p, C.c_size_t)
     def capture(ptr, frames):
@@ -30,7 +39,13 @@ def still(game, label, ticks):
         game.tap('a', wait=0)
         last = None
         for frame in range(1, sum(ticks) * hz // 60 + 100):
+            if skip and frame == 81:
+                # Sample the fresh advance too: an attack can occur this frame.
+                game.frames(1, 'a')
+                observe(frame)
+                continue
             image = game.screen()
+            observe(frame)
             if image != last:
                 last = image
                 background = image[:140*pitch]
@@ -39,34 +54,49 @@ def still(game, label, ticks):
                     break
                 visible = not text and len(set(background[:80*pitch:4])) > 2
             if visible:
+                tracks[frame], = struct.unpack('>I', ram(game, music & 65535, 4))
                 if not runs or runs[-1][1] != background:
                     runs.append([frame, background, 0])
                 runs[-1][2] += 1
-            if frame == 50:
-                track, = struct.unpack('>I', ram(game, music & 65535, 4))
-            if label == 'Jaguar':
-                source, left = struct.unpack('>IH', ram(game, pending & 65535, 6))
-                if blast <= source < blast+16000 and left:
-                    pcm.append((frame, source, left))
         else:
             raise RuntimeError(f'{label} did not return to dialogue')
     finally:
         game.core.retro_set_audio_sample_batch(game.callbacks['audio_sample_batch'])
     stable = [(start, count) for start, _, count in runs if count > 10]
     actual = [count for _, count in stable]
-    gx.check(len(actual) == len(ticks), f'{label} phase count: {stable}')
-    for i, count in enumerate(actual):
-        # The final burning car stays behind the next page during its upload.
-        tolerance = 20 if label == 'Jaguar' and i == 2 else 2
-        gx.check(abs(count - ticks[i]*hz/60) <= tolerance, f'{label} duration: {stable}')
-    gx.check(any(any(buf) for buf in sound[50:-10]), f'silent {label}')
-    if label == 'Jaguar':
-        gx.check(pcm and abs(pcm[0][0] - stable[1][0]) <= 1, 'blast not at first flash')
-        gx.check(all(a[1] < b[1] and a[2] > b[2] for a, b in zip(pcm, pcm[1:])), 'blast restarted')
+    # After the kiss the Walrus score resumes during the menu upload.
+    # Check the score against the visible poses, excluding the transition.
+    for start, count in stable:
+        for i in range(start + 1, start + count - 1):
+            gx.check(tracks[i] == expected, f'{label} frame {i}: expected {score}, got {tracks[i]:#x}')
+    if skip:
+        gx.check(stable and 80 < frame < 110, f'early Jaguar skip failed: {stable}, {frame}')
     else:
-        gx.check(track == (19 if label == 'kiss' else 3), f'wrong {label} score: {track}')
-    print(f'{hz} Hz: {label} frames {actual}, score {track}, {len(pcm)} blast buffers')
-    game.frames(55)
+        gx.check(len(actual) == len(ticks), f'{label} phase count: {stable}')
+        for i, count in enumerate(actual):
+            # The final burning car stays behind the next page during its upload.
+            tolerance = 20 if label == 'Jaguar' and i == 2 else 2
+            gx.check(abs(count - ticks[i]*hz/60) <= tolerance, f'{label} duration: {stable}')
+    gx.check(any(any(buf) for buf in sound[50:-10]), f'silent {label}')
+    # Keep observing through the following line: a displaced dialogue hook
+    # could restart the sample even after the uninterrupted animation ends.
+    for extra in range(1, 1 + (3 * hz if skip else 55)):
+        game.frames(1)
+        observe(frame + extra)
+    if label == 'Jaguar':
+        flash = 81 if skip else stable[1][0]
+        gx.check(pcm and abs(pcm[0][0] - flash) <= 1, f'blast vs flash {pcm[:1]} / {flash}')
+        # A panel upload can straddle a VBlank without feeding the DAC.
+        # Allow a repeated pointer but never a rewind, gap or truncated tail.
+        for a, b in zip(pcm, pcm[1:]):
+            gx.check(b[0] == a[0]+1 and b[1] >= a[1] and b[2] <= a[2],
+                     f'blast restarted or interrupted: {a} -> {b}')
+        gx.check(pcm[0][1] <= blast + 176 and pcm[-1][2] <= 176,
+                 f'incomplete blast: {pcm[0]} -> {pcm[-1]}')
+    else:
+        gx.check(not pcm, f'unexpected blast during {label}')
+    print(f'{hz} Hz: {label} {"skip" if skip else "full"} frames {actual}, score {score}, '
+          f'{len(pcm)} blast buffers' + (f', one attack at {pcm[0][0]}' if pcm else ''))
 
 
 def run(hz):
@@ -116,6 +146,13 @@ def run(hz):
                 data = gx.campaign(game)
                 gx.check(data[883] == 2 and data[865] == 5 and game.screen() == title, 'family ending')
                 print(f'{hz} Hz: confession, family overlay, fresh advance and title')
+                gx.enter(game, code)
+                taps(game, 'A4')
+                game.frames(3 * hz)
+                taps(game, 'A8DADAUA')
+                still(game, 'Jaguar', [150, 200, 260], skip=True)
+                taps(game, 'A')
+                gx.check(gx.campaign(game)[204:206] == b'\0\1', 'Jaguar skip changed outcome')
                 continue
             route, label, ticks = {
                 '84': ('DADAA', 'morning', 10*(546-187-113)),

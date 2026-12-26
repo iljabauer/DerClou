@@ -108,7 +108,8 @@ advance should dismiss the card. Press A and check the title.
   the cartridge uses the supplied newspaper art at an inferred position.
 - **BD:** `DADAAA` opens the Buckingham Palace file, `B ADAAD3AC` the
   Tower file. `B UA` reaches the Walrus. Check **HAPPY BIRTHDAY** behind
-  Justin White, Eric Pooly, Ben Riggley and Matt. Advance with A after each;
+  Justin White, Eric Pooly, Ben Riggley and Matt. Listen for applause at
+  the banner and a cork after the guests. Advance with A after each;
   the banner should disappear. `ADADAAABB` returns to title.
 - **RG:** `U2AUA2` selects **Der Ring des Abtes**. A shows the jewellery
   inset and £320 value. B should restore the room without a border or tint.
@@ -231,7 +232,13 @@ use this earlier B6 checkpoint (£110 at 15:01):
    about 72 seconds in either region (215 ticks). The centre escape
    picture stays up for another two seconds, even at 32×.
    Wait for the report. Expect £190, 71 seconds and a successful escape.
-   Listen for tool, door, till, loot and car sounds.
+   Check that review and cancellation leave the music alone. Listen
+   for **BRUCH1** on commitment and **BRUCH2** at tick 43 (about 00:14
+   at normal speed). The crowbar, door, till and loot should be silent.
+   After the escape picture, listen for one **FLUCHT** car sample over
+   **OK**. Leave the report open: the music should change to **FAHNDUNG**
+   after five seconds while the sample finishes. On a repeat, advance
+   early with A to bring the change forward.
    Power off and play through to the kiosk again.
    Expect an empty plan.
 4. Take the [Goldberg route](tests/desktop/README.md#victoria-station-and-briggs).
@@ -242,7 +249,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    At Briggs's question, highlight refusal, press B and read the last
    line again. Accept. Press B and verify the answer stands. Read both
    records and Matt's comment. Walk back through Holland and reception
-   to your room. After the letter and credits check 12:02. From the room
+   to your room. Pause on the letter for three knocks. After the credits
+   check 12:02. From the room
    press `A U2A YD2A2DA4B` to hire Justin at Fat Man's. Take the taxi,
    buy a crowbar from Mary and go home (`ADA4R AD2A DA D3A2B UA DA D2A3B`).
    Press C at the hotel and copy the 117-character V7 code. Expect £12 at 14:23:
@@ -256,7 +264,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Page right through pursuit, suspicion 26/0, questioning and the Fiat
    search (three hours, car retained, suspicion 255). Check wraparound.
    Press B to return to the same summary. A continues; Start skips the
-   first-job speech and Start again skips the call (`ASS`). Check 17:47.
+   first-job speech and Start again skips the call (`ASS`). Listen
+   for the incoming ring as Briggs calls. Check 17:47.
    Save with C before the sailor. Use Right and Left to check both pages
    (164 characters, page two starts `JHUQ`); A closes the display.
    `DAAS` reaches his question. Try C and Start separately: neither should
@@ -308,7 +317,8 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Check X for the alarm and Y for patrols. Check both again upstairs
    with C. At Kenwood, X cycles power, two alarms and off. Press B.
    Right from the title opens Extras. Select **Starford: Musterplan**
-   with Up, A and hold C. At the warnings at ticks 3776 and 3868, check
+   with Up, A. Check that **FINAL** plays throughout the example.
+   Hold C. At the warnings at ticks 3776 and 3868, check
    **loslassen: x1**, release C and hold it again. At tick 5805 expect
    another slowdown with normal crew status. Press X, check for no alarm
    entry, then B to resume. Release and hold C again. At tick 6090 the
@@ -332,13 +342,16 @@ use this earlier B6 checkpoint (£110 at 15:01):
    second: the clock should run at normal speed even after the text
    clears. X pauses for
    **Meldungen**. Scroll with Down/Up, check Matt's **Warnruf**, then B
-   to resume. Release C and hold it again for 32×. At 12:00 check **Alarm!**
-   and **Wache**, another return to 1× and the siren. Release and press
-   C again. At 12:05 (tick 2175), keep C held: Matt's flight dialogue
-   should stay up. Release C and tap A once. B or Start also works.
+   to resume. Neither warning should sound the siren. Release C and
+   hold it again for 32×. At 12:00 check **Alarm!** and **Wache**,
+   another return to 1× and one siren on the next tick (2161).
+   Release and press C again. At 12:05 (tick 2175), keep C held:
+   Matt's flight dialogue should stay up. Release C and tap A once.
+   B or Start also works.
    Wait for the left, right and centre pictures to build up as in the
    Seniorenheim emergency escape (about 4⅔ seconds). The Starford briefing
-   follows automatically. Press C to skip the prose, then C again at the
+   follows automatically, without a car sample or the London result
+   music. Press C to skip the prose, then C again at the
    Starford menu to check the 235-character V7 code (page two starts
    `2MCV`). The [draft test](tests/lookout.py) enters the plan
    three times (new, resume, discard and start over); its first warning
@@ -463,8 +476,9 @@ use this earlier B6 checkpoint (£110 at 15:01):
     At 22:08 check for an empty inventory and just one £920 payment
     (£1,030 balance).
 17. From B6 at 15:01, press Down, A.
-    Press Z in the room. Check the telephone appears over the room and
-    stays through the call. Advance with A, check both pages with Right
+    Listen for **HOTEL**. Entering the room and making these outgoing
+    calls should produce no incoming ring. Press Z. Check the telephone
+    stays over the room. Advance with A, check both pages with Right
     and Left, then choose Justin White (`D5A`). Check the busy message
     at 15:05. Press A and check the room is restored. Redial (`ZAD5A`):
     the same telephone should return. At 15:09 ask about a job for two
@@ -493,6 +507,19 @@ use this earlier B6 checkpoint (£110 at 15:01):
     Start. Check blue paint and £550. Press A for condition 83, body 73,
     tyres 93, engine 83 and conspicuousness 61.
 
+### Sound on the console
+
+Record the console revision and audio connection. Compare the opening
+phrase, bass, percussion and first loop with the German Profi game. The
+[score table](tests/MUSIC.md) gives loop lengths for all 31 pieces.
+Visit several streets and special façades. Any of the three ordinary
+street tracks may repeat. On a **Taxi rufen** row alternate **A** (walk
+to the taxi) with **Start** (call it). Only calls can produce the taxi
+sound, and most calls are silent. Check for hanging notes, gaps during
+picture uploads and doubled attacks when skipping. One FM part can drop
+out during a sample; listen for its return and check that the other
+parts keep time.
+
 ## Run record
 
 Keep one record per console and ROM. For any mismatch record the last input,
@@ -505,6 +532,7 @@ Console model / revision / region / display:
 Flash cartridge / firmware / settings:
 Controller:
 1. Cold boot, notices, overscan and sound:
+Audio connection, TITLE loop, street tracks, taxi and sample overlap:
 2. Pub choices, editor and C:
 3. Kiosk timing, speed, effects and power cycle:
 4. Hotel, invalid entry, cold restore and other region's code:

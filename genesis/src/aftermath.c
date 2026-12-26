@@ -36,7 +36,7 @@ typedef struct { int quick, response; } Inquiry;
 static int sailor(void *context, const NarrativeEvent *e)
 {
     Inquiry *scene = context;
-    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_VISIT) streetBackdrop(e->value);
 #ifdef __m68k__
     if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
 #endif

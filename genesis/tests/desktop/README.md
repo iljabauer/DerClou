@@ -17,6 +17,29 @@ The short captions stay bright through their original fade frames.
 The same test inventories all 148 WAV keys and compares the 126 story
 entries with the German text in the two linked narrative tables.
 
+## Music and effects
+
+Run `python3 -B genesis/tests/desktop/e4.py` after building the ROM.
+The German Profi probe uses dummy audio and video. It compares the
+cartridge selector with the original location, taxi, story and burglary
+handlers under controlled draws. It checks all 78 mapped locations,
+512 street visits, 100 taxi calls, 152 lines of story, both chase
+results and the linked sample table. The first ring or knock accompanies
+the cartridge page. SDL waits before the first sound as well as between
+repeats. Leaving early can stop repeats.
+
+Run `python3 -B genesis/tests/cues.py --focused --hz 60` and repeat at
+50 Hz. This covers review cancellation, the kiosk, Briggs's call, Gludo,
+Maloya, Dart, both taxi actions and a synthetic birthday checkpoint.
+Two Tante Emma replays inject a quiet dispatch or an empty wallet.
+Losing the pursuit keeps `FAILED`; escaping and then running out of
+money gives `OK` followed by `FAHNDUNG`. Opening details must preserve
+the report and play the chase only once. The V2 Tower route gives
+silent warnings at 620 and 2060, a guard at 2160 and a siren at 2161
+after closing the message history. Flight at 2175 bypasses the chase.
+The host suite covers power cuts, WC and simultaneous alarm priority.
+See also [the arrangement comparisons](../MUSIC.md).
+
 ## Campaign timing and sound in Genesis Plus GX
 
 Use the patched ROM, matching SGDK symbols and `residents_data.h` from
@@ -33,12 +56,17 @@ hotel password before the sailor encounter.
 Run `python3 -B genesis/tests/cues.py --hz 60` and repeat with `--hz 50`.
 On the Sabien route, `HOTEL` continues through review. `BRUCH1` starts
 at tick zero on confirmation. `BRUCH2` starts just past one fifth of the
-longest track; a frame sample at 32× can differ by one tick. Each of the
-nine London escapes selects `OK` then `FAHNDUNG` on the terminal tick.
-After the kiosk, the route goes via `HOTEL` and `STREET1` to `MALOYA`.
-The Tower goes from `OK` to `SOUTH` at tick 2120. Starford uses `FINAL`.
+longest recorded track; a frame sample at 32× can differ by one tick.
+The listener verifies the terminal tick and holds the replay music
+through each escape sequence. Each of the nine London escapes selects
+`OK` then `FAHNDUNG` while the crew clock stays frozen. Leave the report
+open to hear the switch after five seconds as `FLUCHT` finishes.
+After the kiosk, the route goes via `HOTEL`, `GLUDO` and `STREET1` to
+`MALOYA`. The Tower and Starford bypass ordinary result music. Starford
+keeps street music through planning and uses `FINAL` on commitment.
 The test reads score changes and pending PCM requests from RAM, including
-the kiosk tools, door, till, loot, nine chases and Jaguar explosion.
+nine chases, Briggs's call, the birthday and a single Jaguar explosion.
+Kiosk work is silent.
 Check audible transitions and overlapping effects separately on hardware.
 
 ## Work risks and learning

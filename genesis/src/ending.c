@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "audio.h"
+#include "cues.h"
 #include "effects.h"
 #include "ending.h"
 #include "panel.h"
@@ -152,7 +153,7 @@ void playEnding(int withSabien)
     VDP_clearSprites();
     VDP_updateSprites(1, DMA);
     effectsStop();
-    audioPlay(MUSIC_END);
+    cuePlay(MUSIC_END);
     if (epilogue(withSabien) && roll()) endCard();
     blank();
 }

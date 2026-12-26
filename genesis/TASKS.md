@@ -127,7 +127,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
   animated intro and streets. Record size before proposing any omission.
 - [x] **E3 — Refine arrangements (D45).** Compare openings, melodies, bass,
   rhythm, slides and loop timing for all 31 scores at both refresh rates.
-- [ ] **E4 — Restore music and effect triggers (D46, D47, D48).** Check all
+- [x] **E4 — Restore music and effect triggers (D46, D47, D48).** Check all
   three street tracks, job and result cues, taxi variants, calls, birthday
   and alarm priority. Remove added kiosk effects. Verify gameplay draws are
   unchanged by music selection.

@@ -5,7 +5,7 @@
 static const u8 *song, *row;
 static const u16 *notes, *tones;
 static u16 clockRate, frameStep, untilRow;
-static u8 click, hat, kick, splitKeys;
+static u8 hat, kick, splitKeys;
 static u8 hatLevel, kickLevel, kickStep, harmony[2];
 static u32 lastTick;
 
@@ -149,19 +149,12 @@ static void playRow(void)
     untilRow += clockRate * (ticks & 127);
 }
 
-void audioClick(bool back, bool moving)
-{
-    PSG_setFrequency(0, moving ? 880 : (back ? 440 : 660));
-    click = moving ? 3 : 5;
-}
-
 void audioTick(void)
 {
     lastTick = vtimer;
     if (untilRow <= frameStep) playRow();
     untilRow -= frameStep;
     effectsTick();
-    if (click) PSG_setEnvelope(0, 15 - 2 * --click);
     for (u16 i = 0; i < 2; i++)
         if (harmony[i] && !(--harmony[i] % 24)) PSG_setEnvelope(i + 1, 15 - harmony[i] / 24);
     if (hat)

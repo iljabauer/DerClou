@@ -64,9 +64,13 @@ if __name__ == '__main__':
         'agency', 'information', 'chapters', 'game', 'market', 'london', 'narrative',
         'campaign', 'followup', 'police', 'buildings', 'password', 'mission', 'job',
         'patrols', 'crew', *observation)
-    run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup', 'information',
-        'police', 'buildings', 'password', *observation)
+    cue_inc = BUILD / 'check-cues-inc'
+    cue_inc.mkdir(exist_ok=True)
+    (cue_inc / 'genesis.h').write_text('#include <stdbool.h>\n#include <stdint.h>\nextern uint32_t vtimer;\n')
     for pal in (0, 1):
+        run('chapters', 'chapters', 'game', 'market', 'london', 'narrative', 'campaign', 'followup',
+            'information', 'police', 'buildings', 'password', 'cues', *observation,
+            flags=('-I', cue_inc, '-DCUES_TEST', f'-DIS_PAL_SYSTEM={pal}'))
         run('garage_ui', 'garage_ui', 'garage', 'conversation', 'talk_text', 'information',
             'campaign', 'market', 'narrative', 'password', 'london', 'buildings',
             flags=[f'-DIS_PAL_SYSTEM={pal}'])

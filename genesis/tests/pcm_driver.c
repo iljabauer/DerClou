@@ -82,6 +82,27 @@ int main(void)
         consume(samples[SFX_RING].data, perFrame);
         effectsTick();
         assert(!enabled && !takenBus && !pending.length);
+
+        // Two ticks can share one VBlank. Protect the attack from a WC,
+        // give a coincident police arrival priority, and defer a chase.
+        effectsPlay(SFX_WC);
+        effectsPlay(SFX_ALARM);
+        effectsPlay(SFX_WC);
+        assert(pending.data == samples[SFX_ALARM].data);
+        effectsPlay(SFX_CAR);
+        for (unsigned i = 0; i < 3000 / perFrame; ++i)
+        {
+            effectsTick();
+            consume(samples[SFX_ALARM].data + i * perFrame, perFrame);
+        }
+        effectsTick();
+        assert(playing == SFX_CAR);
+        effectsPlay(SFX_ALARM);
+        effectsPlay(SFX_POLICE);
+        effectsPlay(SFX_ALARM);
+        effectsPlay(SFX_WC);
+        assert(pending.data == samples[SFX_POLICE].data);
+        effectsStop();
     }
     printf("50/60 Hz: %d PCM effects, ring wrap, replacement and stop OK\n", SFX_COUNT);
 }

@@ -20,8 +20,7 @@ enum { FALSE, TRUE, TILE_USER_INDEX = 16, FONT_LEN = 96, BG_A = 0, BG_B = 1 };
 #define PAL_setColors(p,d,n,m) do { assert(sizeof(d) == (n)*2); memcpy(palette+(p), d, (n)*2); } while (0)
 #define VDP_loadTileData(d,t,n,m) loadTiles((const uint16_t *)(d),t,n)
 #define VDP_setTileMapDataRect(p,d,x,y,w,h,wm,m) checkMap(p,d,w,h)
-#define audioPlay(...) ((void)0)
-#define audioClick(...) ((void)0)
+#define cuePlay(...) ((void)0)
 #define uintToStr(n,b,p) snprintf(b,sizeof(b),"%lu",(unsigned long)(n))
 
 static int enabled, frames;

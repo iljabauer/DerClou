@@ -11,6 +11,7 @@
 #include "panel.h"
 #include "residents.h"
 #include "travel.h"
+#include "cues.h"
 
 #ifdef __m68k__
 #include <genesis.h>
@@ -224,7 +225,10 @@ static unsigned menu(const Campaign *c, unsigned here, const uint8_t *items,
     }
     if (hours) return waitKey(hours, notices);
     const char *keys = loc->actions & LONDON_WAIT ? "A W" AE "hlen  C 1h/mehr" : "A W" AE "hlen";
-    if (here == LONDON_ROOM) keys = c->phase == CAMPAIGN_FLIGHT ?
+    if (to == LONDON_TAXI && (loc->actions & LONDON_CALL_TAXI))
+        keys = loc->actions & LONDON_WAIT ? "A Zum Taxi  START Taxi rufen  C 1h" :
+                                           "A Zum Taxi  START Taxi rufen";
+    else if (here == LONDON_ROOM) keys = c->phase == CAMPAIGN_FLIGHT ?
         "A Gehen  C 1h/mehr  B Reise sichern" : "A OK  C 1h/mehr  <> Info  B Hotel";
     else if (here == LONDON_TAXI)
         keys = count > PAGE ? "A Fahren  <> Seite  B Doch nicht" : "A Fahren  B Doch nicht";
@@ -315,6 +319,8 @@ void walkLondon(Campaign *c, unsigned short here)
                         else taxiCursor = cursor;
                     }
                     else if (!openDoor(c, here, to)) continue;
+                    if (to == LONDON_TAXI && (key & PAD_START) && (loc->actions & LONDON_CALL_TAXI))
+                        cueTaxi();
                     residentsShop(c, here, 0);
                     narrativeRecord(&c->history, londonSceneId(here));
                     campaignAdvance(c, loc->minutes);

@@ -276,6 +276,15 @@ static ubyte choose(const char *menu, unsigned bits)
 }
 
 static ubyte replay(unsigned bits);
+static unsigned scoreChanges;
+static void recordScore(char *name, unsigned tick, unsigned duration)
+{
+    static const char *const names[] = {"bruch1.bk", "bruch2.bk", "ok.bk"};
+    CHECK(scoreChanges < 3 && !strcasecmp(name, names[scoreChanges]));
+    if (scoreChanges == 1) CHECK(tick == duration / 5 + 1);
+    ++scoreChanges;
+    sndPlaySound(name, 0);
+}
 static int tracing;
 static uint32_t useTool(unsigned tick, unsigned target, uint32_t person, Building building,
                         uint32_t tool, uint32_t item, uint32_t seconds)
@@ -286,10 +295,13 @@ static uint32_t useTool(unsigned tick, unsigned target, uint32_t person, Buildin
 }
 
 #define tcGuyUsesToolInPlayer(...) useTool(PD.timer, ActionData(PD.action, struct ActionUse *)->ItemId, __VA_ARGS__)
+#define sndPlaySound(name, mode) recordScore(name, PD.timer, PD.maxTimer)
+#define sndPlayFX(name) CHECK(0 && name) // no player.c tools, doors, register or loot
 #define plOpen(id, mode, file) (*(file) = dskOpen("job.pln", "r", 0), PLANING_OPEN_OK)
 #define Menu(menu, bits, ...) replay(bits)
 #define plSay(text, person) message(text)
 #include "planing/player.c"
+#undef sndPlayFX
 #undef plSay
 #undef Menu
 #undef plOpen
@@ -341,6 +353,7 @@ static int playerResult;
 #define plPlayer(...) (playerResult = plPlayer(__VA_ARGS__))
 #define inpDelay(ticks) ((void)0)
 #include "gameplay/gp_app.c"
+#undef sndPlaySound
 #undef inpDelay
 #undef plPlayer
 
@@ -418,6 +431,7 @@ static uint32_t scene(void)
     srand(1);
     plPlaner(Building_Kiosk);
     CHECK(tcBurglary(Building_Kiosk) == SCENE_FAHNDUNG);
+    CHECK(scoreChanges == 3);
     CHECK(!has(matt, Building_Kiosk));
     unsigned cash = has(matt, Loot_Geld) ? hasGet(matt, Loot_Geld) : 0;
     unsigned cigars = has(matt, Loot_Zigarren) ? hasGet(matt, Loot_Zigarren) : 0;

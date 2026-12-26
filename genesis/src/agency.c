@@ -428,7 +428,7 @@ static void choosePerson(const Campaign *c, CampaignCrew *draft, int slot)
         ids[count++] = id;
     }
     unsigned group = sizeOfTeam(draft) + !draft->people[slot];
-    travelScene(LONDON_PUB);
+    streetBackdrop(LONDON_PUB); // organization stays in the hotel
     for (;;)
     {
         heading(c, slot == 1 ? "FAHRER" : "KOMPLIZEN", cursor, count);
@@ -591,7 +591,7 @@ int agencyCrewFrom(Campaign *c, uint32_t building, CampaignCrew *crew, const Cam
         if (!(key & PAD_A)) { cursor = navigate(cursor, CREW_BURGLARS + 1, key); continue; }
         if (!cursor)
         {
-            travelScene(LONDON_PARKING);
+            streetBackdrop(LONDON_PARKING);
             uint16_t id = merchandise(c, 1, CHOOSE, draft.car);
             if (id) { draft.car = id; cursor = 1; }
         }

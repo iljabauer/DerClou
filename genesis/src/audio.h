@@ -20,6 +20,5 @@ void audioInit(void);
 void audioPlay(Music track);
 void audioTick(void);
 void audioService(void); // during long simulations, only if a VBlank elapsed
-void audioClick(bool back, bool moving);
 
 #endif

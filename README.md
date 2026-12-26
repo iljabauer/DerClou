@@ -146,7 +146,10 @@ the dealer's offer. You can keep either item or both.
 
 Choose **London erkunden** at the hotel to resume street travel.
 Press **A** or **Start** to take the selected exit. Closed doors cost
-no time. **B** in a taxi cancels the ride and still costs 20 minutes.
+no time. On a taxi row, **A** walks to the taxi. Where **Taxi rufen**
+appears, **Start** calls it instead. Both actions take the same time;
+only a call can sound the horn. **B** in a taxi cancels the ride and
+still costs 20 minutes.
 To return, walk or ride to Holland Street, enter the hotel, then go to
 your room. **B** there opens the hotel menu. Where the
 street menu offers waiting, tap **C** for an hour or hold it for up to

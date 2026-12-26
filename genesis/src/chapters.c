@@ -1,4 +1,5 @@
 #include "chapters.h"
+#include "cues.h"
 #include "followup.h"
 #include "information.h"
 #include "observation_ui.h"
@@ -96,7 +97,7 @@ static int refusal(void *context, const NarrativeEvent *e)
         r->visible = 1;
     }
     if (!r->visible) return 0;
-    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_VISIT) streetBackdrop(e->value);
     int answer = narrativePanel(0, e);
     if (e->kind == NARRATIVE_CHOICE) r->evil = answer;
     return answer;
@@ -257,11 +258,11 @@ static int display(void *context, const NarrativeEvent *e)
     {
         if (visit->count < sizeof visit->guests) visit->guests[visit->count++] = e->value - MARKET_MATT;
     }
-    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_VISIT) streetBackdrop(e->value);
     if (e->kind == NARRATIVE_PICTURE)
     {
         if (e->amount) streetTimed(e->value, e->amount);
-        else streetIllustration(e->value);
+        else cuePicture(e->value);
     }
     int answer = narrativeStory(e, &visit->skip, visit->brief);
     if (e->kind == NARRATIVE_CHOICE && answer >= 0)
@@ -350,7 +351,6 @@ static unsigned short interrupt(Campaign *c, unsigned short location, const Foll
         return location;
     }
     travelScene(location);
-    streetStoryMusic(*scene);
     visit->brief = *scene == NARRATIVE_FIRST_JOB || *scene == NARRATIVE_CALL || *scene == NARRATIVE_SAILOR;
     int answer;
     do
@@ -389,7 +389,7 @@ unsigned short chaptersNext(Campaign *c, unsigned short location)
     FollowupView view = {display, &visit, guest};
     if (c->phase == CAMPAIGN_LAST_JOB && location == STARFORD)
     {
-        travelScene(SOUTH);
+        streetBackdrop(SOUTH);
         followupTower(c, &view);
         travelScene(STARFORD);
         return STARFORD;
@@ -430,7 +430,7 @@ void chaptersEnding(Campaign *c)
     // Gludo's reply already includes prison and monastery.
     if (c->ending == CAMPAIGN_PRISON && c->choices.sailor == 1) return;
     int starford = c->phase == CAMPAIGN_LAST_JOB;
-    travelScene(starford ? STARFORD : LONDON_POLICE_OFFICE);
+    streetBackdrop(starford ? STARFORD : LONDON_POLICE_OFFICE);
     Visit visit = {.committed = 1};
     const FollowupView view = {display, &visit, 0};
     followupEnding(c, starford, &view);

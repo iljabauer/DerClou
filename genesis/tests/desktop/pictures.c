@@ -263,20 +263,21 @@ static void pictures(unsigned hz)
             }
             else assert(!blasts && !stages);
         }
-    // Skip on either side of each map swap, including the swap frame
-    // itself. Only a skip before the first flash can start the blast.
+    // Test every fresh advance, including both map swaps. Only a skip
+    // before the first flash can start the blast.
     unsigned flash = (150*hz+30)/60, fire = (350*hz+30)/60;
-    const unsigned edges[] = {flash-1, flash, flash+1, fire-1, fire, fire+1};
-    for (unsigned i = 0; i < sizeof edges / sizeof *edges; ++i)
+    unsigned duration = (610*hz+30)/60;
+    for (skip = 4; skip <= duration; ++skip)
     {
         stages = blasts = vtimer = 0;
-        skip = edges[i];
         streetTimed(176, 610);
         assert(blasts == 1 && blastFrame == (skip < flash ? skip+1 : flash));
+        assert(maps[0] == blastFrame);
         assert(stages == (skip < flash ? 1 : 2));
         assert(maps[stages-1] == (skip < fire ? skip+1 : fire));
         assert(vtimer == skip + (skip < fire));
     }
+    printf("Jaguar: %u Hz, %u fresh advance frames, one blast each\n", hz, duration-3);
     stages = blasts = vtimer = 0;
     skip = 7;
     streetTimed(164, -1);

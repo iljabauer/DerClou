@@ -25,8 +25,8 @@ def dossier(game, panel, name, knowledge, strike, offset, owned):
     taps(game, 'B')
 
 
-def run(hz):
-    with console(gx.CORE, gx.ROM, gx.SYMBOLS, hz) as (game, title):
+def run(hz, core=gx.CORE, rom=gx.ROM, symbols=gx.SYMBOLS):
+    with console(core, rom, symbols, hz) as (game, title):
         panel = Screen(title)
         gx.enter(game, HOTEL)
         order = bytes([39, 13, 24, 23, 43]).ljust(57, b'\0')
@@ -46,7 +46,7 @@ def run(hz):
         taps(game, 'A')
         data = gx.campaign(game)
         gx.check(data[1280:] == order, 'greetings changed introduction order')
-        people = [person for person, loc in residents(data, gx.SYMBOLS) if loc == 49]
+        people = [person for person, loc in residents(data, symbols) if loc == 49]
         gx.check([i for i in people if i in (9844, 9825, 9840)] == [9844, 9825, 9840],
                  f'guest placement order: {people}')
         gx.check(struct.unpack_from('>H', data, 198)[0] == 1, 'birthday count')

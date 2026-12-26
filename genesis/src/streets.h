@@ -22,8 +22,12 @@ void streetService(unsigned short pose);
 // for a fresh advance. Does not advance the campaign clock or draw RNG.
 void streetTimed(unsigned short picture, short ticks);
 
-// Apply any explicit story music after loading the location's backdrop.
-void streetStoryMusic(unsigned long scene);
+// tcMattGoesTo redraws the scene without running tcPlaySound.
+#if defined(__m68k__) || defined(CUES_TEST)
+void streetBackdrop(unsigned short location);
+#else
+#define streetBackdrop travelScene
+#endif
 
 // Keep the exterior animated while INVEST.BK plays; restore its cue on exit.
 void streetObserve(int active);

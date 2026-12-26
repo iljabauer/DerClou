@@ -13,6 +13,7 @@
 #include "starford_run.h"
 #include <genesis.h>
 #include "audio.h"
+#include "cues.h"
 #include "career.h"
 #include "ending.h"
 #include "investigate.h"
@@ -27,7 +28,7 @@ static Job world;
 
 void careerDemo(void)
 {
-    audioPlay(MUSIC_FINAL);
+    cuePlay(MUSIC_FINAL);
     starfordRun(&campaign, &mission, &world);
 }
 
@@ -113,21 +114,20 @@ static int runMission(const CampaignCrew *crew)
     static PoliceReport report;
     report = (PoliceReport){0};
     u16 location = missionFinish(&mission, &campaign, &world, &report);
-    replayCarEffect(&report);
-    // Starford goes straight to its ending. Both victories also set
-    // campaign.ending, so a generic result here would start FAILED.
-    if (crew->building != CAMPAIGN_STARFORD)
-        audioPlay(campaign.ending ? MUSIC_FAILED : MUSIC_OK);
     if (crew->building == CAMPAIGN_TOWER || crew->building == CAMPAIGN_STARFORD)
     {
         if (!campaign.ending) chaptersNext(&campaign, 66);
         return 1;
     }
     // Let the player inspect ordinary arrests and deadlocks before the ending.
-    if (!report.escape) return 1;
-    travelScene(LONDON_POLICE_OFFICE);
+    if (report.escape == POLICE_INVALID) return 1;
+    // tcBurglary scores the escape before any arrest during the inquiry.
+    replayCarEffect(&report);
+    cueResult(report.escape == POLICE_ESCAPED);
+    streetBackdrop(LONDON_POLICE_OFFICE);
     policePanel(&report, mission.crew.people, mission.plan.burglars, mission.crew.car,
                 mission.retained, campaign.share, campaign.ending == CAMPAIGN_DEADLOCK);
+    cueReport();
     if (location != LONDON_NONE) journey(location);
     return 1;
 }
@@ -180,7 +180,6 @@ static int buildings(void)
         if (pressed & (PAD_LEFT | PAD_RIGHT))
         {
             const BuildingDef *next = target(index, pressed & PAD_LEFT ? -1 : 1);
-            if (next != b) audioClick(FALSE, TRUE);
             b = next;
         }
         else if (pressed & (PAD_A | PAD_START))
@@ -250,7 +249,6 @@ static void careerResume(void)
         if (key & (PAD_UP | PAD_DOWN))
         {
             row = (row + (key & PAD_UP ? count-1 : 1)) % count;
-            audioClick(FALSE, TRUE);
         }
         else if ((key & PAD_C) || ((key & (PAD_A | PAD_START)) && row == count-1))
         {

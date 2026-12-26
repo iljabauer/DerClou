@@ -27,13 +27,21 @@ static uint8_t *reply(CampaignChoices *q, const NarrativeText *t)
     return 0;
 }
 
+static int display(void *context, const NarrativeEvent *e);
+
 static int readLine(Exchange *x, const NarrativeEvent *e)
 {
     unsigned line = x->count;
+    int shown = 0;
     for (;;)
     {
-        int answer = line == x->count ? x->show(x->context, e) :
-            x->show(x->context, &(NarrativeEvent){NARRATIVE_SAY, x->said[line], 0, 0});
+        int answer;
+        if (shown && x->show == display && (line < x->count || e->kind == NARRATIVE_SAY))
+            answer = narrativeReread(line < x->count ? x->said[line] : e->text);
+        else
+            answer = line == x->count ? x->show(x->context, e) :
+                x->show(x->context, &(NarrativeEvent){NARRATIVE_SAY, x->said[line], 0, 0});
+        shown = 1;
         if (answer < 0)
         {
             if (line) --line;
@@ -100,7 +108,11 @@ static int display(void *context, const NarrativeEvent *e)
 {
     // main.c has already shown all five Victoria pages before entering London.
     if (e->text && e->text == narrativeText("ST_30_OLD")) return 0;
-    if (e->kind == NARRATIVE_VISIT) travelScene(e->value);
+    if (e->kind == NARRATIVE_VISIT)
+    {
+        if (e->value == 60) streetBackdrop(e->value);
+        else travelScene(e->value);
+    }
     if (e->kind == NARRATIVE_PICTURE) streetIllustration(e->value);
     if (e->kind == NARRATIVE_PRESENT) informationPresent(context, e->value);
     int answer = narrativePanel(0, e);

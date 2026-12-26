@@ -2,8 +2,14 @@
 #include "mission.h"
 #include "panel.h"
 #include "password.h"
+#define REPLAY_EFFECTS_TEST
+#include "replay_effects.h"
 #include <assert.h>
 #include <stdio.h>
+
+// Neither the unwired power panel nor a spotlight contact sounds an alarm.
+void effectsPlay(Effect cue) { (void)cue; assert(0); }
+void cueWC(void) { assert(0); }
 
 void panelClear(void) { assert(0); }
 void panelShow(void) { assert(0); }
@@ -212,7 +218,7 @@ static void replay(unsigned id, int mask)
     for (unsigned tick = 1; tick <= end; ++tick)
     {
         unsigned x = job.crew.actors[0].x, y = job.crew.actors[0].y;
-        int result = jobTick(&job);
+        int result = replayTick(&job);
         frame();
         assert(result == (tick == end ? CREW_FINISHED : CREW_RUNNING));
         int off = id == TUSSAUD && tick >= 197 && tick < 311;

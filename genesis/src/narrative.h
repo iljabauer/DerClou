@@ -59,6 +59,8 @@ const char *narrativeResponse(const NarrativeText *text, unsigned index);
 // Requires panelInit(..., 10). Up/Down wrap, A/Start confirm, B back a page
 // or cancel on the first. Returns zero-based response, 0 for speech, -1 on cancel/error.
 int narrativeRead(const char *key);
+// Revisit a previous page without replaying its sound or cosmetic draws.
+int narrativeReread(const NarrativeText *text);
 // Mary's shop dialogue: 0 on completion, -1 on cancellation or missing text.
 int explainTool(uint16_t id);
 

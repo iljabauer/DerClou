@@ -2,6 +2,8 @@
 #include <genesis.h>
 #include "art.h"
 #include "audio.h"
+#include "cues.h"
+#include "london.h"
 #include "career.h"
 #include "intro.h"
 #include "ending.h"
@@ -203,10 +205,10 @@ static void extras(void)
             else if (cursor) playEnding(FALSE);
             else
             {
-                audioPlay(MUSIC_FINAL);
+                cuePlay(MUSIC_FINAL);
                 starfordPractice();
             }
-            audioPlay(MUSIC_TITLE);
+            cuePlay(MUSIC_TITLE);
             return;
         }
     }
@@ -232,7 +234,7 @@ int main(bool hardReset)
             if (unlocked && (pressed & BUTTON_LEFT))
             {
                 investigate(0);
-                audioPlay(MUSIC_TITLE);
+                cuePlay(MUSIC_TITLE);
             }
             else if (unlocked && (pressed & BUTTON_RIGHT))
             {
@@ -246,7 +248,7 @@ int main(bool hardReset)
                 unlockBegin(&unlock, pressed, buttons);
                 if (careerPassword(&unlock))
                 {
-                    audioPlay(MUSIC_TITLE);
+                    cuePlay(MUSIC_TITLE);
                     page = NEW_GAME;
                 }
                 else if (!unlocked && unlockEnabled(&unlock)) page = NEW_GAME;
@@ -278,9 +280,9 @@ int main(bool hardReset)
                 if (scene != location(page) || next == page)
                 {
                     initScene(scene);
-                    audioPlay(scene == BAHNHOF ? MUSIC_STATION : MUSIC_TITLE);
+                    if (scene == BAHNHOF) cueLocation(LONDON_STATION);
+                    else cuePlay(MUSIC_TITLE);
                 }
-                audioClick(pressed & BUTTON_B, pressed & (BUTTON_UP | BUTTON_DOWN));
             }
             showPage(next);
             page = next;

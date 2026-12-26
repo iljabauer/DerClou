@@ -2,6 +2,7 @@
 #ifndef INVESTIGATE_HOST
 #include <genesis.h>
 #include "audio.h"
+#include "cues.h"
 #include "streets.h"
 #endif
 #include "panel.h"
@@ -1116,7 +1117,7 @@ static void survey(unsigned long buildingId, int interior, unsigned char knowled
     s.knowledge = knowledge;
     if (!openFloor(&s, index, 0)) return;
     initVideo(0);
-    audioPlay(MUSIC_INVEST);
+    if (s.browse) cuePlay(MUSIC_INVEST);
     drawSurvey(&s);
     unsigned held = nextFrame(), repeat = 0;
     VDP_setEnable(TRUE);
@@ -1169,7 +1170,6 @@ static void survey(unsigned long buildingId, int interior, unsigned char knowled
         }
         else continue;
         if (keys & PAD_LEFT) repeat = 9;
-        audioClick(FALSE, FALSE);
         drawSurvey(&s);
     }
     floorEnd();

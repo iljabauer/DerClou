@@ -778,7 +778,10 @@ static int work(void *ctx, Crew *c, uint8_t slot)
     *s &= (uint8_t)~BUILDING_BUSY;
     switch (action->type)
     {
-        case CREW_OPEN: *s |= BUILDING_OPEN; break;
+        case CREW_OPEN:
+            if (t.item == 9214) ++j->openedWC; // Item_WC in plPlayerAction
+            *s |= BUILDING_OPEN;
+            break;
         case CREW_CLOSE: *s &= (uint8_t)~BUILDING_OPEN; break;
         case CREW_TAKE:
         {
@@ -931,6 +934,7 @@ int jobInit(Job *j, const JobPlan *plan)
     j->skipped = 0;
     j->selected = 0;
     j->warnings = j->injuries = j->motion = 0;
+    j->openedWC = 0;
     if (!lookoutInit(&j->lookout, &j->plan) || !loadFloors(j) || !crewInit(&j->crew, &j->scheduler)) return 0;
     j->spotFloor = UINT8_MAX;
     for (unsigned i = 0; i < b->spotCount; ++i) j->spotPhase[i] = UNSEEN;
@@ -948,6 +952,7 @@ void jobFlee(Job *j)
 int jobTick(Job *j)
 {
     if (j->crew.result != CREW_RUNNING) return j->crew.result;
+    j->openedWC = 0;
     j->warnings = j->lookout.quietMask = 0;
     // plDisplayTimer moves lights before the once-per-second sample,
     // which in turn precedes this tick's walking and switch operations.

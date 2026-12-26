@@ -3,6 +3,7 @@
 #include "london.h"
 #include "streets.h"
 #include "audio.h"
+#include "cues.h"
 #include "effects.h"
 #include "panel.h"
 
@@ -30,79 +31,23 @@ static const Street *active;
 static const u16 *insets;
 static u16 phase, delay, lastFrame, animSeed;
 static u16 currentLocation = LONDON_NONE;
-static int currentMusic = -1;
 static u16 currentKnowledge;
-
-static Music locationMusic(u16 location)
-{
-    switch (location)
-    {
-        case LONDON_HOTEL: case LONDON_ROOM: return MUSIC_HOTEL;
-        case LONDON_PUB: return MUSIC_PUB;
-        case LONDON_TOOLS: return MUSIC_SHOP;
-        case LONDON_CARS: case LONDON_PARKING: case LONDON_GARAGE: return MUSIC_CARS;
-        case LONDON_POOLY: return MUSIC_DEALER;
-        case LONDON_PARKER: return MUSIC_PARKER;
-        case LONDON_MALOYA: return MUSIC_MALOYA;
-        case LONDON_POLICE: return MUSIC_GLUDO;
-        case LONDON_POLICE_OFFICE: return MUSIC_FAHNDUNG;
-        case LONDON_KIOSK: return MUSIC_INVEST;
-        case LONDON_STATION: return MUSIC_STATION;
-        case LONDON_WALRUS: return MUSIC_BAR1;
-        case 62: return MUSIC_SABIEN;
-        case 63: return MUSIC_SOUTH;
-        case 60: case 64: return MUSIC_END;
-    }
-    // tcPlayStreetSound: SCENE_PROFI_21..28 are not in building ID order.
-    switch (londonSceneId(location))
-    {
-        case 52428800UL: return MUSIC_SND21;
-        case 51380224UL: return MUSIC_SND22;
-        case 48496640UL: return MUSIC_SND23;
-        case 51904512UL: return MUSIC_SND24;
-        case 47972352UL: return MUSIC_SND25;
-        case 50855936UL: return MUSIC_SND26;
-        case 50069504UL: return MUSIC_SND27;
-        case 50593792UL: return MUSIC_SND28;
-        default: return MUSIC_STREET1;
-    }
-}
-
-static void playMusic(Music track)
-{
-    if (currentMusic != (int)track) audioPlay(track);
-    currentMusic = track;
-}
 
 void streetObserve(int observing)
 {
-    playMusic(observing ? MUSIC_INVEST : locationMusic(currentLocation));
-}
-
-void streetStoryMusic(unsigned long scene)
-{
-    // story.c explicitly changes the score during these interruptions.
-    switch (scene)
-    {
-        case 35913728UL: case 36175872UL: case 36438016UL: case 39059456UL:
-            playMusic(MUSIC_SABIEN);
-            break;
-        case 44040192UL: case 41418752UL:
-            playMusic(MUSIC_SOUTH);
-            break;
-    }
+    if (observing) cuePlay(MUSIC_INVEST);
+    else cueLocation(currentLocation);
 }
 
 void streetStop(void)
 {
     active = 0;
     currentLocation = LONDON_NONE;
-    currentMusic = -1;
 }
 
 static int drawLocation(u16 location, u16 knowledge);
 
-void streetInterior(u16 location, u16 knowledge)
+static void backdrop(u16 location, u16 knowledge)
 {
     // Menus redraw their own panels. Keep the backdrop, animation phase and
     // arrival sounds intact, including on static streets where active is null.
@@ -113,10 +58,18 @@ void streetInterior(u16 location, u16 knowledge)
     if (drawLocation(location, knowledge)) currentLocation = location;
     currentKnowledge = knowledge;
     panelInit(TILE_USER_INDEX + 720, 10);
-    playMusic(locationMusic(location));
-    if (location == LONDON_TAXI) effectsPlay(SFX_TAXI);
-    if (location == LONDON_ROOM) effectsPlay(SFX_RING);
     VDP_setEnable(TRUE);
+}
+
+void streetBackdrop(u16 location)
+{
+    backdrop(location, 0);
+}
+
+void streetInterior(u16 location, u16 knowledge)
+{
+    cueLocation(location);
+    backdrop(location, knowledge);
 }
 
 void travelScene(u16 location)
@@ -361,7 +314,7 @@ void streetTimed(u16 picture, short ticks)
     {
         streetIllustration(173);
         // A restored hotel is already the static location backdrop. Avoid
-        // reloading it (and replaying the arrival ring) on the next menu.
+        // reloading it on the next menu.
         if (location == LONDON_ROOM) currentLocation = location;
     }
 }

@@ -1,4 +1,5 @@
 #include "narrative.h"
+#include "cues.h"
 #include "market.h"
 #include "panel.h"
 #include "narrative_data.h"
@@ -229,9 +230,24 @@ static int readText(const NarrativeText *t, uint8_t *skip, int skipStart)
     }
 }
 
+int narrativeReread(const NarrativeText *text)
+{
+    return readText(text, 0, 0);
+}
+
+static int present(const NarrativeText *text, uint8_t *skip, int skipStart)
+{
+    if (!text) return -1;
+    if (skip && *skip && !text->choices) return 0;
+    cueBefore(text->key);
+    int result = readText(text, skip, skipStart);
+    if (result >= 0) cueAfter(text->key);
+    return result;
+}
+
 int narrativeRead(const char *key)
 {
-    return readText(narrativeText(key), 0, 0);
+    return present(narrativeText(key), 0, 0);
 }
 
 int explainTool(uint16_t id)
@@ -246,12 +262,12 @@ int explainTool(uint16_t id)
 int narrativePanel(void *context, const NarrativeEvent *event)
 {
     (void)context;
-    return event->text ? readText(event->text, 0, 0) : 0;
+    return event->text ? present(event->text, 0, 0) : 0;
 }
 
 int narrativeStory(const NarrativeEvent *event, uint8_t *skip, int skipStart)
 {
-    return event->text ? readText(event->text, skip, skipStart) : 0;
+    return event->text ? present(event->text, skip, skipStart) : 0;
 }
 
 // STORY_0D contains individual Say calls, not their order or branches. Those

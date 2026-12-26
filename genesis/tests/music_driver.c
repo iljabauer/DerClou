@@ -18,7 +18,6 @@ static bool pal, tracing;
 #define PSG_NOISE_FREQ_CLOCK8 2
 #define PSG_setNoise(type, freq) YM2612_writeReg(2, 3, freq)
 #define PSG_setEnvelope(channel, level) YM2612_writeReg(3, channel, level)
-#define PSG_setFrequency(channel, freq) ((void)(freq))
 #define PSG_setTone(channel, tone) YM2612_writeReg(2, channel, tone)
 #define YM2612_reset()
 #define YM2612_write(port, value)

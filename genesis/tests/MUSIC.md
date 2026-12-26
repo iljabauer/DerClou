@@ -90,7 +90,7 @@ on the PAL/NTSC captures.
 - TITLE requests instrument 207 on channel 8, outside the 128-entry bank.
   The desktop probe and cartridge keep default instrument 8, mapping the
   tick-8 attack to a kick. PSG1 plays the arpeggio. PARKER and SND27 use
-  PSG1 and PSG2 for harmony. PSG0 stays available for menu clicks.
+  PSG1 and PSG2 for harmony. PSG0 is unused.
 - Of 13,798 percussion attacks, 431 coincide with another attack on the
   same PSG lane across DEALER, GLUDO, MALOYA, SND22 and SND24. These play
   the stronger accent once. PSG envelopes use short frame-based decays.

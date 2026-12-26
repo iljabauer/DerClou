@@ -2,6 +2,37 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## E4 — Location, story and burglary sound — 2026-12-26
+
+- [Selector](src/cues.c): three street tracks, eight special façades,
+  story cues and two taxi actions. **A** walks to a taxi; **Start**
+  calls one where the prompt allows. Music and effects use separate
+  draws outside the saved game. A page turn or restored backdrop does
+  not count as an arrival. The first ring or knock coincides with its
+  page; rapid departure can cut off later repeats.
+- [German Profi comparison](tests/desktop/README.md#music-and-effects):
+  78 locations, 512 street visits, 10 samples in 100 calls, 152 lines
+  and both chase results. All 13 original effects occupy 200,751 bytes
+  at 6 kHz. Kiosk work and menu moves are silent. The host tests check
+  alarm priority, WC, police, chase, queue wrap and all seven kiosk
+  plans. The Jaguar flash and every fresh skip start exactly one blast.
+- On the six-button Sabien route the replay score continues through
+  the escape pictures. Nine London chases lead to OK then FAHNDUNG.
+  The Tower goes straight to the briefing; Starford uses FINAL.
+  The focused route checks a lost chase and deadlock separately with
+  controlled inputs. False warnings at 620/2060 stay silent; opening
+  history at 2160 delays the siren until play resumes at 2161.
+- GX at 50 and 60 Hz recorded the same 195 changes and 22 sample
+  requests through Sabien's ending, including applause, cork and one
+  Jaguar blast. Both victories, the Crown and 58 cold restores matched
+  E1's jobs, police reports and saved states. The smallest measured
+  stack margin was 124 bytes (estimated peak 2,436 of 2,560).
+- Patched ROM `84dc54e17b3949d3df674fa3888a925488c1bed8eb60e9e05ad97c9608a58c63`,
+  3,152,432 bytes linked, 3,276,800 padded, 1,041,872 free before
+  padding. Static RAM 30,830 bytes. No additional VRAM allocation.
+- Next: F1, check the campaign stack margin and rebuild both review
+  packages. Perceived transitions and balance still need console tests.
+
 ## E3 — Seven FM parts and PSG harmony — 2026-12-26
 
 - [All 31 scores](tests/MUSIC.md) use the desktop mixer interval of

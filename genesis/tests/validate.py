@@ -106,6 +106,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-learning', 'desktop/d3.py'))
         checks.append(pool.submit(test, 'desktop-police', 'desktop/d7.py', '-j', '1'))
         checks.append(pool.submit(test, 'desktop-story', 'desktop/e1.py'))
+        checks.append(pool.submit(test, 'desktop-cues', 'desktop/e4.py'))
         checks.append(pool.submit(test, 'desktop-intro', 'desktop/intro.py'))
         checks.append(pool.submit(test, 'desktop-animations', 'desktop/animations.py'))
         checks.append(pool.submit(test, 'desktop-kiosk', 'desktop/kiosk.py', '--compare-host'))
@@ -116,6 +117,7 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-warnings', 'desktop/crew_reports.py'))
         checks.append(pool.submit(test, 'desktop-quiet', 'desktop/quiet_alarms.py'))
         for hz in ('60', '50'):
+            checks.append(pool.submit(test, f'cues-focused-{hz}', 'cues.py', '--focused', '--hz', hz))
             checks.append(pool.submit(test, f'police-{hz}', 'd7_gx.py', hz))
             checks.append(pool.submit(test, f'police-migration-{hz}', 'd7_migration.py', hz))
             checks.append(pool.submit(test, f'police-boundary-{hz}', 'd7_boundary.py', hz, gx.REGISTER))

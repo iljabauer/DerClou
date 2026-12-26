@@ -6,32 +6,55 @@
 #include "random_game.h"
 #include "residents.h"
 #include "streets.h"
+#include "cues.h"
+#include "effects.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 static unsigned shown, scenes[82], choice, nextButton, frame;
+uint32_t vtimer;
 static unsigned pictures[256];
 static unsigned dossiers[2];
 static const char *taps;
 void streetObserve(int active) { (void)active; }
-void streetStoryMusic(unsigned long scene) { assert(narrativeScene(scene)); }
-void streetTimed(unsigned short picture, short ticks) { assert(ticks); streetIllustration(picture); }
+static unsigned applause, cork, firstGuest, lastGuest, blasts;
+void audioPlay(Music track) { (void)track; }
+void effectsPlay(Effect cue)
+{
+    if (cue == SFX_BIRTHD2) { assert(pictures[172]); ++applause; firstGuest = shown; }
+    if (cue == SFX_BIRTHD1) { ++cork; lastGuest = shown; }
+    if (cue == SFX_BLAST) ++blasts;
+}
+void streetTimed(unsigned short picture, short ticks)
+{
+    assert(ticks);
+    streetIllustration(picture);
+    // The animation probe checks the actual renderer's flash and skip timing.
+    if (picture == 176) effectsPlay(SFX_BLAST);
+}
 void streetIllustration(unsigned short picture)
 {
     assert(picture < 256);
     ++pictures[picture];
 }
-void travelScene(unsigned short location)
+void streetBackdrop(unsigned short location)
 {
     assert(location < 82);
     ++scenes[location];
+}
+void travelScene(unsigned short location)
+{
+    cueLocation(location);
+    streetBackdrop(location);
 }
 void panelClear(void) { }
 void panelShow(void) { assert(++shown < 3000); }
 unsigned short padRead(void) { return 0; }
 unsigned short nextFrame(void)
 {
+    ++vtimer;
+    cueTick();
     assert(++frame < 20000);
     if (!(frame & 1)) return 0;
     if (taps)
@@ -299,10 +322,15 @@ static void interrupts(void)
     Campaign guests = c;
     marketContact(&guests.contacts, MARKET_MARY)->flags |= MARKET_KNOWS;
     unsigned before = shown;
+    applause = cork = 0;
     assert(chaptersArrive(&c, LONDON_WALRUS) == LONDON_WALRUS);
+    assert(applause == 1 && cork == 1 && firstGuest == before && lastGuest < shown);
     unsigned pages = shown - before;
+    unsigned greetingPages = lastGuest - firstGuest;
     before = shown;
     assert(chaptersArrive(&guests, LONDON_WALRUS) == LONDON_WALRUS);
+    assert(applause == 2 && cork == 2 && firstGuest == before && lastGuest < shown);
+    assert(lastGuest - firstGuest > greetingPages);
     assert(narrativeCount(&c.history, 38797312UL) && shown - before > pages);
     assert(c.rng != guests.rng); // attendance moves a real person
     assert(residentsLocation(&guests, MARKET_MARY) == LONDON_WALRUS);
@@ -623,6 +651,7 @@ static void flight(Campaign *c, int retire)
     assert(c->minute == 635 + c->inLove * 2);
     assert(go(c, 0, 8) == 8 && go(c, 8, 1) == 1 && c->minute == 663 + c->inLove * 2);
     assert(marketHas(&c->shop.owned, 10));
+    blasts = 0;
     if (!c->inLove)
     {
         taps = "CCB"; // explosion, departure, interrupt before first action
@@ -635,7 +664,7 @@ static void flight(Campaign *c, int retire)
         taps = retire ? "CCDAC" : "CCACB"; // repeated C cannot answer
         assert(go(c, 61, 62) == LONDON_NONE);
     }
-    assert(!*taps && !marketHas(&c->shop.owned, 10));
+    assert(!*taps && !marketHas(&c->shop.owned, 10) && blasts == 1);
     taps = 0;
     if (retire) { assert(c->minute == 766); return; }
     assert(c->phase == CAMPAIGN_SOUTH && !c->southMinutes);

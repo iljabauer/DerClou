@@ -14,6 +14,8 @@ _Static_assert(sizeof(samples) / sizeof(samples[0]) == SFX_COUNT, "Missing PCM c
 extern const u8 dac[256];
 enum { WRITE_POS = 0x100, READ_POS, RING = 0x200 };
 static Sample pending;
+static Effect playing;
+static bool chase;
 static u8 writePos;
 static bool active;
 
@@ -31,22 +33,39 @@ void effectsInit(void)
     Z80_endReset();
     SYS_enableInts();
     pending.length = writePos = 0;
+    chase = FALSE;
     active = FALSE;
 }
 
 void effectsPlay(Effect cue)
 {
-    if ((unsigned)cue < SFX_COUNT) pending = samples[cue];
+    if ((unsigned)cue >= SFX_COUNT) return;
+    if (pending.length && (playing == SFX_ALARM || playing == SFX_POLICE))
+    {
+        if (cue == SFX_WC || (cue == SFX_ALARM && playing == SFX_POLICE)) return;
+        // A 32x escape can finish on the very frame that dispatches the
+        // alarm. Let its first half-second sound before the car replaces it.
+        if (cue == SFX_CAR && samples[playing].length - pending.length < 3000)
+        {
+            chase = TRUE;
+            return;
+        }
+    }
+    chase = FALSE;
+    playing = cue;
+    pending = samples[cue];
 }
 
 void effectsStop(void)
 {
     pending.length = 0; // let the Z80 drain the short queue
+    chase = FALSE;
 }
 
 void effectsTick(void)
 {
     if (!active && !pending.length) return;
+    if (chase && samples[playing].length - pending.length >= 3000) effectsPlay(SFX_CAR);
     bool taken = Z80_getAndRequestBus(TRUE);
     u8 queued = writePos - Z80_read(READ_POS);
     if (pending.length)
