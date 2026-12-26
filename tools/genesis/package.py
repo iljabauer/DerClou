@@ -72,18 +72,22 @@ go to the beginning and end. Left/Right move one tick, Up/Down one second.
 B returns to editing. Start asks to begin. B or C cancels. A commits
 even an empty plan. In London this costs 18 days, 20 hours and 33 minutes.
 Leaving organization without a job costs 7 hours and 23 minutes.
-During a job, hold C to speed up. Start pauses to offer emergency flight.
+During a job, Start pauses to offer emergency flight.
 A confirms flight, B resumes. You cannot undo the burglary.
 Take cash and cigars to dealers in London.
 On the street, use A or Start to take the selected exit. Press X to
 look around or Y to talk. In your room press Z to phone a contact.
 Where the street menu allows waiting, tap C for one hour or hold for up
 to 16 hours. Release C to stop.
-Outside a target, choose Beobachten to follow events. A advances, B stops,
-C finishes the day. Besichtigen is the one-hour shortcut. Inside, Umsehen
-shows known objects. Choose Information at the hotel or press Left/Right
+Outside a target, choose Beobachten to follow events. A advances, B requests
+a stop, C finishes the day. Inside, Umsehen shows known objects. Z shows
+contents, X cycles power and alarm networks, Y toggles patrols and C
+changes floors. Choose Information at the hotel or press Left/Right
 on a single-page street menu to check records, contacts and possessions.
-During crew playback with a radio, Up pauses. Left/Right selects who to
+During crew playback, hold C for 32x. An alarm, injury, lookout warning
+or forced rest returns playback to normal speed. Release C and hold it again to
+accelerate. X pauses for the last 32 reports. Scroll with Up/Down and
+press X or B to resume. With a radio, Up pauses. Left/Right selects who to
 call, Up/Down selects a message, A sends and B cancels.
 In a campaign mission, C then X keeps one plan until power-off. Return
 with the same building, crew, driver, car and equipment to continue.

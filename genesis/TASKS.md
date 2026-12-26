@@ -108,7 +108,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **D-5 — Restore the Seniorenheim interruption (D33).** Reproduce the
   [extended wait](DIFFERENCES.md#measured-differences): forced flight at
   tick 600 with picture and message. Check the shorter route escapes normally.
-- [ ] **D-6 — Handle warnings during playback (D29, D50).** Trigger an alarm,
+- [x] **D-6 — Handle warnings during playback (D29, D50).** Trigger an alarm,
   lookout call and forced rest at 32×. Check speed resets until C is pressed
   again, urgent display and history for simultaneous reports.
 - [ ] **D-7 — Preserve evidence across jobs (D34, D36).** Compare reuse of a

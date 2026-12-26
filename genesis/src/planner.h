@@ -17,6 +17,8 @@ extern void plannerDraw(const Job *job, unsigned short selected);
 // has no effect. Both questions accept B/C to cancel.
 // During replay with a radio, Up pauses for calls:
 // Left/Right recipient, Up/Down message, A sends, B/C/Start cancels.
+// In playback X pauses for recent reports (Up/Down, X/B closes). Hold C
+// for 32x; after a warning release C and press it again to accelerate.
 // Each call to playPlan starts a new temporary plan.
 // hz = 50 or 60. Nonempty configuration tracks are read-only. Keep the
 // configuration and its streams separate from the caller-owned world. Returns

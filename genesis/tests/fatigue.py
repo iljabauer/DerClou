@@ -9,7 +9,7 @@ import cartridge as gx
 from cartridge import check
 from crown import JOB_HEALTH, addresses, ram
 from longplay import Finale, console, world_offset
-from lookout import LOOKOUT, check_rng, hud
+from lookout import LOOKOUT, check_rng, hud, locked
 
 
 def run(hz):
@@ -44,29 +44,23 @@ def run(hz):
         check_rng(plan, 0x2211418e)
         # GX exposes native-endian words; leave the guard state untouched.
         game.ram[(matt + 41) ^ (sys.byteorder == 'little')] = 241
-        for _ in range(hz):
-            if plan.ticks() >= 2:
-                break
-            game.frames(1)
-        # Recovery, then both lookout rolls before another step is possible.
-        check(plan.ticks() == 2 and state() == (1, 1, x, y, 0, 219), f'forced rest: {state()}')
+        frame = locked(plan, glyphs, 2)
+        check(state() == (1, 1, x, y, 0, 219), f'forced rest: {state()}')
         check_rng(plan, 0xc4bfbf74)
-        for _ in range(24):
-            game.frames(1, 'c')
-            if plan.ticks() >= walk + 3:
-                break
+        hud(frame, glyphs, 3, 2, 'Uff, ich muss eine Pause machen. Bin')
+        hud(frame, glyphs, 3, 3, 'total fertig. Einen Moment, bitte...')
+        hud(frame, glyphs, 1, 4, 'Matt Stuvysunt')
+        game.frames(hz, 'c')
+        check(4 <= plan.ticks() <= 5, f'not at 1x after forced rest: {plan.ticks()}')
         steps, rests, left, top, guard, fatigue = state()
         # Draw two rolls 1 of 4: recover 220 / 10 instead of the minimum 10.
         check(rests == 1 and steps == plan.ticks() - 1 and walk < steps <= 11
               and (left, top) == (x - 2 * (steps - walk), y) and not guard and fatigue == 219,
               f'expected one rest and resumed walking: {state()} at {plan.ticks()}')
-        game.frames(8, 'c')
-        frame = game.screen()
-        hud(frame, glyphs, 3, 2, 'Uff, ich muss eine Pause machen. Bin')
-        hud(frame, glyphs, 3, 3, 'total fertig. Einen Moment, bitte...')
-        hud(frame, glyphs, 1, 4, 'Matt Stuvysunt')
-        # A pad update can span several VBlanks. Advance beyond the 192
-        # simulation ticks covered by the message at 32x.
+        game.frames(2 * hz, 'c')
+        check(9 <= plan.ticks() <= 11, f'C rearmed without release: {plan.ticks()}')
+        hud(game.screen(), glyphs, 1, 2, 'Blick:')
+        game.frames(6)
         for _ in range(150):
             game.frames(8, 'c')
             if plan.ticks() >= 240:

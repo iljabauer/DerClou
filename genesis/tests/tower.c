@@ -34,7 +34,7 @@ void label(unsigned short x, unsigned short y, const char *text, unsigned short 
     if (!inject || !world.plan.randomBelow) return;
     if (y == 2 && !strcmp(text, "Achtung, Leute! Ich glaube,") && !warned)
     {
-        assert(world.crew.ticks == 1718 || world.crew.ticks == 1719);
+        assert(world.crew.ticks == 1718);
         warned = frame;
     }
     if (y == 2 && !strcmp(text, "Blick:") && warned && !cleared) cleared = frame;
@@ -133,7 +133,13 @@ static void replay(unsigned hz)
     walk(PAD_LEFT,1); walk(PAD_DOWN,10); walk(PAD_LEFT,107); walk(PAD_UP,2);
     walk(PAD_LEFT,9); walk(PAD_DOWN,34); walk(PAD_RIGHT,41); walk(PAD_DOWN,4);
     tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
-    hold(PAD_C, (2120 * hz + 95) / 96);
+    if (inject)
+    {
+        hold(PAD_C, (1718 * hz + 95) / 96 + 2 * hz);
+        hold(0, 1);
+        hold(PAD_C, ((2120 - 1724) * hz - 3 + 95) / 96);
+    }
+    else hold(PAD_C, (2120 * hz + 95) / 96);
     assert(playPlan(&mission.plan, hz, &world) == 1 && frame == length && upstairs);
     assert(world.crew.result == CREW_FINISHED && world.crew.ticks == 2120 && !world.crew.flags);
     if (inject)

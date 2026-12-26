@@ -44,6 +44,31 @@ def hud(frame, font, column, row, text):
               f'expected {text!r} in HUD row {row}')
 
 
+def held_frame(game, keys='c'):
+    # Console.screen() advances one frame with all buttons released, which
+    # would silently rearm C and invalidate the speed check.
+    game.capture = True
+    game.image = None
+    game.frames(1, keys)
+    game.capture = False
+    check(game.image, 'no video frame from GX')
+    return game.image
+
+
+def locked(plan, glyphs, tick):
+    game = plan.game
+    for _ in range(game.hz * 2):
+        if plan.ticks() >= tick:
+            break
+        game.frames(1, 'c')
+    check(plan.ticks() == tick, f'fast playback skipped {tick}: got {plan.ticks()}')
+    game.frames(8, 'c')
+    frame = held_frame(game)
+    check(plan.ticks() == tick, f'C still accelerating after tick {tick}')
+    hud(frame, glyphs, 3, 5, ' loslassen: x1')
+    return frame
+
+
 def encouragement(game, title, world, glyphs):
     gx.enter(game, LOOKOUT)
     plan = Finale(game, world, False)
@@ -71,6 +96,13 @@ def encouragement(game, title, world, glyphs):
     hud(game.screen(), glyphs, 1, 7, 'Stimmung  158')
     game.frames(5 * game.hz)
     hud(game.screen(), glyphs, 1, 7, 'Stimmung  140')
+    game.tap('x', wait=15)
+    history = game.screen()
+    hud(history, glyphs, 12, 1, 'Herbert Briggs')
+    hud(history, glyphs, 30, 1, 'Funkspruch')
+    hud(history, glyphs, 12, 2, 'Alle')
+    hud(history, glyphs, 30, 2, 'Funkspruch')
+    game.tap('b', wait=12)
     check(gx.campaign(game)[296] == 120, 'committed radio effects before settlement')
     game.frames(300, 'c')
     check(plan.ticks() == 91 and gx.campaign(game)[296] == 96, 'missing Gludo penalty')
@@ -85,6 +117,44 @@ def encouragement(game, title, world, glyphs):
     taps(game, 'B')
     check(game.screen() == title, 'radio route did not return to title')
     print(f'{game.hz} Hz: manual radio pause, cancel, two calls, mood 158 to 140, Briggs 120 to 96 OK')
+
+
+def drill(game, world, glyphs, pending):
+    # toolchoice.c: drill the steel door. Dispatch is real, but the
+    # passing noise threshold produces no plSay in the desktop player.
+    gx.enter(game, LOOKOUT)
+    plan = Finale(game, world, False)
+    for ticks in (180, 180, 90, 30, 15):
+        plan.wait(ticks)
+    plan.route('L11U4R116U32R15U8R16U35AL5D', 762)
+    plan.route('A', 879)
+    plan.route('A', 900)
+    hud(game.screen(), glyphs, 20, 1, '      ')
+    game.tap('start', 'start', 'a', wait=25)
+    for _ in range(3000):
+        if plan.ticks() >= 765:
+            break
+        game.frames(1, 'c')
+    frame = locked(plan, glyphs, 765)
+    check(struct.unpack('>IH', ram(game, plan.clock + 4, 6)) == (255, 0x42),
+          'missing quiet dispatch at 04:15')
+    check(ram(game, (pending & 65535) + 4, 2) == bytes(2), 'unexpected PCM during quiet dispatch')
+    hud(frame, glyphs, 20, 1, '      ')
+    hud(frame, glyphs, 1, 2, 'Blick:')
+    game.frames(6, 'x+c')
+    game.frames(game.hz, 'c')
+    history = held_frame(game)
+    check(plan.ticks() == 765, 'history advanced the drill')
+    hud(history, glyphs, 1, 1, '763')
+    hud(history, glyphs, 12, 1, 'Matt Stuvysunt')
+    hud(history, glyphs, 30, 1, 'Arbeitet')
+    game.frames(6, 'b+c')
+    game.frames(game.hz, 'c')
+    check(767 <= plan.ticks() <= 769, 'quiet dispatch did not latch 1x')
+    game.frames(8)
+    game.frames(350, 'c')
+    plan.expect(901)
+    print(f'{game.hz} Hz: drill at 763, silent dispatch and 1x at 765, no alarm in HUD or history')
 
 
 def run(core, rom, symbols, hz):
@@ -122,27 +192,40 @@ def run(core, rom, symbols, hz):
             game.frames(8)  # let the queued HUD reach the screen
             return game.screen()
 
-        # Matt now rolls recovery and lookout before Briggs rolls recovery.
-        # Approach at 32x, then sample the exact warning tick at normal speed.
+        # Recovery and lookout draws are interleaved by actor. Trigger both
+        # warnings while accelerating, without releasing C to read the HUD.
         for count, tick, rng, deviation, mood in ((1, 620, 0x3ab07048, 25, 158),
                                                  (2, 2060, 0xe4b01bf1, 101, 132)):
             before = advance(tick - 12)
             hud(before, glyphs, 11, 0, 'Herbert Briggs')
             hud(before, glyphs, 1, 7, f'Stimmung  {mood}')
-            for _ in range(6 * hz):
-                if plan.ticks() >= tick:
-                    break
-                game.frames(1)
-            check(plan.ticks() == tick, f'missed lookout warning: tick {plan.ticks()}')
+            warning = locked(plan, glyphs, tick)
             check_rng(plan, rng)
             check(struct.unpack('>IH', ram(game, world + JOB_LOOKOUT, 6)) == (deviation, count),
                   f'expected {count} false warnings by tick {tick}')
-            warning = advance(tick + 30)
             hud(warning, glyphs, 3, 2, 'Achtung, Leute! Ich glaube,')
             hud(warning, glyphs, 3, 3, 'hier stimmt etwas nicht!')
             hud(warning, glyphs, 1, 4, 'Matt Stuvysunt')
+            game.frames(hz, 'c')
+            check(2 <= plan.ticks() - tick <= 4, f'not at 1x after lookout: {plan.ticks()}')
             check(ram(game, plan.clock + 4, 6) == bytes(6), 'false warning dispatched police')
-        hud(warning, glyphs, 1, 7, 'Stimmung  93')
+            if count == 1:
+                game.frames(8)
+        game.frames(6, 'c+x')
+        game.frames(6, 'c')
+        paused = plan.ticks()
+        history = held_frame(game)
+        hud(history, glyphs, 1, 1, '2060')
+        hud(history, glyphs, 12, 1, 'Matt Stuvysunt')
+        hud(history, glyphs, 30, 1, 'Warnruf')
+        game.frames(hz, 'c')
+        check(plan.ticks() == paused, 'history advanced time')
+        game.frames(5, 'b+c')
+        game.frames(5, 'c')
+        hud(held_frame(game), glyphs, 3, 5, ' loslassen: x1')
+        game.frames(8)
+        hud(advance(2140), glyphs, 1, 7, 'Stimmung  93')
+        check(ram(game, plan.clock + 4, 6) == bytes(6), 'false warning dispatched police')
 
         # Also sample the emulator's mixed output while the siren is active.
         audio = bytearray()
@@ -153,10 +236,20 @@ def run(core, rom, symbols, hz):
             return frames
 
         game.core.retro_set_audio_sample_batch(collect)
-        hud(advance(2162), glyphs, 20, 1, 'Alarm!')
+        frame = locked(plan, glyphs, 2160)
+        hud(frame, glyphs, 20, 1, 'Alarm!')
+        hud(frame, glyphs, 3, 2, 'Alarm!')
+        hud(frame, glyphs, 3, 3, 'Wache')
+        for _ in range(hz):
+            game.frames(1, 'c')
+            if plan.ticks() == 2161:
+                break
+        game.frames(6, 'c')
+        check(plan.ticks() == 2161, 'guard alarm failed to drop to 1x')
         start, left = struct.unpack('>IH', ram(game, pending & 65535, 6))
         check(alarm < start < alarm + 4096 and left, 'missing siren request')
         audio.clear()
+        game.frames(6)
         flight = advance(2175)
         game.frames(hz // 2, 'c')
         game.core.retro_set_audio_sample_batch(game.callbacks['audio_sample_batch'])
@@ -172,8 +265,10 @@ def run(core, rom, symbols, hz):
         game.tap('a', wait=90)
         check_rng(plan, 0xab98cc84, settled=True)
         check(gx.campaign(game)[864] == 4, 'missing Starford handoff')
-        print(f'{hz} Hz: resumed review, discard, Matt warnings at 620/2060, mood 158 to 93, '
-              'siren, emergency flight at 2175 and Starford OK')
+        print(f'{hz} Hz: resumed review, discard, 32x reset at warnings 620/2060 and guard alarm 2160, '
+              'history, mood 158 to 93, siren, flight at 2175 and Starford OK')
+    with console(core, rom, symbols, hz) as (game, _):
+        drill(game, world, glyphs, pending)
 
 
 if __name__ == '__main__':

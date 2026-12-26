@@ -716,6 +716,36 @@ at 2160 and the team flees at 2175. [fatigue.py](../fatigue.py) changes
 only Matt's exhaustion byte after the first step. The next live draw gives
 one rest tick and recovery from 241 to 219 at condition 220.
 
+### Simultaneous crew reports
+
+Run `python3 -B genesis/tests/desktop/crew_reports.py` for German Profi
+SDL and six-button GX at both rates, or add `--desktop-only`. Matt and
+Briggs each walk left three ticks and right three. After tick 1 the test
+sets both exhaustion values to 241. It controls the eight SDL rolls at
+tick 2 and sets the cartridge job RNG to 3034447033. Both engines now
+interleave recovery and lookout checks by actor. The eight draws leave
+the job RNG at 2357890935. Neither engine receives scripted messages.
+
+Expect Matt's rest, lookout and complaint, then Briggs's rest and lookout
+at tick 2. Compare the German HUD pixels for all five entries newest first,
+check that X freezes time and the RNG, then compare the actors' positions,
+walking and waiting totals, two calls from lookouts, six seconds of deviation
+and escape at tick 8. `lookout.py` separately checks a normal Tower run
+without RAM injection, including the guard alarm and siren.
+
+For a natural rest, run `python3 -B genesis/tests/rest_pad.py --hz 50`
+and repeat at 60. The pad route starts from New Game, hires Frank Maloya
+and records 230 ten-step trips out and back at the kiosk. Verify the
+first real rest at tick 3479, Matt's complaint, the speed drop while C
+remains held and acceleration after a fresh press.
+
+Run `python3 -B genesis/tests/desktop/quiet_alarms.py` for a controlled
+Tower replay. The port stops accelerating on a new alarm (D29). As in SDL,
+radio interception, detection by a patrol, excess noise and timer expiry
+do not announce detection. Matt reports the passing patrol separately.
+X opens the last 32 crew reports. During fast playback release C on
+**loslassen: x1**, then press it again, even if no message appeared.
+
 ## Tower with the Crown
 
 ```sh

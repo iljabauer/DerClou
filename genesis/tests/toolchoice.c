@@ -92,7 +92,10 @@ static void run(unsigned manual)
     }
     tap(PAD_A); hold(0, 32);
     tap(PAD_A); // open the unlocked door
-    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1); hold(PAD_C, 1000);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
+    hold(PAD_C, 490); // the drill trips the noise alarm at 765
+    hold(0, 1);
+    hold(PAD_C, 510);
     assert(playPlan(&mission.plan, 60, &world) == 1);
     assert(choices == (manual ? 6u : 2u) && replayed);
     assert(jobState(&world, 430142) & CREW_OPENED);

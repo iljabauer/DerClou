@@ -226,6 +226,16 @@ def commit(game, *, forced=False):
     state.verify(game, 'confirmed job')
 
 
+def fast_batches(game, limit):
+    # Any fresh alarm (including a silent one), injury, lookout or forced rest
+    # can leave held C at 1x. Allow several VBlanks for a sampled release.
+    for batch in range(limit):
+        if batch and batch % 16 == 0:
+            game.frames(8)
+        game.frames(16, 'c')
+        yield
+
+
 def start_job(game, number, job):
     from phone_ui import rehire
     from observation_ui import observe_target
@@ -255,8 +265,7 @@ def start_job(game, number, job):
     commit(game)
     # Busy floors can take several VBlanks to draw at x32. Wait until
     # settlement updates the burglary count before pressing through the report.
-    for _ in range(100):
-        game.frames(16, 'c')
+    for _ in fast_batches(game, 200):
         if gx.campaign(game)[862] == number:
             break
     else:
@@ -354,8 +363,7 @@ class Finale:
 
     def replay(self, tick, calls, expected_flags, positions):
         commit(self.game, forced=True)
-        for _ in range(1500):
-            self.game.frames(16, 'c')
+        for _ in fast_batches(self.game, 1500):
             if self.ticks() >= tick:
                 break
         self.game.frames(80)

@@ -106,7 +106,11 @@ the beginning and consumes the draft. Even an empty plan counts.
 In London, committing costs **18 days, 20 hours and 33 minutes**. Leaving
 organization without committing costs **7 hours and 23 minutes**. Editing
 and reviewing carry no separate charge. During a burglary, **A** changes
-the view and holding **C** speeds up playback. You can't undo a live
+the view and holding **C** speeds up playback to 32×. An alarm, injury,
+lookout warning or forced rest returns playback to normal speed. When
+you see **loslassen: x1**, release **C** and hold it again. **X** pauses
+for the last 32 crew reports. Scroll with **Up/Down** and resume with
+**X** or **B**. You can't undo a live
 attempt. Press **Start** and confirm with **A** to flee, or press **B**
 to resume. Finishing away from the car can force an emergency escape.
 

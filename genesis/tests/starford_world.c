@@ -14,8 +14,9 @@ static Job world;
 #include "investigate.h"
 #include "planner.h"
 #include <string.h>
-enum { HZ = IS_PAL_SYSTEM ? 50 : 60, FAST_FRAMES = (6090 * HZ + 95) / 96 };
-static unsigned frame, active, queued, results;
+enum { HZ = IS_PAL_SYSTEM ? 50 : 60 };
+static const unsigned stops[] = {3776, 3868, 5805, 6090};
+static unsigned frame, active, queued, results, released, expected;
 static char rows[FLOOR_PANEL_ROWS][41];
 
 int floorBegin(unsigned long id)
@@ -47,7 +48,7 @@ void panelShow(void)
     if (world.crew.result == CREW_RUNNING) return;
     assert(strstr(rows[0], "33:50  #6090") && strstr(rows[3], "3/3") && strstr(rows[3], "17"));
     assert(strstr(rows[5], "Dokument gesichert") && strstr(rows[6], "Ziel erreicht"));
-    assert(campaign.ending == CAMPAIGN_ALONE && frame == HZ + 1 + FAST_FRAMES);
+    assert(campaign.ending == CAMPAIGN_ALONE && released == 3 && frame == expected);
     ++results;
 }
 unsigned short padRead(void) { return 0; }
@@ -55,10 +56,29 @@ unsigned short nextFrame(void)
 {
     assert(active && queued != 1);
     queued = 0;
-    assert(frame <= HZ + 1 + FAST_FRAMES);
+    assert(frame <= HZ + 1 + (6090 * HZ + 95) / 96 + 8);
     if (results) return PAD_A;
     if (frame == HZ) assert(world.crew.ticks == 3);
-    if (frame == HZ + 1) assert(!world.crew.ticks);
+    if (frame == HZ + 1)
+    {
+        assert(!world.crew.ticks);
+        expected = frame + (stops[0] * HZ + 95) / 96;
+    }
+    if (strstr(rows[6], "loslassen: x1"))
+    {
+        assert(released < 3 && frame == expected && world.crew.ticks == stops[released]);
+        if (released == 2)
+        {
+            assert((world.crew.flags & (CREW_LOUD | CREW_QUIET | CREW_ALARM)) == (CREW_LOUD | CREW_QUIET));
+            assert(strstr(rows[1], "Matt") && strstr(rows[2], "Herbert"));
+            for (unsigned i = 0; i < 8; ++i) assert(!strstr(rows[i], "Alarm"));
+        }
+        else assert(world.warnings == 1 && strstr(rows[2], "Achtung, Leute!"));
+        expected += 1 + ((stops[released+1] - stops[released]) * HZ - 3 + 95) / 96;
+        ++frame;
+        ++released;
+        return 0;
+    }
     ++frame;
     return frame <= HZ ? 0 : frame == HZ + 1 ? PAD_START : PAD_C;
 }
@@ -143,7 +163,7 @@ int main(void)
 #ifdef IS_PAL_SYSTEM
     starfordRun(&campaign, &mission, &world);
     assert(!active && results == 1);
-    printf("%d Hz, %d fast frames after restart\n", HZ, FAST_FRAMES);
+    printf("%d Hz, %u frames after restart, three speed resets\n", HZ, expected - HZ - 1);
 #endif
     puts("Starford: three guards, 17 calls, document and successful ending at tick 6090");
 }

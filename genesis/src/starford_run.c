@@ -3,6 +3,7 @@
 #include "panel.h"
 #include "planner.h"
 #include "replay_effects.h"
+#include "reports.h"
 
 #ifdef __m68k__
 #include <genesis.h>
@@ -42,23 +43,26 @@ static void draw(const Job *job, int fast, int won)
     digits(time + 5, seconds % 60, 2);
     digits(time + 12, crew->ticks, 4);
     label(27, 0, time, GOLD);
-    for (unsigned i = 0; i < 4; ++i)
+    if (done || !reportsNotice(job))
     {
-        unsigned x = i & 1 ? 21 : 1, y = 1 + i / 2;
-        label(x, y, names[i], GOLD);
-        label(x + 8, y, status(crew->actors + i), PAPER);
+        for (unsigned i = 0; i < 4; ++i)
+        {
+            unsigned x = i & 1 ? 21 : 1, y = 1 + i / 2;
+            label(x, y, names[i], GOLD);
+            label(x + 8, y, status(crew->actors + i), PAPER);
+        }
+        char guards[] = "Wachen K.O. 0/3";
+        for (unsigned i = 4; i < 7; ++i)
+            if (crew->actors[i].guardState == CREW_KO) ++guards[12];
+        char calls[] = "Funksignale 00";
+        digits(calls + 14, crew->calls, 2);
+        label(1, 3, guards, PAPER);
+        label(21, 3, calls, PAPER);
+        int left = !(jobState(job, CAMPAIGN_LEFT) & CREW_OFF);
+        int right = jobState(job, CAMPAIGN_RIGHT) & CREW_OFF;
+        label(1, 4, left ? "Links: Ein" : "Links: Aus", left ? GOLD : PAPER);
+        label(21, 4, right ? "Rechts: Aus" : "Rechts: Ein", right ? GOLD : PAPER);
     }
-    char guards[] = "Wachen K.O. 0/3";
-    for (unsigned i = 4; i < 7; ++i)
-        if (crew->actors[i].guardState == CREW_KO) ++guards[12];
-    char calls[] = "Funksignale 00";
-    digits(calls + 14, crew->calls, 2);
-    label(1, 3, guards, PAPER);
-    label(21, 3, calls, PAPER);
-    int left = !(jobState(job, CAMPAIGN_LEFT) & CREW_OFF);
-    int right = jobState(job, CAMPAIGN_RIGHT) & CREW_OFF;
-    label(1, 4, left ? "Links: Ein" : "Links: Aus", left ? GOLD : PAPER);
-    label(21, 4, right ? "Rechts: Aus" : "Rechts: Ein", right ? GOLD : PAPER);
     int document = jobLoot(job, CAMPAIGN_DOCUMENT) != 0;
     label(1, 5, document ? "Dokument gesichert" : "Dokument im Tresor", document ? GOLD : PAPER);
     if (done)
@@ -68,7 +72,8 @@ static void draw(const Job *job, int fast, int won)
     }
     else
     {
-        hudHint(1, 6, "C", fast ? "Tempo x32" : "halten: Tempo x32");
+        reportsSpeed(6, fast);
+        hudHint(22, 6, "X", " Meldungen");
         hudHint(1, 7, "B", "Zur" UE "ck");
     }
     hudHint(21, 7, "S", "Neustart");
@@ -87,29 +92,44 @@ void starfordRun(Campaign *c, Mission *m, Job *job)
     const unsigned hz = IS_PAL_SYSTEM ? 50 : 60;
     if (!starfordReference(c, m, job) || !floorBegin(CAMPAIGN_STARFORD)) return;
     unsigned held = padRead(), phase = 0;
+    reportsReset();
     draw(job, 0, 0);
     for (;;)
     {
         unsigned keys = nextFrame(), pressed = keys & ~held, changed = keys ^ held;
         held = keys;
+        int fast = reportsFast(keys);
         int done = job->crew.result != CREW_RUNNING;
         if ((pressed & PAD_B) || (done && (pressed & PAD_A))) break;
         if (pressed & PAD_START)
         {
             if (!starfordReference(c, m, job)) break;
             phase = 0;
+            reportsReset();
             draw(job, keys & PAD_C, 0);
             continue;
         }
         if (done) continue;
-        phase += keys & PAD_C ? 96 : 3;
-        if (phase < hz && !(changed & PAD_C)) continue;
+        if (pressed & PAD_X)
+        {
+            held = reportsBrowse(job, keys);
+            draw(job, reportsFast(held), 0);
+            continue;
+        }
+        phase += fast ? 96 : 3;
+        if (!reportsAge() && phase < hz && !(changed & PAD_C)) continue;
         while (phase >= hz)
         {
             phase -= hz;
             if (replayTick(job) != CREW_RUNNING) break;
+            if (reportsCollect(job, hz, fast))
+            {
+                if (fast) phase = 0;
+                fast = 0;
+                break;
+            }
         }
-        draw(job, keys & PAD_C, job->crew.result != CREW_RUNNING && finish(c, m, job));
+        draw(job, fast, job->crew.result != CREW_RUNNING && finish(c, m, job));
     }
     floorEnd();
 }

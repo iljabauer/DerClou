@@ -96,8 +96,10 @@ def validate(work, jobs, *, local_release=False):
         checks.append(pool.submit(test, 'desktop-tools', 'desktop/tools.py'))
         checks.append(pool.submit(test, 'desktop-cars', 'desktop/cars.py'))
         checks.append(pool.submit(test, 'desktop-observation', 'desktop/observation.py'))
+        checks.append(pool.submit(test, 'desktop-warnings', 'desktop/crew_reports.py'))
+        checks.append(pool.submit(test, 'desktop-quiet', 'desktop/quiet_alarms.py'))
         for hz in ('60', '50'):
-            for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'password_ui', 'residents_ui',
+            for name in ('alternate', 'sabien', 'lookout', 'fatigue', 'rest_pad', 'password_ui', 'residents_ui',
                          'cues', 'observation_gx', 'organization_ui', 'kiosk_ui', 'draft_ui',
                          'settlement_ui', 'subtitles'):
                 checks.append(pool.submit(test, f'{name}-{hz}', name + '.py', '--hz', hz))

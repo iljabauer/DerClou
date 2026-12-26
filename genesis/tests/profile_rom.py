@@ -140,6 +140,8 @@ class Profiler(cart.Console):
         # The result and mission settlement can span several VBlanks.
         for _ in range(1500):
             self.frames(16, 'c')
+            if self.hud_text(6, 4, 9) == 'loslassen':
+                self.frames(8)
             if state()[2] and self.hud_text(6, 1, 4) == 'Ziel':
                 break
         final = state()

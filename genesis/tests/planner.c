@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "planner.h"
+#include "reports.h"
 #include "police.h"
 #include "panel.h"
 
@@ -638,8 +639,8 @@ static uint16_t effort(void *context, uint16_t exclusive)
 static void exhaustion(unsigned rate)
 {
     // Frank paces beside the car while the camera stays on Matt. Force
-    // his 121st fatigue increase at 1910. At both rates the automatic
-    // rest at 1911 and the resumed step at 1912 share one accelerated frame.
+    // his 121st fatigue increase at 1910. The automatic rest at 1911 must
+    // suppress tick 1912 even though both fit in one accelerated frame.
     uint8_t script[192 * 4 + 3];
     CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9804, .data = script}};
     for (unsigned i = 0; i < 192; ++i)
@@ -656,19 +657,28 @@ static void exhaustion(unsigned rate)
     hold(PAD_C, (1911 * rate + 95) / 96 - 1);
     check(0, 1910, 0, "Blick:");
     hold(PAD_C, 1);
-    check(0, 1912, 0, "Uff, ich muss eine Pause machen. Bin");
+    check(0, 1911, 0, "Uff, ich muss eine Pause machen. Bin");
+    shown(5, "loslassen: x1");
     shown(3, "total fertig. Einen Moment, bitte...");
     shown(4, "Frank Meier");
     shown(0, "Matt Stuvysunt");
     hold(PAD_C, 2 * rate - 1);
-    check(0, 2102, 0, "Uff, ich muss eine Pause machen. Bin");
+    check(0, 1916, 0, "Uff, ich muss eine Pause machen. Bin");
     shown(4, "Frank Meier");
     hold(PAD_C, 1);
-    check(0, 2104, 0, "Blick:");
+    check(0, 1917, 0, "Blick:");
+    hold(PAD_C, rate);
+    check(0, 1920, 0, "Blick:");
+    shown(5, "loslassen: x1");
+    hold(0, 1);
+    shown(5, "halten: Tempo x32");
+    hold(PAD_C, rate);
+    check(0, 2016, 0, "Blick:");
+    shown(5, "Tempo x32");
     tap(PAD_START);
     tap(PAD_A);
     run(&plan, 1);
-    assert(world.crew.actors[1].walkTicks == 1920 && world.crew.actors[1].waitTicks == 184);
+    assert(world.crew.actors[1].walkTicks == 1920 && world.crew.actors[1].waitTicks == 96);
     assert(!world.lookout.warningCount && world.lookout.deriTime == 3);
 }
 
@@ -694,14 +704,153 @@ static void injury(unsigned rate)
     JobPlan plan = {.building = 509001, .tracks = cast, .burglars = 3, .randomBelow = wound};
     begin(rate);
     tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
-    hold(0, (43 * rate + 2) / 3);
+    hold(PAD_C, (43 * rate + 95) / 96);
     check(0, 43, 0, "Hab' mich verletzt.");
     shown(3, "Ich kann nicht mehr.");
     shown(4, "Paul O Conner");
+    shown(5, "loslassen: x1");
+    hold(PAD_X | PAD_C, 1); hold(PAD_C, rate);
+    shown(1, "43         Paul O Conner     Verletzt");
+    hold(PAD_B | PAD_C, 1);
+    check(0, 43, 0, "Hab' mich verletzt.");
+    hold(PAD_C, rate);
+    check(0, 46, 0, "Hab' mich verletzt.");
+    hold(0, 1);
     hold(PAD_C, rate);
     run(&plan, 1);
     assert(world.crew.ticks == 91 && world.health[1] == 7 && world.practice[1].uses[6] == 1);
     assert(world.crew.flags == CREW_EMERGENCY);
+}
+
+static uint16_t doubleWarning(void *context, uint16_t exclusive)
+{
+    if (world.crew.ticks == 43 && (exclusive == 2500 || exclusive == 10000)) return 1;
+    return roll(context, exclusive);
+}
+
+static void history(unsigned rate)
+{
+    // Fill the ring and wrap it with one new wait per tick. Both lookouts
+    // report on the same tick as Briggs's 43rd action. Neither may be lost.
+    uint8_t script[80 * 3];
+    for (unsigned i = 0; i < sizeof script; i += 3)
+        assert(crewWrite(script+i, 3, (CrewAction){CREW_WAIT, 1, 0, 0}) == 3);
+    CrewTrack cast[] = {{.id = MARKET_MATT}, {.id = 9805, .data = script, .size = sizeof script}};
+    JobPlan plan = {.building = 509000, .tracks = cast, .burglars = 2,
+                    .tools = TOOL(9527), .randomBelow = doubleWarning};
+    begin(rate);
+    tap(PAD_C); tap(PAD_A); hold(0, 1); // only Matt is editable; wait three ticks
+    tap(PAD_C); tap(PAD_RIGHT); tap(PAD_RIGHT); tap(PAD_RIGHT); tap(PAD_A);
+    hold(0, 10);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
+    tap(PAD_X);
+    shown(2, "Noch keine Meldungen.");
+    hold(PAD_B, 1);
+    hold(PAD_C, (43 * rate + 95) / 96);
+    check(0, 43, 0, "Achtung, Leute!");
+    shown(4, "Matt Stuvysunt");
+    shown(4, "Weitere Warnungen:1");
+    hold(PAD_X | PAD_C, 1); hold(PAD_C, 3 * rate);
+    shown(0, "Meldungen");
+    shown(1, "43         Herbert Briggs    Warnruf");
+    shown(2, "43         Matt Stuvysunt    Warnruf");
+    shown(3, "43         Herbert Briggs    Wartet");
+    for (unsigned i = 0; i < 30; ++i) { hold(PAD_C | PAD_DOWN, 1); hold(PAD_C, 1); }
+    shown(6, "14         Herbert Briggs    Wartet");
+    hold(PAD_C | PAD_UP, 1);
+    shown(6, "15         Herbert Briggs    Wartet");
+    hold(PAD_C | PAD_B, 1);
+    check(0, 43, 0, "Achtung, Leute!");
+    shown(5, "loslassen: x1");
+    hold(PAD_C, rate);
+    check(0, 46, 0, "Achtung, Leute!");
+    hold(PAD_C | PAD_X, 1); hold(0, 1); // release C during the pause
+    hold(PAD_X, 1);
+    hold(PAD_C, 4);
+    check(0, 46 + 384 / rate, 0, NULL);
+    tap(PAD_START); tap(PAD_A);
+    run(&plan, 1);
+    assert(world.lookout.warningCount == 2 && world.lookout.deriTime == 2 && !world.crew.calls);
+
+    // At 1x tick 43 leaves one unit of fractional time at 50 Hz. Dropping
+    // it would miss tick 45 at exactly 15 seconds. The next C must work.
+    begin(rate);
+    tap(PAD_C); tap(PAD_RIGHT); tap(PAD_RIGHT); tap(PAD_RIGHT); tap(PAD_A);
+    hold(0, 10);
+    tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
+    hold(0, 15 * rate);
+    check(0, 45, 0, "Achtung, Leute!");
+    shown(5, "halten: Tempo x32");
+    hold(PAD_C, 4);
+    check(0, 45 + 384 / rate, 0, NULL);
+    tap(PAD_START); tap(PAD_A);
+    run(&plan, 1);
+}
+
+static void quietAlarms(void)
+{
+    Job j = {.plan = {.burglars = 1, .people = {marketPerson(MARKET_MATT)}}};
+    static const unsigned causes[] = {CREW_RADIO, CREW_PATROL, CREW_LOUD, CREW_TIMER};
+    static const unsigned ticks[] = {1, 9, 15, 180};
+    reportsReset();
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        j.crew.ticks = ticks[i];
+        j.crew.flags |= CREW_QUIET | causes[i];
+        if (causes[i] == CREW_PATROL) ++j.crew.patrols;
+        assert(reportsCollect(&j, 50, 1) && !reportsFast(PAD_C));
+        assert(!reportsNotice(&j));
+        assert(!reportsFast(0) && reportsFast(PAD_C));
+        ++j.crew.ticks;
+        assert(!reportsCollect(&j, 50, 1) && reportsFast(PAD_C));
+    }
+    // As in the SDL trace, Matt reports the passing patrol only.
+    frame = length = count = cursor = 0;
+    playing = 1;
+    hold(PAD_B, 1);
+    assert(reportsBrowse(&j, PAD_X) == PAD_B);
+    assert(strstr(panel[1], "9          Matt Stuvysunt    Streife"));
+    assert(strspn(panel[2], " ") == 40);
+    reportsReset();
+    assert(!reportsCollect(&j, 60, 0) && !reportsNotice(&j) && reportsFast(PAD_C));
+}
+
+static void concurrentAlarms(void)
+{
+    // Deliberately combine events in one snapshot. Neither a persistent
+    // cause nor a later nonurgent report may replace the active banner.
+    Job j = {.plan = {.burglars = 1, .people = {marketPerson(MARKET_MATT)}}};
+    reportsReset();
+    j.crew.ticks = 10;
+    j.crew.flags = CREW_QUIET | CREW_RADIO | CREW_ALARM | CREW_GUARD;
+    j.warnings = j.fatigue.exhausted = 1;
+    assert(reportsCollect(&j, 60, 1) && !reportsFast(PAD_C));
+    j.warnings = j.fatigue.exhausted = 0;
+    ++j.crew.ticks;
+    j.fatigue.unable = 1;
+    j.crew.actors[0].action.type = CREW_GO;
+    assert(!reportsCollect(&j, 60, 0));
+    panelClear();
+    assert(reportsNotice(&j) && strstr(panel[2], "Alarm!") && strstr(panel[3], "Wache"));
+    assert(strstr(panel[4], "Weitere Warnungen:2")); // intercepted radio stays hidden
+    assert(!reportsFast(0) && reportsFast(PAD_C));
+    ++j.crew.ticks;
+    j.crew.flags |= CREW_TIMECLOCK;
+    assert(reportsCollect(&j, 60, 1) && !reportsFast(PAD_C));
+    panelClear();
+    assert(reportsNotice(&j) && strstr(panel[3], "Stechuhr") && !strstr(panel[4], "Weitere"));
+
+    // A subsequent quiet detection may drop the speed again, but must
+    // leave the previous notice, its count and its expiry time alone.
+    for (unsigned i = 0; i < 60; ++i) assert(!reportsAge());
+    assert(!reportsFast(0) && reportsFast(PAD_C));
+    ++j.crew.ticks;
+    j.crew.flags |= CREW_LOUD;
+    assert(reportsCollect(&j, 60, 1) && !reportsFast(PAD_C));
+    panelClear();
+    assert(reportsNotice(&j) && strstr(panel[3], "Stechuhr") && !strstr(panel[4], "Weitere"));
+    for (unsigned i = 0; i < 59; ++i) assert(!reportsAge());
+    assert(reportsAge() && !reportsNotice(&j));
 }
 
 static void moraleFlight(unsigned rate)
@@ -776,7 +925,13 @@ static void caught(void)
     route("C");
     check(0, 0, 0, NULL);
     tap(PAD_START); tap(PAD_A);
-    hold(PAD_C, 5);
+    hold(PAD_C, 1);
+    check(0, 1, 0, "Alarm!");
+    shown(3, "Wache");
+    shown(5, "loslassen: x1");
+    hold(PAD_C, 16);
+    check(0, 1, 0, "Alarm!");
+    hold(PAD_C, 1);
     run(&plan, -1);
     assert(playing && world.crew.result == CREW_CAUGHT && (world.crew.flags & CREW_SURROUNDED));
 }
@@ -804,6 +959,10 @@ int main(void)
     exhaustion(60);
     injury(50);
     injury(60);
+    history(50);
+    history(60);
+    quietAlarms();
+    concurrentAlarms();
     moraleFlight(50);
     moraleFlight(60);
     seniorenheim(50, 0);

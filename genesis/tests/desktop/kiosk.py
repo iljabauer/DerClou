@@ -12,7 +12,7 @@ import compare as pc
 
 def build_host():
     src = pc.ROOT / 'genesis/src'
-    modules = 'planner editor mission job patrols campaign market narrative police buildings crew residents lookout'
+    modules = 'planner reports editor mission job patrols campaign market narrative police buildings crew residents lookout'
     exe = pc.BUILD / 'portable'
     subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
                     *shlex.split(os.environ.get('HOST_CFLAGS', '')), '-UNDEBUG',

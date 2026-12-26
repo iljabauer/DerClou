@@ -206,13 +206,13 @@ other floors in both versions.
 
 | Feature | Difference from desktop |
 |---|---|
-| Editing | The pad records steps directly. A takes the suggested action; C+A cycles usable tools or loot on that target. The game chooses among nearby objects in a fixed order. Close takes the first reachable open object. SDL has separate verbs and object lists, so overlapping targets may require a different approach on the pad. |
-| Review and correction | B removes one step or action; C offers track switching and clearing. Editing rebuilds the preview from recorded tracks. There is no separate desktop notebook, plan review/seek menu or prompt to save a changed plan. B on an empty editable track can discard the whole crew plan. |
+| Editing | The pad records steps directly. A takes the suggested action. X/Y cycle nearby targets and Z lists actions, tools and loot for the selected target. |
+| Review and correction | B removes a step or action. C opens crew commands. C then X keeps one draft until power-off. In review, X/Y seek by action, Left/Right by tick and Up/Down by second. B resumes editing. |
 | Capacity | SDL budgets 25 KiB for linked actions. Editable tracks share **8,064 bytes** of compact records, with runs of steps combined. The byte counts don't translate directly to equivalent plan lengths. Guard and mandatory partner tracks live separately in ROM. |
-| Timing and radio | SDL lets you dial a wait in whole seconds. The pad offers ⅓, 1, 5, 10, 30, 60 or 180 seconds; combine them for other durations. Planned signals and waits are distinct from the five live morale messages. With a radio, Up pauses playback to call the team or an individual. |
-| Playback | Start runs the plan directly. A changes the followed burglar, including fixed partners. Hold C to request 32×. Busy scenes can run slower; the display can combine several steps while simulation still processes each tick. B abandons a live attempt and returns to editing, discarding live calls and their consequences. |
-| Finishing | For an ordinary job, finishing away from the car or without loot reopens editing. SDL can force emergency escape for an unfinished plan or consume a job on an empty escape. In the full campaign kiosk, a nonblank plan ending at the car can spend the job even empty. Two blank tracks do not. Tower and Starford resolve separately. |
-| Flight and failure | Start pauses for confirmation; A commits emergency flight. Low mood can force flight, and police can catch the crew. Once resolved, those outcomes can end a career. The kiosk has extra retry protection. |
+| Timing and radio | SDL lets you dial a wait in whole seconds. The pad offers ⅓, 1, 5, 10, 30, 60 or 180 seconds; press Z to adjust by seconds or ticks. Planned signals and waits are distinct from the five live morale messages. With a radio, Up pauses playback to call the team or an individual. |
+| Playback | Start opens review. Start again and confirm with A to commit. A changes the followed burglar, including fixed partners. Hold C to request 32×. Busy scenes can run slower; the display can combine several steps while simulation still processes each tick. X pauses for the last 32 reports; scroll with Up/Down and resume with X or B. |
+| Finishing | Even a blank plan spends a committed London job. Finishing away from the car can force an emergency escape. Tower and Starford resolve separately. |
+| Flight and failure | Start pauses for confirmation; A commits emergency flight. Low mood can force flight, and police can catch the crew. Those outcomes can end a career. |
 
 ### Simulation differences that can affect the result
 
@@ -230,6 +230,14 @@ game samples each burglar once a second before movement, including
 anyone who finished a track. Power switches stop the connected lights;
 masks reduce the photo evidence. See [the two dark-floor tests](tests/desktop/README.md#moving-spotlights).
 
+**Six-button update (D-6):** Alarms, injuries, lookout calls and forced
+rests end fast-forward immediately. Release C and press again to accelerate.
+The HUD prioritizes audible alarms, then injuries, lookout calls and rests.
+It counts other simultaneous warnings and keeps each in the history with
+the tick and speaker. Short action labels summarize work and calls.
+Quiet detections slow playback without an alarm message or siren.
+See [simultaneous reports](tests/desktop/README.md#simultaneous-crew-reports).
+
 **Three-button baseline:**
 
 - **Randomness.** SDL draws from the running game's random sequence. The
@@ -245,11 +253,6 @@ masks reduce the photo evidence. See [the two dark-floor tests](tests/desktop/RE
   injury roll. A failed fight can alert a guard and stop the burglar, but
   doesn't apply SDL's health loss. Exhaustion and forced rest exist; the
   condition used for fatigue stays fixed for the job.
-- **Warnings.** Simultaneous events are evaluated from tick snapshots.
-  With multiple simultaneous senders the first in slot order is used for
-  interception timing. The display prioritizes a lookout over exhaustion
-  and shows one speaker at a time. Much of SDL's per-action commentary is
-  condensed into status text, time, mood and alarm indicators.
 - **Moving spotlights are missing.** SDL loads `.SPO` paths, switches
   lights with their controllers and tests contact in darkness. Contact can
   add photo evidence and amplify other traces. The cartridge has a field

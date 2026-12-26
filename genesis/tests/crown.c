@@ -167,7 +167,13 @@ unsigned short nextFrame(void)
         else
         {
             tap(PAD_START); tap(PAD_START); hold(PAD_A, 1);
-            hold(PAD_C, (5604 * hz + 95) / 96);
+            // This seed produces two false lookout reports. Each cancels
+            // the rest of the batch and requires a fresh C press.
+            hold(PAD_C, (179 * hz + 95) / 96);
+            hold(0, 1);
+            hold(PAD_C, ((2621 - 179) * hz - 3 + 95) / 96);
+            hold(0, 1);
+            hold(PAD_C, ((5604 - 2621) * hz - 3 + 95) / 96);
         }
     }
     return pad[frame++];

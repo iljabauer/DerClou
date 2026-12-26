@@ -3,7 +3,9 @@
 #include "editor.h"
 #include "mission.h"
 #include "panel.h"
+#include "planner_text.h"
 #include "replay_effects.h"
+#include "reports.h"
 #include "investigate_data.h" // surveyItems: same German names as the floor map
 #include "karate_text.h"
 #ifdef __m68k__
@@ -46,7 +48,6 @@ typedef struct
     uint16_t phase, waitTicks, adjusted;
     uint8_t slot, editSlot, mode, menu, command, peer, wait, other, noise;
     uint8_t actionIndex, actionCount, releaseDirection, unfinished;
-    uint8_t warningFrames, speaker, exhausted, pendingFatigue, pendingInjury;
 } Planner;
 
 static int editable(const Planner *p, unsigned slot)
@@ -128,8 +129,7 @@ static int restart(Planner *p, int mode)
     else if (p->job->tracks[p->slot].size) p->mode = SEEK;
     else ready(p);
     p->menu = 0;
-    p->warningFrames = 0;
-    p->pendingFatigue = p->pendingInjury = 0;
+    reportsReset();
     p->phase = 0;
     p->message = 0;
     return 1;
@@ -379,9 +379,9 @@ static void radio(Planner *p, unsigned keys)
         p->command = cycle(p->command, count + 1, keys & PAD_UP);
     else if (keys & PAD_A)
     {
-        if (p->command < count)
-            lookoutCall(&p->job->lookout, &p->job->crew,
-                        (p->peer ? CALL_HURRY : CALL_PRAISE) + p->command, recipient(p));
+        if (p->command < count && lookoutCall(&p->job->lookout, &p->job->crew,
+                        (p->peer ? CALL_HURRY : CALL_PRAISE) + p->command, recipient(p)))
+            reportsCall(p->job, p->peer ? recipient(p) : CREW_BURGLARS);
         p->menu = NO_MENU;
     }
 }
@@ -466,15 +466,6 @@ static void adjustWait(Planner *p, unsigned keys)
     }
 }
 
-static void number(unsigned short x, unsigned short y, uint32_t value)
-{
-    char text[11];
-    unsigned n = 10;
-    text[n] = 0;
-    do { text[--n] = (char)('0' + value % 10); value /= 10; } while (value);
-    label(x, y, text + n, PAPER);
-}
-
 // Right-align minutes:seconds, including plans longer than 99 minutes.
 static void timeLabel(unsigned short y, uint32_t seconds, int plus)
 {
@@ -489,17 +480,6 @@ static void timeLabel(unsigned short y, uint32_t seconds, int plus)
     if (seconds < 600) text[--n] = '0';
     if (plus) text[--n] = '+';
     label(40 - sizeof text + n, y, text + n, PAPER);
-}
-
-static unsigned short shortName(unsigned short x, unsigned short y, const char *s)
-{
-    char text[18];
-    unsigned n = 0;
-    while (s[n] && n < 17) { text[n] = s[n]; ++n; }
-    if (s[n]) text[n - 1] = '.';
-    text[n] = 0;
-    label(x, y, text, PAPER);
-    return x + n;
 }
 
 static const char *facing(unsigned direction)
@@ -751,7 +731,7 @@ static void draw(const Planner *p, int fast)
     {
         label(1, 1, "Beute $", GOLD);
         number(8, 1, jobLoot(j, 0));
-        if (j->crew.flags & (playing ? CREW_ALARM : CREW_ALARM | CREW_QUIET))
+        if (j->crew.flags & CREW_ALARM)
             label(20, 1, "Alarm!", GOLD);
         if (jobAtCar(j)) label(30, 1, "Am Auto", PAPER);
     }
@@ -837,35 +817,13 @@ static void draw(const Planner *p, int fast)
             waiting = j->plan.people[i]->name;
             break;
         }
-        if (p->warningFrames)
-        {
-            hudIcon(1, 2, HUD_ALARM);
-            if (p->exhausted == 2)
-            {
-                // PLAND.TXT PLAYER_VERLETZUNG, shortened to two HUD rows.
-                label(3, 2, "Aaaahhhh! Hab' mich verletzt.", GOLD);
-                label(3, 3, "Vergesst mich. Ich kann nicht mehr.", PAPER);
-            }
-            else if (p->exhausted)
-            {
-                // PLAND.TXT PLAYER_UTW_EXHAUST, with MENU.FNT's ss spelling.
-                label(3, 2, "Uff, ich muss eine Pause machen. Bin", GOLD);
-                label(3, 3, "total fertig. Einen Moment, bitte...", PAPER);
-            }
-            else
-            {
-                // PLAYER_WATCHDOG. A lookout can also be mistaken.
-                label(3, 2, "Achtung, Leute! Ich glaube,", GOLD);
-                label(3, 3, "hier stimmt etwas nicht!", PAPER);
-            }
-            shortName(1, 4, j->plan.people[p->speaker]->name);
-        }
-        else if (p->message)
+        int warning = playing && reportsNotice(j);
+        if (!warning && p->message)
         {
             hudIcon(1, 2, HUD_ALARM);
             label(3, 2, p->message, GOLD);
         }
-        else if (!waiting)
+        else if (!warning && !waiting)
         {
             label(1, 2, "Blick:", GOLD);
             label(8, 2, facing(a->facing), PAPER);
@@ -874,19 +832,20 @@ static void draw(const Planner *p, int fast)
             label(30, 2, "Y", GOLD);
             number(32, 2, a->y);
         }
-        if (waiting && !p->warningFrames)
+        if (waiting && !warning)
         {
             unsigned short row = p->message ? 4 : 2;
             shortName(1, row, waiting);
             label(19, row, "wartet auf Funk", GOLD);
         }
-        if (!p->warningFrames && (!waiting || !p->message)) hudRule(4);
+        if (!warning && (!waiting || !p->message)) hudRule(4);
         if (p->mode == STUCK && !editable(p, p->slot)) label(1, 3, "Pflichtplan", PAPER);
-        else if (!p->warningFrames) actionLine(p);
+        else if (!warning) actionLine(p);
         if (playing)
         {
-            hudHint(1, 5, "C", fast ? "Tempo x32" : "halten: Tempo x32");
+            reportsSpeed(5, fast);
             if (editor.burglars > 1) hudHint(22, 5, "A", " Person wechseln");
+            hudHint(1, 6, "X", " Meldungen");
             hudHint(22, 6, "S", " Flucht");
             label(1, 7, "Stimmung", GOLD);
             number(11, 7, j->lookout.mood);
@@ -937,13 +896,6 @@ static unsigned direction(unsigned keys)
     if (keys & PAD_DOWN) return CREW_DOWN;
     if (keys & PAD_LEFT) return CREW_LEFT;
     return keys & PAD_RIGHT ? CREW_RIGHT : 0;
-}
-
-static uint8_t firstSpeaker(uint8_t mask)
-{
-    uint8_t slot = 0;
-    while (!(mask & (1u << slot))) ++slot;
-    return slot;
 }
 
 static void flightMessage(unsigned held, int karate)
@@ -1032,6 +984,8 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
     for (;;)
     {
         unsigned keys = nextFrame(), pressed = keys & ~held;
+        int speedChange = (keys ^ held) & PAD_C;
+        int fast = reportsFast(keys);
         unsigned dir = direction(keys);
         if (!dir) p.releaseDirection = 0;
         if (p.releaseDirection) dir = 0;
@@ -1118,6 +1072,11 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
             if (!restart(&p, READY)) return 0;
         }
         else if (p.mode == PLAY && (pressed & PAD_START)) p.menu = ESCAPE_MENU;
+        else if (p.mode == PLAY && (pressed & PAD_X))
+        {
+            held = reportsBrowse(world, keys);
+            fast = reportsFast(held);
+        }
         else if (p.mode == PLAY && (pressed & PAD_UP) && world->lookout.radio)
         {
             p.menu = RADIO_MENU;
@@ -1129,8 +1088,8 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
             // the editor's slot separate: even fixed partners can be viewed.
             int change = (pressed & PAD_A) && editor.burglars > 1;
             if (change) world->selected = p.slot = cycle(p.slot, editor.burglars, 0);
-            if (p.warningFrames && !--p.warningFrames) change = 1;
-            p.phase += keys & PAD_C ? 96 : 3;
+            if (reportsAge() || speedChange) change = 1;
+            p.phase += fast ? 96 : 3;
             if (!change && p.phase < hz && world->crew.ticks == lastDraw) continue;
             while (p.phase >= hz)
             {
@@ -1138,16 +1097,14 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                 if (world->crew.ticks + 1 == p.musicTick) audioPlay(MUSIC_BRUCH2);
                 int result = replayTick(world);
                 if (result == CREW_CAUGHT) return -1;
-                // One frame at 32x may consume two ticks. Keep each speaker
-                // until there is room, giving lookout reports priority.
-                p.pendingFatigue |= world->fatigue.exhausted;
-                p.pendingInjury |= world->injuries;
-                if (world->warnings)
+                if (result == CREW_RUNNING && reportsCollect(world, hz, fast))
                 {
-                    p.speaker = firstSpeaker(world->warnings);
-                    p.exhausted = 0;
-                    p.warningFrames = 2 * hz;
+                    // Discard the rest of the accelerated batch. Preserve
+                    // the fractional accumulator at ordinary speed (PAL).
+                    if (fast) p.phase = 0;
+                    fast = 0;
                     change = 1;
+                    break;
                 }
                 if (result == CREW_FINISHED)
                 {
@@ -1159,19 +1116,10 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                     return 1;
                 }
             }
-            if (!p.warningFrames && (p.pendingFatigue || p.pendingInjury))
-            {
-                uint8_t *pending = p.pendingInjury ? &p.pendingInjury : &p.pendingFatigue;
-                p.exhausted = p.pendingInjury ? 2 : 1;
-                p.speaker = firstSpeaker(*pending);
-                *pending &= (uint8_t)~(1u << p.speaker);
-                p.warningFrames = 2 * hz;
-                change = 1;
-            }
             // At x32, scrolling and repainting on every walking step can
             // cost several VBlanks. Coalesce movement for up to one game
             // second, still polling the pad and simulating every tick.
-            if (!change && p.mode == PLAY && (keys & PAD_C) && !(pressed & PAD_C) &&
+            if (!change && p.mode == PLAY && fast &&
                 world->crew.actors[p.slot].action.type == CREW_GO && world->crew.ticks - lastDraw < 3) continue;
         }
         else if (pressed & PAD_START)
@@ -1209,7 +1157,7 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
         }
         else if (p.mode != SEEK) continue;
         if (p.mode == SEEK && !p.menu) seek(&p);
-        draw(&p, keys & PAD_C);
+        draw(&p, fast);
         lastDraw = world->crew.ticks;
     }
 }

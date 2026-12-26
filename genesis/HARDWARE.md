@@ -142,8 +142,11 @@ use this earlier B6 checkpoint (£110 at 15:01):
    Check X for the alarm and Y for patrols. Check both again upstairs
    with C. At Kenwood, X cycles power, two alarms and off. Press B.
    Right from the title
-   opens Extras. Select the Starford example, hold C to accelerate, and check
-   for three guards down, 17 calls and success at tick 6090. Check Start
+   opens Extras. Select the Starford example and hold C. Each time you see
+   **loslassen: x1**, release C and hold it again. Expect warnings at 3776
+   and 3868. At tick 5805 expect normal crew status and no alarm entry
+   in X. Expect three guards down, 17 calls and
+   success at tick 6090. Check Start
    restart and B exit. From the title press Right, Down, A for **Abspann
    ansehen**. Check the automatic page turn and music without speech. Check ending
    fades, credits, both notices and return to title. Power off and
@@ -152,9 +155,15 @@ use this earlier B6 checkpoint (£110 at 15:01):
    `FSMC AB5G SAAA J2JA AAAA UP4S LSUT 4W4X C3L3 U4L5 L6JJ CSPS GTFL 6Z2Q W3BE DCN6 5999 9UEQ JTEJ AGLC JBZC GEYT 4A9J UAFE YAWS H9AX AH92 ZKG2 6RUV K5FK CC2T J7GR HX7B 7AUL`.
    Choose the Tower plan and use C → Warten to give Matt four 3-minute waits
    and one 30-second wait. Switch to Herbert Briggs and give him three
-   3-minute waits. Press Start twice, A and hold C. Expect Matt's warning while
-   watching Briggs, mood 158 → 121, a guard alarm around 12:00 and Matt's
-   flight dialogue at 12:05. Listen for the siren. A continues to the
+   3-minute waits. Press Start twice, confirm with A and hold C. While
+   following Briggs, check Matt's warnings at ticks 620 and 2060. Release
+   C after the first and press it again. Check mood 158 → 132 → 93.
+   Keep C down after the second warning: the clock
+   should run at normal speed even after the text clears. X pauses for
+   **Meldungen**. Scroll with Down/Up, check Matt's **Warnruf**, then B
+   to resume. Release C and hold it again for 32×. At 12:00 check **Alarm!**
+   and **Wache**, another return to 1× and the siren. Release and press
+   C again. Expect Matt's flight dialogue at 12:05. A continues to the
     Starford briefing. See [the emulator route](tests/lookout.py).
    Separately, load the [Crown checkpoint](tests/crown.py). Confirm you
    can plan at zero knowledge. Reload and select **Tower beobachten**.

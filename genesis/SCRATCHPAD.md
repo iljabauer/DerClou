@@ -2,6 +2,30 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-6 — Playback warnings and history — 2026-12-26
+
+- X pauses for the current job's last 32 reports, newest first. Up/Down
+  scroll; X/B resumes. Audible alarms take priority over injury, lookout
+  and rest. An urgent event stops 32× on that tick. Hold C to stay at
+  1×, release and press again to accelerate. Silent alarms also stop
+  acceleration without revealing their cause in the panel, log or audio.
+- Genesis Plus GX, 50/60 Hz: Matt's warnings at 620 and 2060, guard
+  alarm and siren at 2160, flight at 2175. The drill triggered silent
+  dispatch at 765. Frank rested at 3479 on a 4,600-step pad route.
+  The Starford example reset speed three times and finished at 6090.
+  The two Seniorenheim outcomes still matched German Profi SDL.
+- Controlled test: after injecting exhaustion and controlling the random
+  draws, German Profi SDL and GX agreed on all five reports at tick 2.
+  History froze the clock and RNG. The silent alarm SDL trace reported
+  just the passing patrol. ASan/UBSan planner, Tower and Starford tests
+  passed, including 1,268 preview frames, ring wrap, PAL fractional
+  timing and the delayed injury warning (host only).
+- ROM `81a7f920dca64a22102bf1aae92b543680a00f49a394fc48444d209ec5602ed5`:
+  2,639,108 linked, 2,752,512 padded. Static RAM 30,494 bytes, including
+  192 bytes of history entries. Existing panel patterns and sprites.
+- Next: D-7. Carry recognition and raw vehicle suspicion between
+  investigations. Keep the report frozen while inspecting details.
+
 ## D-5 — Seniorenheim interruption — 2026-12-26
 
 - The editor can plan past 200 seconds. Live play interrupts at tick

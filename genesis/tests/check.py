@@ -16,6 +16,8 @@ def run(test, *modules, flags=()):
     sources = [SOURCES / (module + '.c') for module in modules or (test,)]
     if 'job' in modules:
         sources.append(SOURCES / 'lookout.c')
+    if 'planner' in modules or 'starford_run' in modules:
+        sources.append(SOURCES / 'reports.c')
     if 'campaign' in modules:
         sources.append(SOURCES / 'residents.c')
     if 'information' in modules and 'talk_text' not in modules:
