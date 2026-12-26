@@ -343,6 +343,48 @@ static void morale(void)
     assert(jobInit(&job, &plan) && !job.lookout.fled && !job.lookout.deriTime);
 }
 
+static void seniorenheim(void)
+{
+    // Same Profi plans as desktop/seniorenheim.py. Justin is already at
+    // the car when Matt's track gains an optional 3 minutes of waiting.
+    static const CrewAction route[] = {
+        GO(RIGHT,105), GO(UP,1), FORCE(120084,45), GO(RIGHT,5), GO(UP,9),
+        GO(LEFT,15), GO(UP,34), GO(LEFT,6), GO(DOWN,2), FORCE(120250,18),
+        CASH(120250), GO(RIGHT,21), GO(DOWN,31), GO(LEFT,15), GO(DOWN,9), GO(LEFT,58)
+    };
+    uint8_t bytes[128], driver[4];
+    CrewTrack tracks[] = {{.id = MARKET_MATT, .data = bytes}, {.id = 9840, .data = driver}};
+    JobPlan plan = {.building = 509005, .tracks = tracks, .burglars = 2, .tools = TOOL(9510)};
+    tracks[1].size = crewWrite(driver, sizeof driver, (CrewAction)GO(RIGHT,18));
+    for (unsigned i = 0; i < sizeof route / sizeof *route; ++i)
+        tracks[0].size += crewWrite(bytes + tracks[0].size, sizeof bytes - tracks[0].size, route[i]);
+    unsigned size = tracks[0].size;
+    for (unsigned delay = 0; delay <= 1; ++delay)
+    {
+        if (delay) tracks[0].size += crewWrite(bytes + size, sizeof bytes - size, (CrewAction){CREW_WAIT,540,0,0});
+        assert(jobInit(&job, &plan));
+        run(delay ? 599 : 383);
+        assert(!jobKarateOpa(&job) && !job.crew.flags);
+        assert(jobTick(&job) == CREW_FINISHED && jobTick(&job) == CREW_FINISHED);
+        assert(jobKarateOpa(&job) == (int)delay && job.crew.ticks == (delay ? 600 : 384));
+        assert(job.crew.flags == (delay ? CREW_EMERGENCY : 0) && !job.lookout.fled);
+        assert(!job.crew.alarmSecond && !job.crew.calls && jobAtCar(&job) && jobLoot(&job, 9602) == 311);
+        assert(matt->ended && matt->walkTicks == 311 && matt->workTicks == 72 && matt->waitTicks == delay * 216);
+        assert(job.crew.actors[1].ended && job.crew.actors[1].walkTicks == 18);
+    }
+
+    // A natural terminal tick of 599 beats the event. A terminal tick of
+    // 600 loses: the callback precedes the handler's end-of-track check.
+    for (unsigned ticks = 598; ticks <= 599; ++ticks)
+    {
+        assert(jobInit(&job, &(JobPlan){.building = 509005}));
+        assert(jobStart(&job, 0, (CrewAction){CREW_WAIT,ticks,0,0}));
+        run(ticks);
+        assert(jobTick(&job) == CREW_FINISHED && jobKarateOpa(&job) == (ticks == 599));
+        assert(matt->waitTicks == ticks && job.crew.flags == (ticks == 599 ? CREW_EMERGENCY : 0));
+    }
+}
+
 static void tables(void)
 {
     assert(!jobInit(&job, &(JobPlan){.building = 0}));
@@ -379,5 +421,6 @@ int main(void)
     cooperation();
     exhaustion();
     morale();
+    seniorenheim();
     printf("Job world checks passed, sizeof(Job) = %zu bytes\n", sizeof job);
 }

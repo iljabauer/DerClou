@@ -2,6 +2,30 @@
 
 [Three-button baseline and validation results](#cartridge-validation--2026-12-23)
 
+## D-5 — Seniorenheim interruption — 2026-12-26
+
+- The editor can plan past 200 seconds. Live play interrupts at tick
+  600 before the next action. Holding C cannot dismiss Matt's message.
+  Press A, B or Start to proceed to the emergency escape and inquiry.
+  The portable tests cover completion on ticks 599 and 600, and a
+  manual flight confirmed at 599. Review still seeks past the event.
+- German Profi SDL and Genesis Plus GX, 50/60 Hz: the V3 Pink Villa
+  checkpoint plus a full watch gave a normal escape at tick 384.
+  Adding a three-minute wait produced 216 waiting ticks, picture 217,
+  `PLAYER_ACTION_1` and emergency escape at 600. All 5,120 pixels
+  matched after palette conversion. Both routes retained £311, trained
+  Matt's locks to 55 and Justin's driving to 121, and cold-restored
+  after the police station. SDL's dialogue callback recorded the
+  original portrait ID and text; GX uses the planner's text panel.
+- Portable suite, runtime, seven ASan/UBSan tests, the nine isolated
+  SDL jobs and the spotlight and work probes passed. ROM
+  `ebeee6c9a0bf74eb4fed29067435e63b4d97c7a3881670b9f551442d1e59a243`:
+  2,630,564 linked, 2,752,512 padded, 30,260 bytes static RAM.
+  Six sprites reuse 80 atlas patterns after the map transfer. The
+  converter checks for overlap with every Seniorenheim object.
+- Next: D-6 playback warnings, history and speed reset. Check forced
+  flight at 599 again when changing playback controls.
+
 ## D-4 — Moving spotlights — 2026-12-26
 
 - German Profi SDL and the portable simulation matched 115 paths in

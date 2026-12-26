@@ -37,6 +37,17 @@ the preceding press. Wait for previews to finish after actions.
   displaced pins and remnants after changing floor. Check the X/Y survey
   overlays again after leaving the planner.
 
+## Seniorenheim interruption
+
+Use the Pink Villa password and route in [the Seniorenheim test](tests/desktop/seniorenheim.py).
+Finish the watch, plan the job and return Matt to the car. Play once
+without a wait. Expect a normal escape at 02:08 with £311. Restore the
+password and repeat, adding **C, Down, Left twice, A** before review.
+Confirm and hold C. At 03:20 check the picture on the left, Matt's
+warning about the Karate-Opa and the absence of actor pins. Keep C held:
+the message should stay up. Press B to continue. Check the emergency
+escape, £311 and the return to London. Save and cold-load at the hotel.
+
 ## Six-button route
 
 Cold boot once with a three-button controller in port 1. Expect the

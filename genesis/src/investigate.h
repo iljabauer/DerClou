@@ -35,6 +35,9 @@ void floorSpots(const Job *job);
 int floorDraw(unsigned long area, const unsigned short *x, const unsigned short *y,
               unsigned short count, unsigned short selected, unsigned short burglars,
               const unsigned char *states);
+// Terminal Seniorenheim view. Flushes the maps, returns held buttons and
+// queues picture 217 for the same VBlank as the flight panel.
+unsigned short floorKarateOpa(void);
 void floorEnd(void);
 
 #endif

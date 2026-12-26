@@ -860,10 +860,17 @@ static int placeGuard(const Job *j, CrewTrack *track)
     return 0;
 }
 
+int jobKarateOpa(const Job *j)
+{
+    return j->crew.ticks == 200 * 3 && j->building->id == 509005UL && !j->plan.preview;
+}
+
 static int flee(void *context, const Crew *crew)
 {
     Job *j = context;
-    return lookoutClock(&j->lookout, crew);
+    // plPlayerAction checks morale, then tcKarateOpa, before NextAction.
+    int morale = j->plan.randomBelow && lookoutClock(&j->lookout, crew);
+    return morale || jobKarateOpa(j);
 }
 
 static void afterAction(void *context, const Crew *crew, uint8_t slot)
@@ -916,7 +923,7 @@ int jobInit(Job *j, const JobPlan *plan)
         .maxVolume = b->maxVolume, .radioGuarding = b->radioGuarding, .softShoes = (uint8_t)has(j, SHOES),
         .context = j, .randomBelow = j->plan.randomBelow ? randomBelow : 0,
         .blocked = blocked, .microLimit = microphone, .inspect = inspect, .work = work,
-        .flee = j->plan.randomBelow ? flee : 0,
+        .flee = j->plan.preview ? 0 : flee,
         .afterAction = j->plan.randomBelow ? afterAction : 0,
         .fatigue = j->plan.randomBelow ? &j->fatigue : 0
     };
@@ -959,7 +966,7 @@ int jobTick(Job *j)
             j->injuries |= (uint8_t)(1u << i);
             j->crew.actors[i].ended = 32;
         }
-    if (j->scheduler.flee) j->warnings |= lookoutTick(&j->lookout, &j->crew);
+    if (j->plan.randomBelow) j->warnings |= lookoutTick(&j->lookout, &j->crew);
     return result;
 }
 

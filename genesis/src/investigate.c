@@ -1021,6 +1021,33 @@ int floorDraw(unsigned long area, const unsigned short *x, const unsigned short 
     return 1;
 }
 
+unsigned short floorKarateOpa(void)
+{
+    // tcKarateOpa hides all livings and resets the viewport. Flush the
+    // 3,200-byte maps before repurposing the inactive room colors and the
+    // last 80 atlas tiles (checked by convert_investigate.py).
+    Survey *s = &plan.view;
+    s->left = s->top = 0;
+    s->room = -1;
+    drawGround(s);
+    drawObjects(s);
+    VDP_clearSprites();
+    VDP_updateSprites(1, DMA_QUEUE);
+    uint16_t held = nextFrame();
+    PAL_setColors(16 * PAPER + 3, karatePalette, sizeof karatePalette / 2, DMA_QUEUE);
+    VDP_loadTileData((const uint32_t *)karateTiles, CURSOR - 80, 80, DMA_QUEUE);
+    for (unsigned i = 0; i < 6; ++i)
+    {
+        int col = i % 3, row = i / 3;
+        int tile = CURSOR - 80 + row * 40 + col * 16;
+        VDP_setSpriteFull(i, 20 + col * 32, 61 + row * 32, SPRITE_SIZE(col == 2 ? 2 : 4, 4),
+                          TILE_ATTR_FULL(PAPER, 1, 0, 0, tile), i + 1);
+    }
+    VDP_setSpriteLink(5, 0);
+    VDP_updateSprites(6, DMA_QUEUE);
+    return held;
+}
+
 void floorEnd(void)
 {
     plan.view.job = 0;

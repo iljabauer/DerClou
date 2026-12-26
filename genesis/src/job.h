@@ -14,11 +14,12 @@ typedef struct JobPlan
     uint32_t building, tools;
     const CrewTrack *tracks;
     uint8_t burglars, guards, uncertainty; // 255 - building Exactlyness
+    uint8_t preview; // Editor may seek past a scripted interruption.
     const MarketPerson *people[CREW_BURGLARS]; // optional current stats instead of ROM
     void *context;
     uint16_t (*randomBelow)(void *context, uint16_t exclusive); // optional controlled draws
     // Nonzero: jobInit binds the callback to its own copy of this sequence
-    // until settlement. Zero with no callback: editing, no random checks.
+    // until settlement. Zero with no callback: no random checks.
     uint32_t rng;
 } JobPlan;
 
@@ -61,6 +62,7 @@ typedef struct
 // Copies descriptors; keep streams, current stats and RNG context alive.
 int jobInit(Job *job, const JobPlan *plan);
 int jobTick(Job *job); // crewTick codes. Blocked movement/waiting can stall indefinitely.
+int jobKarateOpa(const Job *job); // tcBurglary's scripted interruption on this tick
 void jobFlee(Job *job); // stop burglar handlers; still run one final tick
 int jobAtCar(const Job *job); // position check, independent of finish/police result
 uint32_t jobLoot(const Job *job, uint16_t loot); // combined carried value, 0 selects all IDs

@@ -68,9 +68,11 @@ static void VDP_setSpriteFull(int i, int x, int y, int size, int tile, int link)
 {
     int w = (size >> 2) + 1, h = (size & 3) + 1;
     assert(i < 64 && link == i + 1 && x > -8*w && x < 320 && y > -8*h && y < 160);
-    assert(w <= 4 && h <= 4 && (tile >> 13) == GOLD);
+    assert(w <= 4 && h <= 4);
+    int ink = tile >> 13;
     tile &= 2047;
-    assert(tile >= CURSOR && tile + w*h <= (tile < TRACES ? TRACES : TRACES + 35));
+    if (ink == PAPER) assert(tile >= CURSOR - 80 && tile + w*h <= CURSOR);
+    else assert(ink == GOLD && tile >= CURSOR && tile + w*h <= (tile < TRACES ? TRACES : TRACES + 35));
     cache[i] = (struct Sprite){x, y, tile, link, w, h};
 }
 
@@ -512,6 +514,29 @@ static void mapData(int trace)
     if (!trace) printf("Details: %u contents, %u control panels, %u outgoing links\n", items, panels, edges);
 }
 
+static void karate(void)
+{
+    uint16_t x[] = {118, 100}, y[] = {228, 232};
+    assert(floorBegin(509005) && floorDraw(508011, x, y, 2, 1, 2, NULL));
+    script = (unsigned[]){PAD_C, END_INPUT};
+    spriteBytes = 0;
+    assert(floorKarateOpa() == PAD_C && *script == END_INPUT);
+    assert(!plan.view.left && !plan.view.top && plan.view.room == -1);
+    for (unsigned i = 0; i < ROWS * COLS; ++i)
+        assert((ground[i] & 2047) < CURSOR - 80 && (overlay[i] & 2047) < CURSOR - 80);
+    assert(spriteBytes == (1 + 6) * 8 && sizeof karateTiles == 80 * 32 && sizeof karatePalette <= 13 * 2);
+    assert(!memcmp(palette + 16 * PAPER + 3, karatePalette, sizeof karatePalette));
+    for (int i = 0; i < 6; ++i)
+    {
+        assert(sat[i].link == (i == 5 ? 0 : i + 1));
+        assert(sat[i].x == 20 + 32 * (i % 3) && sat[i].y == 61 + 32 * (i / 3));
+        assert(sat[i].tile == CURSOR - 80 + 40 * (i / 3) + 16 * (i % 3));
+        assert(sat[i].w == (i % 3 == 2 ? 2 : 4) && sat[i].h == 4);
+    }
+    floorEnd();
+    puts("Seniorenheim: picture 217, six sprites, 80 borrowed tiles, palette and viewport passed");
+}
+
 static void planning(void)
 {
     uint16_t x[8] = {44, 54, 64, 74, 84, 94, 104, 114};
@@ -847,6 +872,7 @@ int main(int argc, char **argv)
     networks();
     mapData(0);
     planning();
+    karate();
     droppedBags();
     spotlights();
     run(509999, (unsigned[]){END_INPUT});

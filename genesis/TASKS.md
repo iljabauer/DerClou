@@ -105,7 +105,7 @@ routes and fixtures with each change. Keep the dated baseline results intact.
 - [x] **D-4 — Restore moving spotlights (D32).** Check all 115 paths across
   12 buildings. Trace `Search.SpotTouchCount` on a dark SDL floor and compare
   contact, power switching, mask protection and evidence in the ROM.
-- [ ] **D-5 — Restore the Seniorenheim interruption (D33).** Reproduce the
+- [x] **D-5 — Restore the Seniorenheim interruption (D33).** Reproduce the
   [extended wait](DIFFERENCES.md#measured-differences): forced flight at
   tick 600 with picture and message. Check the shorter route escapes normally.
 - [ ] **D-6 — Handle warnings during playback (D29, D50).** Trigger an alarm,

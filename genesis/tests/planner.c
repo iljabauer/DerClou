@@ -722,6 +722,42 @@ static void moraleFlight(unsigned rate)
     assert(world.lookout.fled && world.crew.flags == CREW_EMERGENCY);
 }
 
+static void seniorenheim(unsigned rate, int manual)
+{
+    JobPlan plan = {.building = 509005, .randomBelow = roll};
+    begin(rate);
+    // Two 3-minute waits. The editor must seek beyond the interruption.
+    tap(PAD_C); tap(PAD_LEFT); tap(PAD_LEFT); tap(PAD_A);
+    hold(0, 40);
+    tap(PAD_C); tap(PAD_A);
+    hold(0, 40);
+    check(0, 1080, 0, NULL);
+    tap(PAD_START);
+    tap(PAD_Z); hold(0, 70);
+    check(0, 1080, 0, NULL);
+    tap(PAD_START); tap(PAD_A);
+    if (manual)
+    {
+        // Confirming flight at 599 still runs tick 600. Holding the
+        // confirmation button must not dismiss the resulting message.
+        hold(0, (599 * rate + 2) / 3 - 1);
+        tap(PAD_START);
+        check(0, 599, 0, "fliehen?");
+        hold(PAD_A, rate);
+    }
+    else hold(PAD_C, 7 * rate);
+    check(0, 600, 0, "Verdammt, der Karate-Opa hat uns");
+    shown(0, "Matt Stuvysunt");
+    shown(1, "Aaaaaahhhh!!! Uuuuh!!! Bahhh!!!");
+    shown(3, "erwischt.");
+    shown(4, "Wir m" UE "ssen verschwinden, Leute!");
+    shown(5, "Aaahhahahah!!!");
+    tap(PAD_B); // acknowledge even without loot; cannot reopen the plan
+    run(&plan, 1);
+    assert(jobKarateOpa(&world) && !world.lookout.fled && world.crew.flags == CREW_EMERGENCY);
+    assert(world.crew.actors[0].waitTicks == 599 && patrols == 200);
+}
+
 static void caught(void)
 {
     const BuildingFloor *f = buildingFloor(buildingFind(509105), 0);
@@ -770,6 +806,10 @@ int main(void)
     injury(60);
     moraleFlight(50);
     moraleFlight(60);
+    seniorenheim(50, 0);
+    seniorenheim(60, 0);
+    seniorenheim(50, 1);
+    seniorenheim(60, 1);
     longWait();
     caught();
     printf("Timeline: %u preview frames matched replay from tick zero\n", reviews);

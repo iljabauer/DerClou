@@ -24,7 +24,7 @@ NAMES = {509001: 'Tante Emma', 509004: 'Pink Villa', 509005: 'Seniorenheim',
 
 
 def build(harness=None, extra=()):
-    # Follow the desktop source list. play.c includes five of these modules
+    # Follow the desktop source list. play.c includes several of these modules
     # directly for access to private functions and to automate menu input.
     if harness is None:
         harness = HERE / 'play.c'
@@ -61,9 +61,10 @@ def output(job, seed):
     return BUILD / (f'crown-{seed}' if 'security' in job else str(job['building']))
 
 
-def run(job, seed):
+def run(job, seed, directory=None):
     building = job['building']
-    directory = output(job, seed)
+    if directory is None:
+        directory = output(job, seed)
     directory.mkdir(exist_ok=True)
     (directory / 'job.pln').write_text(plan(job))
     day, minute = job['clock']

@@ -77,11 +77,33 @@ static ubyte walk(char *name, unsigned tick, unsigned slot, unsigned direction)
     return 0;
 }
 
+// For the scripted interruption run plSay itself; capture the lines and
+// portrait passed to Bubble, acknowledging the modal dialogue immediately.
+extern uword ActivPersonPictID;
+static ubyte speech(LIST *lines, unsigned timeout)
+{
+    printf("speech %u %u", ActivPersonPictID, timeout);
+    for (NODE *n = LIST_HEAD(lines); NODE_SUCC(n); n = (NODE *)NODE_SUCC(n))
+        printf(" %s", NODE_NAME(n));
+    puts("");
+    return 0;
+}
+
+#define Bubble(lines, active, cb, timeout) speech(lines, timeout)
+#include "planing/graphics.c"
+#undef Bubble
+
+static void message(unsigned tick, char *key, unsigned slot)
+{
+    printf("message %u %s %u\n", tick, key, slot);
+    if (!strcmp(key, "PLAYER_ACTION_1")) plSay(key, slot);
+}
+
 #define livCanWalk(name) walk(name, PD.timer, i, ActionData(PD.action, struct ActionGo *)->Direction)
 #define NextAction(sys) observe(sys, i, PD.timer)
 #define plOpen(id, mode, file) openPlan(file)
 #define Menu(...) replay()
-#define plSay(message, person) printf("message %u %s %u\n", PD.timer, message, (unsigned)(person))
+#define plSay(key, person) message(PD.timer, key, person)
 #include "planing/player.c"
 #undef plSay
 #undef Menu
@@ -98,6 +120,9 @@ static ubyte acknowledge(const char *text)
 
 #define Say(source, active, person, text) ((void)(person), acknowledge(text))
 #define inpDelay(ticks) ((void)0)
+#ifdef TRACE_SENIORENHEIM
+#define Present(...) ((void)0)
+#endif
 #ifdef TRACE_SPOTS
 // Stop at the end of the calculation, before the interactive review.
 #define tcPersonLearns(id) do { \
@@ -110,8 +135,31 @@ static ubyte acknowledge(const char *text)
 #endif
 #include "scenes/evidence.c"
 #undef tcPersonLearns
+#undef Present
+static int burglaryResult;
+#define plPlayer(...) (burglaryResult = plPlayer(__VA_ARGS__))
 #include "gameplay/gp_app.c"
+#undef plPlayer
+
+static void show(uword id, uint32_t mode, int32_t delay, int32_t x, int32_t y)
+{
+    gfxShow(id, mode, delay, x, y);
+    if (PD.bldId != Building_Seniorenheim || id != 217) return;
+    printf("picture %u %u %u %u\n", PD.timer, PD.realTime, id,
+           gfxNCH4GetCurrScrollOffset() - GFX_NCH4_SCROLLOFFSET);
+    ubyte palette[GFX_COLORTABLE_SIZE];
+    gfxGetColorTableFromReg(palette);
+    FILE *f = fopen("217.rgb", "wb");
+    if (!f) exit(5);
+    for (unsigned row = 61; row < 125; ++row)
+        for (unsigned col = 20; col < 100; ++col)
+            fwrite(palette + 3 * gfxNCH4ReadPixel(l_wrp, col, row), 1, 3, f);
+    fclose(f);
+}
+
+#define gfxShow show
 #include "story/story.c"
+#undef gfxShow
 #undef inpDelay
 #undef Say
 
@@ -220,6 +268,9 @@ static uint32_t scene(void)
     srand(strtoul(getenv("SEED"), NULL, 10));
     hasSet(matt, id);
     ((Building)dbGetObject(id))->Exactlyness = strtoul(getenv("KNOWLEDGE"), NULL, 10);
+#ifdef TRACE_SENIORENHEIM
+    ((Building)dbGetObject(id))->Strike = 255; // full watch at Seniorenheim
+#endif
     if (id == Building_Tower_of_London)
     {
         result = tcDoTowerBurglary(); // includes tcInitTowerBurglary and dialogue
@@ -239,12 +290,26 @@ static uint32_t scene(void)
 #endif
         joined_bySet(matt, matt);
         joined_bySet(matt, Person_Justin_White);
-        result = id == Building_Seniorenheim ? plPlayer(id, 200, tcKarateOpa) : plPlayer(id, 0, NULL);
+        if (id == Building_Seniorenheim)
+        {
+            uint32_t next = tcBurglary(id);
+            printf("inquiry %u %u\n", next == SCENE_FAHNDUNG, !!has(matt, id));
+            result = burglaryResult;
+        }
+        else result = plPlayer(id, 0, NULL);
     }
     printf("result %d %u %u %u %u\n", result, Search.EscapeBits, Search.TimeOfBurglary,
            Search.TimeOfAlarm, Search.CallCount);
 #ifdef TRACE_SPOTS
     if (id == Building_Madame_Tussaud || id == Building_Tate_Gallery) tcStartEvidence();
+#endif
+#ifdef TRACE_SENIORENHEIM
+    printf("practice %u\n", learnedGet(matt, Ability_Schloesser));
+    unsigned caught = tcStartEvidence();
+    printf("training %u %u %u %u %u %u %u\n", caught,
+           hasGet(matt, Ability_Schloesser), hasGet(matt, Ability_Safes),
+           hasGet(matt, Ability_Elektronik), hasGet(matt, Ability_Aufpassen),
+           hasGet(Person_Justin_White, Ability_Autos), ((Player)dbGetObject(Player_Player_1))->MattsPart);
 #endif
     hasAll(matt, OLF_NORMAL, Object_Loot);
     for (NODE *n = LIST_HEAD(ObjectList); NODE_SUCC(n); n = (NODE *)NODE_SUCC(n))

@@ -5,8 +5,10 @@
 #include "panel.h"
 #include "replay_effects.h"
 #include "investigate_data.h" // surveyItems: same German names as the floor map
+#include "karate_text.h"
 #ifdef __m68k__
 #include "audio.h"
+#include "investigate.h"
 #else
 #define audioPlay(track) ((void)0)
 #endif
@@ -99,6 +101,7 @@ static void ready(Planner *p)
 static int restart(Planner *p, int mode)
 {
     JobPlan plan = *p->config;
+    plan.preview = mode != PLAY;
     bind(p);
     plan.tracks = p->job->tracks;
     if (mode != PLAY)
@@ -943,17 +946,29 @@ static uint8_t firstSpeaker(uint8_t mask)
     return slot;
 }
 
-static void moraleFlight(unsigned held)
+static void flightMessage(unsigned held, int karate)
 {
-    // PLAND.TXT PLAYER_FLUCHT. The flight decision has already been made.
+    // The flight decision has already been made. Wait for a fresh press.
     panelClear();
     hudTitle(1, "Einbruch");
     label(11, 0, "Matt Stuvysunt", PAPER);
-    label(1, 1, "Verdammt, alles l" AE "uft schief.", GOLD);
-    label(1, 2, "Verliert jetzt nicht die Nerven.", PAPER);
-    label(1, 3, "Lasst alles liegen und stehen und", PAPER);
-    label(1, 4, "verschwindet sofort. Schneeeell,", PAPER);
-    label(1, 5, "hauen wir ab...", PAPER);
+    if (karate)
+    {
+#ifdef __m68k__
+        held = floorKarateOpa();
+#endif
+        for (unsigned i = 0; i < sizeof karateText / sizeof *karateText; ++i)
+            label(1, i + 1, karateText[i], i ? PAPER : GOLD);
+    }
+    else
+    {
+        // PLAND.TXT PLAYER_FLUCHT
+        label(1, 1, "Verdammt, alles l" AE "uft schief.", GOLD);
+        label(1, 2, "Verliert jetzt nicht die Nerven.", PAPER);
+        label(1, 3, "Lasst alles liegen und stehen und", PAPER);
+        label(1, 4, "verschwindet sofort. Schneeeell,", PAPER);
+        label(1, 5, "hauen wir ab...", PAPER);
+    }
     hudHint(1, 6, "A", " Weiter");
     panelShow();
     for (;;)
@@ -1053,7 +1068,11 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
             else if (pressed == PAD_A)
             {
                 jobFlee(world);
-                return replayTick(world) == CREW_CAUGHT ? -1 : 1;
+                if (replayTick(world) == CREW_CAUGHT) return -1;
+                // A manual exit still executes the last tick, including
+                // tcKarateOpa if the player confirmed at tick 599.
+                if (jobKarateOpa(world)) flightMessage(keys, 1);
+                return 1;
             }
             else continue;
         }
@@ -1132,11 +1151,8 @@ static int edit(const JobPlan *configuration, unsigned short hz, Job *world, Mis
                 }
                 if (result == CREW_FINISHED)
                 {
-                    if (world->lookout.fled)
-                    {
-                        moraleFlight(keys);
-                        return 1;
-                    }
+                    if (world->lookout.fled) flightMessage(keys, 0);
+                    if (jobKarateOpa(world)) flightMessage(keys, 1);
                     // A loaded empty plan still reaches the inquiry. An
                     // unfinished plan has the same costs as manual flight.
                     if (!jobAtCar(world)) world->crew.flags |= CREW_EMERGENCY;

@@ -256,8 +256,9 @@ masks reduce the photo evidence. See [the two dark-floor tests](tests/desktop/RE
   for contacts in the police calculation, but missions never populate it.
   A mask therefore can't reduce spotlight photos in normal play. Guards,
   microphones, wired objects, clocks and power alarms remain separate risks.
-- **Seniorenheim** has no cartridge equivalent of the desktop's timed
-  `tcKarateOpa` interruption. See the [extended replay](#measured-differences).
+- **Seniorenheim.** The baseline lacked the timed `tcKarateOpa`
+  interruption. D-5 restores it: see the [extended replay](#measured-differences)
+  and [current comparison](tests/desktop/README.md#seniorenheim-interruption).
 
 The 12 nonempty `.SPO` files declare **115 spotlights**. These are counts
 from the [source data](../gamedata/DATA/), not counts of contacts on a route.
@@ -383,15 +384,16 @@ and [audio measurements](SCRATCHPAD.md#intro-and-victoria-station-pcm--2026-12-2
 
 ## Measured differences
 
-| Same recorded plan, different result | German Profi SDL | Genesis Plus GX, 60 Hz |
+| Same recorded plan, different result | German Profi SDL | Baseline Genesis Plus GX, 60 Hz |
 |---|---|---|
 | Seniorenheim, append a three-minute wait to Matt's normal return | At tick **600** (200 s), `tcKarateOpa` shows picture 217 and `PLAYER_ACTION_1` forces emergency flight (`0x20`). Matt waits 216 ticks. | The wait runs all 540 ticks. Standard escape (`0x80`) at **924** (308 s). Both games keep £311 and the same final positions. The usual 384-tick route ends too early to show this difference. |
 | Tower without the Crown | With glibc `srand(1)`, Matt gives a false `PLAYER_WATCHDOG` warning at **1718**. It adds 63 seconds to the deviation score, affecting morale. | No warning on this route. Both escape quietly at **2120**. The deviation isn't an extra 63 seconds of elapsed time. The cartridge can issue warnings on other plans. |
 
 For the first case, follow [job four](tests/longplay.py), then after Matt's
 last step use **C, Down, Left twice, A** from the default wait selection
-before Start. The [desktop player probe](tests/desktop/play.c) registers
-the same 200-second callback as `tcBurglary`. For the second, the
+before **Start, Start, A**. The [desktop player probe](tests/desktop/play.c) now calls
+`tcBurglary` directly. D-5 matches the 600-tick interruption and 384-tick
+standard escape at both refresh rates. For the second, the
 [lookout trace](tests/desktop/README.md#measured-route) also shows how to
 reproduce the SDL warning by supplying its random draws to the host code.
 

@@ -625,6 +625,32 @@ and radio calls. `--seed` changes the per-scene `srand` seed. The C library
 random sequence can differ across platforms. Desktop-only messages are
 printed separately and do not by themselves fail the comparison.
 
+## Seniorenheim interruption
+
+Run `python3 -B genesis/tests/desktop/seniorenheim.py` after building the
+cartridge. `--desktop-only` needs just the SDL prerequisites above. See
+`build/genesis/desktop/seniorenheim/{short,delayed}/` for the plans and logs.
+The delayed run also saves picture 217 as `217.rgb` (80×64, RGB24).
+
+Both plans use job four from the main route. The fixed V3 Pink Villa
+checkpoint reaches the editor on day 712899 at 05:06. After Matt returns,
+the delayed plan adds **C, Down, Left twice, A** for a three-minute wait.
+**Start, Start** opens review and confirmation without advancing the campaign.
+**A** commits once, advancing 27,153 minutes to day 712918 at 01:39. The
+SDL probe starts at that time and runs `tcBurglary`, `tcKarateOpa`, `gfxShow`
+and `plSay`. It acknowledges `Bubble` after recording the lines, portrait
+and timeout. Both games keep £311 and enter Fahndung. The usual route ends
+at 384 ticks with `0x80`. The delayed run ends before the actors move on
+tick 600, after 216 wait ticks, with `0x20` and no alarm. V3 starts
+with original abilities. Both routes give Matt 55 in locks and Justin
+121 in driving, with a 62% share for Matt.
+
+GX at 50 and 60 Hz checks the edited tracks, playback, positions, individual
+times, report, loot, job completion and restored campaign. It compares all
+5,120 pixels at (20,61) after reducing the live SDL colors to Genesis
+precision. Matt's lines wrap in the planner HUD. A fresh A, B or Start
+continues to settlement; held fast-forward cannot skip the message.
+
 ## Measured route
 
 The current [GX fixture](../reference/longplay_gx.json) uses the campaign's
